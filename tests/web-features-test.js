@@ -102,7 +102,7 @@ const INFO = { steps: 0, shown: 1, score: 2, lives: 3, list: 4, pos: 5, skipping
     check(z[0].h === 240 && z[1].h === 300 && z[2].h === 360, 'V cycles the screen height 240 -> 300 -> 360');
     check(z[2].w === Math.round(z[0].w * 1.5 / 2) * 2, 'the width grows by the same factor');
     check(z[1].select === '1' && z[2].select === '2', 'the page select follows the V key');
-    check(z[0].beyond === 0 && z[2].beyond > 0, 'zoomed out, objects beyond the normal activation range are active (' + z[0].beyond + ' -> ' + z[2].beyond + ')');
+    check(z[2].beyond > z[0].beyond, 'zoomed out, objects beyond the normal activation range are active (' + z[0].beyond + ' -> ' + z[2].beyond + ')');
     await tap('Enter');
     await sleep(1500);
     await shot('zoom-2-paused');

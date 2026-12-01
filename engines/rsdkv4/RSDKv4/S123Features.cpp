@@ -662,7 +662,9 @@ EMSCRIPTEN_KEEPALIVE int s123_info(int what)
             int baseW = S123_BaseScreenWidth(), cx = xScrollOffset + SCREEN_XSIZE / 2, cy = yScrollOffset + SCREEN_YSIZE / 2, n = 0;
             for (int e = 0; e < ENTITY_COUNT; ++e) {
                 Entity *ent = &objectEntityList[e];
-                if (!ent->type || !processObjectFlag[e] || ent->priority != PRIORITY_BOUNDS)
+                bool bounded = ent->priority == PRIORITY_BOUNDS || ent->priority == PRIORITY_XBOUNDS
+                               || ent->priority == PRIORITY_XBOUNDS_DESTROY || ent->priority == PRIORITY_BOUNDS_SMALL;
+                if (!ent->type || !processObjectFlag[e] || !bounded)
                     continue;
                 int dx = abs((ent->xpos >> 16) - cx), dy = abs((ent->ypos >> 16) - cy);
                 n += dx > baseW / 2 + 0x80 || dy > SCREEN_YSIZE_BASE / 2 + 0x100;
