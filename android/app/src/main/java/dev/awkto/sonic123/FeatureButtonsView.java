@@ -13,11 +13,12 @@ import android.view.MotionEvent;
 import android.view.View;
 
 /**
- * Fast-forward and zoom buttons (#6 #7), same look as TouchControlsView (round translucent buttons, white ring).
+ * Fast-forward, zoom and map buttons (#6 #7 #10), same look as TouchControlsView (round translucent buttons, white ring).
  * Portrait: in the control area under the game (top left, the pause button is top right). Landscape: small, at the top
  * of the game picture, between the HUD and the engine's pause button.
  *   >>  hold = fast-forward while held, tap = fast-forward on / off (lit while on)
  *   zoom tap = next zoom level (Default -> 1.25x -> 1.5x), shown on the button; used in zones only
+ *   map  tap = the level map of the act (MapOverlayView, the game pauses); does nothing outside a zone
  * Everything goes to the engine through RsdkActivity's natives (S123Features.cpp); the button state follows the engine
  * (keys / gamepad change it too), polled a few times a second.
  */
@@ -29,8 +30,9 @@ public class FeatureButtonsView extends View {
     private final Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path arrow = new Path();
     private float opacity = 0.6f;
-    private float r, ffX, zoomX, cy;
-    private int ffPointer = -1, zoomPointer = -1;
+    private float r, ffX, zoomX, mapX, cy;
+    private int ffPointer = -1, zoomPointer = -1, mapPointer = -1;
+    private Runnable openMap; // #10
     private long ffDownAt;
     private int state; // S123_GetState()
     private int savedZoom = -1;
@@ -61,6 +63,12 @@ public class FeatureButtonsView extends View {
         label.setTextAlign(Paint.Align.CENTER);
         label.setTypeface(Typeface.DEFAULT_BOLD);
         setHapticFeedbackEnabled(true);
+        setContentDescription("Fast-forward, zoom and map buttons");
+    }
+
+    /** #10: the map button's action (RsdkActivity.openMap) */
+    public void setOpenMap(Runnable r) {
+        openMap = r;
     }
 
     public void setOpacity(float o) {
@@ -82,15 +90,17 @@ public class FeatureButtonsView extends View {
 
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
-        r = Math.min(h / 2f * 0.85f, w / 4.6f);
+        r = Math.min(h / 2f * 0.85f, w / 7.2f);
         cy = h / 2f;
         ffX = r * 1.15f;
         zoomX = ffX + r * 2.4f;
+        mapX = zoomX + r * 2.4f;
     }
 
     private int hit(float x, float y) {
         if (Math.hypot(x - ffX, y - cy) < r * 1.3f) return 1;
         if (Math.hypot(x - zoomX, y - cy) < r * 1.3f) return 2;
+        if (Math.hypot(x - mapX, y - cy) < r * 1.3f) return 3;
         return 0;
     }
 
@@ -110,9 +120,12 @@ public class FeatureButtonsView extends View {
                     zoomPointer = id;
                     RsdkActivity.nativeCycleZoom(1);
                     performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                } else if (b == 3 && mapPointer < 0) {
+                    mapPointer = id; // opens on release, so the overlay does not get the rest of this touch
+                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                 }
                 invalidate();
-                return b != 0 || ffPointer >= 0 || zoomPointer >= 0;
+                return b != 0 || ffPointer >= 0 || zoomPointer >= 0 || mapPointer >= 0;
             }
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_POINTER_UP:
@@ -122,6 +135,10 @@ public class FeatureButtonsView extends View {
                     if (SystemClock.uptimeMillis() - ffDownAt < TAP_MS) RsdkActivity.nativeSetFastForwardToggle(-1); // a tap toggles
                 }
                 if (id == zoomPointer) zoomPointer = -1;
+                if (id == mapPointer) {
+                    mapPointer = -1;
+                    if (openMap != null && hit(e.getX(idx), e.getY(idx)) == 3) openMap.run();
+                }
                 invalidate();
                 return true;
             case MotionEvent.ACTION_CANCEL:
@@ -140,7 +157,7 @@ public class FeatureButtonsView extends View {
             } catch (UnsatisfiedLinkError ignored) {
             }
         }
-        ffPointer = zoomPointer = -1;
+        ffPointer = zoomPointer = mapPointer = -1;
         invalidate();
     }
 
@@ -183,5 +200,25 @@ public class FeatureButtonsView extends View {
         label.setTextSize(r * 0.42f);
         label.setColor(col(Color.WHITE, 1.4f));
         if (zoom > 0) c.drawText(String.valueOf(zoom), lx, ly + r * 0.15f, label);
+        // #10: a folded map
+        base(c, mapX, mapPointer >= 0);
+        float mw = r * 1.05f, mh = r * 0.8f, ml = mapX - mw / 2, mt = cy - mh / 2, dy = mh * 0.12f;
+        float[] xs = { ml, ml + mw / 3, ml + 2 * mw / 3, ml + mw };
+        arrow.reset();
+        arrow.moveTo(xs[0], mt + dy);
+        arrow.lineTo(xs[1], mt);
+        arrow.lineTo(xs[2], mt + dy);
+        arrow.lineTo(xs[3], mt);
+        arrow.lineTo(xs[3], mt + mh - dy);
+        arrow.lineTo(xs[2], mt + mh);
+        arrow.lineTo(xs[1], mt + mh - dy);
+        arrow.lineTo(xs[0], mt + mh);
+        arrow.close();
+        fill.setColor(col(Color.WHITE, 1.4f));
+        c.drawPath(arrow, fill);
+        ring.setStrokeWidth(Math.max(1.5f, r * 0.06f));
+        ring.setColor(col(Color.rgb(60, 70, 110), 1.4f));
+        c.drawLine(xs[1], mt, xs[1], mt + mh - dy, ring);
+        c.drawLine(xs[2], mt + dy, xs[2], mt + mh, ring);
     }
 }
