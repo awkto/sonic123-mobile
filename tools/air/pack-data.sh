@@ -22,12 +22,16 @@ cp data/metadata.json "$M/"
 git -C "$ROOT" checkout -q -- "$S/data/metadata.json" 2>/dev/null || true   # -pack rewrites it
 
 # Compile the lemonscript sources into saves/scripts.bin (engine exits after script loading).
-# The engine loads the ROM before the scripts, so this step needs the ROM (AIR_ROM); it is
-# copied in for the run and removed again. scripts.bin itself contains no ROM data.
+# With a ROM (AIR_ROM, default game/s3/...) it is copied in for the run and removed again. Without one the
+# engine compiles against a blank ROM (compile-only runs do not read ROM content; GameLoader, sonic123), so
+# CI builds need no game data. scripts.bin contains no ROM data either way.
 ROM=${AIR_ROM:-$ROOT/game/s3/Sonic_Knuckles_wSonic3.bin}
-[[ -f "$ROM" ]] || { echo "error: set AIR_ROM to the S3&K ROM (needed to compile scripts)" >&2; exit 1; }
-cp "$ROM" ___internal/Sonic_Knuckles_wSonic3.bin
-trap 'rm -f "$S/___internal/Sonic_Knuckles_wSonic3.bin"' EXIT
+if [[ -f "$ROM" ]]; then
+    cp "$ROM" ___internal/Sonic_Knuckles_wSonic3.bin
+    trap 'rm -f "$S/___internal/Sonic_Knuckles_wSonic3.bin"' EXIT
+else
+    echo "no ROM at $ROM: compiling scripts without one"
+fi
 rm -f saves/scripts.bin
 RUN=(); [[ -z "${DISPLAY:-}" ]] && RUN=(xvfb-run -a -s "-screen 0 1280x720x24")
 SDL_AUDIODRIVER=dummy timeout 300 "${RUN[@]}" ./sonic3air_linux -dumpcppdefinitions
