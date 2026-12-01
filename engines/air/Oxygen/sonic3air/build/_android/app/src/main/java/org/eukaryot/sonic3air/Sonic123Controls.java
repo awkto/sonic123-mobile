@@ -73,9 +73,9 @@ final class Sonic123Controls implements GamePadView.Host
 	{
 		float size = SIZES[pref(activity, "controlSize", 1, SIZES.length)];
 		float opacity = OPACITIES[pref(activity, "controlOpacity", 1, OPACITIES.length)];
-		boolean haptics = pref(activity, "haptics", 1, 2) != 0;
-		padPortrait.setStyle(size, opacity, haptics);
-		padLandscape.setStyle(size, opacity, haptics);
+		boolean haptics = pref(activity, "haptics", 1, 2) != 0, second = pref(activity, "secondJump", 0, 2) != 0;
+		padPortrait.setStyle(size, opacity, haptics, second);
+		padLandscape.setStyle(size, opacity, haptics, second);
 	}
 
 	/** place the game and the controls for the current shape of the window (layout change listener) */
@@ -103,7 +103,7 @@ final class Sonic123Controls implements GamePadView.Host
 			RelativeLayout.LayoutParams sp, cp;
 			if (portrait)
 			{
-				// 4:3 band (#23); the engine renders 298 x 224 in levels (400 x 224 in menus, letterboxed)
+				// 4:3 band (#23); the engine renders 304 x 224 in levels (400 x 224 in menus, letterboxed)
 				final int band = Math.min(Math.round(w * 3f / 4f), (h - top - bottom) * 55 / 100);
 				sp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, band);
 				sp.topMargin = top;
@@ -143,7 +143,7 @@ final class Sonic123Controls implements GamePadView.Host
 	// ---- GamePadView.Host
 
 	private static final int[] KEYS = { KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
-		KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_ENTER };	// UP DOWN LEFT RIGHT A B START, A.I.R.'s default keys
+		KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_W };	// UP DOWN LEFT RIGHT A B START SUPER (= Y), A.I.R.'s default keys
 
 	@Override
 	public void setButtons(int mask)
@@ -167,13 +167,15 @@ final class Sonic123Controls implements GamePadView.Host
 	@Override public void cycleZoom()						{ Sonic123Native.cycleZoom(); }
 	@Override public int zoomLevels()						{ return ZOOM_TITLES.length; }
 	@Override public void openSettings()					{ open(); }
+	@Override public void requestSkip()					{ Sonic123Native.requestSkip(); }
+	@Override public boolean hasSuper()						{ return true; }	// Y: Super transform in mid-air / cancel
 
 	@Override
 	public int state()
 	{
 		// Sonic123Native.getState: bit 0 active, bit 1 toggled, zoom in bits 8..15, speed in 16..23
 		final int s = Sonic123Native.getState();
-		return (s & 3) | (((s >> 8) & 15) << 8) | (((s >> 16) & 15) << 12);
+		return (s & 7) | (((s >> 8) & 15) << 8) | (((s >> 16) & 15) << 12);	// bit 2: a skippable wait runs
 	}
 
 	// ---- in-game settings
@@ -204,11 +206,11 @@ final class Sonic123Controls implements GamePadView.Host
 		final int speed = (s >> 16) & 0xff, zoom = (s >> 8) & 0xff, skip = (s >> 24) & 0xff;
 
 		LinearLayout play = ui.section(body, "Gameplay");
-		ui.addRow(play, ui.segmentRow("Fast-forward speed", "The >> button: hold it, or tap to keep it on", SPEED_TITLES,
+		ui.addRow(play, ui.segmentRow("Fast-forward speed", "The >> button: fast while held; a long press or a double tap keeps it on", SPEED_TITLES,
 			Math.max(0, Math.min(2, speed - 2)), i -> Sonic123Native.setFastForwardSpeed(i + 2)));
 		ui.addRow(play, ui.segmentRow("Zoom out", "In levels: a little more of the level, same picture shape (the Mega Drive's planes limit it to 240 lines)",
 			ZOOM_TITLES, Math.max(0, Math.min(ZOOM_TITLES.length - 1, zoom)), Sonic123Native::setZoomLevel));
-		ui.addRow(play, ui.segmentRow("Skip level end waits", "Signpost, capsule and score tally; score and bonuses count as usual",
+		ui.addRow(play, ui.segmentRow("Skip level end waits", "Signpost, capsule and score tally; score and bonuses count as usual. On press: the SKIP button or any button",
 			SKIP_TITLES, Math.max(0, Math.min(2, skip)), Sonic123Native::setSkipWaiting));
 
 		LinearLayout screen = ui.section(body, "Screen");
@@ -225,6 +227,10 @@ final class Sonic123Controls implements GamePadView.Host
 				setPref(activity, "controlOpacity", i);
 				applyStyle();
 			}));
+		ui.addRow(pad, ui.switchRow("Second jump button", "A B button left of JUMP, for playing with two thumbs", pref(activity, "secondJump", 0, 2) != 0, on -> {
+			setPref(activity, "secondJump", on ? 1 : 0);
+			applyStyle();
+		}));
 		ui.addRow(pad, ui.switchRow("Vibration", "A short tick when a button is pressed", pref(activity, "haptics", 1, 2) != 0, on -> {
 			setPref(activity, "haptics", on ? 1 : 0);
 			applyStyle();

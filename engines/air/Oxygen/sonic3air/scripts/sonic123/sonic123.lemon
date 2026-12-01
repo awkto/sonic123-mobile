@@ -34,8 +34,9 @@ function bool Sonic123.skipWaiting()
 	if (mode >= 2)
 		return true
 
-	// On button press: one press of A/B/C/Start skips the rest of this sequence
-	if (control.pad1.pressed & (CONTROL_ABC | CONTROL_START))
+	// On button press: one press of A/B/C/Start (or the Android Skip button, #24) skips the rest of this sequence
+	Sonic123Native.markSkippable()
+	if ((control.pad1.pressed & (CONTROL_ABC | CONTROL_START)) || Sonic123Native.takeSkipRequest())
 		Sonic123.skipLatched = true
 	return Sonic123.skipLatched
 #else
