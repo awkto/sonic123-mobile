@@ -27,12 +27,15 @@ public final class Sonic123Native
 	/** Picture shape (#23): 0 = wide (A.I.R.'s 400 x 224, landscape), 1 = 4:3 (portrait); zoom keeps the shape. */
 	public static native void setScreenShape(int shape);
 
+	/** On-screen Skip button (#24): skips the running end-of-level wait, as a button press does (mode "on press"). */
+	public static native void requestSkip();
+
 	/** Skip end-of-level waiting: 0 = off, 1 = on button press, 2 = automatic. */
 	public static native void setSkipWaiting(int mode);
 
 	/**
 	 * Current state, for button highlights: bit 0 = fast-forward active, bit 1 = fast-forward toggled on,
-	 * bits 8..15 = zoom level, bits 16..23 = fast-forward speed, bits 24..31 = skip mode.
+	 * bit 2 = a skippable wait runs, bits 8..15 = zoom level, bits 16..23 = fast-forward speed, bits 24..31 = skip mode.
 	 */
 	public static native int getState();
 

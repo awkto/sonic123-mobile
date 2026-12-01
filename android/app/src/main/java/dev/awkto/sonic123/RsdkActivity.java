@@ -68,6 +68,8 @@ public class RsdkActivity extends SDLActivity {
         @Override public void cycleZoom() { nativeCycleZoom(1); }
         @Override public int zoomLevels() { return Prefs.ZOOM_TITLES.length; }
         @Override public void openSettings() { RsdkActivity.this.openSettings(); }
+        @Override public void requestSkip() { nativeRequestSkip(); }
+        @Override public boolean hasSuper() { return false; } // S1/S2: every face button jumps
         @Override public int state() {
             // S123_GetState: FF active / toggled bits 0 and 1, zoom << 8, speed << 12, as GamePadView reads it
             int s = nativeGetState();
@@ -76,7 +78,7 @@ public class RsdkActivity extends SDLActivity {
                 if (savedZoom >= 0) Prefs.set(RsdkActivity.this, "zoom", zoom);
                 savedZoom = zoom;
             }
-            return s & ~0xFC;
+            return (s & 3) | ((s & 8) != 0 ? GamePadView.STATE_SKIPPABLE : 0) | (s & 0xFF00); // S123_STATE_SKIPPABLE = 8
         }
     };
 
@@ -246,9 +248,9 @@ public class RsdkActivity extends SDLActivity {
 
     private void applyPadStyle() {
         float size = Prefs.SIZES[Prefs.controlSize(this)], opacity = Prefs.OPACITIES[Prefs.controlOpacity(this)];
-        boolean haptics = Prefs.haptics(this);
-        if (padPortrait != null) padPortrait.setStyle(size, opacity, haptics);
-        if (padLandscape != null) padLandscape.setStyle(size, opacity, haptics);
+        boolean haptics = Prefs.haptics(this), second = Prefs.secondJump(this);
+        if (padPortrait != null) padPortrait.setStyle(size, opacity, haptics, second);
+        if (padLandscape != null) padLandscape.setStyle(size, opacity, haptics, second);
     }
 
     private void setPortrait(boolean portrait) {
@@ -289,11 +291,11 @@ public class RsdkActivity extends SDLActivity {
 
     private void buildSettings(SettingsPanel panel, LinearLayout body, Ui ui) {
         LinearLayout play = ui.section(body, "Gameplay");
-        ui.addRow(play, ui.segmentRow("Fast-forward speed", "The >> button: hold it, or tap to keep it on", Prefs.FF_SPEED_TITLES,
+        ui.addRow(play, ui.segmentRow("Fast-forward speed", "The >> button: fast while held; a long press or a double tap keeps it on", Prefs.FF_SPEED_TITLES,
                 Prefs.ffSpeed(this), i -> Prefs.set(this, "ffSpeed", i)));
         ui.addRow(play, ui.segmentRow("Zoom out", "In zones: see more of the level, same picture shape", Prefs.ZOOM_TITLES,
                 Prefs.zoom(this), i -> Prefs.set(this, "zoom", i)));
-        ui.addRow(play, ui.segmentRow("Skip the act end", "Sign post, capsule and score tally run at once; score and bonuses count as usual",
+        ui.addRow(play, ui.segmentRow("Skip the act end", "Sign post, capsule and score tally run at once; score and bonuses count as usual. On press: the SKIP button, Start or jump",
                 Prefs.SKIP_SHORT_TITLES, Prefs.skipActEnd(this), i -> Prefs.set(this, "skipActEnd", i)));
 
         LinearLayout screen = ui.section(body, "Screen");
@@ -310,6 +312,10 @@ public class RsdkActivity extends SDLActivity {
                     Prefs.set(this, "controlOpacity", i);
                     applyPadStyle();
                 }));
+        ui.addRow(pad, ui.switchRow("Second jump button", "A B button left of JUMP, for playing with two thumbs", Prefs.secondJump(this), on -> {
+            Prefs.set(this, "secondJump", on ? 1 : 0);
+            applyPadStyle();
+        }));
         ui.addRow(pad, ui.switchRow("Vibration", "A short tick when a button is pressed", Prefs.haptics(this), on -> {
             Prefs.set(this, "haptics", on ? 1 : 0);
             applyPadStyle();

@@ -15,29 +15,36 @@ import android.view.MotionEvent;
 import android.view.View;
 
 /**
- * On-screen controls shared by both games (#24), in the look of our Sonic CD and Sonic Mania apps:
- * a d-pad in a round base, A (jump) and B as tinted rings, a START pill, and a toolbar row with the settings gear,
- * the level map, zoom out (dots show the level) and fast-forward.
+ * On-screen controls shared by both games (#24), in the look of our Sonic CD and Sonic Mania apps.
  *
- * Portrait: the panel under the 4:3 game picture (dark background, everything opaque).
- * Landscape: a transparent overlay over the full-screen game, the toolbar at the top centre (clear of the HUD); touches
- * that hit no control fall through to the game.
+ * Game buttons: an 8-way d-pad in a round well (left) and one big JUMP button (right; in S1/S2 every face button jumps,
+ * in S3&K too). S3&K adds a smaller SUPER button (A.I.R.'s Y: Super transform in mid-air, or cancel it). An optional
+ * second jump button (B) for two-thumb players sits left of JUMP (setting, off by default). Down + jump (spin dash)
+ * works by holding the d-pad's lower half with the left thumb and tapping JUMP with the right.
  *
- * Multitouch, a finger can slide over the d-pad and between A and B. The held game buttons go to the host as a bitmask
- * (UP..START); the toolbar buttons call the host. The fast-forward button: held = fast while held, a short tap toggles it.
- * The host is polled a few times a second for the fast-forward and zoom state (keys and gamepads change them too).
+ * Utility row (small, the same in both apps): settings gear, level map, zoom out (dots show the level), a reserved slot for
+ * the character swap (#12, shown only when the host provides it), START (pause) and fast-forward. Fast-forward: fast while
+ * held; a long press (0.6 s) or a double tap keeps it on; a tap while it is on turns it off.
+ *
+ * Contextual: a SKIP pill while the end-of-act sequence can be skipped (host state bit).
+ *
+ * Portrait: the panel under the 4:3 game picture (dark background, opaque). Landscape: a transparent overlay over the
+ * full-screen game, the utility row at the top centre (clear of the HUD); touches that hit no control fall through.
+ * Multitouch; a finger can slide over the d-pad and between the face buttons. The held game buttons go to the host as a
+ * bitmask; the host is polled a few times a second for the fast-forward, zoom and skip state.
  */
 public class GamePadView extends View {
-    /** game buttons, the same bits as S123TouchBits in the RSDKv4 engine (S123Android.hpp) */
-    public static final int UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, A = 16, B = 32, START = 64;
-    /** host state bits: fast-forward running / toggled on; zoom level in bits 8..11, fast-forward speed in bits 12..15 */
-    public static final int STATE_FF_ACTIVE = 1, STATE_FF_TOGGLED = 2;
+    /** game buttons, the same bits as S123TouchBits in the RSDKv4 engine (S123Android.hpp); SUPER only in S3&K */
+    public static final int UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, A = 16, B = 32, START = 64, SUPER = 128;
+    /** host state bits: fast-forward running / toggled on, a skippable act end runs; zoom level in bits 8..11, fast-forward
+     *  speed in bits 12..15 */
+    public static final int STATE_FF_ACTIVE = 1, STATE_FF_TOGGLED = 2, STATE_SKIPPABLE = 4;
 
-    // toolbar buttons (never sent as game buttons)
-    private static final int GEAR = 1 << 30, MAP = 1 << 29, ZOOM = 1 << 28, FF = 1 << 27;
-    private static final int TOOLBAR = GEAR | MAP | ZOOM | FF;
+    // utility buttons (never sent as game buttons)
+    private static final int GEAR = 1 << 30, MAP = 1 << 29, ZOOM = 1 << 28, FF = 1 << 27, SWAP = 1 << 26, SKIP = 1 << 25;
+    private static final int UTILITY = GEAR | MAP | ZOOM | FF | SWAP | SKIP;
     private static final int CTRL_NONE = 0, CTRL_DPAD = 1, CTRL_FACE = 2;
-    private static final long FF_TAP_MS = 250;
+    private static final long FF_TAP_MS = 250, FF_DOUBLE_TAP_MS = 400, FF_LATCH_MS = 600;
 
     public interface Host {
         void setButtons(int mask);
@@ -49,25 +56,30 @@ public class GamePadView extends View {
         /** number of zoom levels (the button shows level - 1 dots) */
         int zoomLevels();
         void openSettings();
+        /** the Skip pill was tapped */
+        void requestSkip();
+        /** S3&K: show the SUPER button */
+        boolean hasSuper();
     }
 
     private final Host host;
     private final boolean overlay;
-    private Runnable openMap;
+    private Runnable openMap, swap;
     private float scale = 1f, overlayOpacity = 0.6f;
-    private boolean haptics = true;
+    private boolean haptics = true, secondJump = false, hasSuper;
     private int state;
 
     // geometry in px
     private float dpadX, dpadY, dpadR;
-    private float aX, aY, bX, bY, btnR;
-    private final RectF startRect = new RectF();
-    private float tbY, tbR, gearX, mapX, zoomX, ffX;
+    private float jumpX, jumpY, jumpR, bX, bY, bR, superX, superY, superR;
+    private final RectF startRect = new RectF(), skipRect = new RectF();
+    private float tbY, tbR, gearX, mapX, zoomX, swapX, ffX;
     private float opacity = 1f;
 
     private final SparseArray<int[]> pointers = new SparseArray<>(); // pointer id -> {control, mask}
     private int mask;
-    private long ffDownAt;
+    private long ffDownAt, ffLastTapAt;
+    private boolean ffLatchedThisPress;
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -77,7 +89,7 @@ public class GamePadView extends View {
     // palette (as the sister apps' pads)
     private static final int BASE = Color.rgb(62, 64, 84), LIT = Color.rgb(140, 150, 230), EDGE = Color.rgb(205, 205, 225),
             WELL = Color.rgb(36, 38, 52), TINT_A = Color.rgb(90, 190, 110), TINT_B = Color.rgb(225, 95, 95),
-            ACCENT = Color.rgb(255, 196, 41);
+            ACCENT = Color.rgb(255, 196, 41), ON_ACCENT = Color.rgb(34, 22, 0);
     public static final int PANEL_BG = Color.rgb(18, 19, 28);
 
     private final Runnable poll = new Runnable() {
@@ -93,14 +105,24 @@ public class GamePadView extends View {
                 state = s;
                 invalidate();
             }
-            postDelayed(this, 200);
+            postDelayed(this, 150);
         }
+    };
+
+    /** a long press on fast-forward keeps it on */
+    private final Runnable ffLatch = () -> {
+        if (!anyHeld(FF) || ffLatchedThisPress) return;
+        ffLatchedThisPress = true;
+        if ((state & STATE_FF_TOGGLED) == 0) host.toggleFastForward();
+        if (haptics) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+        postDelayed(poll, 60);
     };
 
     public GamePadView(Context c, Host host, boolean overlay) {
         super(c);
         this.host = host;
         this.overlay = overlay;
+        this.hasSuper = host.hasSuper();
         stroke.setStyle(Paint.Style.STROKE);
         text.setTextAlign(Paint.Align.CENTER);
         text.setTypeface(Typeface.DEFAULT_BOLD);
@@ -110,18 +132,28 @@ public class GamePadView extends View {
 
     public boolean isOverlay() { return overlay; }
 
-    /** control size (0.8 .. 1.2), the landscape overlay's opacity (0..1), haptic ticks */
-    public void setStyle(float scale, float overlayOpacity, boolean haptics) {
+    /** control size (0.8 .. 1.2), the landscape overlay's opacity (0..1), haptic ticks, the optional second jump button */
+    public void setStyle(float scale, float overlayOpacity, boolean haptics, boolean secondJump) {
         this.scale = scale;
         this.overlayOpacity = overlayOpacity;
         this.haptics = haptics;
-        if (getWidth() > 0) layoutControls(getWidth(), getHeight());
-        invalidate();
+        this.secondJump = secondJump;
+        relayout();
     }
 
-    /** the level map button (null: no map button, zoom moves into its place) */
+    /** the level map button (null: hidden) */
     public void setOpenMap(Runnable r) {
         openMap = r;
+        relayout();
+    }
+
+    /** the character swap button (#12; null: hidden, e.g. when not playing Sonic & Tails) */
+    public void setSwap(Runnable r) {
+        swap = r;
+        relayout();
+    }
+
+    private void relayout() {
         if (getWidth() > 0) layoutControls(getWidth(), getHeight());
         invalidate();
     }
@@ -136,6 +168,7 @@ public class GamePadView extends View {
     @Override
     protected void onDetachedFromWindow() {
         removeCallbacks(poll);
+        removeCallbacks(ffLatch);
         super.onDetachedFromWindow();
     }
 
@@ -148,50 +181,56 @@ public class GamePadView extends View {
         if (w <= 0 || h <= 0) return;
         float u = Math.min(w, h);
         opacity = overlay ? overlayOpacity : 1f;
+        float cy;
         if (!overlay) {
-            // portrait panel: toolbar row at the top, d-pad and buttons in the middle of what is left
+            // portrait panel: utility row at the top, d-pad and jump in the middle of what is left
             tbR = u * 0.05f;
             tbY = Math.max(tbR * 1.9f, Math.min(h * 0.1f, tbR * 2.6f));
             float rest = tbY + tbR * 1.5f;
-            float cy = rest + (h - rest) * 0.47f;
+            cy = rest + (h - rest) * 0.5f;
             dpadR = u * 0.2f * scale;
             dpadX = Math.max(dpadR * 1.15f, w * 0.25f);
-            dpadY = cy;
-            btnR = u * 0.088f * scale;
-            float cx = Math.min(w - btnR * 2.6f, w * 0.75f);
-            aX = cx - btnR * 0.95f;
-            aY = cy + btnR * 0.75f;
-            bX = cx + btnR * 1.25f;
-            bY = cy - btnR * 0.75f;
-            gearX = tbR * 1.6f;
-            mapX = gearX + tbR * 2.4f;
-            zoomX = (openMap != null ? mapX : gearX) + tbR * 2.4f;
-            ffX = w - tbR * 1.6f;
-            float sw = u * 0.2f / 2, sh = u * 0.06f / 2, sx = (zoomX + tbR + ffX - tbR) / 2;
-            startRect.set(sx - sw, tbY - sh, sx + sw, tbY + sh);
+            jumpR = u * 0.125f * scale;
+            jumpX = w - Math.max(jumpR * 1.45f, w * 0.2f);
         } else {
-            // landscape overlay: d-pad bottom left, buttons bottom right, toolbar along the top, START bottom centre
+            // landscape overlay: d-pad bottom left, jump bottom right, utility row along the top centre
             tbR = u * 0.045f;
             tbY = tbR * 1.9f;
             dpadR = u * 0.2f * scale;
             dpadX = Math.max(dpadR * 1.25f, w * 0.12f);
-            dpadY = h - Math.max(dpadR * 1.3f, h * 0.32f);
-            btnR = u * 0.085f * scale;
-            float cx = w - Math.max(btnR * 3.0f, w * 0.12f), cy = dpadY;
-            aX = cx - btnR * 0.95f;
-            aY = cy + btnR * 0.75f;
-            bX = cx + btnR * 1.25f;
-            bY = cy - btnR * 0.75f;
-            // the toolbar in a row at the top centre: clear of the games' HUD (top left) and lives / rings (top right)
-            float step = tbR * 2.5f;
-            int n = openMap != null ? 4 : 3;
-            gearX = w / 2f - step * (n - 1) / 2f;
-            mapX = gearX + step;
-            zoomX = (openMap != null ? mapX : gearX) + step;
-            ffX = zoomX + step;
-            float sw = u * 0.14f / 2, sh = u * 0.06f / 2;
-            startRect.set(w / 2f - sw, h - sh * 3.2f, w / 2f + sw, h - sh * 1.2f);
+            cy = h - Math.max(dpadR * 1.3f, h * 0.32f);
+            jumpR = u * 0.12f * scale;
+            jumpX = w - Math.max(jumpR * 1.6f, w * 0.1f);
         }
+        dpadY = cy;
+        jumpY = cy + jumpR * 0.15f;
+        // the second jump left of JUMP and a little lower, SUPER above and left of JUMP, both smaller
+        bR = jumpR * 0.72f;
+        bX = jumpX - jumpR * 1.85f;
+        bY = jumpY + jumpR * 0.45f;
+        superR = jumpR * 0.55f;
+        superX = jumpX - jumpR * 1.2f;
+        superY = jumpY - jumpR * 1.35f;
+        if (!secondJump) superX = jumpX - jumpR * 1.05f;
+
+        // utility row: gear, map, zoom, swap, START pill, fast-forward
+        float step = tbR * 2.45f, sw = u * (overlay ? 0.075f : 0.095f), sh = u * 0.03f;
+        float rowW = step * (2 + (openMap != null ? 1 : 0) + (swap != null ? 1 : 0)) + tbR * 1.4f + sw * 2 + tbR * 1.4f + tbR;
+        float x = overlay ? w / 2f - rowW / 2f + tbR : tbR * 1.6f;
+        gearX = x;
+        x += step;
+        mapX = x;
+        if (openMap != null) x += step;
+        zoomX = x;
+        x += step;
+        swapX = x;
+        if (swap != null) x += step;
+        float startCx = overlay ? x - tbR + tbR * 0.4f + sw : (x - tbR + (w - tbR * 1.6f - tbR)) / 2f;
+        startRect.set(startCx - sw, tbY - sh, startCx + sw, tbY + sh);
+        ffX = overlay ? startRect.right + tbR * 1.4f : w - tbR * 1.6f;
+        // SKIP pill, centred under the utility row
+        float kw = u * 0.13f, kh = u * 0.035f, ky = tbY + tbR * (overlay ? 2.7f : 2.9f);
+        skipRect.set(w / 2f - kw, ky - kh, w / 2f + kw, ky + kh);
         stroke.setStrokeWidth(Math.max(2f, u * 0.006f));
     }
 
@@ -214,30 +253,44 @@ public class GamePadView extends View {
         }
     }
 
+    /** the nearest face button within reach (generous: a thumb between two still hits one) */
     private int faceMask(float x, float y) {
-        float da = (float) Math.hypot(x - aX, y - aY), db = (float) Math.hypot(x - bX, y - bY);
-        float reach = btnR * 1.45f; // generous: a thumb between the two still hits one
-        if (da > reach && db > reach) return 0;
-        return da <= db ? A : B;
+        int best = 0;
+        float bestD = Float.MAX_VALUE;
+        float d = (float) Math.hypot(x - jumpX, y - jumpY) / jumpR;
+        if (d < 1.4f) { best = A; bestD = d; }
+        if (secondJump) {
+            d = (float) Math.hypot(x - bX, y - bY) / bR;
+            if (d < 1.35f && d < bestD) { best = B; bestD = d; }
+        }
+        if (hasSuper) {
+            d = (float) Math.hypot(x - superX, y - superY) / superR;
+            if (d < 1.35f && d < bestD) best = SUPER;
+        }
+        return best;
     }
 
     private boolean near(float x, float y, float cx, float cy, float r) { return Math.hypot(x - cx, y - cy) < r; }
 
+    private static boolean inRect(RectF r, float x, float y, float pad) {
+        return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+    }
+
     private int[] capture(float x, float y) {
-        float tr = tbR * 1.6f;
+        float tr = tbR * 1.25f;
         if (near(x, y, gearX, tbY, tr)) return new int[] { CTRL_NONE, GEAR };
         if (openMap != null && near(x, y, mapX, tbY, tr)) return new int[] { CTRL_NONE, MAP };
         if (near(x, y, zoomX, tbY, tr)) return new int[] { CTRL_NONE, ZOOM };
+        if (swap != null && near(x, y, swapX, tbY, tr)) return new int[] { CTRL_NONE, SWAP };
         if (near(x, y, ffX, tbY, tr)) return new int[] { CTRL_NONE, FF };
-        float pad = startRect.height() * 0.5f;
-        if (x >= startRect.left - pad && x <= startRect.right + pad && y >= startRect.top - pad && y <= startRect.bottom + pad)
-            return new int[] { CTRL_NONE, START };
+        if (inRect(startRect, x, y, startRect.height() * 0.4f)) return new int[] { CTRL_NONE, START };
+        if ((state & STATE_SKIPPABLE) != 0 && inRect(skipRect, x, y, skipRect.height() * 0.4f)) return new int[] { CTRL_NONE, SKIP };
         if (near(x, y, dpadX, dpadY, dpadR * 1.4f)) return new int[] { CTRL_DPAD, dpadMask(x, y) };
         int f = faceMask(x, y);
         if (f != 0) return new int[] { CTRL_FACE, f };
-        if (!overlay) {
+        if (!overlay && y > tbY + tbR * 1.5f) {
             // loose fallback in the portrait panel: the left half steers, the right half jumps
-            if (y > tbY + tbR * 1.5f) return x < getWidth() / 2f ? new int[] { CTRL_DPAD, dpadMask(x, y) } : new int[] { CTRL_FACE, A };
+            return x < getWidth() / 2f ? new int[] { CTRL_DPAD, dpadMask(x, y) } : new int[] { CTRL_FACE, A };
         }
         return new int[] { CTRL_NONE, 0 };
     }
@@ -246,7 +299,7 @@ public class GamePadView extends View {
         if (p[0] == CTRL_DPAD) p[1] = dpadMask(x, y);
         else if (p[0] == CTRL_FACE) {
             int m = faceMask(x, y);
-            if (m != 0) p[1] = m; // slide between A and B, keep the last one when drifting off
+            if (m != 0) p[1] = m; // slide between face buttons, keep the last one when drifting off
         }
     }
 
@@ -262,7 +315,10 @@ public class GamePadView extends View {
                 pointers.put(e.getPointerId(idx), p);
                 if (p[1] == FF) {
                     ffDownAt = SystemClock.uptimeMillis();
+                    ffLatchedThisPress = false;
                     host.setFastForwardHeld(true);
+                    removeCallbacks(ffLatch);
+                    postDelayed(ffLatch, FF_LATCH_MS);
                 }
                 break;
             }
@@ -280,16 +336,18 @@ public class GamePadView extends View {
                     if (p[1] == GEAR) host.openSettings();
                     else if (p[1] == MAP && openMap != null) openMap.run();
                     else if (p[1] == ZOOM) host.cycleZoom();
-                    else if (p[1] == FF) {
-                        host.setFastForwardHeld(false);
-                        if (SystemClock.uptimeMillis() - ffDownAt < FF_TAP_MS) host.toggleFastForward();
-                    }
-                    if ((p[1] & TOOLBAR) != 0) postDelayed(poll, 60); // show the new state soon
+                    else if (p[1] == SWAP && swap != null) swap.run();
+                    else if (p[1] == SKIP) host.requestSkip();
+                    else if (p[1] == FF) ffReleased();
+                    if ((p[1] & UTILITY) != 0) postDelayed(poll, 60); // show the new state soon
                 }
                 break;
             }
             case MotionEvent.ACTION_CANCEL:
-                if (anyHeld(FF)) host.setFastForwardHeld(false);
+                if (anyHeld(FF)) {
+                    removeCallbacks(ffLatch);
+                    host.setFastForwardHeld(false);
+                }
                 pointers.clear();
                 break;
         }
@@ -298,12 +356,30 @@ public class GamePadView extends View {
         if (newMask != mask) {
             if (haptics && (newMask & ~mask) != 0)
                 performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
-            boolean game = (newMask & ~TOOLBAR) != (mask & ~TOOLBAR);
+            boolean game = (newMask & ~UTILITY) != (mask & ~UTILITY);
             mask = newMask;
             if (game) send();
             invalidate();
         }
         return true;
+    }
+
+    /** fast-forward released: a double tap toggles it, a single tap while it is on turns it off */
+    private void ffReleased() {
+        removeCallbacks(ffLatch);
+        host.setFastForwardHeld(false);
+        long now = SystemClock.uptimeMillis();
+        if (ffLatchedThisPress || now - ffDownAt >= FF_TAP_MS) return; // a hold (or the long press that kept it on)
+        boolean on = (state & STATE_FF_TOGGLED) != 0;
+        if (on) {
+            host.toggleFastForward();
+            ffLastTapAt = 0;
+        } else if (now - ffLastTapAt < FF_DOUBLE_TAP_MS) {
+            host.toggleFastForward();
+            ffLastTapAt = 0;
+        } else {
+            ffLastTapAt = now;
+        }
     }
 
     private boolean anyHeld(int bit) {
@@ -313,7 +389,7 @@ public class GamePadView extends View {
 
     private void send() {
         try {
-            host.setButtons(mask & ~TOOLBAR);
+            host.setButtons(mask & ~UTILITY);
         } catch (UnsatisfiedLinkError ignored) {
         }
     }
@@ -321,6 +397,7 @@ public class GamePadView extends View {
     /** let go of everything (layout change, pause, settings opened) */
     public void release() {
         boolean ff = anyHeld(FF);
+        removeCallbacks(ffLatch);
         pointers.clear();
         mask = 0;
         try {
@@ -338,13 +415,16 @@ public class GamePadView extends View {
 
     @Override
     protected void onDraw(Canvas c) {
-        // the toolbar stays findable at a low overlay opacity
+        // the utility row stays findable at a low overlay opacity
         float op = opacity;
         opacity = Math.max(opacity, 0.6f);
         drawGear(c, (mask & GEAR) != 0);
         if (openMap != null) drawMap(c, (mask & MAP) != 0);
         drawZoom(c, (mask & ZOOM) != 0);
+        if (swap != null) drawSwap(c, (mask & SWAP) != 0);
+        drawStart(c, (mask & START) != 0);
         drawFF(c, (mask & FF) != 0);
+        if ((state & STATE_SKIPPABLE) != 0) drawSkip(c, (mask & SKIP) != 0);
         opacity = op;
 
         // d-pad: rounded cross in a round well, each arm lit separately
@@ -370,12 +450,33 @@ public class GamePadView extends View {
         fill.setColor(col(BASE, 1f));
         c.drawRect(dpadX - arm, dpadY - arm, dpadX + arm, dpadY + arm, fill);
 
-        // A and B: tinted rings, letter with the action under it
-        drawFace(c, aX, aY, "A", "JUMP", TINT_A, (mask & A) != 0);
-        drawFace(c, bX, bY, "B", "JUMP", TINT_B, (mask & B) != 0);
+        // face buttons: tinted rings
+        drawFace(c, jumpX, jumpY, jumpR, "JUMP", null, TINT_A, (mask & A) != 0);
+        if (secondJump) drawFace(c, bX, bY, bR, "B", "JUMP", TINT_B, (mask & B) != 0);
+        if (hasSuper) drawFace(c, superX, superY, superR, "SUPER", null, ACCENT, (mask & SUPER) != 0);
+    }
 
-        // START pill
-        boolean on = (mask & START) != 0;
+    private void drawFace(Canvas c, float x, float y, float r, String title, String label, int tint, boolean on) {
+        fill.setColor(col(on ? tint : BASE, 1f));
+        c.drawCircle(x, y, r, fill);
+        stroke.setColor(col(tint, 0.95f));
+        c.drawCircle(x, y, r, stroke);
+        text.setColor(col(on ? Color.WHITE : tint, 1f));
+        if (label == null) {
+            text.setTextSize(r * (title.length() > 4 ? 0.36f : 0.42f));
+            text.setLetterSpacing(0.06f);
+            c.drawText(title, x, y - (text.descent() + text.ascent()) / 2, text);
+            text.setLetterSpacing(0f);
+        } else {
+            text.setTextSize(r * 0.78f);
+            c.drawText(title, x, y - r * 0.05f, text);
+            text.setTextSize(r * 0.3f);
+            text.setColor(col(on ? Color.WHITE : EDGE, 0.9f));
+            c.drawText(label, x, y + r * 0.55f, text);
+        }
+    }
+
+    private void drawStart(Canvas c, boolean on) {
         fill.setColor(col(on ? LIT : BASE, 1f));
         float rad = startRect.height() / 2;
         c.drawRoundRect(startRect, rad, rad, fill);
@@ -384,17 +485,13 @@ public class GamePadView extends View {
         c.drawText("START", startRect.centerX(), startRect.centerY() - (text.descent() + text.ascent()) / 2, text);
     }
 
-    private void drawFace(Canvas c, float x, float y, String letter, String label, int tint, boolean on) {
-        fill.setColor(col(on ? tint : BASE, 1f));
-        c.drawCircle(x, y, btnR, fill);
-        stroke.setColor(col(tint, 0.95f));
-        c.drawCircle(x, y, btnR, stroke);
-        text.setColor(col(on ? Color.WHITE : tint, 1f));
-        text.setTextSize(btnR * 0.78f);
-        c.drawText(letter, x, y - btnR * 0.05f, text);
-        text.setTextSize(btnR * 0.3f);
-        text.setColor(col(on ? Color.WHITE : EDGE, 0.9f));
-        c.drawText(label, x, y + btnR * 0.55f, text);
+    private void drawSkip(Canvas c, boolean on) {
+        fill.setColor(col(on ? Color.rgb(255, 214, 92) : ACCENT, 1f));
+        float rad = skipRect.height() / 2;
+        c.drawRoundRect(skipRect, rad, rad, fill);
+        text.setTextSize(skipRect.height() * 0.5f);
+        text.setColor(col(ON_ACCENT, 1f));
+        c.drawText("SKIP  ▶▶", skipRect.centerX(), skipRect.centerY() - (text.descent() + text.ascent()) / 2, text);
     }
 
     private void drawGear(Canvas c, boolean on) {
@@ -439,6 +536,31 @@ public class GamePadView extends View {
         stroke.setStrokeWidth(sw);
     }
 
+    /** two arrows in a circle (character swap) */
+    private void drawSwap(Canvas c, boolean on) {
+        fill.setColor(col(on ? LIT : BASE, 1f));
+        c.drawCircle(swapX, tbY, tbR, fill);
+        float sw = stroke.getStrokeWidth();
+        stroke.setStrokeWidth(Math.max(2f, tbR * 0.12f));
+        stroke.setColor(col(EDGE, 0.95f));
+        float r = tbR * 0.45f;
+        c.drawArc(swapX - r, tbY - r, swapX + r, tbY + r, 200, 140, false, stroke);
+        c.drawArc(swapX - r, tbY - r, swapX + r, tbY + r, 20, 140, false, stroke);
+        stroke.setStrokeWidth(sw);
+        fill.setColor(col(EDGE, 0.95f));
+        float s = tbR * 0.2f;
+        path.reset(); // arrow heads at the arcs' ends
+        path.moveTo(swapX + r + s, tbY - s * 0.2f);
+        path.lineTo(swapX + r - s, tbY - s * 0.2f);
+        path.lineTo(swapX + r, tbY + s);
+        path.close();
+        path.moveTo(swapX - r - s, tbY + s * 0.2f);
+        path.lineTo(swapX - r + s, tbY + s * 0.2f);
+        path.lineTo(swapX - r, tbY - s);
+        path.close();
+        c.drawPath(path, fill);
+    }
+
     /** magnifier with a minus (zoom out); the level as dots under it */
     private void drawZoom(Canvas c, boolean on) {
         int level = (state >> 8) & 15, levels = Math.max(1, host.zoomLevels());
@@ -469,7 +591,7 @@ public class GamePadView extends View {
         }
     }
 
-    /** two triangles; lit while running, with the speed under it; a gold ring while toggled on */
+    /** two triangles; lit while running, with the speed under it; a gold ring and "ON" while kept on */
     private void drawFF(Canvas c, boolean on) {
         boolean active = on || (state & STATE_FF_ACTIVE) != 0, toggled = (state & STATE_FF_TOGGLED) != 0;
         fill.setColor(col(active ? LIT : BASE, 1f));

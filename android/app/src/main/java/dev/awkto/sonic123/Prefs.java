@@ -34,6 +34,7 @@ public final class Prefs {
     public static int ffSpeed(Context c) { return clamp(sp(c).getInt("ffSpeed", 1), FF_SPEEDS.length); } // index, default 3x
     public static int zoom(Context c) { return clamp(sp(c).getInt("zoom", 0), ZOOM_TITLES.length); }
     public static boolean haptics(Context c) { return sp(c).getInt("haptics", 1) != 0; }
+    public static boolean secondJump(Context c) { return sp(c).getInt("secondJump", 0) != 0; }
 
     public static int skipActEnd(Context c) { return clamp(sp(c).getInt("skipActEnd", 1), SKIP_TITLES.length); }
 
