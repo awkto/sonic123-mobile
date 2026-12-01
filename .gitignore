@@ -18,3 +18,4 @@ engines/rsdkv4/dependencies/android/*/
 # test output (only shots/issue*/ is committed)
 shots/*
 !shots/issue*/
+dist-web/
