@@ -1,0 +1,14 @@
+game/
+*.rsdk
+*.bin
+!engines/**/*.bin
+SData.bin
+UData.bin
+*.apk
+*.aab
+*.jks
+build/
+dist/
+.gradle/
+local.properties
+tools/.remote-host
