@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sonic 1 &amp; 2</title>
+<!-- SPDX-License-Identifier: MIT -->
+<style>
+  :root { --bg:#0b1020; --panel:#151c33; --ink:#e8ecf8; --mute:#93a0c4; --accent:#3b82f6; --line:#26304f; --bad:#f87171; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin: 4px 0 12px; }
+  h1 { font-size: 20px; margin: 0; flex: 1; }
+  nav a { color:var(--mute); text-decoration:none; padding:6px 14px; border:1px solid var(--line); border-radius:6px; margin-left:6px; }
+  nav a.on { color:#fff; background:var(--accent); border-color:var(--accent); }
+  #stage { position:relative; background:#000; border:1px solid var(--line); border-radius:8px; overflow:hidden; aspect-ratio: 424 / 240; width:100%; }
+  canvas#canvas { display:block; width:100%; height:100%; image-rendering: pixelated; outline:none; }
+  #overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px;
+             background:rgba(5,8,20,.9); text-align:center; padding:16px; }
+  #overlay[hidden] { display:none; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:10px 22px; font:inherit; font-weight:600; cursor:pointer; }
+  button.link { background:none; color:var(--mute); padding:2px; font-weight:400; text-decoration:underline; }
+  progress { width:min(420px,80%); height:10px; }
+  #status { color:var(--mute); min-height:1.4em; }
+  #err { color:var(--bad); white-space:pre-wrap; max-width:90%; }
+  .legend { display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-top:12px; }
+  .legend section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 14px; }
+  .legend h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); margin:0 0 6px; }
+  kbd { background:var(--bg); border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 6px; font:12px monospace; }
+  table { border-collapse:collapse; width:100%; } td { padding:2px 0; } td:first-child { white-space:nowrap; padding-right:12px; }
+  small { color:var(--mute); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="title">Sonic 1 &amp; 2</h1>
+    <nav><a id="nav-s1" href="?game=s1">Sonic 1</a><a id="nav-s2" href="?game=s2">Sonic 2</a></nav>
+  </header>
+  <div id="stage">
+    <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+    <div id="overlay">
+      <div id="status">Loading&hellip;</div>
+      <progress id="bar" value="0" max="100"></progress>
+      <div id="pick" hidden>
+        <p>No game data found for <b id="pickname"></b> on this server. Pick the <b>Data.rsdk</b> from your own copy
+           (2013 mobile version).<br><small>It stays in this browser (IndexedDB) and is never uploaded.</small></p>
+        <input id="file" type="file" accept=".rsdk,application/octet-stream" hidden>
+        <button id="pickbtn">Choose Data.rsdk&hellip;</button>
+      </div>
+      <button id="play" hidden>Play</button>
+      <button id="forget" class="link" hidden>Forget the stored Data.rsdk</button>
+      <div id="err"></div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <section><h2>Keyboard</h2>
+      <table>
+        <tr><td><kbd>&larr;</kbd> <kbd>&rarr;</kbd> <kbd>&uarr;</kbd> <kbd>&darr;</kbd></td><td>Move / menus</td></tr>
+        <tr><td><kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd></td><td>Jump / confirm (<kbd>X</kbd> back in menus)</td></tr>
+        <tr><td><kbd>Enter</kbd></td><td>Start / pause</td></tr>
+      </table></section>
+    <section><h2>Gamepad</h2>
+      <small>Plug in a controller and press a button; the browser then shows it to the game (d-pad, A/B/X, Start).</small></section>
+    <section><h2>Notes</h2>
+      <small>Progress is saved in this browser, per game. Click the game once if the keys do nothing.
+      Switch game with the buttons above (the page reloads). Direct stage start for testing:
+      <code>?game=s1&amp;list=1&amp;pos=0</code> (first zone, act 1).</small></section>
+  </div>
+</main>
+
+<script src="config.js"></script>
+<script>
+(function () {
+  "use strict";
+  var GAMES = { s1: "Sonic the Hedgehog", s2: "Sonic the Hedgehog 2" };
+  var CFG = window.S123_WEB || {};
+  var qs = new URLSearchParams(location.search);
+  var GAME = GAMES[qs.get("game")] ? qs.get("game") : "s1";
+  var DATA_BASE = qs.get("data") || CFG.dataBase || "data/";
+  var DIR = "/" + GAME, SAVES = ["SData.bin", "SGame.bin"];
+  var $ = function (id) { return document.getElementById(id); };
+  var statusEl = $("status"), bar = $("bar"), errEl = $("err");
+  $("nav-" + GAME).className = "on";
+  $("title").textContent = GAMES[GAME];
+  document.title = GAMES[GAME];
+  $("pickname").textContent = GAMES[GAME];
+
+  function setStatus(t, pct) { statusEl.textContent = t; if (pct == null) bar.removeAttribute("value"); else bar.value = pct; }
+  function fail(msg) { errEl.textContent += msg + "\n"; console.error(msg); }
+  window.addEventListener("error", function (e) { fail("Error: " + e.message); });
+  window.addEventListener("unhandledrejection", function (e) { fail("Error: " + (e.reason && e.reason.message || e.reason)); });
+
+  // Emscripten's GL emulation (the engine's GL1 renderer on WebGL) prints a startup notice through console.error;
+  // it is a warning, not a failure, so log it as one
+  var consoleError = console.error.bind(console);
+  console.error = function (m) {
+    if (typeof m === "string" && m.indexOf("WARNING: using emscripten GL") === 0) return console.warn.apply(console, arguments);
+    return consoleError.apply(console, arguments);
+  };
+
+  // keep arrows / space / enter from scrolling the page while playing
+  var grab = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, " ": 1, Enter: 1 };
+  window.addEventListener("keydown", function (e) {
+    if (grab[e.key] && e.target.tagName !== "INPUT" && e.target.tagName !== "BUTTON") e.preventDefault();
+  }, true);
+
+  // ---- IndexedDB key/value store: picked Data.rsdk and save files, keyed "<game>/<file>" ----
+  var dbp = null;
+  function db() {
+    if (!dbp) dbp = new Promise(function (res, rej) {
+      var r = indexedDB.open("sonic123", 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore("files"); };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+    return dbp;
+  }
+  function idb(mode, fn) {
+    return db().then(function (d) {
+      return new Promise(function (res, rej) {
+        var t = d.transaction("files", mode), q = fn(t.objectStore("files"));
+        t.oncomplete = function () { res(q && q.result); };
+        t.onerror = t.onabort = function () { rej(t.error); };
+      });
+    });
+  }
+  var kvGet = function (k) { return idb("readonly", function (s) { return s.get(GAME + "/" + k); }).catch(function () { return undefined; }); };
+  var kvPut = function (k, v) { return idb("readwrite", function (s) { return s.put(v, GAME + "/" + k); }); };
+  var kvDel = function (k) { return idb("readwrite", function (s) { return s.delete(GAME + "/" + k); }); };
+
+  // ---- Data.rsdk: from the server (DATA_BASE/<game>/Data.rsdk), else stored in this browser, else picked ----
+  function checkData(buf) {
+    var m = String.fromCharCode.apply(null, new Uint8Array(buf, 0, 6));
+    if (m !== "RSDKvB") throw new Error("That is not an RSDKv4 Data.rsdk (Sonic 1 / Sonic 2, 2013).");
+    return buf;
+  }
+  function download(url) {
+    return fetch(url).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      var total = +r.headers.get("Content-Length") || 0, got = 0, chunks = [], rd = r.body.getReader();
+      return (function pump() {
+        return rd.read().then(function (x) {
+          if (x.done) return new Blob(chunks).arrayBuffer();
+          chunks.push(x.value); got += x.value.length;
+          setStatus("Downloading game data " + (got / 1048576).toFixed(0) + (total ? " / " + (total / 1048576).toFixed(0) : "") + " MB", total ? got * 100 / total : null);
+          return pump();
+        });
+      })();
+    }).then(checkData);
+  }
+  function askForFile() {
+    return new Promise(function (resolve) {
+      setStatus("Game data needed", 0); bar.hidden = true; $("pick").hidden = false;
+      $("pickbtn").onclick = function () { $("file").click(); };
+      $("file").onchange = function () { if (this.files[0]) { $("pick").hidden = true; bar.hidden = false; resolve(this.files[0]); } };
+    });
+  }
+  function getData() {
+    var url = DATA_BASE.replace(/\/?$/, "/") + GAME + "/Data.rsdk";
+    setStatus("Downloading game data", null);
+    return download(url).catch(function (e) {
+      console.log("no server data at " + url + " (" + e.message + "), using a stored or picked file");
+      return kvGet("Data.rsdk").then(function (blob) {
+        if (blob) { $("forget").hidden = false; return blob.arrayBuffer().then(checkData); }
+        return askForFile().then(function (f) {
+          return f.arrayBuffer().then(checkData).then(function (buf) {
+            setStatus("Storing in this browser", null);
+            return kvPut("Data.rsdk", f).then(function () { $("forget").hidden = false; return buf; });
+          });
+        });
+      });
+    });
+  }
+  $("forget").onclick = function () { kvDel("Data.rsdk").then(function () { location.reload(); }); };
+
+  // ---- the engine ----
+  var runtimeReady = false, dataBuf = null;
+  var Module = window.Module = {
+    canvas: $("canvas"),
+    print: function (t) { console.log(t); },
+    printErr: function (t) { console.warn(t); },
+    onAbort: function (w) { fail("Engine aborted: " + w); },
+    onRuntimeInitialized: function () { runtimeReady = true; boot(); }
+  };
+  function loadEngine() {
+    var s = document.createElement("script"); s.src = "RSDKv4.js?v=__BUILD__";
+    s.onerror = function () { fail("Could not load RSDKv4.js"); };
+    document.body.appendChild(s);
+  }
+
+  function boot() {
+    if (!runtimeReady || !dataBuf) return;
+    var FS = Module.FS;
+    setStatus("Preparing game data", null);
+    try { FS.mkdir(DIR); } catch (e) {}
+    FS.chdir(DIR);
+    FS.writeFile("Data.rsdk", new Uint8Array(dataBuf));
+    dataBuf = null;
+    Promise.all(SAVES.map(function (n) { return kvGet(n); })).then(function (saves) {
+      saves.forEach(function (b, i) { if (b) FS.writeFile(SAVES[i], new Uint8Array(b)); });
+      var list = qs.has("list") ? parseInt(qs.get("list"), 10) : 255, pos = qs.has("pos") ? parseInt(qs.get("pos"), 10) : 255;
+      FS.writeFile("settings.ini", [
+        "[Dev]", "DevMenu=false", "EngineDebugMode=false",
+        "StartingCategory=" + list, "StartingScene=" + pos, "DataFile=Data.rsdk",
+        "[Game]", "Language=0", "GameType=0",
+        "[Window]", "FullScreen=false", "VSync=false", "WindowScale=2", "ScreenWidth=424", "RefreshRate=60", ""
+      ].join("\n"));
+      setStatus("Ready", 100);
+      bar.hidden = true;
+      var play = $("play"); play.hidden = false; play.focus();
+      play.onclick = start;
+      window.__s123Ready = true;
+    }).catch(function (e) { fail(e.message || String(e)); });
+  }
+
+  function start() {
+    $("overlay").hidden = true; $("canvas").focus();
+    window.__s123Started = true;
+    saveLoop();
+    Module.callMain([]);
+  }
+
+  // copy save files to IndexedDB whenever the game writes them
+  function saveLoop() {
+    var seen = {};
+    function sync() {
+      SAVES.forEach(function (n) {
+        var key = "";
+        try { var st = Module.FS.stat(DIR + "/" + n); key = st.mtime.getTime() + ":" + st.size; } catch (e) { return; }
+        if (seen[n] !== key) {
+          seen[n] = key;
+          kvPut(n, Module.FS.readFile(DIR + "/" + n).slice()).then(function () { window.__s123Saved = (window.__s123Saved | 0) + 1; });
+        }
+      });
+    }
+    SAVES.forEach(function (n) { try { var st = Module.FS.stat(DIR + "/" + n); seen[n] = st.mtime.getTime() + ":" + st.size; } catch (e) {} });
+    setInterval(sync, 2000);
+    document.addEventListener("visibilitychange", function () { if (document.hidden) sync(); });
+    window.addEventListener("pagehide", sync);
+  }
+
+  loadEngine();
+  getData().then(function (b) { dataBuf = b; boot(); }).catch(function (e) { fail(e.message || String(e)); });
+})();
+</script>
+</body>
+</html>

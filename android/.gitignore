@@ -1,0 +1,9 @@
+.gradle/
+build/
+app/build/
+app/.cxx/
+local.properties
+# fetched by tools/build-apk.sh (must match the SDL version the engine is built with)
+app/src/main/java/org/libsdl/
+*.jks
+*.keystore

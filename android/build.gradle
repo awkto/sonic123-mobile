@@ -1,0 +1,5 @@
+// sonic123 Android app: launcher (Sonic 1 / Sonic 2) + one RSDKv4 engine library.
+// Build with tools/build-apk.sh (fetches SDL2 / ogg / vorbis sources, then runs gradle).
+plugins {
+    id 'com.android.application' version '8.2.1' apply false
+}
