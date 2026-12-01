@@ -77,9 +77,14 @@ and the portrait layout offsets the game band by the top inset / display cutout.
 `GameActivity` follows the device rotation by default (`SCREEN_ORIENTATION_SENSOR`); `Sonic123Controls` places
 the game and the controls whenever the window changes shape:
 
-- Portrait: the SDL surface is a 4:3 band at the top (below the camera cut-out) and the engine renders a 4:3
-  picture (`Sonic123Native.setScreenShape(1)`, see "Zoom levels" below): 304 x 224 in levels (1.36:1, widths are multiples of 16, see below); menus, special and
-  bonus stages stay 400 x 224, letterboxed in the band. The control panel fills the rest.
+- Portrait: the SDL surface is a band at the top (below the camera cut-out) in the shape of the Mega Drive's 320 x 224
+  picture, which the engine renders in levels (`Sonic123Native.setScreenShape(1)`, see "Zoom levels" below; 336 x 240
+  zoomed out); menus, special and bonus stages stay 400 x 224, letterboxed in the band. The control panel fills the rest.
+  The picture is never narrower than 320 (#26): the game scripts use `getScreenExtend()` = (width - 320) / 2 as an
+  unsigned 16 bit value. The first version (#23) rendered a 4:3 304 x 224 picture: the extend was then about 32760, and
+  for Tails or Knuckles at the start of AIZ 1 (no intro) the left level border jumped to x = 0x9310, the player was
+  pushed there and died, again after every restart, until the game was over. Sonic's start has the intro and did not
+  hit it, but every zone has such script code.
 - Landscape: the game fills the screen with A.I.R.'s wide 400 x 224 picture and the same controls as an overlay;
   touches that hit no control fall through to the game.
 
@@ -179,7 +184,7 @@ What upstream A.I.R. already had, and what we reuse:
 | `Simulation::setSpeed` (dev-mode numpad speed keys 1x/2x/3x/5x/10x, Y-button cutscene skip at 4x) | fast-forward sets the same simulation speed |
 | real-time audio (`AudioOut::realtimeUpdate`): music and sounds play at wall-clock speed, independent of the simulation | nothing to do: under fast-forward the music keeps its pitch and tempo, sound effects just come more often |
 | "Game Speed" secret setting (50..144 Hz simulation frequency) | not used (it is a permanent speed change, locked behind a secret) |
-| widescreen: game screen 400x224 (`GameScreen` in config), scripts use `getScreenWidth()` everywhere; dev mode lets numpad `*` / `/` change the width 320..496 in 16 px steps | zoom levels and the 4:3 shape set the screen size the same way (`VideoOut::setScreenSize`) |
+| widescreen: game screen 400x224 (`GameScreen` in config), scripts use `getScreenWidth()` everywhere; dev mode lets numpad `*` / `/` change the width 320..496 in 16 px steps | zoom levels and the portrait shape set the screen size the same way (`VideoOut::setScreenSize`) |
 | "Score Tally Speed-Up" option (Tweaks): faster counting, holding A/B/C/Start counts in steps of 200 | kept; our skip ends the waits completely and works on any button press or automatically |
 | dev-mode Act Select / level select, our quick start (#19) | used by the tests to get into a level |
 
@@ -218,12 +223,12 @@ Zoom out keeps the picture's shape: width and height grow by the same factor. Tw
 | Shape | Level 0 | Level 1 |
 |---|---|---|
 | wide (desktop, web, Android landscape) | 400 x 224 | 432 x 240 (1.07x) |
-| 4:3 (Android portrait) | 304 x 224 | 320 x 240 (1.07x) |
+| portrait (Android) | 320 x 224 | 336 x 240 (1.07x) |
 
 V cycles 0 -> 1 -> 0; setting in Options ("Zoom Out: Off / On") and in the web corner menu. The shape is set by the
 platform layer (`sonic123_setScreenShape`, Android: `Sonic123Native.setScreenShape`); the web stays wide.
-Widths are multiples of 16 (as upstream's dev-mode widths), so the shapes are kept within 2 %: 304 x 224 is 1.36:1,
-432 x 240 is 1.80:1. A level loads with the default 400 x 224 and gets its zoom / 4:3 size 60 frames later, behind
+Widths are multiples of 16 (as upstream's dev-mode widths) and at least 320, so the shapes are kept within 2 %:
+336 x 240 is 1.40:1 (320 x 224: 1.43:1), 432 x 240 is 1.80:1. A level loads with the default 400 x 224 and gets its zoom / portrait size 60 frames later, behind
 the title card: loading AIZ 1 with a narrower screen left its animated plant tiles with wrong patterns.
 
 - Applies in normal levels only. Special stages, bonus stages, Competition Mode, the final boss, the ending, menus and the
@@ -257,7 +262,7 @@ JNI in `Features.cpp`):
 | `toggleFastForward()` | `sonic123_toggleFastForward()` | |
 | `setFastForwardSpeed(int)` | `sonic123_setFastForwardSpeed(int)` | 2..4, saved |
 | `cycleZoom()` / `setZoomLevel(int)` | `sonic123_cycleZoom()` / `sonic123_setZoomLevel(int)` | 0..1, saved |
-| `setScreenShape(int)` | `sonic123_setScreenShape(int)` | 0 wide, 1 4:3 (#23), not saved |
+| `setScreenShape(int)` | `sonic123_setScreenShape(int)` | 0 wide, 1 portrait (#23, 320 x 224 since #26), not saved |
 | `requestSkip()` | `sonic123_requestSkip()` | on-screen SKIP (#24) |
 | `setSkipWaiting(int)` | `sonic123_setSkipWaiting(int)` | 0..2, saved |
 | `getState()` | `sonic123_getState()` | bit 0 FF active, bit 1 FF toggled, bit 2 in a normal level (map available), bit 3 map open, bit 4 skippable wait, bits 8-15 zoom, 16-23 speed, 24-31 skip |

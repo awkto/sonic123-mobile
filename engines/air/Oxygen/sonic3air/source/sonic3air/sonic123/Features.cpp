@@ -25,6 +25,9 @@
 #else
 	#define SONIC123_EXPORT
 #endif
+#if defined(PLATFORM_ANDROID)
+	#include <android/log.h>
+#endif
 
 
 namespace sonic123
@@ -149,6 +152,22 @@ namespace sonic123
 		}
 
 		publishState();
+
+	#if defined(PLATFORM_ANDROID)
+		// Test aid (tests/air-start-android.sh): player 1's lives, position and routine every 2 seconds in a level, in logcat
+		if (mZoomContext && Map::isLevelReady())
+		{
+			const uint32 frame = Application::instance().getSimulation().getFrameNumber();
+			if (frame / 120 != mLastLogFrame / 120)
+			{
+				EmulatorInterface& emu = EmulatorInterface::instance();
+				__android_log_print(ANDROID_LOG_INFO, "sonic123", "sonic123: level %04x frame %u lives %d player %d,%d routine %d camera %d,%d screen %dx%d",
+									emu.readMemory16(0xfffffe10), frame, emu.readMemory8(0xfffffe12), emu.readMemory16(0xffffb010), emu.readMemory16(0xffffb014),
+									emu.readMemory8(0xffffb005), emu.readMemory16(0xffffee78), emu.readMemory16(0xffffee7c), mAppliedScreenWidth, mAppliedScreenHeight);
+			}
+			mLastLogFrame = frame;
+		}
+	#endif
 	}
 
 	void Features::updateInput()
@@ -243,18 +262,22 @@ namespace sonic123
 
 	void Features::getScreenSizeForZoom(int zoomLevel, int& width, int& height) const
 	{
-		// The base size is the configured game screen (400 x 224) or, for the 4:3 shape, about as many columns as
-		// 224 lines need for 4:3. Zooming out grows width and height by the same factor, so the picture keeps its
-		// shape; the height is limited by the 256 pixel high VDP planes (see MAX_SCREEN_HEIGHT).
+		// The base size is the configured game screen (400 x 224) or, for the portrait ("4:3") shape, the Mega Drive's
+		// 320 x 224. Zooming out grows width and height by the same factor, so the picture keeps its shape; the height is
+		// limited by the 256 pixel high VDP planes (see MAX_SCREEN_HEIGHT).
 		// Widths are multiples of 16, like the dev-mode widths (320..496), so the shapes are within 2 % of their
-		// target: 304 x 224 and 320 x 240 for 4:3, 432 x 240 for the zoomed wide screen.
+		// target: 320 x 224 and 336 x 240 for portrait, 432 x 240 for the zoomed wide screen.
+		// Never narrower than 320 (MIN_SCREEN_WIDTH): the game scripts use getScreenExtend() = (width - 320) / 2 as an
+		// unsigned value, a narrower screen makes it about 32760 (#26: 304 pixels moved the left level border of Tails'
+		// and Knuckles' AIZ 1 start far to the right, and the player died there again and again).
 		const Vec2i& screen = Configuration::instance().mGameScreen;
 		const int baseHeight = screen.y;
-		const float aspect = (mShape == SHAPE_4_3) ? (4.0f / 3.0f) : (float)screen.x / (float)baseHeight;
+		const float aspect = (mShape == SHAPE_4_3) ? ((float)MIN_SCREEN_WIDTH / 224.0f) : (float)screen.x / (float)baseHeight;
 		height = (clampZoom(zoomLevel) > 0 && baseHeight < MAX_SCREEN_HEIGHT) ? MAX_SCREEN_HEIGHT : baseHeight;
 		width = (int)(aspect * height / 16.0f + 0.5f) * 16;		// Nearest multiple of 16
 		if (mShape != SHAPE_4_3 && height == baseHeight)
 			width = screen.x;
+		width = std::max(width, MIN_SCREEN_WIDTH);
 		width = std::min(width, MAX_SCREEN_WIDTH);
 	}
 
