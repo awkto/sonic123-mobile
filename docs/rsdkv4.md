@@ -147,6 +147,9 @@ tools/web-test.sh s2 ~/game/s2/Data.rsdk shots/web/s2-ehz1 15 'list=1&pos=0'
 
 ## Android
 
+Since the one-app merge (#3, #9) the APK is "Sonic Classics" with its own menu and both engines; see docs/android.md for the
+build, the processes, the menu and the save slots. The notes below are about RsdkActivity.
+
 ```
 tools/build-apk.sh                         # dist/sonic123-<ver>-debug.apk and -release.apk (arm64-v8a + x86_64)
 ```
