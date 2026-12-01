@@ -29,7 +29,12 @@
 
 #include "RetroEngine.hpp"
 
+#if RETRO_PLATFORM == RETRO_ANDROID
+#include <android/log.h>
+#define printf(...) __android_log_print(ANDROID_LOG_INFO, "sonic123", __VA_ARGS__) // logcat
+#else
 #define printf(...) (printf(__VA_ARGS__), fflush(stdout)) // logs reach a pipe / file at once
+#endif
 
 #if !RETRO_USE_ORIGINAL_CODE
 
