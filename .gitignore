@@ -20,6 +20,7 @@ engines/air/Oxygen/sonic3air/data/audio/
 # sonic123: packed data from tools/air/pack-data.sh
 engines/air/Oxygen/sonic3air/_master_image_template/data/
 dist/
+!engines/air/Oxygen/sonic3air/build/_emscripten/dist/
 .gradle/
 local.properties
 tools/.remote-host

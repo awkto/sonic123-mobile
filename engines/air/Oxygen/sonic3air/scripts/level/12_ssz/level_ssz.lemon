@@ -273,7 +273,7 @@ function void fn0574b0()
 	A6 = 0xffffeeea		// Start address of vertical scroll offsets
 	A5 = 0xffffeef2
 	D1.u16 = u16[0xffffeeee]
-	D6 = 0x0f
+	D6 = Sonic123.getPlaneDrawRows()		// sonic123: was 0x0f, see sonic123/sonic123.lemon
 	LoadTileContentInDirX()
 
 	A6 = 0xffffeeee

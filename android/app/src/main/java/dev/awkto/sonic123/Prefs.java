@@ -4,12 +4,13 @@ package dev.awkto.sonic123;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-/** App settings (#5): screen orientation and the portrait controls' size and opacity. Shared by both games. */
+/** App settings (#5, #24): screen orientation, the controls' size, opacity and vibration, gameplay options. Shared by both games. */
 public final class Prefs {
     private Prefs() {}
 
     public static final String[] ORIENTATION_KEYS = { "auto", "portrait", "landscape" };
     public static final String[] ORIENTATION_TITLES = { "Follow device rotation", "Portrait", "Landscape" };
+    public static final String[] ORIENTATION_SHORT_TITLES = { "Rotate", "Portrait", "Landscape" };
     public static final String[] SIZE_TITLES = { "Small", "Normal", "Large" };
     public static final float[] SIZES = { 0.8f, 1f, 1.2f };
     public static final String[] OPACITY_TITLES = { "Faint", "Normal", "Solid" };
@@ -21,6 +22,7 @@ public final class Prefs {
     public static final String[] SKIP_TITLES = { "Off", "On press (Start / jump)", "Automatic" };
     // #12 sidekick switch (Sonic & Tails): what Sonic does while you control Tails (engine: S123_SetSidekickMode)
     public static final String[] SIDEKICK_TITLES = { "Follows you (AI)", "Stands still" };
+    public static final String[] SKIP_SHORT_TITLES = { "Off", "On press", "Automatic" };
 
     private static SharedPreferences sp(Context c) {
         // MODE_MULTI_PROCESS is deprecated but the launcher writes and the :rsdk process reads; each read here reopens
@@ -33,6 +35,9 @@ public final class Prefs {
 
     public static int ffSpeed(Context c) { return clamp(sp(c).getInt("ffSpeed", 1), FF_SPEEDS.length); } // index, default 3x
     public static int zoom(Context c) { return clamp(sp(c).getInt("zoom", 0), ZOOM_TITLES.length); }
+    public static boolean haptics(Context c) { return sp(c).getInt("haptics", 1) != 0; }
+    public static boolean secondJump(Context c) { return sp(c).getInt("secondJump", 0) != 0; }
+
     public static int skipActEnd(Context c) { return clamp(sp(c).getInt("skipActEnd", 1), SKIP_TITLES.length); }
     /** key "sidekickMode": 0 follows (AI), 1 stands still */
     public static int sidekickMode(Context c) { return clamp(sp(c).getInt("sidekickMode", 0), SIDEKICK_TITLES.length); }

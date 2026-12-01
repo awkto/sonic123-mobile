@@ -34,8 +34,9 @@ function bool Sonic123.skipWaiting()
 	if (mode >= 2)
 		return true
 
-	// On button press: one press of A/B/C/Start skips the rest of this sequence
-	if (control.pad1.pressed & (CONTROL_ABC | CONTROL_START))
+	// On button press: one press of A/B/C/Start (or the Android Skip button, #24) skips the rest of this sequence
+	Sonic123Native.markSkippable()
+	if ((control.pad1.pressed & (CONTROL_ABC | CONTROL_START)) || Sonic123Native.takeSkipRequest())
 		Sonic123.skipLatched = true
 	return Sonic123.skipLatched
 #else
@@ -78,6 +79,18 @@ function u16 Sonic123.getPlaneDrawWidth()
 	return Sonic123Native.getPlaneDrawWidth()
 #else
 	return getScreenWidth()
+#endif
+}
+
+
+// Number of 16 pixel tile rows that a newly drawn plane column covers (instead of 0x0f): a zoomed-out screen is 240
+// lines tall, which needs 16 rows when the camera is not on a tile boundary (#23)
+function u16 Sonic123.getPlaneDrawRows()
+{
+#if GAMEAPP
+	return Sonic123Native.getPlaneDrawRows()
+#else
+	return 0x0f
 #endif
 }
 
