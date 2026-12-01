@@ -24,7 +24,7 @@ public final class Sonic123Native
 	/** Zoom level 0..1, saved as setting. */
 	public static native void setZoomLevel(int level);
 
-	/** Picture shape (#23): 0 = wide (A.I.R.'s 400 x 224, landscape), 1 = 4:3 (portrait); zoom keeps the shape. */
+	/** Picture shape (#23): 0 = wide (A.I.R.'s 400 x 224, landscape), 1 = portrait (320 x 224, never narrower: #26); zoom keeps the shape. */
 	public static native void setScreenShape(int shape);
 
 	/** On-screen Skip button (#24): skips the running end-of-level wait, as a button press does (mode "on press"). */
