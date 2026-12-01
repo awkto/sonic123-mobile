@@ -558,6 +558,9 @@ void RetroEngine::Run()
 
         Engine.deltaTime = 1.0 / 60;
 #endif
+#ifdef __EMSCRIPTEN__
+        S123_WebFitCanvas(); // sonic123 (#20): follow the canvas size and devicePixelRatio
+#endif
         running = ProcessEvents();
 
         // Focus Checks

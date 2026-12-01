@@ -94,6 +94,9 @@ void CopyFrameOverlay2x();
 #endif
 
 void SetupViewport();
+#ifdef __EMSCRIPTEN__
+void S123_WebFitCanvas(); // sonic123 (#20)
+#endif
 void SetFullScreen(bool fs);
 
 // Layer Drawing

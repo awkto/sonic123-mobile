@@ -45,6 +45,10 @@ tools/web-test.sh s2 ~/game/s2/Data.rsdk shots/web/s2-ehz1 15 'list=1&pos=0'
 - Audio: the engine opens the SDL audio subsystem on its own. On Emscripten `SDL_Init(SDL_INIT_EVERYTHING)` fails
   (no haptics) and shuts audio down again, which made the first web builds silent (#17). `REQUIRE_AUDIO=1
   tools/web-test.sh ...` fails unless a running AudioContext produces non-silent output.
+- Scaling (#20): every frame the engine sets the canvas backing store to its CSS size x devicePixelRatio and fits the
+  GL viewport into it (`S123_WebFitCanvas`, Drawing.cpp), so the picture fills the canvas, crisp, at any DPR, browser
+  zoom or window size. Check: `WEB_TEST=web-scale-test.js [MENU=1] tools/web-test.sh s2 <Data.rsdk> <out> 0 [stage=EHZ1]`
+  (DPR 1, 1.25, 1.5, 1.67, 2 and a resize during play; fails unless the picture covers the canvas, centred).
 - Wide (424x240) like the PC version; keyboard and gamepads (SDL2 game controller API through the browser).
 - Rendering: the engine's hardware renderer is OpenGL 1.x fixed function; on the web it runs through Emscripten's
   legacy GL emulation (`-sLEGACY_GL_EMULATION`). GL lighting is skipped on the web (it made the menu's 3D meshes
