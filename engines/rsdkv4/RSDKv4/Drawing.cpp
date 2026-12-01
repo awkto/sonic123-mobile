@@ -779,6 +779,8 @@ void S123_WebFitCanvas()
     // only the viewport: the aspect is unchanged, and SetupViewport (which also resets matrices) breaks the GL state
     // when it runs between the frames of a stage
     glViewport(displaySettings.offsetX, 0, displaySettings.width, displaySettings.height);
+    // the high-res menu assets for a big canvas. This does not make the high-res filter buffer (only SetupViewport does,
+    // and on the web it runs once, at 480 lines): the filter pass checks for the buffer (Renderer.cpp, #27)
     Engine.useHighResAssets = displaySettings.height > (SCREEN_YSIZE_BASE * 2);
 }
 #endif
