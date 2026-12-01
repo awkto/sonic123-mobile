@@ -85,8 +85,31 @@ public class GameActivity extends SDLActivity
 	protected void onDestroy()
 	{
 		instance = null;
+
+		// sonic123: if the SDL thread is blocked in a native message box (e.g. "ROM required") while the activity
+		// gets destroyed (relaunch on a config change), SDLActivity.onDestroy would wait forever for that thread.
+		// Release the box as if it was dismissed, so the thread can see the quit event.
+		mSonic123Destroyed = true;
+		synchronized (messageboxSelection)
+		{
+			messageboxSelection.notifyAll();
+		}
+
 		super.onDestroy();
 	}
+
+	// sonic123: no new message boxes or file dialogs once this activity is being destroyed (the SDL thread may only
+	// reach them after the quit event was sent, and would then block the join in SDLActivity.onDestroy again)
+	private volatile boolean mSonic123Destroyed = false;
+
+	@Override
+	public int messageboxShowMessageBox(int flags, String title, String message, int[] buttonFlags, int[] buttonIds, String[] buttonTexts, int[] colors)
+	{
+		if (mSonic123Destroyed || isFinishing())
+			return -1;
+		return super.messageboxShowMessageBox(flags, title, message, buttonFlags, buttonIds, buttonTexts, colors);
+	}
+
 
 	@Override
 	protected void onActivityResult(int requestCode, int resultCode, Intent intent)
@@ -285,6 +308,11 @@ public class GameActivity extends SDLActivity
 	// Called from C++
 	public void openRomFileSelectionDialog()
 	{
+		if (mSonic123Destroyed || isFinishing())	// sonic123: see messageboxShowMessageBox
+		{
+			receivedRomContent(false, null);
+			return;
+		}
 		// Don't actually open the file dialog if we got the ROM content already
 		if (null != mRomContent)
 		{
