@@ -110,6 +110,24 @@ public class GameActivity extends SDLActivity
 		return super.messageboxShowMessageBox(flags, title, message, buttonFlags, buttonIds, buttonTexts, colors);
 	}
 
+	// sonic123: quick start, intent extras "stage" (e.g. aiz1, hcz2, 0x0601) and "char" (sonic, tails, knuckles,
+	// sonictails, knucklestails) become the engine arguments -stage= / -char= (see sonic123/QuickStart.h)
+	@Override
+	protected String[] getArguments()
+	{
+		java.util.ArrayList<String> args = new java.util.ArrayList<>();
+		Intent intent = getIntent();
+		String stage = (intent != null) ? intent.getStringExtra("stage") : null;
+		String chr = (intent != null) ? intent.getStringExtra("char") : null;
+		if (stage != null && stage.matches("[A-Za-z0-9]+"))
+		{
+			args.add("-stage=" + stage);
+			if (chr != null && chr.matches("[A-Za-z&]+"))
+				args.add("-char=" + chr);
+		}
+		Log.i("oxygen", "sonic123 quick start arguments: " + args);
+		return args.toArray(new String[0]);
+	}
 
 	@Override
 	protected void onActivityResult(int requestCode, int resultCode, Intent intent)

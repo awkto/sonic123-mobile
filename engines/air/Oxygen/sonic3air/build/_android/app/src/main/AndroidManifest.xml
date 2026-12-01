@@ -99,6 +99,19 @@
             -->
         </activity>
 
+        <!-- sonic123: second launcher entry, starts the game directly in a chosen zone / act -->
+        <activity
+            android:name="Sonic123QuickStartActivity"
+            android:label="S3&amp;K Quick start"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name="IntentReceiverActivity">
             <intent-filter>
