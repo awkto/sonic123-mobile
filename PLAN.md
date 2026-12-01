@@ -2,7 +2,7 @@
 
 Mobile builds of Sonic 1, Sonic 2 and Sonic 3 & Knuckles, with the same mobile features as our
 Sonic CD (`awkto/sonic-cd-timeflash`, RSDKv3) and Sonic Mania (`awkto/sonicmania-mobile`, RSDKv5) apps,
-plus new ones. Issues live in the project issue tracker; each phase item below is one issue.
+plus new ones. Each phase item below is tracked as one issue.
 
 ## Engines (decided)
 
@@ -22,8 +22,7 @@ The A.I.R. remastered audio (129 MB, `Oxygen/sonic3air/data/audio`) is not vendo
 pulls it from the pinned upstream tag at build time.
 
 Two engines means two native libraries. Target is **one APK** ("Sonic Classics") with a native launcher
-(S1 / S2 / S3&K), each game in its own activity/process. Phase 1 may produce two APKs first if that is
-faster; merging is phase 1c.
+(S1 / S2 / S3&K), each game in its own activity/process. Decided 2026-12-01: one app. Phase 1 may produce two APKs first; merging is phase 1c.
 
 ## Repo layout
 
@@ -39,12 +38,14 @@ game/             local game data (gitignored)
 ## Rules
 
 - Never commit game data (Data.rsdk, ROM, extracted assets, SData.bin). Apps import the user's own files.
-- Heavy builds and emulator tests run on separate build hosts (cloud VMs,
-  named `sonic123-*`), not on the developer machine. Destroy them at the end of each wave.
+- Heavy builds and emulator tests run on a separate build host, not on the developer machine.
+- No personal names, hostnames, server FQDNs, IPs or local paths in the repo (it goes public later).
+  Host-specific settings live in gitignored files (`tools/.remote-host`, `tools/deploy.env`).
+- Commits are authored as `awkto <awkto@outlook.com>`.
 - Reuse code from the sister projects where it fits (read only there):
-  - `sonic-cd-timeflash` (RSDKv3, closest to v4): zoom, skip, fast-forward,
+  - the Sonic CD app (RSDKv3, closest to v4): zoom, skip, fast-forward,
     map overlay, native slot screen, touch controls, Android project, CI release workflow.
-  - `sonic-mania-apk` (RSDKv5): portrait touch menus (MobileMenu), MapViewer, intro skip.
+  - the Sonic Mania app (RSDKv5): portrait touch menus (MobileMenu), MapViewer, intro skip.
 - New files we write: MIT + `SPDX-License-Identifier: MIT`. Engine code keeps upstream licenses
   (decomp licence for RSDKv4, GPL-3.0 for A.I.R. — so the A.I.R. part of the app ships its source).
 
@@ -66,6 +67,7 @@ game/             local game data (gitignored)
 - **2d** Skip end-of-level waiting (score tally, sign post, capsule, special stage results).
 - **2e** Native touch menus + save slots. Decide: re-layout the original menus (Mania approach) vs our own
   native screens (timeflash slot screen). A.I.R. already has its own menus; needs touch-first layout.
+  Decided 2026-12-01: make mockups of both options first; the user decides from those. Not now.
 - **2f** Dynamic map view: full-act map with live player position + map viewer (port from timeflash
   RSDKv3 map / mania MapViewer.cpp + MapOverlayView.java; A.I.R. needs its own plane/sprite capture).
 
@@ -80,9 +82,13 @@ game/             local game data (gitignored)
   feel (tweakable in settings). Open: sprite source (no game here has a full playable Metal Sonic sheet;
   options are user-supplied sprite packs, runtime extraction from the user's Mania/CD data, or an
   existing A.I.R. Metal Sonic mod), and making the physics match across RSDKv4 and A.I.R.
+  Decided 2026-12-01: the user will find Metal Sonic mods to use as the baseline. Not now.
 
 ### Phase 4 — release
 - Public repo cleanup (as timeflash: author rewrite, scrub private refs, README, licences), GitHub Pages / web builds if wanted.
 
-## Droplets
-Track every build host privately (outside the repo) and delete it at the end of a wave.
+## Web builds
+Every feature ships in both the Android app and a WebAssembly build. The web build plays wide (landscape,
+keyboard/gamepad) and does not mimic the Android portrait layout, but has the same features, so changes can be
+play-tested in a browser right away. RSDKv4 needs an Emscripten port (pattern: our RSDKv3/v5 web builds);
+A.I.R. has an upstream `build/_emscripten` target.
