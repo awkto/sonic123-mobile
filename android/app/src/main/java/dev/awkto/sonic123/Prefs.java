@@ -19,6 +19,8 @@ public final class Prefs {
     public static final int[] FF_SPEEDS = { 2, 3, 4 };
     public static final String[] ZOOM_TITLES = { "Default", "1.25x", "1.5x" };
     public static final String[] SKIP_TITLES = { "Off", "On press (Start / jump)", "Automatic" };
+    // #12 sidekick switch (Sonic & Tails): what Sonic does while you control Tails (engine: S123_SetSidekickMode)
+    public static final String[] SIDEKICK_TITLES = { "Follows you (AI)", "Stands still" };
 
     private static SharedPreferences sp(Context c) {
         // MODE_MULTI_PROCESS is deprecated but the launcher writes and the :rsdk process reads; each read here reopens
@@ -32,6 +34,8 @@ public final class Prefs {
     public static int ffSpeed(Context c) { return clamp(sp(c).getInt("ffSpeed", 1), FF_SPEEDS.length); } // index, default 3x
     public static int zoom(Context c) { return clamp(sp(c).getInt("zoom", 0), ZOOM_TITLES.length); }
     public static int skipActEnd(Context c) { return clamp(sp(c).getInt("skipActEnd", 1), SKIP_TITLES.length); }
+    /** key "sidekickMode": 0 follows (AI), 1 stands still */
+    public static int sidekickMode(Context c) { return clamp(sp(c).getInt("sidekickMode", 0), SIDEKICK_TITLES.length); }
 
     public static void set(Context c, String key, int value) { sp(c).edit().putInt(key, value).commit(); }
 

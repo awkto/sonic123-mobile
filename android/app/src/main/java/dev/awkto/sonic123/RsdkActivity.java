@@ -45,6 +45,13 @@ public class RsdkActivity extends SDLActivity {
     public static native void nativeSetZoom(int level); // 0..2
     public static native void nativeCycleZoom(int dir);
     public static native int nativeGetState(); // S123StateBits | zoom << 8 | speed << 12
+    // sidekick switch (#12, engines/rsdkv4/RSDKv4/S123Sidekick.cpp): Sonic & Tails, swap who the player controls
+    public static native void nativeSwapCharacter(); // ignored while a swap is not possible (see STATE_SWAP_READY)
+    public static native void nativeSetSidekickMode(int mode); // what Sonic does while you play Tails: 0 follows (AI), 1 stands still
+    /** nativeGetState() bits for a swap button: show it while STATE_SWAP_AVAILABLE, dim it without STATE_SWAP_READY */
+    public static final int STATE_SWAP_AVAILABLE = 1 << 5; // playing Sonic & Tails in a zone
+    public static final int STATE_SWAP_READY = 1 << 6;     // a swap would happen now (not: title card, act end, tubes, ...)
+    public static final int STATE_SWAPPED = 1 << 7;        // the player controls Tails
 
     /** engine picture in portrait: 400 x 240 (S1/S2 run 400 to 520 wide; 400 keeps the menus wide and the band tall) */
     static final int PORTRAIT_GAME_WIDTH = 400;
@@ -217,6 +224,7 @@ public class RsdkActivity extends SDLActivity {
             nativeSetFastForwardSpeed(Prefs.FF_SPEEDS[Prefs.ffSpeed(this)]);
             nativeSetSkipMode(Prefs.skipActEnd(this));
             nativeSetZoom(Prefs.zoom(this));
+            nativeSetSidekickMode(Prefs.sidekickMode(this)); // #12
         } catch (UnsatisfiedLinkError ignored) {
         }
         if (features != null) features.setOpacity(Math.max(0.6f, Prefs.OPACITIES[Prefs.controlOpacity(this)]));
