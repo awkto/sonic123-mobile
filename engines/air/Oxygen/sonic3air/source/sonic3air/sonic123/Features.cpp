@@ -43,6 +43,7 @@ namespace sonic123
 		uint8 scriptIsFastForwarding()					{ return Features::instance().isFastForwarding() ? 1 : 0; }
 
 		// #12 sidekick switch (scripts/sonic123/sidekick.lemon)
+		uint16 scriptGetDebugValue(uint8 index)			{ return (uint16)Features::instance().mDebugValues[index & 1].load(); }
 		uint8 scriptTakeSwapRequest()						{ return Features::instance().mSwapRequests.exchange(0) > 0 ? 1 : 0; }
 		uint8 scriptTakeSwapReset()						{ return Features::instance().mSwapReset.exchange(0) ? 1 : 0; }
 		uint8 scriptGetSidekickMode()						{ return (uint8)Features::instance().mSidekickMode; }
@@ -115,9 +116,15 @@ namespace sonic123
 		}
 
 		// Test hook: run a script function between two frames (as the dev-mode debug keys do)
-		if (mDebugAction.exchange(0) == 1 && mZoomContext)
+		const int debugAction = mDebugAction.exchange(0);
+		if (debugAction == 1 && mZoomContext)
 		{
 			Application::instance().getSimulation().getCodeExec().executeScriptFunction("Sonic123.debugActEnd", false);
+		}
+		else if (debugAction == 2 && mZoomContext)
+		{
+			// #12 test hook: restart the level at a checkpoint at (mDebugValues[0], mDebugValues[1])
+			Application::instance().getSimulation().getCodeExec().executeScriptFunction("Sonic123.debugWarp", false);
 		}
 
 		if (mLevelSettleFrames > 0 && --mLevelSettleFrames == 0)
@@ -356,6 +363,8 @@ namespace sonic123
 		builder.addNativeFunction("Sonic123Native.getPlaneDrawWidth", lemon::wrap(&scriptGetPlaneDrawWidth), defaultFlags);
 		builder.addNativeFunction("Sonic123Native.getPlaneDrawRows", lemon::wrap(&scriptGetPlaneDrawRows), defaultFlags);
 		builder.addNativeFunction("Sonic123Native.isFastForwarding", lemon::wrap(&scriptIsFastForwarding), defaultFlags);
+		builder.addNativeFunction("Sonic123Native.getDebugValue", lemon::wrap(&scriptGetDebugValue), defaultFlags)
+			.setParameters("index");
 		builder.addNativeFunction("Sonic123Native.takeSwapRequest", lemon::wrap(&scriptTakeSwapRequest), defaultFlags);
 		builder.addNativeFunction("Sonic123Native.takeSwapReset", lemon::wrap(&scriptTakeSwapReset), defaultFlags);
 		builder.addNativeFunction("Sonic123Native.getSidekickMode", lemon::wrap(&scriptGetSidekickMode), defaultFlags);
@@ -383,6 +392,13 @@ extern "C"
 	SONIC123_EXPORT int  sonic123_getSkipWaiting()				{ return (sonic123::Features::instance().mPublishedState.load() >> 24) & 0xff; }
 
 	SONIC123_EXPORT void sonic123_debugAction(int action)		{ sonic123::Features::instance().mDebugAction.store(action); }
+	SONIC123_EXPORT void sonic123_debugWarp(int x, int y)
+	{
+		sonic123::Features& f = sonic123::Features::instance();
+		f.mDebugValues[0].store(x);
+		f.mDebugValues[1].store(y);
+		f.mDebugAction.store(2);
+	}
 
 	SONIC123_EXPORT void sonic123_swapCharacter()				{ ++sonic123::Features::instance().mSwapRequests; }
 	SONIC123_EXPORT void sonic123_setSidekickMode(int mode)	{ sonic123::Features::instance().mRequestedSidekickMode.store(mode == 1 ? 1 : 0); }
@@ -432,6 +448,9 @@ extern "C"
 			case 26: return emu.readMemory8(0xffffb04a + 0x05);
 			case 27: return emu.readMemory8(0xffffb04a + 0x2e);
 			case 28: return (int)VideoOut::instance().getScreenWidth();
+			case 29: return emu.readMemory8(0xffffb000 + 0x2a);	// Player 1 flags (0x40 under water, 0x02 in the air)
+			case 30: return emu.readMemory8(0xffffb04a + 0x2a);
+			case 31: return emu.readMemory16(0xfffff602);			// control.player1 (player 1's input this frame)
 			default: return -1;
 		}
 	}
