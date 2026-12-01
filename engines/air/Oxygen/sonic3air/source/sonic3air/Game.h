@@ -56,6 +56,7 @@ public:
 	void startIntoTitleScreen();
 	void startIntoDataSelect();
 	void startIntoActSelect();
+	void startIntoSonic123SaveSlot();	// sonic123 (#9)
 	void startIntoLevel(Mode mode, uint32 submode, uint16 zoneAndAct, uint8 characters);
 	void restartLevel();
 	void restartAtCheckpoint();

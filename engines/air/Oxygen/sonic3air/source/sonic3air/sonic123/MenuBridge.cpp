@@ -1,0 +1,283 @@
+// SPDX-License-Identifier: MIT
+// sonic123: the bridge between the app's own menu and A.I.R. -- see MenuBridge.h
+
+#include "sonic3air/pch.h"
+#include "sonic3air/sonic123/MenuBridge.h"
+#include "sonic3air/Game.h"
+
+#include "oxygen/application/Application.h"
+#include "oxygen/application/Configuration.h"
+#include "sonic3air/audio/AudioOut.h"
+#include "oxygen/simulation/EmulatorInterface.h"
+#include "oxygen/simulation/Simulation.h"
+
+#include <lemon/program/function/FunctionWrapper.h>
+#include <lemon/program/Module.h>
+#include <lemon/program/ModuleBindingsBuilder.h>
+
+#include <cstdlib>
+#include <cstring>
+#include <vector>
+
+#if defined(PLATFORM_WEB)
+	#include <emscripten.h>
+	#define SONIC123_EXPORT EMSCRIPTEN_KEEPALIVE
+#else
+	#define SONIC123_EXPORT
+#endif
+
+
+namespace sonic123
+{
+	namespace
+	{
+		const uint32_t SLOTS_SIZE = 0x50;		// 8 slots x 10 bytes
+		const uint32_t EXT_SIZE = 0x100;		// 8 slots x 0x20 bytes (score at +0)
+		const uint32_t ADDRESS_GAME_MODE = 0xfffff600;
+
+		bool startsWith(const std::string& text, const char* prefix)	{ return text.rfind(prefix, 0) == 0; }
+	}
+
+	MenuBridge& MenuBridge::instance()
+	{
+		static MenuBridge bridge;
+		return bridge;
+	}
+
+	bool MenuBridge::readParameter(const std::string& parameter)
+	{
+		if (startsWith(parameter, "-s123game="))
+		{
+			const std::string value = parameter.substr(10);
+			mGame = (value == "s3") ? S3 : (value == "sk") ? SK : S3K;
+			mActive = true;
+			mStartPending = !mIntro;
+			return true;
+		}
+		if (startsWith(parameter, "-s123slot="))
+		{
+			mSlot = atoi(parameter.c_str() + 10);
+			if (mSlot < 0 || mSlot > 3)
+				mSlot = -1;
+			return true;
+		}
+		if (startsWith(parameter, "-s123chars="))
+		{
+			mChars = atoi(parameter.c_str() + 11);
+			if (mChars < 0 || mChars > 4)
+				mChars = -1;
+			return true;
+		}
+		if (startsWith(parameter, "-s123zone="))
+		{
+			mStartZone = atoi(parameter.c_str() + 10);
+			if (mStartZone < 0 || mStartZone > 13)
+				mStartZone = -1;
+			return true;
+		}
+		if (startsWith(parameter, "-s123intro="))
+		{
+			mIntro = (atoi(parameter.c_str() + 11) != 0);
+			mActive = true;
+			mStartPending = false;
+			return true;
+		}
+		return false;
+	}
+
+	bool MenuBridge::takeStartRequest()
+	{
+		const bool pending = mStartPending && !mIntro;
+		mStartPending = false;
+		return pending;
+	}
+
+	std::wstring MenuBridge::slotFilePath() const
+	{
+		static const wchar_t* NAMES[] = { L"slots-s3k.bin", L"slots-s3.bin", L"slots-sk.bin" };
+		return Configuration::instance().mGameAppDataPath + L"sonic123/" + NAMES[(mGame >= 0 && mGame <= 2) ? mGame : 0];
+	}
+
+	void MenuBridge::loadSlots(uint32_t slotsAddress, uint32_t extAddress)
+	{
+		EmulatorInterface& emu = EmulatorInterface::instance();
+		// Defaults: all 8 slots empty (0x80), no extra data -- as InitSaveSlots before it loads the persistent data
+		for (uint32_t i = 0; i < SLOTS_SIZE; ++i)
+			emu.writeMemory8(slotsAddress + i, (i % 10 == 0) ? 0x80 : 0);
+		for (uint32_t i = 0; i < EXT_SIZE; ++i)
+			emu.writeMemory8(extAddress + i, 0);
+
+		std::vector<uint8> data;
+		if (!FTX::FileSystem->readFile(slotFilePath(), data) || data.size() < SLOTS_SIZE)
+			return;
+		for (uint32_t i = 0; i < SLOTS_SIZE; ++i)
+			emu.writeMemory8(slotsAddress + i, data[i]);
+		for (uint32_t i = 0; i < EXT_SIZE && SLOTS_SIZE + i < data.size(); ++i)
+			emu.writeMemory8(extAddress + i, data[SLOTS_SIZE + i]);
+	}
+
+	void MenuBridge::saveSlots(uint32_t slotsAddress, uint32_t extAddress)
+	{
+		EmulatorInterface& emu = EmulatorInterface::instance();
+		std::vector<uint8> data(SLOTS_SIZE + EXT_SIZE);
+		for (uint32_t i = 0; i < SLOTS_SIZE; ++i)
+			data[i] = emu.readMemory8(slotsAddress + i);
+		for (uint32_t i = 0; i < EXT_SIZE; ++i)
+			data[SLOTS_SIZE + i] = emu.readMemory8(extAddress + i);
+		const std::wstring path = slotFilePath();
+		FTX::FileSystem->createDirectory(Configuration::instance().mGameAppDataPath + L"sonic123");
+		// Write next to it and rename, so the app never reads a half written file
+		const std::wstring tempPath = path + L".tmp";
+		if (FTX::FileSystem->saveFile(tempPath, data))
+			FTX::FileSystem->renameFile(tempPath, path);
+	}
+
+	uint8_t MenuBridge::scriptActive()					{ return (instance().mActive && !instance().mIntro) ? 1 : 0; }
+	uint8_t MenuBridge::scriptGetGame()					{ return (uint8_t)instance().mGame; }
+	uint8_t MenuBridge::scriptGetSlot()					{ return (instance().mSlot < 0) ? 0xff : (uint8_t)instance().mSlot; }
+	uint8_t MenuBridge::scriptGetChars()				{ return (instance().mChars < 0) ? 0xff : (uint8_t)instance().mChars; }
+	uint8_t MenuBridge::scriptGetStartZone()			{ return (instance().mStartZone < 0) ? 0xff : (uint8_t)instance().mStartZone; }
+	void MenuBridge::scriptLoadSlots(uint32_t slotsAddress, uint32_t extAddress)	{ instance().loadSlots(slotsAddress, extAddress); }
+	void MenuBridge::scriptSaveSlots(uint32_t slotsAddress, uint32_t extAddress)	{ instance().saveSlots(slotsAddress, extAddress); }
+
+	void MenuBridge::registerScriptBindings(lemon::Module& module)
+	{
+		lemon::ModuleBindingsBuilder builder(module);
+		const BitFlagSet<lemon::Function::Flag> defaultFlags(lemon::Function::Flag::ALLOW_INLINE_EXECUTION);
+
+		builder.addNativeFunction("Sonic123Menu.isActive", lemon::wrap(&scriptActive), defaultFlags);
+		builder.addNativeFunction("Sonic123Menu.getGame", lemon::wrap(&scriptGetGame), defaultFlags);
+		builder.addNativeFunction("Sonic123Menu.getSlot", lemon::wrap(&scriptGetSlot), defaultFlags);
+		builder.addNativeFunction("Sonic123Menu.getCharacters", lemon::wrap(&scriptGetChars), defaultFlags);
+		builder.addNativeFunction("Sonic123Menu.getStartZone", lemon::wrap(&scriptGetStartZone), defaultFlags);
+		builder.addNativeFunction("Sonic123Menu.loadSlots", lemon::wrap(&scriptLoadSlots), defaultFlags)
+			.setParameters("slotsAddress", "extAddress");
+		builder.addNativeFunction("Sonic123Menu.saveSlots", lemon::wrap(&scriptSaveSlots), defaultFlags)
+			.setParameters("slotsAddress", "extAddress");
+	}
+
+	void MenuBridge::update()
+	{
+		if (!mActive || !EmulatorInterface::hasInstance())
+			return;
+
+		const int request = mRequest.exchange(0);
+		if (request == 1 || request == 2)
+		{
+			resumeGame();
+			if (request == 2)
+				::Game::instance().restartLevel();
+		}
+
+		if (mEnded || mIntro)
+			return;
+		const uint8 gameMode = EmulatorInterface::instance().readMemory8(ADDRESS_GAME_MODE) & 0x7f;
+		const bool inLevel = (gameMode == 0x0c);
+		if (inLevel)
+			mState |= 4;
+		else
+			mState &= ~4;
+		// Back at the data select (e.g. game over without continues) or the title screen: the app's slot screen takes over
+		if ((mState & 8) == 0 && (gameMode == 0x4c || gameMode == 0x04) && (mState & 0x10))
+			endGame(0);
+		if (inLevel)
+			mState |= 0x10;		// Bit 4: was in a level (the start went through)
+	}
+
+	bool MenuBridge::onGamePaused()
+	{
+		if (!mActive || mIntro)
+			return false;
+		Application::instance().getSimulation().setSpeed(0.0f);
+		AudioOut::instance().pauseSoundContext(AudioOut::CONTEXT_INGAME + AudioOut::CONTEXT_MUSIC);
+		AudioOut::instance().pauseSoundContext(AudioOut::CONTEXT_INGAME + AudioOut::CONTEXT_SOUND);
+		mPaused = true;
+		mState |= 1;
+		return true;
+	}
+
+	void MenuBridge::resumeGame()
+	{
+		if (!mPaused)
+			return;
+		mPaused = false;
+		mState &= ~1;
+		Simulation& simulation = Application::instance().getSimulation();
+		simulation.setSpeed(simulation.getDefaultSpeed());
+		AudioOut::instance().resumeSoundContext(AudioOut::CONTEXT_INGAME + AudioOut::CONTEXT_MUSIC);
+		AudioOut::instance().resumeSoundContext(AudioOut::CONTEXT_INGAME + AudioOut::CONTEXT_SOUND);
+	}
+
+	void MenuBridge::endGame(int extraBits)
+	{
+		if (mEnded)
+			return;
+		mEnded = true;
+		Application::instance().getSimulation().setSpeed(0.0f);
+		AudioOut::instance().pauseSoundContext(AudioOut::CONTEXT_INGAME + AudioOut::CONTEXT_MUSIC);
+		AudioOut::instance().pauseSoundContext(AudioOut::CONTEXT_INGAME + AudioOut::CONTEXT_SOUND);
+		mState |= 2 | extraBits;
+	}
+
+	bool MenuBridge::onOpenMainMenu()
+	{
+		if (!mActive)
+			return false;
+		// The intro / title screen is over, or a game would return to A.I.R.'s main menu: back to the app instead
+		mEnded = true;
+		mState |= 2;
+		return true;
+	}
+
+	uint16_t MenuBridge::onTriggerNextZone(uint16_t zoneAndAct)
+	{
+		// Sonic 3 alone ends after Launch Base: instead of Mushroom Hill, the app shows that the game is complete
+		// (the slot was saved as completed in SaveGameOnLevelFinished, scripts/sonic123/menu.lemon)
+		if (mActive && !mIntro && mGame == S3 && (zoneAndAct >> 8) == 0x07)
+			endGame(8);
+		return zoneAndAct;
+	}
+}
+
+
+extern "C"
+{
+	SONIC123_EXPORT int sonic123_menuGetState()				{ return sonic123::MenuBridge::instance().mState.load() & 0x0f; }
+	SONIC123_EXPORT void sonic123_menuRequest(int request)	{ sonic123::MenuBridge::instance().mRequest.store(request); }
+
+	SONIC123_EXPORT int sonic123_menuInfo(int what)
+	{
+		if (!EmulatorInterface::hasInstance())
+			return -1;
+		EmulatorInterface& emu = EmulatorInterface::instance();
+		switch (what)
+		{
+			case 0:  return emu.readMemory16(0xffffee4e);		// Apparent zone/act (as on the title cards)
+			case 1:  return emu.readMemory16(0xffffff0a);		// Characters (levelselect.characters)
+			case 2:  return emu.readMemory8(0xfffffe12);		// Lives
+			case 3:
+			{
+				int bits = 0;
+				for (int i = 0; i < 7; ++i)
+					bits |= (emu.readMemory8(0xffffffb2 + i) & 0x03) << (i * 2);
+				return bits;
+			}
+			case 4:  return (int)emu.readMemory32(0xfffffe26);	// Score
+			case 5:  return emu.readMemory8(0xfffff600);		// Game mode
+			default: return -1;
+		}
+	}
+}
+
+
+#if defined(PLATFORM_ANDROID)
+	#include <jni.h>
+
+	// JNI wrappers for org.eukaryot.sonic3air.Sonic123Menu (static native methods)
+	extern "C"
+	{
+		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Menu_getState(JNIEnv*, jclass)				{ return sonic123_menuGetState(); }
+		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Menu_request(JNIEnv*, jclass, jint request)	{ sonic123_menuRequest(request); }
+		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Menu_info(JNIEnv*, jclass, jint what)		{ return sonic123_menuInfo(what); }
+	}
+#endif
