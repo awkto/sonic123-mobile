@@ -446,6 +446,8 @@ void InitNativeObjectSystem()
         if (Engine.gameDeviceType == RETRO_MOBILE)
             CREATE_ENTITY(VirtualDPad);
     }
+    else if (S123_MenuStartPending()) // sonic123 (#9): a save slot from the app's menu
+        S123_MenuStart();
     else if (s123QuickStage >= 0)
         S123_QuickStart();
     else

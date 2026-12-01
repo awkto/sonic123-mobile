@@ -2,26 +2,33 @@ plugins {
     id 'com.android.application'
 }
 
+// Sonic Classics: the menu (main process), Sonic 1 / Sonic 2 on RSDKv4 (RsdkActivity, process ":rsdk") and Sonic 3 & Knuckles
+// on Sonic 3 A.I.R. (org.eukaryot.sonic3air.GameActivity, process ":air"). Both engines share one SDL2 build (A.I.R.'s
+// vendored SDL 2.32.10 and its Java glue); the native libraries are libSDL2, libRetroEngine (RSDKv4) and libmain + the rmx /
+// oggvorbis / minizip libraries (A.I.R.). See docs/android.md.
+//
 // Release signing: a keystore outside the repo, as gradle properties or environment variables:
 //   S123_KEYSTORE=/path/release.jks S123_KEYSTORE_PASS=... [S123_KEY_ALIAS=sonic123] [S123_KEY_PASS=...]
 // Without them the release APK is signed with the debug key.
 def prop = { String k -> project.findProperty(k) ?: System.getenv(k) }
 def keystore = prop('S123_KEYSTORE')
+def airAndroid = "${rootDir}/../engines/air/Oxygen/sonic3air/build/_android/app"
 
 android {
     namespace 'dev.awkto.sonic123'
-    ndkVersion '26.3.11579264'
-    compileSdk 34
+    ndkVersion '29.0.14206865'     // A.I.R. needs NDK 29; RSDKv4 builds with it too
+    compileSdk 36
 
     defaultConfig {
         applicationId 'dev.awkto.sonic123'
         minSdk 26
-        targetSdk 34
-        versionCode 6
-        versionName '0.5.0'
+        targetSdk 35
+        // above everything shipped before the merge (Sonic 1 & 2 app 0.5.0 = 6, Sonic 3 A.I.R. app = 4)
+        versionCode 100
+        versionName '1.0.0-beta1'
         externalNativeBuild {
             cmake {
-                // RETRO_DISABLE_PLUS=ON as for every shared build (engines/rsdkv4 README)
+                // RETRO_DISABLE_PLUS=ON as for every shared RSDKv4 build (engines/rsdkv4 README)
                 arguments '-DANDROID_STL=c++_shared', '-DPLATFORM=Android', '-DRETRO_DISABLE_PLUS=ON', '-DCMAKE_BUILD_TYPE=Release'
             }
         }
@@ -55,18 +62,26 @@ android {
         }
     }
 
-    // the on-screen controls and the in-game settings, shared with the Sonic 3 A.I.R. app (#24)
-    sourceSets.main.java.srcDirs += '../common/src'
-
     lint {
         abortOnError false
         checkReleaseBuilds false
     }
 
-    // the level map's object groups (#10): web/object-groups.json, shared with the web build
+    androidResources {
+        // A.I.R.'s packed data (audioremaster.bin is Ogg already)
+        noCompress 'bin'
+    }
+
     sourceSets {
         main {
+            // A.I.R.'s activity (JNI names fix the package and class: org.eukaryot.sonic3air.GameActivity) and SDL's Java glue,
+            // used by both engines; compiled from where they live in the vendored A.I.R. tree
+            java.srcDirs += "${airAndroid}/src/main/java"
+            // the menu's and the in-game parts shared by both engines' activities: pause sheet, slots (#9), controls, settings (#24)
+            java.srcDirs += '../common/src'
+            // the level map's object groups (#10, web/object-groups.json) and the packed A.I.R. data (tools/build-apk.sh)
             assets.srcDirs += "$buildDir/generated/s123assets"
+            assets.srcDirs += 'air-assets'
         }
     }
 }
@@ -76,4 +91,3 @@ tasks.register('s123MapAssets', Copy) {
     into "$buildDir/generated/s123assets"
 }
 preBuild.dependsOn 's123MapAssets'
-

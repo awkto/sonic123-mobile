@@ -48,7 +48,8 @@ android {
     lint {
         abortOnError false
     }
-    // sonic123: the on-screen controls and in-game settings, shared with the Sonic 1 / 2 app (repo android/common, #24)
+    // sonic123: the on-screen controls and in-game settings (#24) and the menu's in-game parts (pause sheet, save slots, #9),
+    // shared with the Sonic Classics app (repo android/common)
     sourceSets.main.java.srcDirs += '../../../../../../../android/common/src'
     if (!project.hasProperty('EXCLUDE_NATIVE_LIBS')) {
         sourceSets.main {

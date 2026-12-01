@@ -199,6 +199,12 @@ final class Sonic123Controls implements GamePadView.Host
 
 	private void open()
 	{
+		openSettings(null);
+	}
+
+	/** onClosed runs after the panel closed (sonic123 #9: back to the menu's pause sheet) */
+	void openSettings(Runnable onClosed)
+	{
 		if (settings != null)
 			return;
 		padPortrait.release();
@@ -210,6 +216,8 @@ final class Sonic123Controls implements GamePadView.Host
 			activity.setRequestedOrientation(Sonic123Settings.requestedOrientation(activity));
 			activity.sonic123PauseGame(false);
 			surface.requestFocus();
+			if (onClosed != null)
+				onClosed.run();
 		});
 		layout.addView(settings, new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
 		settings.bringToFront();

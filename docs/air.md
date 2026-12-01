@@ -428,7 +428,9 @@ With Sonic & Tails, a swap gives you Tails and makes Sonic the CPU sidekick; swa
 
 ## Merging into the one app (phase 1c, #3)
 
-The A.I.R. part is self-contained enough to become one more activity in `dev.awkto.sonic123`:
+Done: A.I.R. runs as `org.eukaryot.sonic3air.GameActivity` (process `:air`) in the Sonic Classics app, started from its menu
+straight into a save slot (`sonic123/MenuBridge.*`, `scripts/sonic123/menu.lemon`); see docs/android.md. The notes below
+were the plan for it:
 
 - Java: `org.eukaryot.sonic3air.GameActivity` (+ `IntentReceiverActivity`) and SDL's `org.libsdl.app.*`.
   The JNI exports are `Java_org_eukaryot_sonic3air_GameActivity_*`, so keep that Java package and class
