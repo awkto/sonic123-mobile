@@ -82,7 +82,9 @@
             android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"
             android:preferMinimalPostProcessing="true"
             android:exported="true"
-            android:screenOrientation="landscape" >
+            android:screenOrientation="sensor" >
+            <!-- sonic123: was landscape; portrait shows the game on top with touch controls below
+                 (GameActivity / Sonic123Settings pick the actual orientation) -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
