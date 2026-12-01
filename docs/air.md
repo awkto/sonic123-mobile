@@ -84,15 +84,19 @@ the game and the controls whenever the window changes shape:
   touches that hit no control fall through to the game.
 
 The controls are the shared `GamePadView` (`android/common`, also used by the Sonic 1 / 2 app; the look of our
-Sonic CD and Sonic Mania apps): d-pad in a round well, A (jump) and B as tinted rings, a START pill, and a toolbar
-with the settings gear, zoom out (dots show the level) and fast-forward (held = fast while held, a tap toggles it,
-a gold ring and "3x ON" while toggled). Haptic tick on every press. The buttons send the keys A.I.R. maps by default
-(arrows, A, S, Enter) via `SDLActivity.onNativeKeyDown/Up`; `setExternalTouchControls(true)` (JNI) makes A.I.R.
-ignore touches on the picture and hide its own overlay in both orientations.
+Sonic CD and Sonic Mania apps): an 8-way d-pad in a round well, one big JUMP, a smaller SUPER (A.I.R.'s Y button:
+Super transform in mid-air, or cancel it with the Super Cancel setting), an optional second jump (B, setting), and a
+utility row: settings gear, level map (when present), zoom out (dots show the level), a reserved character swap slot,
+START and fast-forward (fast while held; a long press or a double tap keeps it on; a tap turns it off). A SKIP pill
+appears while an end-of-level wait can be skipped (mode "on press": the waits call `Sonic123Native.markSkippable`, the
+button sets `Sonic123Native.requestSkip`, which `Sonic123.skipWaiting` takes like a button press). Haptic tick on every
+press. The buttons send the keys A.I.R. maps by default (arrows, A, S, Enter, W for Y) via
+`SDLActivity.onNativeKeyDown/Up`; `setExternalTouchControls(true)` (JNI) makes A.I.R. ignore touches on the picture and
+hide its own overlay in both orientations (its "Tap to continue" after an app switch goes away with START).
 
 The gear opens the in-game settings (`SettingsPanel`) over the paused game (`pauseNativeThread`): fast-forward
 speed, zoom, skip level end waits (stored by the engine in `settings.json`), orientation (rotate / portrait /
-landscape) and the controls' size, landscape opacity and vibration (SharedPreferences `sonic123`). Back or
+landscape) and the controls' size, landscape opacity, second jump button and vibration (SharedPreferences `sonic123`). Back or
 "Back to game" closes it. Portrait lock uses `USER_PORTRAIT` because SDLSurface treats a wide surface under
 `PORTRAIT` as not ready. On Android the engine re-syncs its render size with the SDL window every frame (a resize
 during startup was lost otherwise).
@@ -254,8 +258,9 @@ JNI in `Features.cpp`):
 | `setFastForwardSpeed(int)` | `sonic123_setFastForwardSpeed(int)` | 2..4, saved |
 | `cycleZoom()` / `setZoomLevel(int)` | `sonic123_cycleZoom()` / `sonic123_setZoomLevel(int)` | 0..1, saved |
 | `setScreenShape(int)` | `sonic123_setScreenShape(int)` | 0 wide, 1 4:3 (#23), not saved |
+| `requestSkip()` | `sonic123_requestSkip()` | on-screen SKIP (#24) |
 | `setSkipWaiting(int)` | `sonic123_setSkipWaiting(int)` | 0..2, saved |
-| `getState()` | `sonic123_getState()` | bit 0 FF active, bit 1 FF toggled, bits 8-15 zoom, 16-23 speed, 24-31 skip |
+| `getState()` | `sonic123_getState()` | bit 0 FF active, bit 1 FF toggled, bit 2 skippable wait, bits 8-15 zoom, 16-23 speed, 24-31 skip |
 
 The web page calls the same C functions as `Module._sonic123_*`. `sonic123_debugInfo(n)` and
 `sonic123_debugAction(1)` are test hooks (read game state; end the act like a defeated boss does).
