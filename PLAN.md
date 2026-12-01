@@ -22,8 +22,7 @@ The A.I.R. remastered audio (129 MB, `Oxygen/sonic3air/data/audio`) is not vendo
 pulls it from the pinned upstream tag at build time.
 
 Two engines means two native libraries. Target is **one APK** ("Sonic Classics") with a native launcher
-(S1 / S2 / S3&K), each game in its own activity/process. Phase 1 may produce two APKs first if that is
-faster; merging is phase 1c.
+(S1 / S2 / S3&K), each game in its own activity/process. Decided 2026-12-01: one app. Phase 1 may produce two APKs first; merging is phase 1c.
 
 ## Repo layout
 
@@ -66,6 +65,7 @@ game/             local game data (gitignored)
 - **2d** Skip end-of-level waiting (score tally, sign post, capsule, special stage results).
 - **2e** Native touch menus + save slots. Decide: re-layout the original menus (Mania approach) vs our own
   native screens (timeflash slot screen). A.I.R. already has its own menus; needs touch-first layout.
+  Decided 2026-12-01: make mockups of both options first; the user decides from those. Not now.
 - **2f** Dynamic map view: full-act map with live player position + map viewer (port from timeflash
   RSDKv3 map / mania MapViewer.cpp + MapOverlayView.java; A.I.R. needs its own plane/sprite capture).
 
@@ -80,6 +80,7 @@ game/             local game data (gitignored)
   feel (tweakable in settings). Open: sprite source (no game here has a full playable Metal Sonic sheet;
   options are user-supplied sprite packs, runtime extraction from the user's Mania/CD data, or an
   existing A.I.R. Metal Sonic mod), and making the physics match across RSDKv4 and A.I.R.
+  Decided 2026-12-01: the user will find Metal Sonic mods to use as the baseline. Not now.
 
 ### Phase 4 — release
 - Public repo cleanup (as timeflash: author rewrite, scrub private refs, README, licences), GitHub Pages / web builds if wanted.
