@@ -416,7 +416,10 @@ With Sonic & Tails, a swap gives you Tails and makes Sonic the CPU sidekick; swa
   stands again, switching the setting while swapped), Hydrocity 1 under water (swap, swim, Sonic follows, swap back), Tails
   drowning (a life lost, the level restarts and you are Tails again), the Hydrocity 1 boss arena (swaps), and the act end
   in that arena with Tails as player 1 ("TAILS GOT THROUGH"), then the **seamless transition into Hydrocity 2** with Tails
-  still player 1 and playing on. Screenshots `shots/issue12/`.
+  still player 1. No console errors. Screenshots `shots/issue12/`. (After that transition the test's act end hook
+  `sonic123_debugAction(1)` leaves the camera off the player in Hydrocity 2, the same as Sonic in a run without any swap:
+  the hook's known act 1 → 2 problem, see #8, not the switch.) The Android build (new controls) shows the swap button in the
+  top row while `isSwapAvailable()` and has the setting in the in-game settings; built, not run on an emulator.
 - **Known gaps**: the Angel Island 1 → 2 transition (after the burning jungle miniboss) was not reached by the automated
   test; it moves both slots the same way as Hydrocity's. In Angel Island 1 with the intro, Tails is not in the level until
   act 2 (as in the original), so there is nothing to swap. Level events written for the sidekick Tails (e.g. MGZ 2 boss
