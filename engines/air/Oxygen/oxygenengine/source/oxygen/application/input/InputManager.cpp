@@ -352,10 +352,12 @@ void InputManager::updateInput(float timeElapsed)
 		}
 
 		// Also consider left mouse click
+	#if !defined(PLATFORM_WEB)	// sonic123: on the web, desktop mouse clicks are not touches (touch screens report fingers)
 		if (FTX::mouseState(rmx::MouseButton::Left))
 		{
 			vectorAdd(mActiveTouches).mPosition = Vec2f(FTX::mousePos()) / Vec2f(FTX::screenSize());
 		}
+	#endif
 
 		if (!mActiveTouches.empty())
 		{

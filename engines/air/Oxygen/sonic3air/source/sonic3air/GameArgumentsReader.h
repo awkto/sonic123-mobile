@@ -9,6 +9,7 @@
 #pragma once
 
 #include "oxygen/application/ArgumentsReader.h"
+#include "sonic3air/sonic123/QuickStart.h"	// sonic123
 
 
 class GameArgumentsReader : public ArgumentsReader
@@ -40,6 +41,10 @@ protected:
 		else if (parameter == "-dumpcppdefinitions")
 		{
 			mDumpCppDefinitions = true;
+			return true;
+		}
+		else if (sonic123::QuickStart::instance().readParameter(parameter))	// sonic123: -stage= / -char=
+		{
 			return true;
 		}
 		return false;

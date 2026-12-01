@@ -432,7 +432,12 @@ function void TitleScreen()
 		if (global.demo_countdown == 0)
 			break
 
+	#if GAMEAPP
+		// sonic123: any face button opens the main menu, not just Start
+		if ((control.pad1.pressed | control.pad2.pressed) & (CONTROL_START | CONTROL_ABC))
+	#else
 		if ((control.pad1.pressed | control.pad2.pressed) & CONTROL_START)
+	#endif
 		{
 			global.game_mode = 0x0c			// Main Game
 			lives_counter = 3

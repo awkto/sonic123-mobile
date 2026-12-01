@@ -85,7 +85,48 @@ public class GameActivity extends SDLActivity
 	protected void onDestroy()
 	{
 		instance = null;
+
+		// sonic123: if the SDL thread is blocked in a native message box (e.g. "ROM required") while the activity
+		// gets destroyed (relaunch on a config change), SDLActivity.onDestroy would wait forever for that thread.
+		// Release the box as if it was dismissed, so the thread can see the quit event.
+		mSonic123Destroyed = true;
+		synchronized (messageboxSelection)
+		{
+			messageboxSelection.notifyAll();
+		}
+
 		super.onDestroy();
+	}
+
+	// sonic123: no new message boxes or file dialogs once this activity is being destroyed (the SDL thread may only
+	// reach them after the quit event was sent, and would then block the join in SDLActivity.onDestroy again)
+	private volatile boolean mSonic123Destroyed = false;
+
+	@Override
+	public int messageboxShowMessageBox(int flags, String title, String message, int[] buttonFlags, int[] buttonIds, String[] buttonTexts, int[] colors)
+	{
+		if (mSonic123Destroyed || isFinishing())
+			return -1;
+		return super.messageboxShowMessageBox(flags, title, message, buttonFlags, buttonIds, buttonTexts, colors);
+	}
+
+	// sonic123: quick start, intent extras "stage" (e.g. aiz1, hcz2, 0x0601) and "char" (sonic, tails, knuckles,
+	// sonictails, knucklestails) become the engine arguments -stage= / -char= (see sonic123/QuickStart.h)
+	@Override
+	protected String[] getArguments()
+	{
+		java.util.ArrayList<String> args = new java.util.ArrayList<>();
+		Intent intent = getIntent();
+		String stage = (intent != null) ? intent.getStringExtra("stage") : null;
+		String chr = (intent != null) ? intent.getStringExtra("char") : null;
+		if (stage != null && stage.matches("[A-Za-z0-9]+"))
+		{
+			args.add("-stage=" + stage);
+			if (chr != null && chr.matches("[A-Za-z&]+"))
+				args.add("-char=" + chr);
+		}
+		Log.i("oxygen", "sonic123 quick start arguments: " + args);
+		return args.toArray(new String[0]);
 	}
 
 	@Override
@@ -285,6 +326,11 @@ public class GameActivity extends SDLActivity
 	// Called from C++
 	public void openRomFileSelectionDialog()
 	{
+		if (mSonic123Destroyed || isFinishing())	// sonic123: see messageboxShowMessageBox
+		{
+			receivedRomContent(false, null);
+			return;
+		}
 		// Don't actually open the file dialog if we got the ROM content already
 		if (null != mRomContent)
 		{
