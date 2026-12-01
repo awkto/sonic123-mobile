@@ -58,12 +58,17 @@ int InitAudioPlayback()
     want.callback = ProcessAudioPlayback;
 
 #if RETRO_USING_SDL2
+    // sonic123: SDL_Init(SDL_INIT_EVERYTHING) fails on the web (a subsystem Emscripten lacks) and then shuts the others
+    // down again, audio included, so the device below never opened and the web build was silent (#17)
+    if (!SDL_WasInit(SDL_INIT_AUDIO) && SDL_InitSubSystem(SDL_INIT_AUDIO) != 0)
+        printf("sonic123: SDL audio init failed: %s\n", SDL_GetError());
     if ((audioDevice = SDL_OpenAudioDevice(nullptr, 0, &want, &audioDeviceFormat, SDL_AUDIO_ALLOW_FREQUENCY_CHANGE)) > 0) {
         audioEnabled = true;
         SDL_PauseAudioDevice(audioDevice, 0);
     }
     else {
         PrintLog("Unable to open audio device: %s", SDL_GetError());
+        printf("sonic123: unable to open audio device: %s\n", SDL_GetError()); // visible without the debug log
         audioEnabled = false;
         return true; // no audio but game wont crash now
     }
