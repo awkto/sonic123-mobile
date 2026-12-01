@@ -17,8 +17,8 @@ android {
         applicationId 'dev.awkto.sonic123'
         minSdk 26
         targetSdk 34
-        versionCode 4
-        versionName '0.3.0'
+        versionCode 5
+        versionName '0.4.0'
         externalNativeBuild {
             cmake {
                 // RETRO_DISABLE_PLUS=ON as for every shared build (engines/rsdkv4 README)
@@ -59,4 +59,18 @@ android {
         abortOnError false
         checkReleaseBuilds false
     }
+
+    // the level map's object groups (#10): web/object-groups.json, shared with the web build
+    sourceSets {
+        main {
+            assets.srcDirs += "$buildDir/generated/s123assets"
+        }
+    }
 }
+
+tasks.register('s123MapAssets', Copy) {
+    from "${rootDir}/../web/object-groups.json"
+    into "$buildDir/generated/s123assets"
+}
+preBuild.dependsOn 's123MapAssets'
+

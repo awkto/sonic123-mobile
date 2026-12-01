@@ -357,6 +357,7 @@ extern bool engineDebugMode;
 #include "Debug.hpp"
 #include "S123Features.hpp" // sonic123 (#6 #7 #8)
 #include "S123Android.hpp" // sonic123 (#5)
+#include "S123Map.hpp" // sonic123 (#10)
 #include "ModAPI.hpp"
 
 // Native Entities

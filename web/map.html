@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>Level maps</title>
+<!-- SPDX-License-Identifier: MIT -->
+<style>
+  :root { color-scheme: dark; --bg:#0b1020; --panel:#151c33; --ink:#e8ecf8; --mute:#93a0c4; --accent:#3b82f6; --line:#26304f; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; overflow: hidden; }
+  #enginebox { position: fixed; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+  #gate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px; z-index: 60; background: var(--bg); }
+  #gate .card { max-width: 460px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; text-align: center; }
+  #gate a { display: inline-block; padding: 10px 20px; border-radius: 8px; font-weight: 600; text-decoration: none; color: #fff; background: var(--accent); }
+  #boot { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); color: var(--mute); z-index: 40; }
+  .s1m select { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit;
+                font-weight: 600; min-height: 36px; max-width: 52vw; }
+  .s1m a.back { color: var(--accent); text-decoration: none; font-weight: 700; padding: 0 6px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="boot">Starting&hellip;</div>
+<div id="gate"><div class="card">
+  <h2>Level maps need your game data</h2>
+  <p>The maps are drawn from the <b>Data.rsdk</b> that the game page keeps in this browser (or that this server provides).
+     Open the game page once, then come back. Nothing is uploaded.</p>
+  <a id="gatelink" href="./">Open the game page</a></div></div>
+<div id="enginebox"><canvas id="canvas"></canvas></div>
+<script src="config.js"></script>
+<script src="s123map.js?v=__BUILD__"></script>
+<script>
+// Standalone level maps (#10): boots the engine hidden and muted with the game's Data.rsdk (from the server, else the copy the
+// game page keeps in IndexedDB), loads the chosen act and shows it in the same map view as the in-game overlay.
+// ?game=s1|s2, hash #<stage list pos>/<x>/<y>/<zoom> keeps the view.
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const bootMsg = (t) => { const b = $('boot'); b.textContent = t; b.style.display = t ? '' : 'none'; };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const qs = new URLSearchParams(location.search);
+  const GAME = qs.get('game') === 's2' ? 's2' : 's1';
+  const CFG = window.S123_WEB || {};
+  const DATA_BASE = qs.get('data') || CFG.dataBase || 'data/';
+  let view = null, stages = [], acts = [], busy = false;
+  $('gatelink').href = './?game=' + GAME;
+  document.title = (GAME === 's2' ? 'Sonic 2' : 'Sonic 1') + ' level maps';
+
+  function idbGet(k) {
+    return new Promise((res) => {
+      const r = indexedDB.open('sonic123', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('files');
+      r.onerror = () => res(undefined);
+      r.onsuccess = () => {
+        try {
+          const q = r.result.transaction('files', 'readonly').objectStore('files').get(k);
+          q.onsuccess = () => res(q.result); q.onerror = () => res(undefined);
+        } catch (e) { res(undefined); }
+      };
+    });
+  }
+  async function getData() {
+    try {
+      const r = await fetch(DATA_BASE.replace(/\/?$/, '/') + GAME + '/Data.rsdk');
+      if (r.ok) return await r.arrayBuffer();
+    } catch (e) { /* not on this server */ }
+    const blob = await idbGet(GAME + '/Data.rsdk');
+    return blob ? blob.arrayBuffer() : null;
+  }
+
+  let ready;
+  const runtime = new Promise((r) => (ready = r));
+  window.Module = {
+    canvas: $('canvas'),
+    print: () => {},
+    printErr: (t) => console.warn(t),
+    onRuntimeInitialized: () => ready(),
+  };
+  // Emscripten's GL emulation prints a startup notice through console.error: a warning
+  const consoleError = console.error.bind(console);
+  console.error = function (m) {
+    if (typeof m === 'string' && m.indexOf('WARNING: using emscripten GL') === 0) return console.warn.apply(console, arguments);
+    return consoleError.apply(console, arguments);
+  };
+
+  async function boot() {
+    const s = document.createElement('script');
+    s.src = 'RSDKv4.js?v=__BUILD__';
+    document.body.appendChild(s);
+    bootMsg('Loading game data…');
+    const buf = await getData();
+    if (!buf || String.fromCharCode.apply(null, new Uint8Array(buf, 0, 6)) !== 'RSDKvB') { $('gate').style.display = 'flex'; bootMsg(''); return; }
+    await runtime;
+    const M = window.Module, FS = M.FS;
+    bootMsg('Starting the engine…');
+    try { FS.mkdir('/' + GAME); } catch (e) {}
+    FS.chdir('/' + GAME);
+    FS.writeFile('Data.rsdk', new Uint8Array(buf));
+    FS.writeFile('settings.ini', ['[Dev]', 'DevMenu=false', 'EngineDebugMode=false', 'StartingCategory=255', 'StartingScene=255', 'DataFile=Data.rsdk',
+      '[Game]', 'Language=0', '[Window]', 'FullScreen=false', 'VSync=false', 'ScreenWidth=424', 'RefreshRate=60', ''].join('\n'));
+    M.callMain(['s123stage=0']); // straight into the first act (quick start); its objects and palettes are then loaded
+    while (!M._s123_map_ready()) await sleep(50);
+    M._s123_map_mute();
+    stages = JSON.parse(M.UTF8ToString(M._s123_map_stages()));
+    acts = stages.map(([name, folder, id, zone, act], pos) => ({ pos, folder, title: S123MapStageTitle(zone, act) }))
+      .filter((a) => a.folder !== 'LSelect');
+    const want = parseHash();
+    await show(want ? want.pos : 0, want);
+  }
+
+  function actPicker(cur) {
+    const sel = document.createElement('select');
+    sel.id = 'act';
+    for (const a of acts) {
+      const o = document.createElement('option');
+      o.value = a.pos;
+      o.textContent = a.title;
+      sel.appendChild(o);
+    }
+    sel.value = cur;
+    sel.onchange = () => show(+sel.value);
+    const back = document.createElement('a');
+    back.href = './?game=' + GAME; back.className = 'back'; back.textContent = '‹ Play';
+    const box = document.createElement('span');
+    box.style.display = 'contents';
+    box.appendChild(back); box.appendChild(sel);
+    return box;
+  }
+
+  async function show(pos, keep) {
+    if (busy) return;
+    busy = true;
+    const M = window.Module;
+    if (view) { view.close(); view = null; }
+    const a = acts.find((x) => x.pos === pos) || acts[0];
+    pos = a.pos;
+    bootMsg(`Loading ${a.title}…`);
+    const t0 = performance.now();
+    M._s123_map_load(pos);
+    while (!M._s123_map_status()) {
+      await sleep(30);
+      if (performance.now() - t0 > 60000) { bootMsg('Loading timed out.'); busy = false; return; }
+    }
+    const loadMs = performance.now() - t0;
+    view = new S123MapView({ M, standalone: true, extraBar: actPicker(pos) });
+    view.perf.load = loadMs;
+    view.onView = updateHash;
+    window.__map = view;
+    bootMsg('');
+    await view.open();
+    if (keep && keep.cam) { Object.assign(view.cam, keep.cam); view.scheduleDraw(); }
+    busy = false;
+    updateHash();
+  }
+
+  function updateHash() {
+    if (!view || !view.info) return;
+    history.replaceState(null, '', `${location.search}#${view.info.pos}/${Math.round(view.cam.x)}/${Math.round(view.cam.y)}/${view.cam.z.toFixed(3)}`);
+  }
+  function parseHash() {
+    const m = location.hash.slice(1).split('/').map(Number);
+    if (!m.length || isNaN(m[0]) || !acts.some((a) => a.pos === m[0])) return null;
+    const r = { pos: m[0] };
+    if (m.length >= 4 && !m.some(isNaN)) r.cam = { x: m[1], y: m[2], z: m[3] };
+    return r;
+  }
+
+  addEventListener('keydown', (e) => { if (view && e.target.tagName !== 'SELECT' && view.key(e)) e.preventDefault(); }, true);
+  window.__mapShow = (pos) => show(pos);
+  window.__mapActs = () => acts;
+  boot().catch((e) => { console.error(e); bootMsg('Failed: ' + (e.message || e)); });
+})();
+</script>
+</body>
+</html>

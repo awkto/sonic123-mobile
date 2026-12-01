@@ -8,6 +8,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
 import android.view.DisplayCutout;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -47,7 +49,8 @@ public class RsdkActivity extends SDLActivity {
     /** engine picture in portrait: 400 x 240 (S1/S2 run 400 to 520 wide; 400 keeps the menus wide and the band tall) */
     static final int PORTRAIT_GAME_WIDTH = 400;
     private TouchControlsView controls;
-    private FeatureButtonsView features; // #6 #7: fast-forward and zoom buttons
+    private FeatureButtonsView features; // #6 #7 #10: fast-forward, zoom and map buttons
+    private MapOverlayView mapOverlay;   // #10: the level map while it is open
     private boolean portraitLayout;
 
     @Override
@@ -117,10 +120,10 @@ public class RsdkActivity extends SDLActivity {
                 game.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
                 pad.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY));
             }
-            // #6 #7: a row of two buttons; portrait: as big as the pause button's row, landscape: small at the top
+            // #6 #7 #10: a row of three buttons; portrait: as big as the pause button's row, landscape: small at the top
             int fh = portrait ? Math.min(w, h) * 13 / 100 : h * 11 / 100;
             if (feat != null)
-                feat.measure(MeasureSpec.makeMeasureSpec(fh * 23 / 10, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(fh, MeasureSpec.EXACTLY));
+                feat.measure(MeasureSpec.makeMeasureSpec(fh * 31 / 10, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(fh, MeasureSpec.EXACTLY));
             if (portrait != portraitLayout) setPortrait(portrait);
         }
 
@@ -162,9 +165,50 @@ public class RsdkActivity extends SDLActivity {
         controls = new TouchControlsView(this);
         root.addView(controls);
         features = new FeatureButtonsView(this);
+        features.setOpenMap(this::openMap);
         root.addView(features);
         applyFeaturePrefs();
         if (mSurface != null) mSurface.requestFocus();
+    }
+
+    /**
+     * #10: the level map over everything (game and controls); the engine loop parks while it is open. Does nothing outside a
+     * zone (menus, special stages, a stage load).
+     */
+    void openMap() {
+        if (mapOverlay != null) return;
+        try {
+            if (!MapNative.nativeInStage()) return;
+        } catch (UnsatisfiedLinkError e) {
+            return;
+        }
+        if (controls != null) controls.release();
+        if (features != null) features.release();
+        mapOverlay = new MapOverlayView(this, () -> {
+            mapOverlay = null;
+            if (mSurface != null) mSurface.requestFocus();
+        });
+        ((ViewGroup) getWindow().getDecorView()).addView(mapOverlay,
+                new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        mapOverlay.requestFocus();
+        mapOverlay.requestApplyInsets();
+    }
+
+    /** #10: while the map is open keys and gamepad buttons go to it, never to the game; a gamepad's Select opens it */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (mapOverlay != null) return mapOverlay.handleKey(e);
+        if (e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_SELECT) {
+            if (e.getAction() == KeyEvent.ACTION_UP) openMap();
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if (mapOverlay != null) return mapOverlay.handleMotion(e);
+        return super.dispatchGenericMotionEvent(e);
     }
 
     /** #6 #7 #8: the launcher's settings to the engine (applied at its next frame) */

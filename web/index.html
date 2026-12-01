@@ -39,6 +39,7 @@
   #opts button { padding:6px 14px; font-weight:600; background:var(--panel); color:var(--ink); border:1px solid var(--line); user-select:none; touch-action:none; }
   #opts button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
   #opts label { display:flex; gap:6px; align-items:center; }
+  #opts a { color:var(--mute); }
 </style>
 </head>
 <body>
@@ -79,6 +80,8 @@
     <label>Zoom <select id="zoom" title="Zoom out in zones (V, gamepad L1)"><option value="0">Default</option><option value="1">1.25x</option><option value="2">1.5x</option></select></label>
     <label>Skip act end <select id="skip" title="Sign post, capsule, score tally, special stage results">
       <option value="0">Off</option><option value="1">On press (Start / jump)</option><option value="2">Automatic</option></select></label>
+    <button id="mapbtn" title="Map of the act you are in: the game pauses (M, gamepad Back)">&#128506; Map</button>
+    <a id="maplink" href="map.html" title="Browse every act's map without playing">All level maps</a>
   </div>
 
   <div class="legend">
@@ -89,10 +92,13 @@
         <tr><td><kbd>Enter</kbd></td><td>Start / pause; skips the act end</td></tr>
         <tr><td><kbd>Tab</kbd> / <kbd>F</kbd></td><td>Fast-forward: hold / toggle</td></tr>
         <tr><td><kbd>V</kbd></td><td>Zoom out (<kbd>Shift</kbd>+<kbd>V</kbd> back)</td></tr>
+        <tr><td><kbd>M</kbd></td><td>Level map: the game pauses; drag / wheel / arrows, <kbd>+</kbd> <kbd>-</kbd> zoom, <kbd>C</kbd> find me,
+          <kbd>M</kbd> or <kbd>Esc</kbd> returns</td></tr>
       </table></section>
     <section><h2>Gamepad</h2>
       <small>Plug in a controller and press a button; the browser then shows it to the game (d-pad, A/B/X, Start).
-      R1 holds fast-forward, R3 toggles it, L1 zooms out.</small></section>
+      R1 holds fast-forward, R3 toggles it, L1 zooms out, Back opens the level map (stick / d-pad pan, LB / RB zoom, Y find me,
+      B or Back returns).</small></section>
     <section><h2>Notes</h2>
       <small>Progress is saved in this browser, per game. Click the game once if the keys do nothing.
       Switch game with the buttons above (the page reloads). Quick start link: <code>?game=s2&amp;stage=CPZ2&amp;player=tails</code>
@@ -101,6 +107,7 @@
 </main>
 
 <script src="config.js"></script>
+<script src="s123map.js?v=__BUILD__"></script>
 <script>
 (function () {
   "use strict";
@@ -277,7 +284,8 @@
     printErr: function (t) { console.warn(t); },
     onAbort: function (w) { fail("Engine aborted: " + w); },
     onRuntimeInitialized: function () { runtimeReady = true; boot(); },
-    s123State: s123State // sonic123 (#6 #7): S123Features.cpp calls it when the state changes
+    s123State: s123State, // sonic123 (#6 #7): S123Features.cpp calls it when the state changes
+    s123OpenMap: function () { openMap(); } // sonic123 (#10): the gamepad's Back button (S123Map.cpp)
   };
   function loadEngine() {
     var s = document.createElement("script"); s.src = "RSDKv4.js?v=__BUILD__";
@@ -337,6 +345,36 @@
     document.addEventListener("visibilitychange", function () { if (document.hidden) sync(); });
     window.addEventListener("pagehide", sync);
   }
+
+  // ---- level map (#10): Map button / M / gamepad Back pauses the game and shows the act from the game's own data ----
+  var mapView = null;
+  function openMap() {
+    if (!window.__s123Started || mapView || !Module._s123_map_in_stage) return;
+    if (!Module._s123_map_in_stage()) return; // only inside a zone (not the menus, a special stage or a stage load)
+    if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
+    engineCall("s123_set_ff_held", 0); holdOff();
+    Module._s123_map_pause(1);
+    mapView = new S123MapView({ M: Module, onClose: function () {
+      mapView = null; window.__s123Map = null; Module._s123_map_pause(0); $("canvas").focus();
+    } });
+    window.__s123Map = mapView;
+    mapView.open().catch(function (e) { fail("Map: " + (e.message || e)); });
+  }
+  $("mapbtn").onclick = function () { openMap(); };
+  // keys while the map is open never reach the game (key-ups do, so a key held when the map opened is released in the game)
+  window.addEventListener("keydown", function (e) {
+    if (mapView) {
+      e.stopImmediatePropagation(); e.preventDefault();
+      if (e.key === "Escape" || e.key === "m" || e.key === "M") mapView.close();
+      else mapView.key(e);
+      return;
+    }
+    if ((e.key === "m" || e.key === "M") && window.__s123Started && e.target.tagName !== "INPUT" && e.target.tagName !== "SELECT") {
+      e.stopImmediatePropagation(); e.preventDefault(); openMap();
+    }
+  }, true);
+  window.__s123OpenMap = openMap;
+  $("maplink").href = "map.html?game=" + GAME;
 
   loadEngine();
   getData().then(function (b) { dataBuf = b; boot(); }).catch(function (e) { fail(e.message || String(e)); });
