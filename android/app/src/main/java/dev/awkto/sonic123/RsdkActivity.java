@@ -51,10 +51,29 @@ public class RsdkActivity extends SDLActivity {
     public static native void nativeSetZoom(int level); // 0..2
     public static native void nativeCycleZoom(int dir);
     public static native int nativeGetState(); // S123StateBits | zoom << 8 | speed << 12
+    // sidekick switch (#12, engines/rsdkv4/RSDKv4/S123Sidekick.cpp): Sonic & Tails, swap who the player controls
+    public static native void nativeSwapCharacter(); // ignored while a swap is not possible (see STATE_SWAP_READY)
+    public static native void nativeSetSidekickMode(int mode); // what Sonic does while you play Tails: 0 follows (AI), 1 stands still
+    /** nativeGetState() bits for a swap button: show it while STATE_SWAP_AVAILABLE, dim it without STATE_SWAP_READY */
+    public static final int STATE_SWAP_AVAILABLE = 1 << 5; // playing Sonic & Tails in a zone
+    public static final int STATE_SWAP_READY = 1 << 6;     // a swap would happen now (not: title card, act end, tubes, ...)
+    public static final int STATE_SWAPPED = 1 << 7;        // the player controls Tails
 
     /** engine picture in portrait (#23): 4:3, 320 x 240 (the Mega Drive's width; zoom out keeps the shape, 400 x 300, 480 x 360) */
     static final int PORTRAIT_GAME_WIDTH = 320;
     private GamePadView padPortrait, padLandscape; // #24: the panel under the game / the overlay over it
+    private volatile boolean swapShown; // #12: the swap button is in the pads' top row
+
+    /** #12: the swap button shows while the engine reports Sonic & Tails in a zone (a press when a swap is not possible is ignored) */
+    private void showSwap(boolean show) {
+        if (show == swapShown) return;
+        swapShown = show;
+        Runnable swap = show ? RsdkActivity::nativeSwapCharacter : null;
+        runOnUiThread(() -> {
+            if (padPortrait != null) padPortrait.setSwap(swap);
+            if (padLandscape != null) padLandscape.setSwap(swap);
+        });
+    }
     private SettingsPanel settings; // #24: the gear's in-game settings, while open
     private boolean portraitLayout, layoutKnown;
     private int savedZoom = -1;
@@ -73,6 +92,7 @@ public class RsdkActivity extends SDLActivity {
         @Override public int state() {
             // S123_GetState: FF active / toggled bits 0 and 1, zoom << 8, speed << 12, as GamePadView reads it
             int s = nativeGetState();
+            showSwap((s & STATE_SWAP_AVAILABLE) != 0); // #12
             int zoom = (s >> 8) & 15;
             if (zoom != savedZoom) { // the in-game choice (button, V, L1) is the setting for the next start too
                 if (savedZoom >= 0) Prefs.set(RsdkActivity.this, "zoom", zoom);
@@ -241,6 +261,7 @@ public class RsdkActivity extends SDLActivity {
             nativeSetFastForwardSpeed(Prefs.FF_SPEEDS[Prefs.ffSpeed(this)]);
             nativeSetSkipMode(Prefs.skipActEnd(this));
             nativeSetZoom(Prefs.zoom(this));
+            nativeSetSidekickMode(Prefs.sidekickMode(this)); // #12
         } catch (UnsatisfiedLinkError ignored) {
         }
         applyPadStyle();
@@ -297,6 +318,8 @@ public class RsdkActivity extends SDLActivity {
                 Prefs.zoom(this), i -> Prefs.set(this, "zoom", i)));
         ui.addRow(play, ui.segmentRow("Skip the act end", "Sign post, capsule and score tally run at once; score and bonuses count as usual. On press: the SKIP button, Start or jump",
                 Prefs.SKIP_SHORT_TITLES, Prefs.skipActEnd(this), i -> Prefs.set(this, "skipActEnd", i)));
+        ui.addRow(play, ui.segmentRow("Sonic when you play Tails", "Sonic & Tails: the swap button gives you Tails; Sonic follows you or stands still (he comes back when left far behind)",
+                Prefs.SIDEKICK_TITLES, Prefs.sidekickMode(this), i -> { Prefs.set(this, "sidekickMode", i); nativeSetSidekickMode(i); })); // #12
 
         LinearLayout screen = ui.section(body, "Screen");
         ui.addRow(screen, ui.segmentRow("Orientation", "Portrait: 4:3 picture with the controls below. Landscape: full screen",

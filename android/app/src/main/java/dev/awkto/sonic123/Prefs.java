@@ -20,6 +20,8 @@ public final class Prefs {
     public static final int[] FF_SPEEDS = { 2, 3, 4 };
     public static final String[] ZOOM_TITLES = { "Default", "1.25x", "1.5x" };
     public static final String[] SKIP_TITLES = { "Off", "On press (Start / jump)", "Automatic" };
+    // #12 sidekick switch (Sonic & Tails): what Sonic does while you control Tails (engine: S123_SetSidekickMode)
+    public static final String[] SIDEKICK_TITLES = { "Follows you (AI)", "Stands still" };
     public static final String[] SKIP_SHORT_TITLES = { "Off", "On press", "Automatic" };
 
     private static SharedPreferences sp(Context c) {
@@ -37,6 +39,8 @@ public final class Prefs {
     public static boolean secondJump(Context c) { return sp(c).getInt("secondJump", 0) != 0; }
 
     public static int skipActEnd(Context c) { return clamp(sp(c).getInt("skipActEnd", 1), SKIP_TITLES.length); }
+    /** key "sidekickMode": 0 follows (AI), 1 stands still */
+    public static int sidekickMode(Context c) { return clamp(sp(c).getInt("sidekickMode", 0), SIDEKICK_TITLES.length); }
 
     public static void set(Context c, String key, int value) { sp(c).edit().putInt(key, value).commit(); }
 

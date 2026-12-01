@@ -83,6 +83,10 @@ function void GameMode.MainGame()
 			UpdatePaletteEffects()
 			UpdateSpecialScrolling()
 
+		#if STANDALONE
+			Sonic123.updateSidekickSwitch()		// sonic123 (#12): a requested swap happens between two frames
+		#endif
+
 			DynamicObjectsLoading()
 			UpdateGameObjects()
 
