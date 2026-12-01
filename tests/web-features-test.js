@@ -18,7 +18,7 @@ const errors = [], log = [], results = {};
 setTimeout(() => { console.log('WATCHDOG: timed out'); fs.writeFileSync(`${out}/console.txt`, log.join('\n') + '\n'); process.exit(3); }, 240 * 1000);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const INFO = { steps: 0, shown: 1, score: 2, lives: 3, list: 4, pos: 5, skipping: 6, zoom: 7, w: 8, h: 9, continues: 10,
-               stageMode: 11, x: 12, y: 13, active: 14, gameMode: 15 };
+               stageMode: 11, x: 12, y: 13, active: 14, gameMode: 15, beyond: 16 };
 
 (async () => {
   const browser = await puppeteer.launch({
@@ -95,14 +95,14 @@ const INFO = { steps: 0, shown: 1, score: 2, lives: 3, list: 4, pos: 5, skipping
     for (let lvl = 0; lvl < 3; lvl++) {
       if (lvl) { await tap('v'); await sleep(600); }
       const i = await infos();
-      z[lvl] = { zoom: i.zoom, w: i.w, h: i.h, active: i.active, select: await page.$eval('#zoom', (s) => s.value) };
+      z[lvl] = { zoom: i.zoom, w: i.w, h: i.h, active: i.active, beyond: i.beyond, select: await page.$eval('#zoom', (s) => s.value) };
       await shot(`zoom-${lvl}`);
       console.log(`zoom ${lvl}: ` + JSON.stringify(z[lvl]));
     }
     check(z[0].h === 240 && z[1].h === 300 && z[2].h === 360, 'V cycles the screen height 240 -> 300 -> 360');
     check(z[2].w === Math.round(z[0].w * 1.5 / 2) * 2, 'the width grows by the same factor');
     check(z[1].select === '1' && z[2].select === '2', 'the page select follows the V key');
-    check(z[2].active >= z[0].active, 'at least as many objects active when zoomed out (' + z[0].active + ' -> ' + z[2].active + ')');
+    check(z[0].beyond === 0 && z[2].beyond > 0, 'zoomed out, objects beyond the normal activation range are active (' + z[0].beyond + ' -> ' + z[2].beyond + ')');
     await tap('Enter');
     await sleep(1500);
     await shot('zoom-2-paused');
@@ -129,7 +129,10 @@ const INFO = { steps: 0, shown: 1, score: 2, lives: 3, list: 4, pos: 5, skipping
     await shot('actend-0');
     const t0 = Date.now();
     if (FEATURE === 'skip' && process.env.SKIP_KEY) {
-      await sleep(+(process.env.SKIP_DELAY || 1000));
+      // wait until the engine reports a skippable act end (S123_STATE_SKIPPABLE), then a little more
+      const w = await waitFor(async () => (await page.evaluate(() => Module._s123_state())) & 8, 30000, 50);
+      check(w >= 0, 'the act end became skippable');
+      await sleep(+(process.env.SKIP_DELAY || 300));
       await shot('actend-1-before-press');
       await tap(process.env.SKIP_KEY);
     }

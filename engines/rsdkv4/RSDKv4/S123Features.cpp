@@ -161,6 +161,7 @@ static bool started     = false;
 static bool ffToggle    = false;
 static bool ffActive    = false;
 static bool skipping    = false;
+static bool skippable   = false; // an act end runs (S123_STATE_SKIPPABLE)
 static int frameSteps   = 1;
 static bool lastStep    = true;
 static int zoomLevel    = 0; // wanted level (setting / keys)
@@ -194,7 +195,7 @@ static bool PadHeld(int button)
 
 static void PublishState()
 {
-    int s = (ffActive ? S123_STATE_FF_ACTIVE : 0) | (ffToggle ? S123_STATE_FF_TOGGLED : 0) | (skipping ? S123_STATE_SKIPPING : 0)
+    int s = (ffActive ? S123_STATE_FF_ACTIVE : 0) | (ffToggle ? S123_STATE_FF_TOGGLED : 0) | (skipping ? S123_STATE_SKIPPING : 0) | (skippable ? S123_STATE_SKIPPABLE : 0)
             | (zoomApplied ? S123_STATE_ZOOMED : 0) | (zoomLevel << 8) | (ffSpeed << 12);
     stateBits.store(s);
 }
@@ -564,9 +565,12 @@ void S123_StepBegin(int s, int n)
             warpType[0] = 0; // once
     }
 
-    if (skipMode == S123_SKIP_OFF || skipping)
+    if (skipMode == S123_SKIP_OFF || skipping) {
+        skippable = false;
         return;
-    int st = ActEndState();
+    }
+    int st    = ActEndState();
+    skippable = st != ACTEND_NONE;
     if (st == ACTEND_NONE) {
         reqSkip.store(0);
         return;
@@ -629,7 +633,8 @@ EMSCRIPTEN_KEEPALIVE void s123_set_zoom(int level) { S123_SetZoom(level); }
 EMSCRIPTEN_KEEPALIVE void s123_cycle_zoom(int dir) { S123_CycleZoom(dir); }
 EMSCRIPTEN_KEEPALIVE int s123_state() { return S123_GetState(); }
 // test probe: 0 engine steps, 1 shown frames, 2 score, 3 lives, 4 stage list, 5 stage position, 6 skipping, 7 zoom applied,
-// 8 screen width, 9 screen height, 10 continues, 11 stage mode, 12 player x, 13 player y, 14 active objects, 15 game mode
+// 8 screen width, 9 screen height, 10 continues, 11 stage mode, 12 player x, 13 player y, 14 active objects, 15 game mode,
+// 16 active objects outside the unzoomed activation range
 EMSCRIPTEN_KEEPALIVE int s123_info(int what)
 {
     switch (what) {
@@ -653,6 +658,17 @@ EMSCRIPTEN_KEEPALIVE int s123_info(int what)
             return n;
         }
         case 15: return Engine.gameMode;
+        case 16: { // active objects beyond the unzoomed screen's activation range (only a zoomed screen has them)
+            int baseW = S123_BaseScreenWidth(), cx = xScrollOffset + SCREEN_XSIZE / 2, cy = yScrollOffset + SCREEN_YSIZE / 2, n = 0;
+            for (int e = 0; e < ENTITY_COUNT; ++e) {
+                Entity *ent = &objectEntityList[e];
+                if (!ent->type || !processObjectFlag[e] || ent->priority != PRIORITY_BOUNDS)
+                    continue;
+                int dx = abs((ent->xpos >> 16) - cx), dy = abs((ent->ypos >> 16) - cy);
+                n += dx > baseW / 2 + 0x80 || dy > SCREEN_YSIZE_BASE / 2 + 0x100;
+            }
+            return n;
+        }
         default: return 0;
     }
 }
