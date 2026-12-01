@@ -24,7 +24,7 @@ dist/
 local.properties
 tools/.remote-host
 
-# sonic123 A.I.R. build outputs pulled from the droplet
+# sonic123 A.I.R. build outputs pulled from the build host
 /out/
 engines/air/Oxygen/sonic3air/sonic3air_linux
 # never commit the ROM, even inside engines/ (which re-includes *.bin)
