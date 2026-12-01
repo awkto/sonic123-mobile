@@ -63,6 +63,7 @@ namespace sonic123
 		std::atomic<int> mSkipRequest { 0 };		// On-screen Skip button pressed (#24), taken by the scripts
 		int mSkippableFrames = 0;					// > 0 while a skippable wait runs (set by the scripts each frame)	// SHAPE_WIDE / SHAPE_4_3 (not saved: the platform layer sets it)
 		std::atomic<int> mDebugAction { 0 };		// Test hook, see sonic123_debugAction
+		std::atomic<int> mDebugValues[2] = { {0}, {0} };	// Test hook sonic123_debugWarp
 		std::atomic<int> mSwapRequests { 0 };		// #12: swap requests not yet taken by the scripts
 		std::atomic<int> mRequestedSidekickMode { -1 };
 		std::atomic<int> mSwapReset { 0 };			// #12: the main menu was shown: forget the swap wish
@@ -128,13 +129,15 @@ extern "C"
 	void sonic123_setSkipWaiting(int mode);			// 0 off, 1 on press, 2 automatic
 	int  sonic123_getState();							// See Features::mPublishedState (bit 2: map available, bit 3: map open)
 	int  sonic123_getSkipWaiting();
-	void sonic123_debugAction(int action);				// For tests: 1 = act end like after a boss (signpost spawner)
+	void sonic123_debugAction(int action);
+	void sonic123_debugWarp(int x, int y);				// For tests (#12): restart the level at a checkpoint at x, y				// For tests: 1 = act end like after a boss (signpost spawner)
 	int  sonic123_debugInfo(int what);					// For tests: 0 game timer (frames), 1 score/10, 2 lives, 3 screen width,
 														// 4 simulation speed x100, 5 zone/act, 6 game mode, 7 continues, 8 emeralds (bits), 9 frame number,
 														// 10 rings, 11 apparent zone/act, 12 results state (bit 0 waiting, bit 1 done), 13 screen height,
 														// #12: 14 sidekick state, 15/16 player 1 x/y, 17/18 sidekick x/y, 19/20 camera x/y,
 														// 21/22 player 1 / sidekick character, 23 sidekick AI routine, 24 swaps,
-														// 25/26 player 1 / sidekick base state, 27 sidekick control flags, 28 screen width
+														// 25/26 player 1 / sidekick base state, 27 sidekick control flags, 28 screen width,
+														// 29/30 player 1 / sidekick flags, 31 player 1 input
 
 	// #12 sidekick switch (Sonic & Tails)
 	void sonic123_swapCharacter();						// Swap who you control (ignored while not possible, see the state)

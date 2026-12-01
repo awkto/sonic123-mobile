@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: MIT
+// Headless Chrome checks of the Sonic & Tails sidekick switch (#12) in the S3&K (A.I.R.) web build.
+//   AIR_TEST=tests/air-sidekick-test.mjs SCENARIO=<name> tools/air/web-serve-test.sh "?stage=hcz1&char=sonictails"
+//   basic   T swaps (player 1 = the controlled character, camera follows), Tails runs and Sonic follows (game AI),
+//           swap in mid-air, the page's swap button, swap back
+//   still   (sidekick mode 1) Sonic gets no input and stays; off screen he comes back next to Tails, then stays again
+//   water   run into the water (HCZ 1), swap under water, swim, swap back
+//   warp    WARP=x,y: restart the level at a checkpoint there (sonic123_debugWarp), swap, walk (WALK=ms right), swap a
+//           few times (boss arenas); ACTEND=1: end the act like a beaten boss (sonic123_debugAction(1)) while Tails is
+//           player 1, then walk right until the next act (seamless act transitions) and check Tails is still player 1
+//   death   Tails falls into a pit (WARP below the level): a life is lost, the level restarts with Tails again
+// Probe: Module._sonic123_debugInfo(n), see sonic3air/sonic123/Features.h (14.. sidekick switch).
+import puppeteer from 'puppeteer-core';
+import fs from 'node:fs';
+
+const [url, shots, chromeArg] = process.argv.slice(2);
+const SCENARIO = process.env.SCENARIO || 'basic';
+fs.mkdirSync(shots, { recursive: true });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const errors = [], log = [], checks = [];
+const finish = (code) => {
+  fs.writeFileSync(`${shots}/console.txt`, log.join('\n') + '\n');
+  fs.writeFileSync(`${shots}/results.json`, JSON.stringify({ scenario: SCENARIO, checks, errors }, null, 1) + '\n');
+  process.exit(code);
+};
+setTimeout(() => { console.log('WATCHDOG: timeout'); finish(3); }, 12 * 60 * 1000);
+
+const browser = await puppeteer.launch({
+  executablePath: chromeArg || process.env.CHROME, headless: 'new',
+  args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
+         '--autoplay-policy=no-user-gesture-required', '--window-size=1280,720'],
+  defaultViewport: { width: 1280, height: 720 }, protocolTimeout: 10 * 60 * 1000,
+});
+const page = await browser.newPage();
+page.on('console', (m) => { log.push(`[${m.type()}] ${m.text()}`); if (m.type() === 'error') errors.push(m.text()); });
+page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+await page.goto(url, { waitUntil: 'load' });
+await page.waitForFunction(() => { const c = document.getElementById('canvas'); return c && c.width > 0 && document.getElementById('status').offsetParent === null; },
+  { timeout: 10 * 60 * 1000, polling: 2000 });
+
+const engine = (fn, args = []) => page.evaluate((fn, args) => { const f = window.Module && Module['_sonic123_' + fn]; return typeof f === 'function' ? f(...args) : null; }, fn, args);
+const INFO = { lives: 2, zoneact: 5, width: 28, sk: 14, x: 15, y: 16, sx: 17, sy: 18, camx: 19, camy: 20, char1: 21, char2: 22, ai: 23, swaps: 24,
+               base1: 25, base2: 26, ctrl2: 27, flags1: 29, flags2: 30 };
+const info = (k) => engine('debugInfo', [INFO[k]]);
+const infos = async (keys) => { const o = {}; for (const k of keys || Object.keys(INFO)) o[k] = await info(k); return o; };
+const pos = () => infos(['x', 'y', 'sx', 'sy', 'camx', 'camy', 'char1', 'char2', 'ai', 'sk']);
+const shot = (name) => page.screenshot({ path: `${shots}/${name}.png` });
+const check = (ok, what, data) => { console.log((ok ? 'PASS ' : 'FAIL ') + what + (data !== undefined ? ' ' + JSON.stringify(data) : '')); checks.push({ ok: !!ok, what, data }); };
+const focus = () => page.focus('#canvas');
+const tap = async (k, ms = 120) => { await focus(); await page.keyboard.down(k); await sleep(ms); await page.keyboard.up(k); };
+const hold = async (k, ms) => { await focus(); await page.keyboard.down(k); await sleep(ms); await page.keyboard.up(k); };
+const waitFor = async (fn, ms, step = 100) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return Date.now() - t0; await sleep(step); } return -1; };
+const bits = () => info('sk');
+const swapped = async () => ((await bits()) & 4) !== 0;
+const ready = async () => ((await bits()) & 2) !== 0;
+const dist = (p) => Math.abs(p.x - p.sx);
+const camOn = async (p) => { const w = await info('width'); return Math.abs(p.camx + w / 2 - p.x) < 140; };
+const swapKey = async () => {
+  if ((await waitFor(ready, 8000)) < 0) console.log('not ready: reason ' + ((await bits()) >> 8));
+  await tap('t'); await sleep(300);
+};
+const levelReady = (ms = 120000) => waitFor(async () => ((await bits()) & 3) === 3, ms, 250);
+
+await sleep(2000);
+if (process.env.WARP) {
+  await levelReady();
+  const [wx, wy] = process.env.WARP.split(',').map((v) => parseInt(v));
+  console.log('warp to', wx, wy, '->', await engine('debugWarp', [wx, wy]));
+  await sleep(3000);
+}
+const t0 = await levelReady();
+check(t0 >= 0, 'Sonic & Tails level: the swap is available and possible', await pos());
+check((await page.$eval('#qs > button.s123swap', (b) => b.hidden)) === false, 'the page shows the swap button');
+await shot('00-start');
+
+if (SCENARIO === 'basic') {
+  let p = await pos();
+  check(p.char1 === 0 && p.char2 === 1 && !(await swapped()), 'Sonic is player 1, Tails the sidekick', p);
+  await swapKey();
+  p = await pos();
+  check(await swapped(), 'T swaps', await bits());
+  check(p.char1 === 1 && p.char2 === 0, 'player 1 is Tails, the sidekick is Sonic', p);
+  await sleep(800);
+  p = await pos();
+  check(await camOn(p), 'the camera follows Tails', p);
+  await shot('01-swapped');
+  const x0 = p.x;
+  await hold('ArrowRight', 2500);
+  p = await pos();
+  check(p.x - x0 > 80 && await camOn(p), 'Tails runs (player input), the camera follows', { x0, p });
+  await sleep(2000);
+  p = await pos();
+  await shot('02-sonic-follows');
+  check(dist(p) < 160, 'Sonic follows Tails (game AI)', p);
+  await focus(); await page.keyboard.down('s'); await sleep(150);
+  const air = await infos(['flags1']);
+  await tap('t'); await page.keyboard.up('s');
+  await sleep(200);
+  p = await pos();
+  check(!(await swapped()) && p.char1 === 0 && (air.flags1 & 2), 'swap back to Sonic in mid-air', { air, p });
+  await sleep(1500);
+  await waitFor(ready, 8000);
+  await page.click('#qs > button.s123swap');
+  await sleep(500);
+  check(await swapped(), 'the page button swaps', await bits());
+  await shot('03-button');
+  await swapKey();
+  check(!(await swapped()) && (await info('char1')) === 0, 'swap back: Sonic is player 1 again', await pos());
+  await hold('ArrowRight', 1500);
+  await sleep(1500);
+  p = await pos();
+  check(dist(p) < 180, 'Tails follows Sonic again', p);
+}
+
+if (SCENARIO === 'still') {
+  await engine('setSidekickMode', [1]);
+  await sleep(300);
+  check(((await bits()) & 16) !== 0, 'setting: Sonic stands still');
+  await swapKey();
+  let p = await pos();
+  const sx0 = p.sx;
+  await focus(); await page.keyboard.down('ArrowRight');
+  const w = await info('width');
+  await waitFor(async () => dist(await pos()) > w / 2 + 80, 10000, 100);
+  await page.keyboard.up('ArrowRight');
+  await sleep(300);
+  p = await pos();
+  await shot('01-sonic-stands');
+  check(await swapped() && Math.abs(p.sx - sx0) < 24, 'Sonic stands still while Tails runs away', { sx0, p });
+  let respawning = false;
+  const back = await waitFor(async () => { const q = await pos(); if (q.ai === 2 || q.ai === 4) respawning = true; return respawning && q.ai === 6 && dist(q) < 120; }, 25000, 100);
+  p = await pos();
+  await shot('02-sonic-back');
+  check(back >= 0 && respawning, 'off screen, Sonic comes back next to Tails', { ms: back, p });
+  await sleep(800);
+  const sx1 = (await pos()).sx;
+  await hold('ArrowRight', 800);
+  await sleep(500);
+  p = await pos();
+  check(Math.abs(p.sx - sx1) < 32, 'then he stands still again', { sx1, p });
+  await engine('setSidekickMode', [0]);
+  await hold('ArrowRight', 1500);
+  await sleep(2000);
+  p = await pos();
+  check(p.sx - sx1 > 60, 'setting changed to AI while swapped: Sonic follows', { sx1, p });
+}
+
+if (SCENARIO === 'water') {
+  await focus(); await page.keyboard.down('ArrowRight');
+  const wet = await waitFor(async () => ((await info('flags1')) & 0x40) !== 0, 20000, 100);
+  await page.keyboard.up('ArrowRight');
+  check(wet >= 0, 'Sonic is under water', await infos(['x', 'y', 'flags1']));
+  await waitFor(async () => { const q = await pos(); return dist(q) < 100 && (await info('flags2') & 0x40); }, 15000, 200);
+  await swapKey();
+  let p = await pos();
+  check(await swapped() && p.char1 === 1 && ((await info('flags1')) & 0x40), 'swap under water: Tails is player 1', p);
+  for (let i = 0; i < 4; i++) { await tap('s'); await sleep(250); }
+  await hold('ArrowRight', 1500);
+  p = await pos();
+  await shot('01-tails-swims');
+  check(await camOn(p), 'Tails moves under water, the camera follows', p);
+  await sleep(2000);
+  check(dist(await pos()) < 200, 'Sonic follows under water', await pos());
+  await swapKey();
+  check(!(await swapped()), 'swap back under water', await pos());
+  await shot('02-sonic-underwater');
+}
+
+if (SCENARIO === 'warp') {
+  await swapKey();
+  check(await swapped(), 'Tails is player 1', await pos());
+  await hold('ArrowRight', +(process.env.WALK || 2000));
+  await sleep(2000);
+  let p = await pos();
+  await shot('01-warp-tails');
+  check(p.char1 === 1, 'still Tails after walking on', p);
+  if (!process.env.ACTEND) {
+    for (let i = 0; i < 4; i++) {
+      await tap('s'); await hold(i % 2 ? 'ArrowLeft' : 'ArrowRight', 400);
+      await swapKey();
+    }
+    await sleep(1000);
+    p = await pos();
+    await shot('02-after-swaps');
+    check((await info('swaps')) >= 5, 'several swaps', await infos(['swaps', 'sk']));
+  }
+  else {
+    const za = await info('zoneact');
+    if (!(await swapped())) await swapKey();
+    await engine('debugAction', [1]);
+    // signpost, results; then walk right into the next act
+    let moved = -1;
+    for (let i = 0; i < 40 && moved < 0; i++) {
+      await hold('ArrowRight', 1500);
+      if ((await info('zoneact')) !== za) moved = i;
+      if (i === 6) await shot('02-actend');
+    }
+    await sleep(3000);
+    p = await pos();
+    await shot('03-next-act');
+    check(moved >= 0, 'the next act loads', { za, now: await info('zoneact') });
+    const again = await waitFor(async () => (await swapped()) && (await info('char1')) === 1, 30000, 200);
+    check(again >= 0, 'Tails is player 1 in the next act', await pos());
+    await hold('ArrowRight', 2000);
+    p = await pos();
+    check(await camOn(p) && p.char1 === 1, 'Tails plays on, the camera follows', p);
+    await shot('04-next-act-running');
+  }
+}
+
+if (SCENARIO === 'death') {
+  const lives0 = await info('lives');
+  await swapKey();
+  check(await swapped(), 'Tails is player 1', await pos());
+  const [dx, dy] = (process.env.PIT || '0,0').split(',').map((v) => parseInt(v));
+  if (dx) { await engine('debugWarp', [dx, dy]); await sleep(3000); await levelReady(); await swapKey(); }
+  const died = await waitFor(async () => (await info('lives')) < lives0, 30000, 100);
+  check(died >= 0, 'Tails died: a life is lost', { lives0, lives: await info('lives') });
+  const again = await waitFor(async () => (await swapped()) && (await info('char1')) === 1, 60000, 200);
+  await shot('01-after-death');
+  check(again >= 0, 'the level restarts with Tails again', await pos());
+}
+
+check(errors.length === 0, 'no console errors', errors.slice(0, 5));
+await browser.close();
+finish(checks.every((c) => c.ok) ? 0 : 1);

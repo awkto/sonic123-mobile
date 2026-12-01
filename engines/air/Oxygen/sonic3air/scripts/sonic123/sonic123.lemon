@@ -111,3 +111,22 @@ function void Sonic123.debugActEnd()
 	A0 = backupA0
 	A1 = backupA1
 }
+
+
+// Test hook (#12), run by the engine for sonic123_debugWarp(x, y): restart the level at a checkpoint at x, y
+// (the level loads around it as after a lost life; no life is lost)
+function void Sonic123.debugWarp()
+{
+#if GAMEAPP
+	Checkpoint.SaveCurrentState()
+	checkpoint.number = 1
+	checkpoint.number.backup = 1
+	checkpoint.x = Sonic123Native.getDebugValue(0)
+	checkpoint.y = Sonic123Native.getDebugValue(1)
+	checkpoint.camera.x = (checkpoint.x > getScreenWidth() / 2) ? (checkpoint.x - getScreenWidth() / 2) : 0
+	checkpoint.camera.y = (checkpoint.y > 0x70) ? (checkpoint.y - 0x70) : 0
+	if (checkpoint.move_area.bottom < checkpoint.y + 0x100)
+		checkpoint.move_area.bottom = checkpoint.y + 0x100
+	level.restart = 1
+#endif
+}
