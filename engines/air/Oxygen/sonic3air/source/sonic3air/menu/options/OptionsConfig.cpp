@@ -462,6 +462,11 @@ void OptionsConfig::buildGameplay()
 			.addOption("Off", 0)
 			.addOption("Level 1", 1)
 			.addOption("Level 2", 2);
+
+		// #12: Sonic & Tails, T / left stick button / the swap button switch who you control
+		configBuilder.addSetting("Sonic When You Play Tails:", option::S123_SIDEKICK_MODE)
+			.addOption("Follows You", 0)
+			.addOption("Stands Still", 1);
 	}
 
 	CATEGORY("Levels")
