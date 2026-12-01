@@ -27,9 +27,11 @@ public class Sonic123TouchControls extends View
 		void onSettingsPressed();
 	}
 
-	private static final int BG_COLOR = 0xFF0D0E13;
-	private static final int FILL = 0x26FFFFFF;
-	private static final int FILL_PRESSED = 0x66FFFFFF;
+	// Same look as the S1/S2 portrait pad (android/.../TouchControlsView.java): dark background, translucent
+	// white controls, blue when pressed
+	private static final int BG_COLOR = 0xFF12131C;
+	private static final int FILL = 0x2EFFFFFF;
+	private static final int FILL_PRESSED = 0xE650A0FF;
 	private static final int STROKE = 0x59FFFFFF;
 	private static final int TEXT = 0xB3FFFFFF;
 
@@ -43,7 +45,7 @@ public class Sonic123TouchControls extends View
 	// Layout (pixels), computed in onSizeChanged
 	private float mDpadX, mDpadY, mDpadR;
 	private float mAX, mAY, mBX, mBY, mBtnR;
-	private final RectF mPauseRect = new RectF();
+	private float mPauseX, mPauseY, mPauseR;
 	private final RectF mSettingsRect = new RectF();
 
 	// Per pointer: which control it started on, and for the d-pad its current direction keys
@@ -84,7 +86,9 @@ public class Sonic123TouchControls extends View
 		final float pillH = Math.min(36 * density, areaTop * 0.7f);
 		final float pillW = pillH * 2.6f;
 		final float margin = 12 * density;
-		mPauseRect.set(w - margin - pillW, margin, w - margin, margin + pillH);
+		mPauseR = pillH * 0.6f;
+		mPauseX = w - margin - mPauseR;
+		mPauseY = margin + pillH / 2;
 		mSettingsRect.set(margin, margin, margin + pillW, margin + pillH);
 
 		mStroke.setStrokeWidth(Math.max(2f, 1.5f * density));
@@ -108,8 +112,8 @@ public class Sonic123TouchControls extends View
 		drawButton(canvas, mAX, mAY, mBtnR, "A", mPressedKeys.contains(KeyEvent.KEYCODE_A));
 		drawButton(canvas, mBX, mBY, mBtnR, "B", mPressedKeys.contains(KeyEvent.KEYCODE_S));
 
-		drawPill(canvas, mPauseRect, null, mPressedKeys.contains(KeyEvent.KEYCODE_ENTER), true);
-		drawPill(canvas, mSettingsRect, "SCREEN", mPointerControl.containsValue(Control.SETTINGS), false);
+		drawButton(canvas, mPauseX, mPauseY, mPauseR, "II", mPressedKeys.contains(KeyEvent.KEYCODE_ENTER));
+		drawPill(canvas, mSettingsRect, "SCREEN", mPointerControl.containsValue(Control.SETTINGS));
 	}
 
 	private void drawDpadArrow(Canvas canvas, int dx, int dy, boolean pressed)
@@ -141,7 +145,7 @@ public class Sonic123TouchControls extends View
 		canvas.drawText(label, x, y - (mText.descent() + mText.ascent()) / 2, mText);
 	}
 
-	private void drawPill(Canvas canvas, RectF rect, String label, boolean pressed, boolean pauseIcon)
+	private void drawPill(Canvas canvas, RectF rect, String label, boolean pressed)
 	{
 		final float rr = rect.height() / 2;
 		mFill.setColor(pressed ? FILL_PRESSED : FILL);
@@ -149,24 +153,13 @@ public class Sonic123TouchControls extends View
 		mStroke.setColor(STROKE);
 		canvas.drawRoundRect(rect, rr, rr, mStroke);
 		mText.setColor(TEXT);
-		mFill.setColor(TEXT);
-		if (pauseIcon)
-		{
-			final float bw = rect.height() * 0.13f, bh = rect.height() * 0.45f, gap = rect.height() * 0.12f;
-			final float cx = rect.centerX(), cy = rect.centerY();
-			canvas.drawRect(cx - gap - bw, cy - bh / 2, cx - gap, cy + bh / 2, mFill);
-			canvas.drawRect(cx + gap, cy - bh / 2, cx + gap + bw, cy + bh / 2, mFill);
-		}
-		else
-		{
-			mText.setTextSize(rect.height() * 0.38f);
-			canvas.drawText(label, rect.centerX(), rect.centerY() - (mText.descent() + mText.ascent()) / 2, mText);
-		}
+		mText.setTextSize(rect.height() * 0.38f);
+		canvas.drawText(label, rect.centerX(), rect.centerY() - (mText.descent() + mText.ascent()) / 2, mText);
 	}
 
 	private Control hitTest(float x, float y)
 	{
-		if (mPauseRect.contains(x, y)) return Control.PAUSE;
+		if (dist(x, y, mPauseX, mPauseY) < mPauseR * 1.6f) return Control.PAUSE;
 		if (mSettingsRect.contains(x, y)) return Control.SETTINGS;
 		if (dist(x, y, mDpadX, mDpadY) < mDpadR * 1.25f) return Control.DPAD;
 		final float dA = dist(x, y, mAX, mAY), dB = dist(x, y, mBX, mBY);
