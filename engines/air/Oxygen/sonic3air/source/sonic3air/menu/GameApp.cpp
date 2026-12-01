@@ -9,6 +9,7 @@
 #include "sonic3air/pch.h"
 #include "sonic3air/menu/GameApp.h"
 #include "sonic3air/sonic123/QuickStart.h"	// sonic123
+#include "sonic3air/sonic123/MenuBridge.h"	// sonic123
 #include "sonic3air/menu/GameMenuManager.h"
 #include "sonic3air/menu/MenuBackground.h"
 #include "sonic3air/menu/PauseMenu.h"
@@ -80,9 +81,16 @@ void GameApp::initialize()
 		Game::instance().startIntoLevel(Game::Mode::ACT_SELECT, 0, (uint16)quickStart.mZoneAndAct, (uint8)quickStart.mCharacters);
 		quickStart.mZoneAndAct = -1;	// Only once
 	}
+	else if (sonic123::MenuBridge::instance().takeStartRequest())
+	{
+		// sonic123 (#9): started from the app's save slot screen, straight into the game (scripts/sonic123/menu.lemon)
+		gotoPhase(3);
+		Game::instance().startIntoSonic123SaveSlot();
+	}
 	else
 	{
-	gotoPhase(Configuration::instance().mStartPhase);
+	// sonic123 (#9): the app's "intro" extra plays the original intro and title screen (no disclaimer)
+	gotoPhase(sonic123::MenuBridge::instance().isIntro() ? 1 : Configuration::instance().mStartPhase);
 	if (Configuration::instance().mLoadLevel >= 0 && Configuration::instance().mLoadLevel <= 0xffff)
 	{
 		Game::instance().startIntoLevel(Game::Mode::UNDEFINED, 0, Configuration::instance().mLoadLevel, Configuration::instance().mUseCharacters);
@@ -226,6 +234,10 @@ void GameApp::openMainMenu()
 	AudioOut::instance().stopSoundContext(AudioOut::CONTEXT_INGAME + AudioOut::CONTEXT_MUSIC);
 	AudioOut::instance().stopSoundContext(AudioOut::CONTEXT_INGAME + AudioOut::CONTEXT_SOUND);
 
+	// sonic123 (#9): started from the app's menu, the app takes over instead of A.I.R.'s main menu
+	if (sonic123::MenuBridge::instance().onOpenMainMenu())
+		return;
+
 	if (mPauseMenu->getParent() == mGameView)
 		mGameView->removeChild(*mPauseMenu);
 	if (mTimeAttackResultsMenu->getParent() == mGameView)
@@ -283,6 +295,10 @@ void GameApp::onFadedOutOptions()
 void GameApp::onGamePaused(bool canRestart)
 {
 	showSkippableCutsceneWindow(false);
+
+	// sonic123 (#9): started from the app's menu, the app shows its own pause sheet
+	if (sonic123::MenuBridge::instance().onGamePaused())
+		return;
 
 	Application::instance().getSimulation().setSpeed(0.0f);
 	AudioOut::instance().pauseSoundContext(AudioOut::CONTEXT_INGAME + AudioOut::CONTEXT_MUSIC);

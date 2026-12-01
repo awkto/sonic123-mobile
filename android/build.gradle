@@ -1,5 +1,5 @@
-// sonic123 Android app: launcher (Sonic 1 / Sonic 2) + one RSDKv4 engine library.
-// Build with tools/build-apk.sh (fetches SDL2 / ogg / vorbis sources, then runs gradle).
+// Sonic Classics: one app with the menu, Sonic 1 / Sonic 2 on RSDKv4 and Sonic 3 & Knuckles on Sonic 3 A.I.R.
+// Build with tools/build-apk.sh (fetches the RSDKv4 dependencies and packs the A.I.R. data, then runs gradle).
 plugins {
-    id 'com.android.application' version '8.2.1' apply false
+    id 'com.android.application' version '8.13.2' apply false
 }

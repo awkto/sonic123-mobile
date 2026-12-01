@@ -6,7 +6,7 @@
 #        file_packager (end-user data, without the remastered soundtrack) -> dist-web/
 #
 # dist-web/ layout (serve it as static files; .wasm must be served as application/wasm):
-#   index.html, sonic3air_web.html   page (index.html is a copy)
+#   index.html, sonic3air_web.html   page (index.html is a copy), s3map.js (level map view, #10)
 #   sonic3air_web.js/.wasm, loader.js, sonic3air.data
 #   audioremaster.bin                remastered soundtrack, installed by the page on first visit
 #   data/s3/Sonic_Knuckles_wSonic3.bin   NOT included: the deployer puts the ROM there, or the
@@ -48,7 +48,7 @@ rm -rf "$OUT"; mkdir -p "$OUT"
     data/font@/sonic3air/data/font)
 
 cp "$E/dist/sonic3air_web.js" "$E/dist/sonic3air_web.wasm" "$E/dist/sonic3air_web.html" \
-   "$E/dist/icon.png" "$E/dist/manifest.json" "$OUT/"
+   "$E/dist/icon.png" "$E/dist/manifest.json" "$E/dist/s3map.js" "$OUT/"
 cp "$E/dist/sonic3air_web.html" "$OUT/index.html"
 [[ "${AIR_REMASTER:-1}" == 1 ]] && cp "$M/audioremaster.bin" "$OUT/"
 mkdir -p "$OUT/data/s3"

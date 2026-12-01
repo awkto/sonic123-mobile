@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <atomic>	// sonic123
+
 #include "oxygen/application/Configuration.h"
 #include "oxygen/helper/HighResolutionTimer.h"
 #include "oxygen/menu/imgui/ImGuiIntegration.h"
@@ -30,6 +32,7 @@ class TouchControlsOverlay;
 class Application : public GuiBase, public SingleInstance<Application>
 {
 public:
+	inline void requestResumeFromFocusLoss()  { mResumeFromFocusLossRequested = true; }	// sonic123: any thread (level map, #10)
 	using WindowMode = Configuration::WindowMode;
 
 public:
@@ -79,6 +82,7 @@ private:
 	double mNextRefreshTime = 0.0;		// In milliseconds since application start
 	bool mIsVeryFirstFrameForLogging = true;
 	bool mPausedByFocusLoss = false;
+	std::atomic<bool> mResumeFromFocusLossRequested { false };	// sonic123
 
 	// Simulation
 	Simulation* mSimulation = nullptr;

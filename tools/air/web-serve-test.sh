@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: MIT
 # Serve dist-web/ plus the ROM (from game/s3/ or AIR_ROM) on localhost and run tools/air/web-test.mjs.
 # The ROM is linked into a separate test dir (out/web-test), never into dist-web/.
-# Env: AIR_SHOTS (screenshot dir, default shots/issue2), PORT (default 8611), EMSDK (node from emsdk), CHROME (Chrome binary), PUPPETEER_DIR (dir with
+# Env: AIR_SHOTS (screenshot dir, default shots/issue2), AIR_TEST (test script, default tools/air/web-test.mjs;
+#      tests/air-map-test.mjs for the level map), PORT (default 8611), EMSDK (node from emsdk), CHROME (Chrome binary), PUPPETEER_DIR (dir with
 #      node_modules/puppeteer-core; installed into out/node on first use)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -22,5 +23,6 @@ ln -s "$(readlink -f "$ROM")" "$T/data/s3/Sonic_Knuckles_wSonic3.bin"
 (cd "$T" && exec python3 -m http.server "$PORT" --bind 127.0.0.1) >"$ROOT/out/web-serve.log" 2>&1 &
 SRV=$!; trap 'kill $SRV' EXIT
 sleep 1
-cp "$ROOT/tools/air/web-test.mjs" "$PDIR/"
-nice -n 5 node "$PDIR/web-test.mjs" "http://127.0.0.1:$PORT/${1:-}" "${AIR_SHOTS:-$ROOT/shots/issue2}" "$CHROME"
+TEST=${AIR_TEST:-$ROOT/tools/air/web-test.mjs}
+cp "$TEST" "$PDIR/"
+nice -n 5 node "$PDIR/$(basename "$TEST")" "http://127.0.0.1:$PORT/${1:-}" "${AIR_SHOTS:-$ROOT/shots/issue2}" "$CHROME"

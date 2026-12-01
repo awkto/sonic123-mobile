@@ -8,7 +8,8 @@
 #   tools/air/linux-session.sh shot shots/issue2/linux-title.png
 #   tools/air/linux-session.sh stop             # stop game, Xvfb, recorder; prints audio stats
 #
-# Env: AIR_ROM (default game/s3/Sonic_Knuckles_wSonic3.bin), AIR_DISPLAY (default :57)
+# Env: AIR_ROM (default game/s3/Sonic_Knuckles_wSonic3.bin), AIR_DISPLAY (default :57), AIR_ARGS (engine arguments,
+#      e.g. "-s123game=s3k -s123slot=0 -s123chars=1"; start --keep keeps the stage dir and its saves)
 # Needs: xvfb xdotool imagemagick pulseaudio pulseaudio-utils sox
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -36,7 +37,7 @@ start)
     sleep 2
     pactl set-default-sink rec
     parec -d rec.monitor --file-format=wav "$RUN/audio.wav" </dev/null >"$RUN/parec.log" 2>&1 & echo $! >"$RUN/parec.pid"
-    (cd "$STAGE" && exec ./sonic3air_linux) </dev/null >"$RUN/game.log" 2>&1 & echo $! >"$RUN/game.pid"
+    (cd "$STAGE" && exec ./sonic3air_linux ${AIR_ARGS:-}) </dev/null >"$RUN/game.log" 2>&1 & echo $! >"$RUN/game.pid"
     echo "started, game pid $(cat "$RUN/game.pid")"
     ;;
 key)

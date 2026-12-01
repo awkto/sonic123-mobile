@@ -3,7 +3,7 @@ build/
 app/build/
 app/.cxx/
 local.properties
-# fetched by tools/build-apk.sh (must match the SDL version the engine is built with)
-app/src/main/java/org/libsdl/
+# the packed A.I.R. data (tools/build-apk.sh copies it here; never committed)
+app/air-assets/
 *.jks
 *.keystore

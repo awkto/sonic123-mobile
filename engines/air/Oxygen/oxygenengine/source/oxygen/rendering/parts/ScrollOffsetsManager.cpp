@@ -16,6 +16,10 @@
 //  -> That's needed because on some Android devices, we don't even get full 16-bit integers
 static const constexpr uint16 SCROLL_OFFSET_VALUE_BITMASK = 0x0fff;
 
+// sonic123 (#23): a zoomed-out screen is up to 240 lines tall, but many zones' scripts write only 224 per-line scroll
+// offsets. Lines 224 and below that were not written this frame (they still hold this marker) use line 223's offset.
+static const constexpr uint16 SONIC123_UNWRITTEN_LINE = 0x5a3c;
+
 
 ScrollOffsetsManager::ScrollOffsetsManager(PlaneManager& planeManager) :
 	mPlaneManager(planeManager)
@@ -47,14 +51,22 @@ void ScrollOffsetsManager::refresh(const RefreshParameters& refreshParameters)
 			bool* overwriteFlags = mSets[index].mExplicitOverwriteH;
 			if (index < 2)
 			{
-				const uint16* src = (uint16*)&EmulatorInterface::instance().getVRam()[mHorizontalScrollTableBase + (1 - index) * 2];
+				uint16* src = (uint16*)&EmulatorInterface::instance().getVRam()[mHorizontalScrollTableBase + (1 - index) * 2];
 				for (int k = 0; k < 0x100; ++k)
 				{
 					if (!overwriteFlags[k])
 					{
 						const int srcIndex = k & mHorizontalScrollMask;
 						buffer[k] = (-src[srcIndex*2]) & SCROLL_OFFSET_VALUE_BITMASK;
+						if (k >= 224 && mHorizontalScrollMask == 0xff && src[srcIndex*2] == SONIC123_UNWRITTEN_LINE)	// sonic123
+							buffer[k] = buffer[k - 1];
 					}
+				}
+				// sonic123: mark lines 224..255 as unwritten for the next frame (the hscroll table has room for 256 lines)
+				if (mHorizontalScrollMask == 0xff && mHorizontalScrollTableBase + 0x400 <= 0x10000)
+				{
+					for (int k = 224; k < 0x100; ++k)
+						src[k*2] = SONIC123_UNWRITTEN_LINE;
 				}
 			}
 			else

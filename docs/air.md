@@ -73,19 +73,34 @@ receivers with `RECEIVER_EXPORTED` (34+), legacy `BLUETOOTH` permission only up 
 off (the game handles Back), no notification permission needed. Edge-to-edge (35): the game runs immersive
 and the portrait layout offsets the game band by the top inset / display cutout.
 
-### Portrait layout (#5)
+### Portrait layout and controls (#5, #23, #24)
 
-`GameActivity` follows the device rotation by default (`SCREEN_ORIENTATION_SENSOR`). In portrait the SDL
-surface is a 16:9 band at the top and `Sonic123TouchControls` (a plain Android `View`) fills the area below:
-d-pad left, A / B right, pause (Start) top right, SCREEN (orientation setting) top left, dark background,
-round translucent buttons, haptic feedback. The buttons send the keys A.I.R. maps by default (arrows, A, S,
-Enter) via `SDLActivity.onNativeKeyDown/Up`. While portrait controls are shown, `setExternalTouchControls`
-(JNI) makes A.I.R. ignore touches on the game band and hide its own overlay. In landscape the game fills the
-screen with A.I.R.'s overlay, as before. The orientation setting (rotate / portrait / landscape,
-`Sonic123Settings`, SharedPreferences) is on the SCREEN button and in the "S3&K Quick start" launcher entry
-(which shows only this setting while the game is running). Portrait lock uses `USER_PORTRAIT` because
-SDLSurface treats a wide surface under `PORTRAIT` as not ready. On Android the engine re-syncs its render
-size with the SDL window every frame (a resize during startup was lost otherwise).
+`GameActivity` follows the device rotation by default (`SCREEN_ORIENTATION_SENSOR`); `Sonic123Controls` places
+the game and the controls whenever the window changes shape:
+
+- Portrait: the SDL surface is a 4:3 band at the top (below the camera cut-out) and the engine renders a 4:3
+  picture (`Sonic123Native.setScreenShape(1)`, see "Zoom levels" below): 304 x 224 in levels (1.36:1, widths are multiples of 16, see below); menus, special and
+  bonus stages stay 400 x 224, letterboxed in the band. The control panel fills the rest.
+- Landscape: the game fills the screen with A.I.R.'s wide 400 x 224 picture and the same controls as an overlay;
+  touches that hit no control fall through to the game.
+
+The controls are the shared `GamePadView` (`android/common`, also used by the Sonic 1 / 2 app; the look of our
+Sonic CD and Sonic Mania apps): an 8-way d-pad in a round well, one big JUMP, a smaller SUPER (A.I.R.'s Y button:
+Super transform in mid-air, or cancel it with the Super Cancel setting), an optional second jump (B, setting), and a
+utility row: settings gear, level map (when present), zoom out (dots show the level), a reserved character swap slot,
+START and fast-forward (fast while held; a long press or a double tap keeps it on; a tap turns it off). A SKIP pill
+appears while an end-of-level wait can be skipped (mode "on press": the waits call `Sonic123Native.markSkippable`, the
+button sets `Sonic123Native.requestSkip`, which `Sonic123.skipWaiting` takes like a button press). Haptic tick on every
+press. The buttons send the keys A.I.R. maps by default (arrows, A, S, Enter, W for Y) via
+`SDLActivity.onNativeKeyDown/Up`; `setExternalTouchControls(true)` (JNI) makes A.I.R. ignore touches on the picture and
+hide its own overlay in both orientations (its "Tap to continue" after an app switch goes away with START).
+
+The gear opens the in-game settings (`SettingsPanel`) over the paused game (`pauseNativeThread`): fast-forward
+speed, zoom, skip level end waits (stored by the engine in `settings.json`), orientation (rotate / portrait /
+landscape) and the controls' size, landscape opacity, second jump button and vibration (SharedPreferences `sonic123`). Back or
+"Back to game" closes it. Portrait lock uses `USER_PORTRAIT` because SDLSurface treats a wide surface under
+`PORTRAIT` as not ready. On Android the engine re-syncs its render size with the SDL window every frame (a resize
+during startup was lost otherwise).
 
 ### Web
 
@@ -165,7 +180,7 @@ What upstream A.I.R. already had, and what we reuse:
 | `Simulation::setSpeed` (dev-mode numpad speed keys 1x/2x/3x/5x/10x, Y-button cutscene skip at 4x) | fast-forward sets the same simulation speed |
 | real-time audio (`AudioOut::realtimeUpdate`): music and sounds play at wall-clock speed, independent of the simulation | nothing to do: under fast-forward the music keeps its pitch and tempo, sound effects just come more often |
 | "Game Speed" secret setting (50..144 Hz simulation frequency) | not used (it is a permanent speed change, locked behind a secret) |
-| widescreen: game screen 400x224 (`GameScreen` in config), scripts use `getScreenWidth()` everywhere; dev mode lets numpad `*` / `/` change the width 320..496 in 16 px steps | zoom levels set the screen width the same way (`VideoOut::setScreenSize`) |
+| widescreen: game screen 400x224 (`GameScreen` in config), scripts use `getScreenWidth()` everywhere; dev mode lets numpad `*` / `/` change the width 320..496 in 16 px steps | zoom levels and the 4:3 shape set the screen size the same way (`VideoOut::setScreenSize`) |
 | "Score Tally Speed-Up" option (Tweaks): faster counting, holding A/B/C/Start counts in steps of 200 | kept; our skip ends the waits completely and works on any button press or automatically |
 | dev-mode Act Select / level select, our quick start (#19) | used by the tests to get into a level |
 
@@ -197,33 +212,40 @@ Counting stays correct: the remaining bonus is added at once but in chunks of at
 inside the special stage, not in the results, so the skip cannot lose them. The signpost fall itself is not
 skipped (hitting it for items is part of the game).
 
-### Zoom levels (#7)
+### Zoom levels (#7, #23)
 
-Zoom out in three stages: level 0 = 400x224 (A.I.R. default widescreen), 1 = 448x224, 2 = 496x224, i.e.
-1.0x / 1.12x / 1.24x the visible area. V cycles 0 -> 1 -> 2 -> 0; setting in Options and in the web corner menu.
+Zoom out keeps the picture's shape: width and height grow by the same factor. Two levels:
+
+| Shape | Level 0 | Level 1 |
+|---|---|---|
+| wide (desktop, web, Android landscape) | 400 x 224 | 432 x 240 (1.07x) |
+| 4:3 (Android portrait) | 304 x 224 | 320 x 240 (1.07x) |
+
+V cycles 0 -> 1 -> 0; setting in Options ("Zoom Out: Off / On") and in the web corner menu. The shape is set by the
+platform layer (`sonic123_setScreenShape`, Android: `Sonic123Native.setScreenShape`); the web stays wide.
+Widths are multiples of 16 (as upstream's dev-mode widths), so the shapes are kept within 2 %: 304 x 224 is 1.36:1,
+432 x 240 is 1.80:1. A level loads with the default 400 x 224 and gets its zoom / 4:3 size 60 frames later, behind
+the title card: loading AIZ 1 with a narrower screen left its animated plant tiles with wrong patterns.
 
 - Applies in normal levels only. Special stages, bonus stages, Competition Mode, the final boss, the ending, menus and the
-  title screen keep 400x224 (`Sonic123.onGameModeStart` / `Sonic123.onLevelInit`). The HUD is drawn at the
-  same pixel size and stays at the screen edges, so it scales with the picture.
-- Why not 1.5x / 2x: A.I.R. draws the levels with the Mega Drive VDP planes, 512x256 pixels each, which the
-  level code fills incrementally as the camera moves (only the newly visible row or column). A visible area
-  wider than 512 - 16 = 496 pixels or taller than 224 + 16 would show the wrapped-around plane, i.e. garbage
-  at the edges. That is also why upstream's dev mode stops at 496x224. Going further means drawing levels
-  outside the VDP model (or bigger planes in a bigger VRAM) and rewriting the per-zone background code; out
-  of scope here. Height cannot change for the same reason, so in the web page (16:9 canvas) zoom levels 1/2
-  are letterboxed; on 19.5:9 / 20:9 phones in landscape level 2 (2.21:1) fills the screen.
+  title screen keep 400 x 224 in both shapes (`Sonic123.onGameModeStart` / `Sonic123.onLevelInit`).
+  The HUD is drawn at the same pixel size and stays at the screen edges.
+- Why only 1.07x: A.I.R. draws the levels with the Mega Drive VDP planes, 512 x 256 pixels each, which the level code
+  fills incrementally as the camera moves (only the newly visible 16 pixel row or column). The plane height allows
+  256 - 16 = 240 visible lines, and a zoom that keeps the shape cannot grow the width more than the height. The first
+  version (#7) only widened the picture (400 / 448 / 496 x 224, up to 1.24x), which changed its shape (the user saw
+  the portrait band turn "ultra wide"). More zoom needs taller planes (64 x 64 cells, 8 KB each, which do not fit the
+  Mega Drive VRAM layout S3K uses) and every zone's background drawing code rewritten for them; not done.
 - Live switching: the level drawing code (`level/level_display.lemon` and the HCZ/LBZ/SSZ/DDZ variants) keeps
-  the planes filled for the next zoom level too (`Sonic123.getPlaneDrawWidth`), so zooming out during play
-  shows no stale columns; the camera re-centres over a few frames.
+  the planes filled for the next zoom level too (`Sonic123.getPlaneDrawWidth`), and the vertical row update already
+  draws 240 lines ahead (`oldOffset + 0xf0`), so zooming out during play shows no stale rows or columns.
 - Objects: the object manager spawns objects up to 0x280 = 640 px right of the camera's left edge and 0x80 to
-  the left, so there is no pop-in at 496 px; vertical ranges are unchanged.
+  the left, so there is no pop-in at 432 px.
 
 ### Android on-screen buttons
 
-`Sonic123FeatureButtons.java`: FF fast-forwards while held; holding it for 0.6 s latches it on ("FF ON",
-long haptic tick), a tap turns it off. ZOOM cycles 0 -> 1 -> 2 -> 0. Portrait: two pills in the pad's top
-bar (same look as SCREEN / pause, `Sonic123TouchControls`). Landscape: two small translucent pills at the
-top centre of the game (`GameActivity.sonic123ApplyLayout`), over A.I.R.'s own touch overlay.
+See "Portrait layout and controls" above: the fast-forward and zoom buttons are in the toolbar of `GamePadView`
+(portrait panel and landscape overlay), the settings behind the gear.
 
 ### Entry points (Android buttons, web page)
 
@@ -235,9 +257,11 @@ JNI in `Features.cpp`):
 | `setFastForwardHeld(boolean)` | `sonic123_setFastForwardHeld(int)` | FF button press / release |
 | `toggleFastForward()` | `sonic123_toggleFastForward()` | |
 | `setFastForwardSpeed(int)` | `sonic123_setFastForwardSpeed(int)` | 2..4, saved |
-| `cycleZoom()` / `setZoomLevel(int)` | `sonic123_cycleZoom()` / `sonic123_setZoomLevel(int)` | saved |
+| `cycleZoom()` / `setZoomLevel(int)` | `sonic123_cycleZoom()` / `sonic123_setZoomLevel(int)` | 0..1, saved |
+| `setScreenShape(int)` | `sonic123_setScreenShape(int)` | 0 wide, 1 4:3 (#23), not saved |
+| `requestSkip()` | `sonic123_requestSkip()` | on-screen SKIP (#24) |
 | `setSkipWaiting(int)` | `sonic123_setSkipWaiting(int)` | 0..2, saved |
-| `getState()` | `sonic123_getState()` | bit 0 FF active, bit 1 FF toggled, bits 8-15 zoom, 16-23 speed, 24-31 skip |
+| `getState()` | `sonic123_getState()` | bit 0 FF active, bit 1 FF toggled, bit 2 in a normal level (map available), bit 3 map open, bit 4 skippable wait, bits 8-15 zoom, 16-23 speed, 24-31 skip |
 
 The web page calls the same C functions as `Module._sonic123_*`. `sonic123_debugInfo(n)` and
 `sonic123_debugAction(1)` are test hooks (read game state; end the act like a defeated boss does).
@@ -264,9 +288,150 @@ The web page calls the same C functions as `Module._sonic123_*`. `sonic123_debug
   Screenshots `shots/issue6-android/`. Not verified on Android: the V / Shift+F keys via `adb input` (the
   key events did not reach the game in the emulator; on the web they work) and a physical gamepad.
 
+## Level map (#10)
+
+The same map as the Sonic CD and Sonic Mania apps: the whole act you are playing with your live position, drawn from
+your own game data at runtime. Opening it pauses the game (simulation speed 0, in-game music and sounds paused, like
+the pause menu); closing it continues exactly where you were. Only in normal levels (not in special / bonus stages,
+menus, Competition Mode), and not while a level (re)loads (title card, restart after losing a life): the engine checks
+game mode 0x0c, a layout and a main character (`Map::isLevelReady`, also bit 2 of `getState`, which dims the buttons).
+
+- **Web**: the **Map** button next to the corner "Menu", **M**, or the gamepad's **Select**. Drag / pinch / wheel to pan
+  and zoom (fling keeps gliding), double click zooms in, arrows pan, **+** / **-** zoom, **F** finds you; **M**, **Esc**,
+  the X button, gamepad **B** or **Select** close it (gamepad: stick / d-pad pan, shoulders zoom, Y finds you). Keys
+  pressed on the map never reach the game. View: `build/_emscripten/dist/s3map.js`.
+- **Android**: **MAP** in the portrait pad's top bar (SCREEN, FF, ZOOM, MAP, pause) and the third pill at the top centre in
+  landscape (dimmed outside levels), or a gamepad's Select. Pan, pinch, fling, double tap, burger menu; X, Back or gamepad
+  B / Select close it. View: `Sonic123MapView.java`, engine calls in `Sonic123Native` (`mapOpen/mapState/mapInfo/
+  mapRender/mapStamp/mapClose`). The object group toggles are remembered (localStorage / SharedPreferences).
+- **What it shows**: the act's foreground (pixel exact, underwater part with the underwater palette), a still dimmed
+  backdrop (the background layout around the background camera), the rings that are still there, item boxes with their
+  item (A.I.R.'s monitor sprites), giant rings (big, circled, findable at any zoom), starposts (circled), springs,
+  enemies, bosses / capsules, hazards and gimmicks in toggleable groups (burger menu, plus Backdrop, Names and Find me);
+  destroyed enemies, opened item boxes and collected rings are left out. The player is drawn as the game draws him (A.I.R.'s
+  character sprite of the current frame and his own palette lines) with a pulsing ring. Status line: rings left of the
+  act's total, item boxes, giant rings, enemies, starposts.
+
+### How the level is captured (engine side, `sonic3air/sonic123/Map.{h,cpp}`)
+
+A.I.R. draws the levels through the emulated VDP: two 512x256 planes that the level code fills incrementally around the
+camera, so the renderer never has more than one screen of the act. The map does not use the planes. It reads the data the
+original level code builds them from:
+
+| Data | Where |
+|---|---|
+| level layout: chunk index per 128x128 chunk, row pointers for foreground / background | RAM `0xffff8000` (sizes at `+0..+6`, row offsets from `+8`) |
+| chunks: 8x8 block words (block index, flip bits, collision bits) | RAM `0xffff0000` (0x80 bytes per chunk) |
+| 16x16 blocks: 2x2 VDP pattern names (as `fillPlane_DefaultUncropped` in `level_display.lemon`) | RAM `0xffff9000` |
+| 8x8 patterns, palettes | VRAM; A.I.R.'s main palette (normal) and its second palette (below the water line) |
+| rings | the act's ring table (A.I.R.'s or the ROM's, via `rings.around.first`) + ring state words at `0xffffe700` |
+| objects | the act's object layout (via `dynobjects.addr.begin`) + respawn table at `0xffffeb00` + the loaded objects (`0xffffb000`) |
+| object names / map groups | `MapObjects.inc`, generated by `tools/air/gen-map-objects.py` from the object type comments in A.I.R.'s scripts |
+
+`sonic123_mapOpen` only asks; the next game frame (`Features::update`, between two frames, on the game thread) pauses the
+game and copies RAM (64 KB), VRAM (expanded to 2048 8x8 patterns), the palettes, and builds the object / ring lists, the
+stamps (cropped, deduplicated RGBA sprites) and a JSON description. Everything afterwards reads only this snapshot
+(mutex-protected), so the Android UI thread can draw it while the game thread idles, and the map never changes the game.
+`sonic123_mapRender(layer, x, y, w, h, shift)` renders any region of the foreground (or background) at mip shift 0..6:
+exact 16x16 blocks at 0, per-block box-filtered mip images (cached per block word and palette) at 1..4, block averages
+above. The views ask for 256x256 chunks and keep them in an LRU cache that also survives closing and reopening while the
+act's layout is unchanged (the info's `key` = zone/act + hash of layout, chunks and blocks).
+
+Object looks: an object that is loaded right now is drawn from its sprite mappings (ROM), mapping frame and art tile with
+the VRAM art, i.e. as the game draws it this frame; objects of the layout that are not loaded reuse the look of a loaded
+one of the same type (and subtype if possible); item boxes and rings use A.I.R.'s own sprites; starposts their mappings;
+everything else is a coloured dot of its group.
+
+Seamless act changes (AIZ 1 -> 2 after the fire, ICZ, LBZ, ...) need nothing special: the act is reloaded into the same RAM,
+so the next opening shows the new act (new key, new chunks). The AIZ 1 intro replaces part of the layout when it ends;
+that also just shows as a changed layout.
+
+### Tests and performance
+
+- Web: `AIR_TEST=tests/air-map-test.mjs AIR_FAKEPAD=1 tools/air/web-serve-test.sh "?stage=hcz1&char=knuckles"` (headless
+  Chrome, SwiftShader, 8 vCPU build host): quick-started level, M opens (game timer stops), overlay / zoomed / whole-act
+  screenshots, Esc closes, run right, the page's Map button reopens (marker moved), gamepad B closes, Select opens, M closes;
+  0 console errors. Passed for AIZ 1 (Sonic), HCZ 1 (Knuckles), MHZ 1 (Sonic), LBZ 1 (Knuckles and Sonic). AIZ 2 (Knuckles):
+  all checks except "marker moved" (Knuckles cannot move yet at that act start); MHZ 1 (Knuckles): running right drops him
+  into a pit, so the reopen during the restart is refused, as it should be.
+  Screenshots `shots/issue10/`.
+- Android: `tests/air-map-android.sh hcz1 knuckles` (x86_64 API 34 emulator, 1080x2400, APK 26.03.28.3): MAP in the
+  portrait pad opens the map (logcat: engine snapshot 11 ms, map ready 66 ms after the tap, 385 objects, 440 rings,
+  15 stamps), pan, Back closes; SCREEN > Landscape, the MAP pill over the game, gamepad Select (key event) / B.
+  Screenshots `shots/issue10-android/`. After a rotation A.I.R. shows "Tap to continue" (paused after a focus loss, the
+  game is not updated then); opening the map leaves that state (`Application::requestResumeFromFocusLoss`), else the map
+  request waited forever.
+- Performance (web build, headless Chrome on the build host): game speed with the map feature in and the map closed 60
+  frames/s, after opening and closing again 60 frames/s in every tested level (the closed map costs one atomic check per
+  frame). Opening: snapshot 6-19 ms in the engine, map shown 40-70 ms after the request (next frame + JSON + stamps).
+  Chunk renders (256x256, wasm): 0.15-0.4 ms at full resolution, 0.2-0.5 ms at shift 1, 0.5-1.2 ms at shift 3, 1.5-4.4 ms at
+  shift 4. Android emulator (software GL, slow): snapshot 8-11 ms in the engine, map shown 45-90 ms after the tap.
+  While the map is open the game is paused; the page draws the map at 7-14 frames/s in headless SwiftShader (depending on the host's load) (software
+  2D canvas at 1280x720, the engine keeps re-rendering the paused frame behind it), fine for panning; with a GPU this is
+  vsync-bound.
+
+Known gaps: objects that are not loaded and have no loaded twin are dots, not sprites (the game sets their looks in their
+init code; running that code for the map was out of scope); multi-sprite objects show their main piece; the backdrop is one
+still view; no standalone "all acts" viewer like the Mania / CD web map page (the act must be loaded); HPZ entered through a
+giant ring shows no objects. On the web the engine's main loop keeps running (paused game) while the map is open:
+pausing Emscripten's main loop and resuming it did not restart A.I.R.'s loop.
+
+## Sidekick switch (#12): play Tails, Sonic follows or stands still
+
+With Sonic & Tails, a swap gives you Tails and makes Sonic the CPU sidekick; swap again for Sonic.
+
+| | Swap | Setting "Sonic when you play Tails" |
+|---|---|---|
+| Desktop / web | **T**, gamepad **left stick button**; web: the **⇄** button next to "Menu" (shown only while available, dimmed while not possible) | Options > Gameplay > Speed & View; web corner menu; `?sidekick=0\|1` |
+| Android | the swap button in the controls' top row (shown while `Sonic123Native.isSwapAvailable()`) | in-game settings (gear) |
+
+- **How** (`scripts/sonic123/sidekick.lemon`): the two character objects change places, player 1's slot (0xffffb000) and
+  the sidekick's (0xffffb04a), so **the controlled character is always player 1**: camera, rings and ring loss, a death that
+  costs a life, monitors, signposts, capsules, bosses and level events follow it with the game's own code for a Tails player 1
+  (`getMainCharacter()` reports Tails while swapped: his flight, his camera offsets, Tails-specific object handling, the life
+  icon and "TAILS GOT THROUGH"). Sonic in the sidekick's slot runs his own character code, with input from the game's own
+  sidekick AI routines (the ones Tails uses: follow player 1's recorded path, jump after him, spindash up slopes, respawn
+  when off screen 5 s) or, with "stands still", no input. He comes back next to player 1 curled up instead of flying.
+- **Death**: player 1's death costs a life (as Sonic's does in the original), the sidekick's death brings it back
+  (`Character.CheckDiedStateEnd`). A lost life or a new zone restarts the level with Sonic as player 1 (the game creates him),
+  and the switch gives you Tails again once the level gives control. Back to the main menu resets the choice.
+- **What stays with the player**: shield, invincibility and speed shoes (flags and timers stay in player 1's slot, the shield
+  objects follow their slot), rings. Speed caps are recomputed for both. Objects the two stand on get their player 1 / 2
+  standing bits exchanged, Tails' tails and the dust effects their new parent, player 1's recorded path is restarted at the
+  new player 1, the AI's "standing on" tracker learns the new sidekick's object. The CPU Sonic gets no double jump moves
+  (insta-shield, shield moves, drop dash) and no Super form.
+- **When** (the scripts report why not, `getSidekickState` bits 8..15): in a normal zone (AIZ .. DDZ, HPZ; not bonus or
+  special stages, Competition Mode, the ending) while the timer runs, both characters are in a normal state (not hurt, dying,
+  attached to an object, in a cutscene, carried, flying in, transforming, Super), the sidekick AI is in its normal routine,
+  the sidekick is on screen, and player 1's drowning countdown has not started (its music would stay). Mid-air and under
+  water are fine. Seamless act transitions move both slots, so the swap survives them.
+- **Engine** (`source/sonic3air/sonic123/Features.*`): the setting (`settings.json` "Sonic123" `SidekickMode`), key / pad,
+  requests and the state the scripts publish. C: `sonic123_swapCharacter()`, `sonic123_setSidekickMode(0|1)`,
+  `sonic123_getSidekickState()` (bit 0 available, 1 possible now, 2 you play Tails, 3 the wish, 4 setting stands still,
+  8..15 why not). Java: `Sonic123Native.swapCharacter()`, `setSidekickMode(int)`, `getSidekickState()`,
+  `isSwapAvailable()`, `isSwapReady()`, `isPlayingTails()`. Test hooks: `sonic123_debugInfo(14..31)`,
+  `sonic123_debugWarp(x, y)` (restart the level at a checkpoint there).
+- **Tests**: `AIR_TEST=$PWD/tests/air-sidekick-test.mjs SCENARIO=<basic|still|water|warp|death> tools/air/web-serve-test.sh
+  "?stage=hcz1&char=sonictails"` (see the test's header). Verified in headless Chrome: Angel Island (swap, camera, Tails
+  runs, Sonic follows with the AI, mid-air swap, the page button, swap back; stands still, comes back after 5 s off screen,
+  stands again, switching the setting while swapped), Hydrocity 1 under water (swap, swim, Sonic follows, swap back), Tails
+  drowning (a life lost, the level restarts and you are Tails again), the Hydrocity 1 boss arena (swaps), and the act end
+  in that arena with Tails as player 1 ("TAILS GOT THROUGH"), then the **seamless transition into Hydrocity 2** with Tails
+  still player 1. No console errors. Screenshots `shots/issue12/`. (After that transition the test's act end hook
+  `sonic123_debugAction(1)` leaves the camera off the player in Hydrocity 2, the same as Sonic in a run without any swap:
+  the hook's known act 1 → 2 problem, see #8, not the switch.) The Android build (new controls) shows the swap button in the
+  top row while `isSwapAvailable()` and has the setting in the in-game settings; built, not run on an emulator.
+- **Known gaps**: the Angel Island 1 → 2 transition (after the burning jungle miniboss) was not reached by the automated
+  test; it moves both slots the same way as Hydrocity's. In Angel Island 1 with the intro, Tails is not in the level until
+  act 2 (as in the original), so there is nothing to swap. Level events written for the sidekick Tails (e.g. MGZ 2 boss
+  direct control, CNZ 1 start) only start when Tails is the sidekick (the swap needs the normal AI routine), but if one starts
+  while you play Tails, Sonic just waits. Tails as player 1 does not carry Sonic.
+
 ## Merging into the one app (phase 1c, #3)
 
-The A.I.R. part is self-contained enough to become one more activity in `dev.awkto.sonic123`:
+Done: A.I.R. runs as `org.eukaryot.sonic3air.GameActivity` (process `:air`) in the Sonic Classics app, started from its menu
+straight into a save slot (`sonic123/MenuBridge.*`, `scripts/sonic123/menu.lemon`); see docs/android.md. The notes below
+were the plan for it:
 
 - Java: `org.eukaryot.sonic3air.GameActivity` (+ `IntentReceiverActivity`) and SDL's `org.libsdl.app.*`.
   The JNI exports are `Java_org_eukaryot_sonic3air_GameActivity_*`, so keep that Java package and class
@@ -285,8 +450,9 @@ The A.I.R. part is self-contained enough to become one more activity in `dev.awk
   if the other engine uses the same dir (`EngineMain.cpp`, `SDL_AndroidGetExternalStoragePath`).
 - Manifest: `GameActivity` (sensor orientation, `configChanges`, singleInstance), the `IntentReceiverActivity`
   filter for `application/octet-stream` (exported), permissions `VIBRATE`, `INTERNET`, `BLUETOOTH`
-  (max API 30); no storage permission. Also `Sonic123QuickStartActivity` and the classes `Sonic123Settings`
-  / `Sonic123TouchControls` (the portrait controls could become shared with the RSDK games).
+  (max API 30); no storage permission. Also `Sonic123QuickStartActivity` and the classes `Sonic123Settings`,
+  `Sonic123Controls`, `Sonic123MapView`; the controls and the settings panel are already shared with the RSDK games
+  (`android/common`, package `dev.awkto.sonic123.ui`).
 
 ## GPL-3.0 obligations (distributing the app or the web build)
 

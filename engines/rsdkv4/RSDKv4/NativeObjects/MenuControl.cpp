@@ -5,6 +5,9 @@ bool usePhysicalControls = false;
 void MenuControl_Create(void *objPtr)
 {
     RSDK_THIS(MenuControl);
+#if !RETRO_USE_ORIGINAL_CODE
+    S123_MenuMainMenu(); // sonic123 (#9): the app's intro extra ends here
+#endif
     SetMusicTrack("MainMenu.ogg", 0, true, 106596);
     CREATE_ENTITY(MenuBG);
 
