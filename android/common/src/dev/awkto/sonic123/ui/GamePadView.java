@@ -110,12 +110,15 @@ public class GamePadView extends View {
     };
 
     /** a long press on fast-forward keeps it on */
-    private final Runnable ffLatch = () -> {
-        if (!anyHeld(FF) || ffLatchedThisPress) return;
-        ffLatchedThisPress = true;
-        if ((state & STATE_FF_TOGGLED) == 0) this.host.toggleFastForward();
-        if (haptics) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
-        postDelayed(poll, 60);
+    private final Runnable ffLatch = new Runnable() {
+        @Override
+        public void run() {
+            if (!anyHeld(FF) || ffLatchedThisPress) return;
+            ffLatchedThisPress = true;
+            if ((state & STATE_FF_TOGGLED) == 0) host.toggleFastForward();
+            if (haptics) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+            postDelayed(poll, 60);
+        }
     };
 
     public GamePadView(Context c, Host host, boolean overlay) {
