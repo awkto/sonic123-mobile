@@ -737,6 +737,44 @@ void CopyFrameOverlay2x()
 }
 #endif
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten/html5.h>
+// sonic123 (#20): the web canvas is sized by the page (CSS) and the browser's devicePixelRatio, not by the engine.
+// SDL sizes its backing store once (window size x DPR) while the engine's GL viewport stays at the window size, so on
+// a HiDPI display the picture filled only part of the canvas (bottom left). Called every frame: keep the backing store
+// at CSS size x DPR (crisp at any DPR, zoom or window size) and fit the viewport into it.
+void S123_WebFitCanvas()
+{
+    double cssW = 0, cssH = 0;
+    if (emscripten_get_element_css_size("#canvas", &cssW, &cssH) != EMSCRIPTEN_RESULT_SUCCESS || cssW < 1 || cssH < 1)
+        return;
+    double dpr = emscripten_get_device_pixel_ratio();
+    int w = (int)(cssW * dpr + 0.5), h = (int)(cssH * dpr + 0.5);
+    int curW = 0, curH = 0;
+    emscripten_get_canvas_element_size("#canvas", &curW, &curH);
+    static int fitW = 0, fitH = 0;
+    if (curW == w && curH == h && fitW == w && fitH == h)
+        return;
+    if (curW != w || curH != h)
+        emscripten_set_canvas_element_size("#canvas", w, h);
+    fitW = w;
+    fitH = h;
+
+    float aspect            = SCREEN_XSIZE_CONFIG / (float)SCREEN_YSIZE;
+    displaySettings.height  = h;
+    displaySettings.width   = aspect * h;
+    displaySettings.offsetX = (w - displaySettings.width) / 2;
+    if (displaySettings.width > w) { // the page keeps the canvas at the game's aspect, so this is at most a pixel or two
+        displaySettings.offsetX = 0;
+        displaySettings.width   = w;
+    }
+    // only the viewport: the aspect is unchanged, and SetupViewport (which also resets matrices) breaks the GL state
+    // when it runs between the frames of a stage
+    glViewport(displaySettings.offsetX, 0, displaySettings.width, displaySettings.height);
+    Engine.useHighResAssets = displaySettings.height > (SCREEN_YSIZE * 2);
+}
+#endif
+
 void SetupViewport()
 {
     double aspect    = displaySettings.width / (double)displaySettings.height;
