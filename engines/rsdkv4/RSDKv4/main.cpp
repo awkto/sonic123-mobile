@@ -47,6 +47,7 @@ void parseArguments(int argc, char *argv[])
         find = strstr(argv[a], "s123player=");
         if (find)
             s123QuickPlayer = atoi(find + 11);
+        S123_ParseArgument(argv[a]); // sonic123 (#6 #7 #8): s123ff=, s123skip=, s123zoom=, test aids
 
         find = strstr(argv[a], "usingCWD=true");
         if (find) {

@@ -363,6 +363,9 @@ void InitUserdata()
         ini.SetFloat("Controller 1", "LTriggerDeadzone", LTRIGGER_DEADZONE = 0.3);
         ini.SetFloat("Controller 1", "RTriggerDeadzone", RTRIGGER_DEADZONE = 0.3);
 #endif
+#if !RETRO_USE_ORIGINAL_CODE
+        S123_WriteSettings(&ini); // sonic123 (#6 #7 #8)
+#endif
 
         ini.Write(buffer);
     }
@@ -604,6 +607,9 @@ void InitUserdata()
         if (!ini.GetFloat("Controller 1", "RTriggerDeadzone", &RTRIGGER_DEADZONE))
             RTRIGGER_DEADZONE = 0.3;
 #endif
+#if !RETRO_USE_ORIGINAL_CODE
+        S123_ReadSettings(&ini); // sonic123 (#6 #7 #8)
+#endif
     }
 
 #if RETRO_USING_SDL2
@@ -778,6 +784,9 @@ void WriteSettings()
     ini.SetFloat("Controller 1", "RStickDeadzone", RSTICK_DEADZONE);
     ini.SetFloat("Controller 1", "LTriggerDeadzone", LTRIGGER_DEADZONE);
     ini.SetFloat("Controller 1", "RTriggerDeadzone", RTRIGGER_DEADZONE);
+#if !RETRO_USE_ORIGINAL_CODE
+    S123_WriteSettings(&ini); // sonic123 (#6 #7 #8)
+#endif
 
     char buffer[0x100];
 
