@@ -16,7 +16,9 @@ DIR=${AIR_DIR:-w1b}
 rsync -az --delete \
   --exclude .git --exclude /game --exclude /out --exclude /shots \
   --exclude 'engines/air/Oxygen/sonic3air/data/audio' \
-  --exclude 'build/_cmake/build' --exclude '.gradle' --exclude '.cxx' \
+  --exclude /dist-web --exclude 'build/_cmake/build' --exclude 'build/_emscripten/build' \
+  --exclude 'build/_emscripten/dist/sonic3air_web.js' --exclude 'build/_emscripten/dist/sonic3air_web.wasm' \
+  --exclude '.gradle' --exclude '.cxx' \
   --exclude 'build/_android/app/build' --exclude 'build/_android/build' \
   --exclude 'build/_android/app/src/main/assets' \
   --exclude 'engines/air/Oxygen/sonic3air/sonic3air_linux' \
