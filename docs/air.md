@@ -91,13 +91,42 @@ Screenshots: `shots/issue2/`.
 
 ### Known problems
 
-- Android, upstream behaviour: if the activity is relaunched while A.I.R. shows a native message box (e.g.
-  the first-start "ROM required" box), `SDLActivity.onDestroy` joins the SDL thread that is blocked in that
-  box and the app hangs (ANR). Seen on a freshly booted emulator, where the system sends an
-  assets-paths config change (`0x80000000`, cannot be listed in `configChanges`) right after launch.
-  Restarting the app gets past it. A fix belongs in `GameActivity`/SDL (dismiss the box or skip the join).
+- Android: if the activity is recreated (a config change it does not handle, e.g. font scale, or the
+  assets-paths change a freshly booted emulator sends) while A.I.R. shows a native message box such as the
+  first-start "ROM required" box, upstream hangs (ANR: `SDLActivity.onDestroy` joins the SDL thread that
+  waits for the box). Fixed in `GameActivity` (#18/#19 PR): the box is released on destroy and no new box /
+  file dialog opens afterwards. The engine then restarts with the new activity; when two recreations come
+  right after each other (a font-scale change does that) SDL finishes the activity instead and the app
+  closes. Reopening works. In-game recreations restart the engine, as upstream.
 - The web build uses `ScriptProcessorNode` audio (Chrome logs a deprecation warning) and keeps the
   remastered soundtrack (126 MB) in memory, as upstream's web port does.
+
+## Touch controls on the web (#18)
+
+The web build counts as a mobile platform in A.I.R., which drew the virtual gamepad over the game on
+desktop and treated mouse clicks as touches. On the web (`PLATFORM_WEB` only) the overlay now appears only
+after a real touch-screen touch and hides again on keyboard / gamepad input; mouse clicks are not touches.
+Android is unchanged.
+
+## Getting into a level fast (#19)
+
+- Skipping: disclaimer, SEGA logo and intro skip on any button. The title screen now opens the main menu
+  on any face button too (A/B/C, not only Start; `scripts/menus/titlescreen.lemon`, GAMEAPP builds only).
+  On Android a tap does the same through upstream's tap-to-start touch mode.
+- Quick start: engine arguments `-stage=<zone><act>` (`aiz hcz mgz cnz fbz icz lbz mhz soz lrz ssz dez ddz`
+  + `1`/`2`, or a raw value like `0x0601`) and `-char=sonic|tails|knuckles|sonictails|knucklestails`
+  (`source/sonic3air/sonic123/QuickStart.h`). The level starts the way the Act Select menu starts one
+  (`Game::startIntoLevel` in `ACT_SELECT` mode), so pause > Exit Game returns to the main menu. Upstream's
+  dev-mode `LoadLevel` is not used: it is persisted into `settings.json`.
+  - Web: `?stage=hcz1&char=knuckles`, or the small "Quick start" button in the top-left corner (fades out
+    while the mouse is idle) with zone/act + character pickers.
+  - Android: a second launcher entry "S3&K Quick start" (dialog with zone/act + character, remembered), or
+    `adb shell am start -n dev.awkto.sonic3air/org.eukaryot.sonic3air.GameActivity --es stage hcz1 --es char knuckles`.
+    Only on a cold start (the engine reads its arguments once); the dialog says so if the game is running.
+  - Linux: `./sonic3air_linux -stage=hcz1 -char=knuckles`.
+- Tests: `AIR_STEPS="wait:20000,shot:x,key:Enter,touch:0.2:0.8,..." tools/air/web-serve-test.sh "?stage=hcz1"`
+  drives the web build step by step (see `tools/air/web-test.mjs`). Screenshots: `shots/issue18/`,
+  `shots/issue19/`.
 
 ## Merging into the one app (phase 1c, #3)
 
