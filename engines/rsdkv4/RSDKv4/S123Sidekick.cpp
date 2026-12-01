@@ -521,9 +521,11 @@ void S123_SidekickPostUpdate(int slot)
         // Sonic has no flying animation: curled up while he comes back
         b->animation = b->prevAnimation = ANI_JUMPING;
     }
-    else if (sidekickMode == S123_SIDEKICK_STILL && b->values[44] == ids.fnAIFollow) {
-        // the fly-in ends with the follow AI: standing still again
-        b->values[44] = ids.fnNone;
+    else if (sidekickMode == S123_SIDEKICK_STILL) {
+        // standing still: no input function (the fly-in ends with the follow AI) and no input (the fly-in state copies
+        // player 1's delayed input)
+        if (b->values[44] != ids.fnNone)
+            b->values[44] = ids.fnNone;
         ClearInput(b);
     }
 }
