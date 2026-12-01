@@ -106,6 +106,10 @@ public class RsdkActivity extends SDLActivity {
             getWindow().setAttributes(lp);
         }
         applyOrientation();
+        // edge to edge (#23): the game and the controls lay out under the hidden navigation bar too; without it the window
+        // stopped above the bar (2400 x 1017 on a 20:9 phone) while the engine sized its picture for the whole display, and
+        // the picture was stretched sideways by 6 %
+        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         super.onCreate(savedInstanceState);
         if (SDLActivity.mBrokenLibraries) return;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

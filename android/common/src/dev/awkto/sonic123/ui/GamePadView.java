@@ -20,7 +20,8 @@ import android.view.View;
  * the level map, zoom out (dots show the level) and fast-forward.
  *
  * Portrait: the panel under the 4:3 game picture (dark background, everything opaque).
- * Landscape: a transparent overlay over the full-screen game; touches that hit no control fall through to the game.
+ * Landscape: a transparent overlay over the full-screen game, the toolbar at the top centre (clear of the HUD); touches
+ * that hit no control fall through to the game.
  *
  * Multitouch, a finger can slide over the d-pad and between A and B. The held game buttons go to the host as a bitmask
  * (UP..START); the toolbar buttons call the host. The fast-forward button: held = fast while held, a short tap toggles it.
@@ -181,10 +182,13 @@ public class GamePadView extends View {
             aY = cy + btnR * 0.75f;
             bX = cx + btnR * 1.25f;
             bY = cy - btnR * 0.75f;
-            gearX = tbR * 1.8f;
-            mapX = gearX + tbR * 2.5f;
-            zoomX = (openMap != null ? mapX : gearX) + tbR * 2.5f;
-            ffX = w - tbR * 1.8f;
+            // the toolbar in a row at the top centre: clear of the games' HUD (top left) and lives / rings (top right)
+            float step = tbR * 2.5f;
+            int n = openMap != null ? 4 : 3;
+            gearX = w / 2f - step * (n - 1) / 2f;
+            mapX = gearX + step;
+            zoomX = (openMap != null ? mapX : gearX) + step;
+            ffX = zoomX + step;
             float sw = u * 0.14f / 2, sh = u * 0.06f / 2;
             startRect.set(w / 2f - sw, h - sh * 3.2f, w / 2f + sw, h - sh * 1.2f);
         }
