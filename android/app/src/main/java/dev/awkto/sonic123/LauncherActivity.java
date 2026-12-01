@@ -142,17 +142,27 @@ public class LauncherActivity extends Activity {
 
     private void refreshSettings() {
         settingsButton.setText("Settings: " + Prefs.ORIENTATION_TITLES[Prefs.orientation(this)] + ", controls "
-                + Prefs.SIZE_TITLES[Prefs.controlSize(this)].toLowerCase() + " / " + Prefs.OPACITY_TITLES[Prefs.controlOpacity(this)].toLowerCase());
+                + Prefs.SIZE_TITLES[Prefs.controlSize(this)].toLowerCase() + " / " + Prefs.OPACITY_TITLES[Prefs.controlOpacity(this)].toLowerCase()
+                + "; fast-forward " + Prefs.FF_SPEED_TITLES[Prefs.ffSpeed(this)] + ", zoom " + Prefs.ZOOM_TITLES[Prefs.zoom(this)].toLowerCase()
+                + ", skip act end " + Prefs.SKIP_TITLES[Prefs.skipActEnd(this)].toLowerCase());
     }
 
     private void openSettings() {
         String[] items = { "Screen orientation: " + Prefs.ORIENTATION_TITLES[Prefs.orientation(this)],
                 "Portrait controls size: " + Prefs.SIZE_TITLES[Prefs.controlSize(this)],
-                "Portrait controls opacity: " + Prefs.OPACITY_TITLES[Prefs.controlOpacity(this)] };
+                "Portrait controls opacity: " + Prefs.OPACITY_TITLES[Prefs.controlOpacity(this)],
+                "Fast-forward speed: " + Prefs.FF_SPEED_TITLES[Prefs.ffSpeed(this)], // #6
+                "Zoom out (zones): " + Prefs.ZOOM_TITLES[Prefs.zoom(this)], // #7
+                "Skip act end: " + Prefs.SKIP_TITLES[Prefs.skipActEnd(this)] }; // #8
+        String[][] choices = { Prefs.ORIENTATION_TITLES, Prefs.SIZE_TITLES, Prefs.OPACITY_TITLES, Prefs.FF_SPEED_TITLES,
+                Prefs.ZOOM_TITLES, Prefs.SKIP_TITLES };
+        String[] keys = { "orientation", "controlSize", "controlOpacity", "ffSpeed", "zoom", "skipActEnd" };
         new AlertDialog.Builder(this).setTitle("Settings").setItems(items, (d, which) -> {
-            String[] titles = which == 0 ? Prefs.ORIENTATION_TITLES : which == 1 ? Prefs.SIZE_TITLES : Prefs.OPACITY_TITLES;
-            String key = which == 0 ? "orientation" : which == 1 ? "controlSize" : "controlOpacity";
-            int cur = which == 0 ? Prefs.orientation(this) : which == 1 ? Prefs.controlSize(this) : Prefs.controlOpacity(this);
+            String[] titles = choices[which];
+            String key = keys[which];
+            int[] current = { Prefs.orientation(this), Prefs.controlSize(this), Prefs.controlOpacity(this), Prefs.ffSpeed(this),
+                    Prefs.zoom(this), Prefs.skipActEnd(this) };
+            int cur = current[which];
             new AlertDialog.Builder(this).setTitle(items[which].substring(0, items[which].indexOf(':')))
                     .setSingleChoiceItems(titles, cur, (d2, v) -> {
                         Prefs.set(this, key, v);
