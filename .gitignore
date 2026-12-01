@@ -30,3 +30,4 @@ engines/air/Oxygen/sonic3air/sonic3air_linux
 # never commit the ROM, even inside engines/ (which re-includes *.bin)
 **/Sonic_Knuckles_wSonic3.bin
 /dist-web/
+tools/deploy.env
