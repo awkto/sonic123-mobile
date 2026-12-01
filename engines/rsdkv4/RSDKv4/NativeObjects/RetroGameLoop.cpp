@@ -59,6 +59,10 @@ void RetroGameLoop_Main(void *objPtr)
             break;
 
         case ENGINE_INITPAUSE:
+#if !RETRO_USE_ORIGINAL_CODE
+            if (S123_MenuPause()) // sonic123 (#9): the app's pause sheet instead of the pause menu
+                break;
+#endif
             mixFiltersOnJekyll = false;
             InitPauseMenu();
             break;
@@ -70,6 +74,10 @@ void RetroGameLoop_Main(void *objPtr)
             break;
 
         case ENGINE_ENDGAME:
+#if !RETRO_USE_ORIGINAL_CODE
+            if (S123_MenuEndGame()) // sonic123 (#9): started from the app's menu, the app's slot screen takes over
+                break;
+#endif
             ClearScreen(1);
             TransferRetroBuffer();
 #if !RETRO_USE_ORIGINAL_CODE
