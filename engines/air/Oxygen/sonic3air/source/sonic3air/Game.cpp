@@ -17,6 +17,7 @@
 #include "sonic3air/menu/GameApp.h"
 #include "sonic3air/menu/SharedResources.h"
 #include "sonic3air/scriptimpl/ScriptImplementations.h"
+#include "sonic3air/sonic123/Features.h"	// sonic123
 
 #include "oxygen/application/Application.h"
 #include "oxygen/application/Configuration.h"
@@ -104,6 +105,9 @@ void Game::update(float timeElapsed)
 
 	// Update sprite redirects (like input icons)
 	mDynamicSprites.updateSpriteRedirects();
+
+	// sonic123: fast-forward, zoom levels, settings requested by the platform UI
+	sonic123::Features::instance().update(timeElapsed);
 
 	// Discord rich presence update
 	{
@@ -217,6 +221,9 @@ void Game::registerScriptBindings(lemon::Module& module)
 		builder.addNativeFunction("Game.endSkippableCutscene", lemon::wrap(*this, &Game::endSkippableCutscene), defaultFlags);
 		builder.addNativeFunction("Game.isInSkippableCutscene", lemon::wrap(*this, &Game::isInSkippableCutscene), defaultFlags);
 	}
+
+	// sonic123: native functions for scripts/standalone/sonic123.lemon
+	sonic123::Features::instance().registerScriptBindings(module);
 
 	// Discord
 	{

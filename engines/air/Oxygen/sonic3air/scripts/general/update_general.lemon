@@ -67,6 +67,9 @@ function void GameModeControlLoop()
 
 		D0.u16 = global.game_mode & 0x7c
 		A0 = u32[0x0004c6 + D0.u16]
+	#if STANDALONE
+		Sonic123.onGameModeStart()		// sonic123: default screen width outside of levels, reset skip state
+	#endif
 		call A0
 
 	#if STANDALONE

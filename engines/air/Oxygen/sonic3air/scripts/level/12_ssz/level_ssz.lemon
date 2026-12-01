@@ -279,7 +279,11 @@ function void fn0574b0()
 	A6 = 0xffffeeee
 	A5 = 0xffffeef4
 	D1.u16 = u16[0xffffeeea]
+#if STANDALONE
+	D6 = (Sonic123.getPlaneDrawWidth() + 31) / 16		// sonic123: was getScreenWidth()
+#else
 	D6 = (getScreenWidth() + 31) / 16
+#endif
 	LoadTileContentInDirY()
 }
 

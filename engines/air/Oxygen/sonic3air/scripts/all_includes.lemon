@@ -13,6 +13,9 @@ include _defines/?
 // Utility
 include utility/?
 
+// sonic123: our gameplay features (fast-forward, skip end-of-level waiting, zoom)
+include sonic123/?
+
 // Menus
 include menus/?
 

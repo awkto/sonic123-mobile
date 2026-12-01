@@ -179,6 +179,14 @@ function void fn02dbca()
 //# address-hook(0x02dc36) end(0x02dd38)
 function void LevelResults.UpdateBonusCounting()
 {
+#if STANDALONE
+	// sonic123: skip the wait before counting; it still passes 289 for the jingle and the drowning timer reset below
+	if (objA0.countdown_value > 1 && Sonic123.skipWaiting())
+	{
+		objA0.countdown_value = (objA0.countdown_value > 290) ? 290 : 1
+	}
+#endif
+
 	if (objA0.countdown_value != 0)
 	{
 		--objA0.countdown_value
@@ -208,6 +216,22 @@ function void LevelResults.UpdateBonusCounting()
 		{
 			delta = 200
 		}
+	}
+
+	// sonic123: skip the tally -- add the whole remaining bonus now, in chunks of at most 1000
+	//  (= 10000 points), so that "addScore" grants every extra life (one per 50000 points) on the way
+	if (Sonic123.skipWaiting())
+	{
+		while (results.time_bonus != 0 || results.ring_bonus != 0)
+		{
+			u16 s123time = min(1000, results.time_bonus)
+			results.time_bonus -= s123time
+			u16 s123ring = min(1000 - s123time, results.ring_bonus)
+			results.ring_bonus -= s123ring
+			results.total_bonus += s123time + s123ring
+			addScore(s123time + s123ring)
+		}
+		playSound(SFX_CLICK)
 	}
 #endif
 
@@ -272,6 +296,14 @@ function void LevelResults.AdvanceToNextAct()
 	}
 #endif
 
+#if STANDALONE
+	// sonic123: skip the wait after counting
+	if (objA0.countdown_value > 0 && Sonic123.skipWaiting())
+	{
+		objA0.countdown_value = 0
+	}
+#endif
+
 	if (objA0.countdown_value != 0)
 	{
 		--objA0.countdown_value
@@ -285,6 +317,9 @@ function void LevelResults.AdvanceToNextAct()
 	}
 
 	level.wait_for_results = 0
+#if STANDALONE
+	Sonic123.resetSkip()		// sonic123: results are done, a new sequence starts with the next wait
+#endif
 
 #if STANDALONE
 	Standalone.onLevelFinished()

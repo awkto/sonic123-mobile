@@ -441,7 +441,11 @@ function void LoadTileContentInDirX.LBZ1()
 	{
 		// Screen moved right
 		diff = -diff
+	#if STANDALONE
+		D0.u16 = oldOffset + (Sonic123.getPlaneDrawWidth() + 31) / 16 * 16		// sonic123: was getScreenWidth()
+	#else
 		D0.u16 = oldOffset + (getScreenWidth() + 31) / 16 * 16
+	#endif
 		D1 = (D1 << 16) + (D1 >> 16)
 	}
 	u8[0xffffeea4] = ((diff & 0x30) != 0x10) ? 0xff : 0x00

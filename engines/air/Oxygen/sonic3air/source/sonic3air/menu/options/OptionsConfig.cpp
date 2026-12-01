@@ -445,6 +445,25 @@ void OptionsConfig::buildGameplay()
 {
 	ConfigBuilder configBuilder(mGameplayOptions);
 
+	// sonic123: our additions (see sonic3air/sonic123/Features.h)
+	CATEGORY("Speed & View")
+	{
+		configBuilder.addSetting("Fast-Forward Speed:", option::S123_FAST_FORWARD_SPEED)
+			.addOption("2x", 2)
+			.addOption("3x", 3)
+			.addOption("4x", 4);
+
+		configBuilder.addSetting("Skip Level End Waits:", option::S123_SKIP_WAITING)
+			.addOption("Off", 0)
+			.addOption("On Button Press", 1)
+			.addOption("Automatic", 2);
+
+		configBuilder.addSetting("Zoom Out:", option::S123_ZOOM_LEVEL)
+			.addOption("Off", 0)
+			.addOption("Level 1", 1)
+			.addOption("Level 2", 2);
+	}
+
 	CATEGORY("Levels")
 	{
 		configBuilder.addSetting("Level Layouts:", option::LEVEL_LAYOUTS)

@@ -29,9 +29,10 @@ public class Sonic123QuickStartActivity extends Activity
 
 		if (GameActivity.instance != null)
 		{
-			// The engine starts its level only when it launches, so it has to be closed first
-			Toast.makeText(this, "Close the running game first (swipe it away in recent apps)", Toast.LENGTH_LONG).show();
-			finish();
+			// The engine starts its level only when it launches, so quick start needs the game closed first;
+			// the screen orientation can still be changed (applied when the game comes back)
+			Toast.makeText(this, "Game is running: quick start needs it closed first", Toast.LENGTH_LONG).show();
+			Sonic123Settings.showOrientationDialog(this, null, this::finish);
 			return;
 		}
 
@@ -82,6 +83,7 @@ public class Sonic123QuickStartActivity extends Activity
 				finish();
 			})
 			.setNegativeButton("Cancel", (dialog, which) -> finish())
+			.setNeutralButton("Screen", (dialog, which) -> Sonic123Settings.showOrientationDialog(this, null, this::finish))
 			.setOnCancelListener(dialog -> finish())
 			.show();
 	}
