@@ -116,5 +116,20 @@ picture exists yet the menu shows a neutral placeholder (a dashed box with a lab
 
 ## Testing
 
-`tests/emu-menu-test.sh` (emulator, both engines in one install): imports, every game's slot flow, saves, Continue, pause sheet
-actions, settings, intros and switching between the games. See its header.
+`tests/emu-menu-test.sh <apk> <out> <steps...>` drives the emulator (install, import through the system file picker, taps by
+view text / description, screenshots); `tools/air/linux-session.sh` takes `AIR_ARGS` for the A.I.R. side on Linux
+(`AIR_ARGS="-s123game=sk -s123slot=0 -s123chars=3 -s123zone=6"`), `tools/run-linux.sh` takes `ARGS="s123slot=0 s123new=2"`.
+
+Verified (x86_64 emulator, API 35, 1080x2400, one install): import of both Data.rsdk files and the ROM through the file picker
+(the art is read out of the Data.rsdk files at once); home as card list and carousel; Sonic 1 (Sonic), Sonic 2 (Knuckles),
+S3&K (Knuckles), Sonic & Knuckles (Sonic, Mushroom Hill 1) new games straight into the act; Sonic 3 No save (Tails); a slot
+continued from the menu and from Continue (S2 and S3&K); pause sheet: Resume, Restart act (lives - 1, timer reset), Map (the
+level map, back into the game), Settings (the in-game settings panel, back to the sheet), Save and quit (slot thumbnail and
+time played); Back opens the sheet; holding a slot (copy / delete, delete confirmed); intros of Sonic 2 and S3&K from Extras
+(Back returns to Extras); Start at any act (Sonic 2, Casino Night 1, Tails); the engines started about 25 times in turn without
+a crash after the audio lock fix. On Linux: RSDKv4 slot new game, act end save (stage 2, score, lives) and continue into Emerald
+Hill 2; A.I.R. slot new game, continue at Hydrocity with score, lives and emeralds from the slot file, S&K at Mushroom Hill,
+the app pause instead of the game's pause menu. Screenshots: `shots/issue9/`.
+
+Not verified end to end: the end of Sonic 3 after Launch Base (no quick way to finish Launch Base 2 in a test; the slot is marked
+complete in `SaveGameOnLevelFinished` and the engine stops on Mushroom Hill either way), a cleared slot's zone choice.
