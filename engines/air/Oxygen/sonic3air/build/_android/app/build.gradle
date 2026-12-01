@@ -13,6 +13,7 @@ android {
     defaultConfig {
         if (buildAsApplication) {
             namespace "org.eukaryot.sonic3air"
+            applicationId "dev.awkto.sonic3air"    // sonic123: own app id, distinct from upstream's org.eukaryot.sonic3air
         }
         minSdkVersion 23
         targetSdkVersion 29     // Can't go higher, as requestLegacyExternalStorage in the manifest won't work otherwise
@@ -21,7 +22,8 @@ android {
         externalNativeBuild {
             cmake {
                 arguments "-DANDROID_APP_PLATFORM=android-23", "-DANDROID_STL=c++_static"
-                abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'
+                // sonic123: ABIs selectable with -PairAbis=arm64-v8a,x86_64 (default: all four, as upstream)
+                abiFilters(*(project.findProperty('airAbis') ?: 'armeabi-v7a,arm64-v8a,x86,x86_64').split(','))
                 //abiFilters 'armeabi-v7a'
             }
         }
@@ -34,6 +36,7 @@ android {
         release {
             debuggable false     // Set to true to allow for "Attach debugger" even for signed APKs
             minifyEnabled false
+            signingConfig signingConfigs.debug    // sonic123: installable test builds; real releases sign separately
         }
     }
     namespace 'org.eukaryot.sonic3air'
