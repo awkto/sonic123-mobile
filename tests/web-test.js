@@ -16,16 +16,43 @@ setTimeout(() => { console.log('WATCHDOG: timed out'); process.exit(3); }, (secs
 (async () => {
   const browser = await puppeteer.launch({
     headless: 'new',
-    args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--use-gl=angle', '--use-angle=swiftshader',
+    // default autoplay policy (as desktop Chrome): audio may only start from the Play click
+    args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader',
            '--enable-unsafe-swiftshader', '--window-size=1100,900'],
   });
   const page = await browser.newPage();
   await page.setViewport({ width: 1100, height: 900 });
+  // audio probe: record every AudioContext and tap whatever feeds ctx.destination with an analyser
+  await page.evaluateOnNewDocument(() => {
+    const A = window.__audio = { ctx: [], peak: 0, loudPolls: 0, polls: 0 };
+    const Orig = window.AudioContext || window.webkitAudioContext;
+    if (Orig) {
+      const Wrapped = function (...a) { const c = new Orig(...a); A.ctx.push(c); return c; };
+      Wrapped.prototype = Orig.prototype;
+      window.AudioContext = window.webkitAudioContext = Wrapped;
+    }
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (dst, ...rest) {
+      if (dst instanceof AudioDestinationNode && !this.__probe) {
+        this.__probe = true;
+        const an = this.context.createAnalyser(), buf = new Float32Array(2048);
+        an.fftSize = 2048;
+        connect.call(this, an);
+        setInterval(() => {
+          an.getFloatTimeDomainData(buf);
+          let p = 0; for (const v of buf) p = Math.max(p, Math.abs(v));
+          A.polls++; if (p > 0.002) A.loudPolls++; A.peak = Math.max(A.peak, p);
+        }, 100);
+      }
+      return connect.call(this, dst, ...rest);
+    };
+  });
   page.on('console', (m) => { log.push('[' + m.type() + '] ' + m.text()); if (m.type() === 'error') errors.push('[console] ' + m.text()); });
   page.on('pageerror', (e) => errors.push('[pageerror] ' + e.message));
   page.on('requestfailed', (r) => errors.push('[reqfail] ' + r.url() + ' ' + (r.failure() && r.failure().errorText)));
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForFunction('window.__s123Ready === true', { timeout: 90000 });
+  await page.screenshot({ path: `${out}/page.png` });
   await page.click('#play');
   const canvas = await page.$('#canvas');
   const t0 = Date.now();
@@ -36,6 +63,13 @@ setTimeout(() => { console.log('WATCHDOG: timed out'); process.exit(3); }, (secs
     if (t % 3 === 0) await canvas.screenshot({ path: `${out}/web-${String(++n).padStart(2, '0')}.png` });
   }
   const saved = await page.evaluate('window.__s123Saved | 0');
+  const audio = await page.evaluate(() => ({
+    contexts: __audio.ctx.map((c) => c.state + '@' + c.sampleRate),
+    peak: +__audio.peak.toFixed(4), loudPolls: __audio.loudPolls, polls: __audio.polls,
+  }));
+  console.log('audio: ' + JSON.stringify(audio));
+  if (process.env.REQUIRE_AUDIO && !(audio.contexts.some((c) => c.startsWith('running')) && audio.loudPolls > 0))
+    errors.push('[audio] no running AudioContext with non-silent output');
   fs.writeFileSync(`${out}/console.txt`, log.join('\n') + '\n');
   console.log(`shots: ${n}, saves synced to IndexedDB: ${saved}`);
   console.log('ERRORS: ' + (errors.length ? '\n' + errors.join('\n') : 'none'));

@@ -16,6 +16,9 @@ import org.libsdl.app.SDLActivity;
  */
 public class RsdkActivity extends SDLActivity {
     public static final String EXTRA_GAME = "game";
+    /** quick start (#19): regular stage list index and player id, passed to the engine as s123stage= / s123player= */
+    public static final String EXTRA_STAGE = "stage";
+    public static final String EXTRA_PLAYER = "player";
     private String gameId;
 
     @Override
@@ -26,6 +29,7 @@ public class RsdkActivity extends SDLActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        restored = savedInstanceState != null;
         gameId = getIntent().getStringExtra(EXTRA_GAME);
         if (gameId == null && savedInstanceState != null) gameId = savedInstanceState.getString(EXTRA_GAME);
         if (gameId == null || Games.index(gameId) < 0 || !Games.hasData(this, gameId)) {
@@ -45,6 +49,15 @@ public class RsdkActivity extends SDLActivity {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
+
+    /** engine arguments (main argv): the quick start, if one was picked; only for this start, not after a restore */
+    @Override
+    protected String[] getArguments() {
+        int stage = getIntent().getIntExtra(EXTRA_STAGE, -1);
+        if (stage < 0 || restored) return new String[0];
+        return new String[] { "s123stage=" + stage, "s123player=" + getIntent().getIntExtra(EXTRA_PLAYER, 0) };
+    }
+    private boolean restored; // recreated by the system (savedInstanceState): start normally
 
     @Override
     protected void onSaveInstanceState(Bundle out) {

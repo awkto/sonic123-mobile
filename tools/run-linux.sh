@@ -5,6 +5,7 @@
 #   category/scene: optional dev start stage (settings.ini StartingCategory/StartingScene),
 #   e.g. "1 0" = first regular stage (Green Hill 1 in Sonic 1, Emerald Hill 1 in Sonic 2).
 #   Without them the game starts normally (Sega logo -> title). KEYS="t:key ..." presses keys at t seconds (xdotool).
+#   ARGS="s123stage=3 s123player=1" are engine arguments (quick start, see docs/rsdkv4.md).
 # Writes <outdir>/shot-NN.png every SHOT_EVERY (2) seconds, <outdir>/log.txt. The run dir is build/run-<name>.
 # Needs: xvfb, imagemagick (import), xdotool for KEYS.
 set -euo pipefail
@@ -38,7 +39,7 @@ DISP=:${DISPLAY_NUM:-77}
 Xvfb $DISP -screen 0 848x480x24 >/dev/null 2>&1 & XPID=$!
 sleep 1
 cd "$RUN"
-DISPLAY=$DISP SDL_AUDIODRIVER=${SDL_AUDIODRIVER:-dummy} "$BIN" > "$OUT/log.txt" 2>&1 & GPID=$!
+DISPLAY=$DISP SDL_AUDIODRIVER=${SDL_AUDIODRIVER:-dummy} "$BIN" ${ARGS:-} > "$OUT/log.txt" 2>&1 & GPID=$!
 cleanup() { kill $GPID 2>/dev/null || true; sleep 0.5; kill -9 $GPID 2>/dev/null || true; kill $XPID 2>/dev/null || true; }
 trap cleanup EXIT
 EVERY=${SHOT_EVERY:-2}

@@ -435,6 +435,7 @@ void RetroEngine::Init()
 #if !RETRO_USE_ORIGINAL_CODE
     bool skipStore = skipStartMenu;
     skipStartMenu  = skipStart;
+    bool s123Quick = s123QuickStage >= 0 && !skipStart; // sonic123 (#19): quick start, the game runs at once
     InitNativeObjectSystem();
     skipStartMenu = skipStore;
 #else
@@ -479,7 +480,7 @@ void RetroEngine::Init()
         AddAchievement("Beat the Clock", "Complete the Time Attack\rmode in less than 45\rminutes");
     }
 
-    if (skipStart)
+    if (skipStart || s123Quick) // sonic123 (#19)
         Engine.gameMode = ENGINE_MAINGAME;
     else
         Engine.gameMode = ENGINE_WAIT;
@@ -1263,6 +1264,15 @@ bool RetroEngine::LoadGameConfig(const char *filePath)
         }
 
         CloseFile();
+
+#if !RETRO_USE_ORIGINAL_CODE
+        // sonic123: S123_DUMP_STAGES=1 prints the stage lists (to build the quick start lists of the web page / Android app)
+        if (getenv("S123_DUMP_STAGES")) {
+            for (int l = 0; l < STAGELIST_MAX; ++l)
+                for (int s = 0; s < stageListCount[l]; ++s)
+                    printf("stage %d %d %s | %s | %s\n", l, s, stageList[l][s].name, stageList[l][s].folder, stageList[l][s].id);
+        }
+#endif
 
 #if RETRO_USE_MOD_LOADER
         LoadXMLWindowText();

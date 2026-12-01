@@ -3,6 +3,7 @@ package dev.awkto.sonic123;
 
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
@@ -29,6 +30,7 @@ public class LauncherActivity extends Activity {
     private final TextView[] status = new TextView[Games.IDS.length];
     private final Button[] play = new Button[Games.IDS.length];
     private final Button[] pick = new Button[Games.IDS.length];
+    private final Button[] quick = new Button[Games.IDS.length];
     private final ProgressBar[] progress = new ProgressBar[Games.IDS.length];
 
     @Override
@@ -84,7 +86,11 @@ public class LauncherActivity extends Activity {
             pi.setType("*/*");
             startActivityForResult(pi, i);
         });
+        quick[i] = new Button(this);
+        quick[i].setText("Start at…");
+        quick[i].setOnClickListener(v -> pickStage(i));
         buttons.addView(play[i], new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        buttons.addView(quick[i], new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         buttons.addView(pick[i], new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         card.addView(buttons, lp(dp(8)));
         return card;
@@ -95,6 +101,7 @@ public class LauncherActivity extends Activity {
         long mb = has ? Games.dataFile(this, Games.IDS[i]).length() / (1024 * 1024) : 0;
         status[i].setText(has ? "Data.rsdk imported (" + mb + " MB)" : "No Data.rsdk yet");
         play[i].setEnabled(has);
+        quick[i].setEnabled(has);
         pick[i].setText(has ? "Replace Data.rsdk" : "Import Data.rsdk");
     }
 
@@ -106,6 +113,7 @@ public class LauncherActivity extends Activity {
         Uri uri = data.getData();
         pick[i].setEnabled(false);
         play[i].setEnabled(false);
+        quick[i].setEnabled(false);
         progress[i].setVisibility(View.VISIBLE);
         progress[i].setProgress(0);
         status[i].setText("Copying Data.rsdk…");
@@ -125,14 +133,27 @@ public class LauncherActivity extends Activity {
         });
     }
 
+    /** quick start (#19): pick a zone / act, then a character; the game starts there (pause > Exit leads to its menu) */
+    private void pickStage(int i) {
+        new AlertDialog.Builder(this).setTitle(Games.TITLES[i] + ": start at")
+                .setItems(Games.STAGES[i], (d, stage) -> new AlertDialog.Builder(this).setTitle(Games.STAGES[i][stage] + " as")
+                        .setItems(Games.PLAYERS, (d2, player) -> startGame(Games.IDS[i], stage, player)).show())
+                .show();
+    }
+
     private void startGame(String id) {
+        startGame(id, -1, 0);
+    }
+
+    private void startGame(String id, int stage, int player) {
         // one engine per process: a different game than the one still running in ":rsdk" needs a fresh process
         // The game has its own task (taskAffinity), so the app icon always opens this launcher; Play on the same game
         // brings it back, another game clears that task and starts over in a new process.
         Intent i = new Intent(this, RsdkActivity.class).putExtra(RsdkActivity.EXTRA_GAME, id)
+                .putExtra(RsdkActivity.EXTRA_STAGE, stage).putExtra(RsdkActivity.EXTRA_PLAYER, player)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         String running = getSharedPreferences(PREFS, MODE_PRIVATE).getString("running", "");
-        if (!id.equals(running)) {
+        if (!id.equals(running) || stage >= 0) { // a quick start always needs a fresh engine
             killGameProcess();
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("running", id).commit();
             i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);

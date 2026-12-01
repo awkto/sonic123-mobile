@@ -40,6 +40,14 @@ void parseArguments(int argc, char *argv[])
 #endif
         }
 
+        // sonic123 (#19): quick start into a stage, see S123_QuickStart (Object.cpp)
+        find = strstr(argv[a], "s123stage=");
+        if (find)
+            s123QuickStage = atoi(find + 10);
+        find = strstr(argv[a], "s123player=");
+        if (find)
+            s123QuickPlayer = atoi(find + 11);
+
         find = strstr(argv[a], "usingCWD=true");
         if (find) {
             usingCWD = true;

@@ -192,6 +192,13 @@ inline void RemoveNativeObjectType(void (*eventCreate)(void *objPtr), void (*eve
         }
     }
 }
+#if !RETRO_USE_ORIGINAL_CODE
+// sonic123 (#19): quick start, see Object.cpp
+extern int s123QuickStage;
+extern int s123QuickPlayer;
+void S123_QuickStart();
+#endif
+
 inline void ClearNativeObjects()
 {
     nativeEntityCount = 0;
