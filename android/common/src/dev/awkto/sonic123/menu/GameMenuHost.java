@@ -1,0 +1,341 @@
+// SPDX-License-Identifier: MIT
+package dev.awkto.sonic123.menu;
+
+import android.app.Activity;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Process;
+import android.os.SystemClock;
+import android.util.Log;
+import android.view.KeyEvent;
+import android.view.PixelCopy;
+import android.view.SurfaceView;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+
+import org.json.JSONObject;
+
+/**
+ * The menu's side inside a running game (both engines, each in its own process): the pause sheet that replaces the games'
+ * own pause menus (Resume, Restart act, Map, Settings, Save and quit to slots), the end of a game (back to the slot screen;
+ * "Sonic 3 complete" after Launch Base), the slot's record (time played, act) and the captured game picture (slot thumbnail;
+ * the S3&K zone pictures of the menu, since A.I.R.'s art is only available as what the engine renders).
+ *
+ * The engine pauses itself when the player pauses (pause button, Start, Back, losing focus) and reports it in its state; this
+ * host polls the state and shows the sheet. Started by the activity when the intent came from the menu (extra "s123game").
+ */
+public final class GameMenuHost {
+    private static final String TAG = "sonic123";
+    public static final String EXTRA_GAME = "s123game", EXTRA_SLOT = "s123slot", EXTRA_ARGS = "s123args", EXTRA_WHO = "s123who";
+    public static final int STATE_PAUSED = 1, STATE_ENDED = 2, STATE_STAGE = 4, STATE_S3_COMPLETE = 8;
+
+    /** what the host needs from an engine */
+    public interface Engine {
+        int state();
+        void request(int request);   // 1 resume, 2 restart the act
+        void pauseNow();             // Back key: pause as the pause button does
+        String where();              // the act being played, or null
+        int zoneKey();               // RSDK stage list index / A.I.R. zone/act, -1 unknown
+        boolean canRestart();
+        boolean hasMap();
+        void openMap();              // the game is paused by this host; the map takes over and resumes the game when it closes
+        void openSettings(Runnable onClosed);
+        void applySettings();
+    }
+
+    private final Activity act;
+    private final GameDef game;
+    private final int slot;
+    private final String who;
+    private final Engine engine;
+    private final SurfaceView surface;
+    private final MenuUi ui;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private Sheet sheet;
+    private boolean leaving, resumed = true, settingsOpen;
+    private long playStart = -1, playedMs;
+    private String lastAct;
+
+    public static GameMenuHost attach(Activity a, SurfaceView surface, Engine engine) {
+        Intent i = a.getIntent();
+        GameDef g = i != null ? GameDef.byId(i.getStringExtra(EXTRA_GAME) != null ? i.getStringExtra(EXTRA_GAME) : "") : null;
+        if (g == null) return null;
+        GameMenuHost h = new GameMenuHost(a, g, i.getIntExtra(EXTRA_SLOT, -1), i.getStringExtra(EXTRA_WHO), surface, engine);
+        h.handler.post(h.poll);
+        return h;
+    }
+
+    /** engine arguments the menu passed (RsdkActivity / GameActivity getArguments) */
+    public static String[] arguments(Activity a) {
+        Intent i = a.getIntent();
+        String[] args = i != null ? i.getStringArrayExtra(EXTRA_ARGS) : null;
+        return args != null ? args : new String[0];
+    }
+
+    private GameMenuHost(Activity a, GameDef g, int slot, String who, SurfaceView surface, Engine engine) {
+        act = a;
+        game = g;
+        this.slot = slot;
+        this.who = who;
+        this.engine = engine;
+        this.surface = surface;
+        ui = new MenuUi(a, new Art(a));
+        JSONObject m = slot >= 0 ? Slots.meta(a, g.id, slot) : null;
+        playedMs = m != null ? m.optLong("played") : 0;
+        if (slot >= 0) Slots.setLast(a, g.id, slot);
+    }
+
+    private final Runnable poll = new Runnable() {
+        @Override
+        public void run() {
+            if (leaving) return;
+            int st = 0;
+            try {
+                st = engine.state();
+            } catch (Throwable t) {
+                // the engine library is not loaded (yet)
+            }
+            boolean paused = (st & STATE_PAUSED) != 0;
+            if ((st & STATE_ENDED) != 0) {
+                ended((st & STATE_S3_COMPLETE) != 0);
+                return;
+            }
+            if ((st & STATE_STAGE) != 0) {
+                String w = engine.where();
+                if (w != null) lastAct = w;
+            }
+            if (paused && sheet == null && !settingsOpen) {
+                stopClock();
+                showPause();
+            } else if (!paused && resumed && !settingsOpen && playStart < 0) {
+                playStart = SystemClock.elapsedRealtime();
+            }
+            handler.postDelayed(this, 100);
+        }
+    };
+
+    private void stopClock() {
+        if (playStart >= 0) playedMs += SystemClock.elapsedRealtime() - playStart;
+        playStart = -1;
+    }
+
+    /** activity lifecycle: time only counts while the game is on screen */
+    public void onPause() {
+        resumed = false;
+        stopClock();
+        saveMeta();
+    }
+
+    public void onResume() {
+        resumed = true;
+    }
+
+    /** Back: open the pause sheet (the engine pauses first), or close it */
+    public boolean onBack() {
+        if (sheet != null) {
+            resume();
+            return true;
+        }
+        try {
+            engine.pauseNow();
+        } catch (Throwable ignored) {
+        }
+        return true;
+    }
+
+    public boolean dispatchKey(KeyEvent e) {
+        if (e.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+            if (e.getAction() == KeyEvent.ACTION_UP) onBack();
+            return true;
+        }
+        return false;
+    }
+
+    private void saveMeta() {
+        if (slot < 0) return;
+        try {
+            JSONObject m = Slots.meta(act, game.id, slot);
+            if (m == null) m = new JSONObject();
+            m.put("played", playedMs);
+            m.put("last", System.currentTimeMillis());
+            if (lastAct != null) m.put("act", lastAct);
+            if (who != null) m.put("who", who);
+            Slots.writeMeta(act, game.id, slot, m);
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** the picture on screen now: the slot's thumbnail and, for S3&K, the zone's picture in the menu */
+    private void capture() {
+        if (surface == null || surface.getWidth() <= 0 || surface.getHeight() <= 0) return;
+        final int key = engine.zoneKey();
+        final boolean inStage = (engine.state() & STATE_STAGE) != 0;
+        int w = surface.getWidth(), h = surface.getHeight();
+        final Bitmap full = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        try {
+            PixelCopy.request(surface, full, result -> {
+                if (result != PixelCopy.SUCCESS) return;
+                new Thread(() -> {
+                    int tw = 400, th = Math.max(1, Math.round(tw * h / (float) w));
+                    Bitmap small = Bitmap.createScaledBitmap(full, tw, th, true);
+                    if (slot >= 0) ui.art.put("thumb/" + game.id + "-" + slot, small);
+                    if (game.isAir() && inStage && key >= 0) ui.art.put(game.zoneArt(key), small);
+                }).start();
+            }, handler);
+        } catch (Exception e) {
+            Log.w(TAG, "capture failed", e);
+        }
+    }
+
+    // ---------------------------------------------------------------- the pause sheet
+    private void showPause() {
+        capture();
+        saveMeta();
+        ViewGroup root = (ViewGroup) act.getWindow().getDecorView();
+        sheet = new Sheet(ui, root, true).onDismiss(this::resumeEngine);
+        LinearLayout head = ui.row();
+        head.setPadding(0, ui.dp(4), 0, ui.dp(6));
+        head.addView(ui.bm("Paused", "label", 34), new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
+        String where = lastAct != null ? lastAct : game.title;
+        android.widget.TextView k = ui.kicker(where + "\n" + (who != null ? who : "") + (slot >= 0 ? " · Slot " + (slot + 1) : " · No save"),
+                MenuUi.MUTE);
+        k.setGravity(android.view.Gravity.END);
+        k.setLineSpacing(ui.dp(2), 1f);
+        head.addView(k);
+        sheet.body.addView(head);
+        String fam = !game.isAir() && ui.art.extracted(game.data) ? game.data : ui.art.extracted("s1") ? "s1" : "s2";
+        addButton("Resume", null, true, true, v -> resume());
+        boolean canRestart = engine.canRestart();
+        addButton("Restart act", fam + "/starpost", false, canRestart, v -> {
+            close();
+            engine.request(2);
+        });
+        addButton("Map", fam + "/sign", false, engine.hasMap(), v -> {
+            close();
+            engine.openMap();
+        });
+        addButton("Settings", fam + "/monitor-c", false, true, v -> {
+            close();
+            settingsOpen = true;
+            engine.openSettings(() -> {
+                settingsOpen = false;
+                engine.applySettings();
+                showPause();
+            });
+        });
+        addButton(slot >= 0 ? "Save and quit to slots" : "Quit to slots", fam + "/monitor-e", false, true, v -> quit());
+        sheet.show();
+    }
+
+    private void addButton(String label, String icon, boolean gold, boolean enabled, View.OnClickListener l) {
+        LinearLayout b = ui.row();
+        b.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(gold ? 13 : 10));
+        b.setMinimumHeight(ui.dp(52));
+        b.setBackground(gold ? ui.goldFace(12) : ui.roundDp(MenuUi.PANEL2, 12));
+        if (icon != null) {
+            ArtView iv = ui.art(icon, true);
+            iv.mode(ArtView.CONTAIN);
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(ui.dp(30), ui.dp(30));
+            ip.rightMargin = ui.dp(12);
+            b.addView(iv, ip);
+        }
+        b.addView(ui.bm(label, gold ? "heading" : "label", 20).fallbackColor(gold ? MenuUi.INK : 0xFFFFFFFF));
+        if (!enabled) b.setAlpha(0.4f);
+        else MenuUi.pressable(b, l);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP);
+        p.topMargin = ui.dp(12);
+        sheet.body.addView(b, p);
+    }
+
+    private void close() {
+        if (sheet != null) sheet.close();
+        sheet = null;
+    }
+
+    private void resume() {
+        close();
+        resumeEngine();
+    }
+
+    private void resumeEngine() {
+        sheet = null;
+        engine.request(1);
+    }
+
+    // ---------------------------------------------------------------- leaving the game
+    private void quit() {
+        close();
+        stopClock();
+        saveMeta();
+        backToMenu();
+    }
+
+    private void ended(boolean sonic3Complete) {
+        stopClock();
+        saveMeta();
+        close();
+        if (!sonic3Complete) {
+            backToMenu();
+            return;
+        }
+        ViewGroup root = (ViewGroup) act.getWindow().getDecorView();
+        sheet = new Sheet(ui, root, false);
+        sheet.body.addView(ui.kicker(game.title, MenuUi.MUTE));
+        sheet.body.addView(ui.bm("Sonic 3 complete!", "label", 30));
+        android.widget.TextView t = ui.text("You made it through Launch Base. Sonic 3 ends here; play Sonic 3 & Knuckles to go on to "
+                + "Mushroom Hill. The slot keeps your emeralds.", 15, MenuUi.MUTE, false);
+        t.setPadding(0, ui.dp(10), 0, ui.dp(4));
+        sheet.body.addView(t);
+        LinearLayout b = ui.row();
+        b.setGravity(android.view.Gravity.CENTER);
+        b.setMinimumHeight(ui.dp(52));
+        b.setBackground(ui.goldFace(12));
+        b.addView(ui.text("Back to slots", 16, MenuUi.INK, true));
+        MenuUi.pressable(b, v -> backToMenu());
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP);
+        p.topMargin = ui.dp(14);
+        sheet.body.addView(b, p);
+        sheet.show();
+    }
+
+    private void backToMenu() {
+        if (leaving) return;
+        leaving = true;
+        Intent i = new Intent().setComponent(new ComponentName(act.getPackageName(), "dev.awkto.sonic123.LauncherActivity"))
+                .putExtra("openSlots", game.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        try {
+            act.startActivity(i);
+        } catch (Exception e) {
+            Log.w(TAG, "menu", e);
+        }
+        act.finish();
+        // the engine keeps static state: this process ends with the game (the next start is a fresh one)
+        handler.postDelayed(() -> Process.killProcess(Process.myPid()), 700);
+    }
+
+    /** the settings that matter in a game, as a sheet over it (Engine.openSettings of both engines) */
+    public static void settingsSheet(Activity a, Runnable onClosed) {
+        MenuUi ui = new MenuUi(a, new Art(a));
+        Sheet s = new Sheet(ui, (ViewGroup) a.getWindow().getDecorView(), true).onDismiss(onClosed);
+        s.body.addView(ui.bm("Settings", "label", 30));
+        android.widget.TextView t = ui.text("Shared by all games. Tap a row to change it.", 13, MenuUi.MUTE, false);
+        t.setPadding(0, ui.dp(4), 0, ui.dp(6));
+        s.body.addView(t);
+        s.body.addView(SettingsList.build(ui, true, null));
+        LinearLayout b = ui.row();
+        b.setGravity(android.view.Gravity.CENTER);
+        b.setMinimumHeight(ui.dp(50));
+        b.setBackground(ui.goldFace(12));
+        b.addView(ui.text("Back to the game", 16, MenuUi.INK, true));
+        MenuUi.pressable(b, v -> s.dismiss());
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP);
+        p.topMargin = ui.dp(16);
+        s.body.addView(b, p);
+        s.show();
+    }
+}
