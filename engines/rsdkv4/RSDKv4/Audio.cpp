@@ -783,6 +783,8 @@ void PlaySfx(int sfx, bool loop)
 #if !RETRO_USE_ORIGINAL_CODE
     if (!S123_SfxAllowed(sfx)) // sonic123 (#6 #8): one start per sound per shown frame while the game runs fast
         return;
+    if (s123MapCapturing) // sonic123 (#10): the level map is drawing an object: silent
+        return;
 #endif
     LockAudioDevice();
 

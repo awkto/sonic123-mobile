@@ -546,6 +546,9 @@ void RetroEngine::Run()
     // sonic123: one frame of the original while (running) loop, so the browser can drive it
     auto runFrame = [this]() {
 #if !RETRO_USE_ORIGINAL_CODE
+        // sonic123 (#10): the level map is open: the loop is parked, nothing runs or draws (the map reads the game meanwhile)
+        if (S123_MapFrame())
+            return;
         if (!vsync) {
             curTicks = SDL_GetPerformanceCounter();
 #ifdef __EMSCRIPTEN__
