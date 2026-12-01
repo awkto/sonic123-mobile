@@ -99,8 +99,7 @@ function bool Sonic123.plainState(u32 address)
 		return true
 	if (u8[address + 0x38] == CHARACTER_TAILS)
 	{
-		return (s == char.state.TAILS_FLYDOWN || s == char.state.TAILS_FLYUP || s == char.state.TAILS_FLYTIRED
-			 || s == char.state.TAILS_SWIMDOWN || s == char.state.TAILS_SWIMUP || s == char.state.TAILS_SWIMTIRED)
+		return (s == char.state.TAILS_FLYDOWN || s == char.state.TAILS_FLYUP || s == char.state.TAILS_FLYTIRED || s == char.state.TAILS_SWIMDOWN || s == char.state.TAILS_SWIMUP || s == char.state.TAILS_SWIMTIRED)
 	}
 	return false
 }
