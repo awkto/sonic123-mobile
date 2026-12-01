@@ -214,7 +214,8 @@ public class LauncherActivity extends Activity {
             b.addView(icon, new LinearLayout.LayoutParams(ui.dp(28), ui.dp(28)));
             TextView label = ui.text(tab[1], 13, on ? 0xFFFFFFFF : 0xFF8A94B8, true);
             label.setPadding(0, ui.dp(3), 0, ui.dp(3));
-            b.addView(label);
+            label.setGravity(Gravity.CENTER);
+            b.addView(label, new LinearLayout.LayoutParams(MenuUi.WRAP, MenuUi.WRAP));
             View bar = new View(this);
             bar.setBackground(ui.roundDp(on ? MenuUi.GOLD : 0, 2));
             b.addView(bar, new LinearLayout.LayoutParams(ui.dp(26), ui.dp(3)));

@@ -184,6 +184,9 @@ namespace sonic123
 			endGame(0);
 		if (inLevel)
 			mState |= 0x10;		// Bit 4: was in a level (the start went through)
+		// Sonic 3 alone: whatever way the game got into Mushroom Hill (or beyond), it is over here
+		if (mGame == S3 && inLevel && (EmulatorInterface::instance().readMemory16(0xfffffe10) >> 8) == 0x07)
+			endGame(8);
 	}
 
 	bool MenuBridge::onGamePaused()
