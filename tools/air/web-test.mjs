@@ -3,6 +3,9 @@
 // check the audio context, go title -> main menu -> Normal Game -> slot 1 -> AIZ1, screenshot each step.
 //
 //   node tools/air/web-test.mjs <url> <shot-dir> [chrome-path]
+//   AIR_STEPS="wait:30000,shot:qs-1,key:Enter,touch:0.5:0.5,..." node tools/air/web-test.mjs ...
+//     runs the given steps instead of the default menu walk-through (key:<name>, hold:<name>:<ms>,
+//     touch:<x>:<y> (0..1 of the viewport), click:<x>:<y>, wait:<ms>, shot:<name>)
 // Needs puppeteer-core (NODE_PATH or a local node_modules) and Chrome (CHROME or 3rd arg).
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
@@ -48,6 +51,30 @@ console.log(`started after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 
 const shot = async (name) => { await page.screenshot({ path: `${shots}/${name}.png` }); console.log('shot', name); };
 const key = async (k) => { await page.focus('#canvas'); await page.keyboard.down(k); await sleep(150); await page.keyboard.up(k); };
+
+if (process.env.AIR_STEPS) {
+  const cdp = await page.createCDPSession();
+  for (const step of process.env.AIR_STEPS.split(',')) {
+    const [op, a, b] = step.split(':');
+    if (op === 'wait') await sleep(+a);
+    else if (op === 'shot') await shot(a);
+    else if (op === 'key') await key(a);
+    else if (op === 'hold') { await page.focus('#canvas'); await page.keyboard.down(a); await sleep(+b); await page.keyboard.up(a); }
+    else if (op === 'click') await page.mouse.click(1280 * a, 720 * b);
+    else if (op === 'touch') {
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      const p = [{ x: 1280 * a, y: 720 * b }];
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: p });
+      await sleep(200);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    }
+    console.log('step', step);
+  }
+  console.log(`console errors: ${errors.length}`);
+  for (const e of errors) console.log('  ' + e.slice(0, 300));
+  await browser.close();
+  process.exit(errors.length ? 1 : 0);
+}
 
 // Enter every 10 s: intro flight -> title -> main menu -> data select -> game. Shots are named by step because
 // the exact screen per step depends on how fast the headless renderer runs.
