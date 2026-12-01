@@ -164,7 +164,9 @@ swap gives you Tails; Sonic becomes the CPU sidekick. Swap again for Sonic.
   `S123_DUMP_OBJECTS=1`). Verified in headless Chrome: Sonic 2 Emerald Hill 1 (keys, button, camera, AI follow, mid-air swap,
   stands still and the fly-back), Chemical Plant 2 under water, Emerald Hill 2 boss arena, the act end by Tails into Emerald
   Hill 2 with Tails again, Tails' death (life lost, restart as Tails), Sonic's fall (no life lost, he comes back); Sonic 1
-  Green Hill 1 the same basics, stands still, act end and death. Screenshots `shots/issue12/`.
+  Green Hill 1 the same basics, act end and death, Marble Zone 1 stands still. No console errors. Screenshots
+  `shots/issue12/`. The Android app (new controls, #24) shows the swap button in its top row while `STATE_SWAP_AVAILABLE`
+  and has the setting in its in-game settings; built, not run on an emulator.
 - **Known gaps**: the HUD's life icon and "SONIC GOT THROUGH" stay Sonic's (they follow the player select); Tails as player 1
   cannot carry Sonic; the swap moves the camera to the other character at its normal follow speed (16 px per frame), not a cut.
 
