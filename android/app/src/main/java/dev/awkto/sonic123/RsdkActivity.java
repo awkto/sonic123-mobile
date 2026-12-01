@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: MIT
+package dev.awkto.sonic123;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.Process;
+import android.view.WindowManager;
+
+import org.libsdl.app.SDLActivity;
+
+/**
+ * An RSDKv4 game (Sonic 1 or Sonic 2) on SDL2 + RSDKv4 (libRetroEngine.so), in the ":rsdk" process.
+ * The engine reads Data.rsdk, settings.ini and the saves from getBasePath() (Userdata.cpp / RetroEngine.cpp, RETRO_ANDROID),
+ * which is the picked game's folder. Touch controls are the engine's own (upstream). Landscape only.
+ */
+public class RsdkActivity extends SDLActivity {
+    public static final String EXTRA_GAME = "game";
+    private String gameId;
+
+    @Override
+    protected String[] getLibraries() {
+        // the last one is the library with SDL_main
+        return new String[] { "c++_shared", "SDL2", "RetroEngine" };
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        gameId = getIntent().getStringExtra(EXTRA_GAME);
+        if (gameId == null && savedInstanceState != null) gameId = savedInstanceState.getString(EXTRA_GAME);
+        if (gameId == null || Games.index(gameId) < 0 || !Games.hasData(this, gameId)) {
+            // no game picked or no data (e.g. restored after "clear data"): back to the launcher
+            super.onCreate(savedInstanceState);
+            startActivity(new Intent(this, LauncherActivity.class));
+            finish();
+            return;
+        }
+        super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putString(EXTRA_GAME, gameId);
+    }
+
+    /** called by the engine through JNI (InitUserdata): the game's folder, with a trailing slash */
+    public String getBasePath() {
+        return Games.dir(this, gameId).getAbsolutePath() + "/";
+    }
+
+    // as upstream RSDKv4.java: pause / resume the engine thread also in multi-window mode
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (mHasMultiWindow) pauseNativeThread();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (mHasMultiWindow) resumeNativeThread();
+    }
+
+    @Override
+    protected void onDestroy() {
+        // the engine keeps static state, so the ":rsdk" process ends with the game; the next Play starts a fresh one.
+        // SDL's onDestroy waits for the engine thread, which can hang, so a watchdog ends the process shortly after.
+        boolean end = isFinishing() && !SDLActivity.mBrokenLibraries;
+        if (end) {
+            Thread killer = new Thread(() -> {
+                try { Thread.sleep(400); } catch (InterruptedException ignored) {}
+                Process.killProcess(Process.myPid());
+            });
+            killer.setDaemon(true);
+            killer.start();
+        }
+        super.onDestroy();
+        if (end) Process.killProcess(Process.myPid());
+    }
+}

@@ -1,0 +1,35 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# Small adb helpers for emulator tests (run on the host with the emulator). ANDROID_SERIAL picks the device
+# (default emulator-5554). The emulator is slow (software GL), so taps are long presses: input swipe x y x y 150.
+#   tools/emu.sh tap-text '<regex on text or content-desc>'   tap the centre of the first matching view (uiautomator)
+#   tools/emu.sh wait-text '<regex>' [secs=30]                 wait until such a view is on screen
+#   tools/emu.sh tap x y                                       tap screen coordinates
+#   tools/emu.sh shot out.png                                  screenshot
+set -euo pipefail
+export ANDROID_SERIAL="${ANDROID_SERIAL:-emulator-5554}"
+PATH="${ANDROID_HOME:-/opt/android-sdk}/platform-tools:$PATH"
+dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml; }
+find_bounds() { # regex -> "x y" centre of the first node whose text or content-desc matches
+  dump | python3 -c '
+import re, sys
+pat = re.compile(sys.argv[1])
+for m in re.finditer(r"<node [^>]*>", sys.stdin.read()):
+    n = m.group(0)
+    t = re.search(r" text=\"([^\"]*)\"", n).group(1) + "|" + re.search(r"content-desc=\"([^\"]*)\"", n).group(1)
+    if pat.search(t):
+        b = list(map(int, re.findall(r"\d+", re.search(r"bounds=\"([^\"]*)\"", n).group(1))))
+        print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2); break
+' "$1"
+}
+case "$1" in
+  tap) adb shell input swipe "$2" "$3" "$2" "$3" 150 ;;
+  tap-text)
+    xy=$(find_bounds "$2"); [ -n "$xy" ] || { echo "no view matching '$2'" >&2; exit 1; }
+    adb shell input swipe $xy $xy 150 ;;
+  wait-text)
+    for _ in $(seq 1 "${3:-30}"); do [ -n "$(find_bounds "$2")" ] && exit 0; sleep 1; done
+    echo "timeout waiting for '$2'" >&2; exit 1 ;;
+  shot) adb exec-out screencap -p > "$2" ;;
+  *) echo "usage: see header" >&2; exit 2 ;;
+esac
