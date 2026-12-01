@@ -16,8 +16,10 @@ android {
             applicationId "dev.awkto.sonic3air"    // sonic123: own app id, distinct from upstream's org.eukaryot.sonic3air
         }
         minSdkVersion 23
-        targetSdkVersion 29     // Can't go higher, as requestLegacyExternalStorage in the manifest won't work otherwise
-        versionCode 3           // sonic123: was 1 (fast-forward / zoom / skip build, #6 #7 #8)
+        // sonic123: was 29 for requestLegacyExternalStorage, which A.I.R. does not need (all its files are in
+        // app-specific storage, file import/export uses SAF). Play Protect blocks apps targeting old SDKs.
+        targetSdkVersion 35
+        versionCode 3           // sonic123: was 1; 2 = portrait layout, 3 = fast-forward / zoom / skip (#6 #7 #8)
         versionName "26.03.28.2"
         externalNativeBuild {
             cmake {

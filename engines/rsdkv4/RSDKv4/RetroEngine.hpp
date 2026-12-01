@@ -348,6 +348,7 @@ extern bool engineDebugMode;
 #include "Renderer.hpp"
 #include "Userdata.hpp"
 #include "Debug.hpp"
+#include "S123Android.hpp" // sonic123 (#5)
 #include "ModAPI.hpp"
 
 // Native Entities
