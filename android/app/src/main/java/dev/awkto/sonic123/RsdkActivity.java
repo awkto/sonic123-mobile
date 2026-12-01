@@ -1,18 +1,28 @@
 // SPDX-License-Identifier: MIT
 package dev.awkto.sonic123;
 
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
+import android.view.DisplayCutout;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 
 import org.libsdl.app.SDLActivity;
 
 /**
  * An RSDKv4 game (Sonic 1 or Sonic 2) on SDL2 + RSDKv4 (libRetroEngine.so), in the ":rsdk" process.
  * The engine reads Data.rsdk, settings.ini and the saves from getBasePath() (Userdata.cpp / RetroEngine.cpp, RETRO_ANDROID),
- * which is the picked game's folder. Touch controls are the engine's own (upstream). Landscape only.
+ * which is the picked game's folder.
+ * Landscape: full screen with the engine's own touch controls. Portrait (#5): the game in a 400 x 240 band at the top, the
+ * app's TouchControlsView below it (the engine hides its own pad, S123Android.cpp). Follows the device rotation unless the
+ * launcher's setting locks it; the layout switches without recreating anything (the game surface is only resized).
  */
 public class RsdkActivity extends SDLActivity {
     public static final String EXTRA_GAME = "game";
@@ -20,6 +30,15 @@ public class RsdkActivity extends SDLActivity {
     public static final String EXTRA_STAGE = "stage";
     public static final String EXTRA_PLAYER = "player";
     private String gameId;
+
+    // engine bridge (engines/rsdkv4/RSDKv4/S123Android.cpp)
+    public static native void nativeSetTouchPad(int mask);
+    public static native void nativeSetPortrait(int portrait);
+
+    /** engine picture in portrait: 400 x 240 (S1/S2 run 400 to 520 wide; 400 keeps the menus wide and the band tall) */
+    static final int PORTRAIT_GAME_WIDTH = 400;
+    private TouchControlsView controls;
+    private boolean portraitLayout;
 
     @Override
     protected String[] getLibraries() {
@@ -46,8 +65,99 @@ public class RsdkActivity extends SDLActivity {
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(lp);
         }
+        applyOrientation();
         super.onCreate(savedInstanceState);
+        if (SDLActivity.mBrokenLibraries) return;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        buildLayout();
+    }
+
+    /**
+     * The game surface (SDL's layout) and the controls in one frame that places them by its own shape: portrait = game band
+     * on top (below the camera cut-out) and the controls under it, landscape = game full screen, no app controls.
+     */
+    private class GameRoot extends FrameLayout {
+        int cutoutTop;
+
+        GameRoot(Context c) { super(c); }
+
+        @Override
+        public WindowInsets onApplyWindowInsets(WindowInsets in) {
+            cutoutTop = 0;
+            if (Build.VERSION.SDK_INT >= 28) {
+                DisplayCutout dc = in.getDisplayCutout();
+                if (dc != null) cutoutTop = dc.getSafeInsetTop();
+            }
+            requestLayout();
+            return super.onApplyWindowInsets(in);
+        }
+
+        @Override
+        protected void onMeasure(int ws, int hs) {
+            int w = MeasureSpec.getSize(ws), h = MeasureSpec.getSize(hs);
+            setMeasuredDimension(w, h);
+            boolean portrait = h > w;
+            View game = getChildAt(0), pad = getChildAt(1);
+            if (portrait) {
+                int top = cutoutTop;
+                int band = Math.min(w * 240 / PORTRAIT_GAME_WIDTH, (h - top) * 62 / 100);
+                game.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(band, MeasureSpec.EXACTLY));
+                pad.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h - top - band, MeasureSpec.EXACTLY));
+            } else {
+                game.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
+                pad.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY));
+            }
+            if (portrait != portraitLayout) setPortrait(portrait);
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            View game = getChildAt(0), pad = getChildAt(1);
+            if (portraitLayout) {
+                int top = cutoutTop;
+                game.layout(0, top, game.getMeasuredWidth(), top + game.getMeasuredHeight());
+                pad.layout(0, top + game.getMeasuredHeight(), pad.getMeasuredWidth(), top + game.getMeasuredHeight() + pad.getMeasuredHeight());
+            } else {
+                game.layout(0, 0, game.getMeasuredWidth(), game.getMeasuredHeight());
+                pad.layout(0, 0, 0, 0);
+            }
+        }
+    }
+
+    /** the launcher's setting; USER_PORTRAIT / USER_LANDSCAPE rather than PORTRAIT / LANDSCAPE: SDLSurface.surfaceChanged()
+     *  drops a surface whose shape does not match a PORTRAIT / LANDSCAPE request, and the portrait game band is wide */
+    private void applyOrientation() {
+        int o = Prefs.orientation(this);
+        setRequestedOrientation(o == 1 ? ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
+                : o == 2 ? ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
+    }
+
+    private void buildLayout() {
+        ViewGroup sdl = mLayout; // SDL's RelativeLayout with the SDLSurface
+        GameRoot root = new GameRoot(this);
+        root.setBackgroundColor(0xFF000000);
+        setContentView(root); // detaches mLayout from the content frame SDL put it in
+        root.addView(sdl);
+        controls = new TouchControlsView(this);
+        root.addView(controls);
+        if (mSurface != null) mSurface.requestFocus();
+    }
+
+    private void setPortrait(boolean portrait) {
+        portraitLayout = portrait;
+        if (controls != null) {
+            controls.release();
+            controls.setVisibility(portrait ? View.VISIBLE : View.GONE);
+        }
+        try {
+            nativeSetPortrait(portrait ? 1 : 0);
+        } catch (UnsatisfiedLinkError ignored) {
+        }
+    }
+
+    /** the engine asks SDL for landscape (SDL_HINT_ORIENTATIONS); the orientation is ours (onCreate, launcher setting) */
+    @Override
+    public void setOrientationBis(int w, int h, boolean resizable, String hint) {
     }
 
     /** engine arguments (main argv): the quick start, if one was picked; only for this start, not after a restore */
@@ -74,12 +184,17 @@ public class RsdkActivity extends SDLActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (controls != null) controls.release();
         if (mHasMultiWindow) pauseNativeThread();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        if (controls != null) {
+            controls.reloadPrefs();
+            applyOrientation(); // the setting may have changed in the launcher while the game was in the background
+        }
         if (mHasMultiWindow) resumeNativeThread();
     }
 
