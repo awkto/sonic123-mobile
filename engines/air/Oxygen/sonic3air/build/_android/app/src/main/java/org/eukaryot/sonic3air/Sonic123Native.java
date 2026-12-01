@@ -18,18 +18,24 @@ public final class Sonic123Native
 	/** Fast-forward speed setting: 2, 3 or 4 (saved in settings.json). */
 	public static native void setFastForwardSpeed(int speed);
 
-	/** Next zoom level (0 -> 1 -> 2 -> 0), saved as setting. */
+	/** Next zoom level (0 -> 1 -> 0), saved as setting. */
 	public static native void cycleZoom();
 
-	/** Zoom level 0..2, saved as setting. */
+	/** Zoom level 0..1, saved as setting. */
 	public static native void setZoomLevel(int level);
+
+	/** Picture shape (#23): 0 = wide (A.I.R.'s 400 x 224, landscape), 1 = 4:3 (portrait); zoom keeps the shape. */
+	public static native void setScreenShape(int shape);
+
+	/** On-screen Skip button (#24): skips the running end-of-level wait, as a button press does (mode "on press"). */
+	public static native void requestSkip();
 
 	/** Skip end-of-level waiting: 0 = off, 1 = on button press, 2 = automatic. */
 	public static native void setSkipWaiting(int mode);
 
 	/**
 	 * Current state, for button highlights: bit 0 = fast-forward active, bit 1 = fast-forward toggled on,
-	 * bit 2 = in a normal level (the map can open), bit 3 = map open,
+	 * bit 2 = in a normal level (the map can open), bit 3 = map open, bit 4 = a skippable wait runs (#24),
 	 * bits 8..15 = zoom level, bits 16..23 = fast-forward speed, bits 24..31 = skip mode.
 	 */
 	public static native int getState();
