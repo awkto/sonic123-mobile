@@ -17,8 +17,8 @@ android {
         applicationId 'dev.awkto.sonic123'
         minSdk 26
         targetSdk 34
-        versionCode 3
-        versionName '0.2.0'
+        versionCode 4
+        versionName '0.3.0'
         externalNativeBuild {
             cmake {
                 // RETRO_DISABLE_PLUS=ON as for every shared build (engines/rsdkv4 README)

@@ -34,10 +34,20 @@ public class RsdkActivity extends SDLActivity {
     // engine bridge (engines/rsdkv4/RSDKv4/S123Android.cpp)
     public static native void nativeSetTouchPad(int mask);
     public static native void nativeSetPortrait(int portrait);
+    // gameplay features (#6 #7 #8, engines/rsdkv4/RSDKv4/S123Features.cpp); callable from any thread
+    public static native void nativeSetFastForwardHeld(boolean held);
+    public static native void nativeSetFastForwardToggle(int on); // 1 on, 0 off, -1 flip
+    public static native void nativeSetFastForwardSpeed(int speed); // 2..8
+    public static native void nativeSetSkipMode(int mode); // 0 off, 1 on press, 2 automatic
+    public static native void nativeRequestSkip(); // as Start during an act end
+    public static native void nativeSetZoom(int level); // 0..2
+    public static native void nativeCycleZoom(int dir);
+    public static native int nativeGetState(); // S123StateBits | zoom << 8 | speed << 12
 
     /** engine picture in portrait: 400 x 240 (S1/S2 run 400 to 520 wide; 400 keeps the menus wide and the band tall) */
     static final int PORTRAIT_GAME_WIDTH = 400;
     private TouchControlsView controls;
+    private FeatureButtonsView features; // #6 #7: fast-forward and zoom buttons
     private boolean portraitLayout;
 
     @Override
@@ -97,7 +107,7 @@ public class RsdkActivity extends SDLActivity {
             int w = MeasureSpec.getSize(ws), h = MeasureSpec.getSize(hs);
             setMeasuredDimension(w, h);
             boolean portrait = h > w;
-            View game = getChildAt(0), pad = getChildAt(1);
+            View game = getChildAt(0), pad = getChildAt(1), feat = getChildAt(2);
             if (portrait) {
                 int top = cutoutTop;
                 int band = Math.min(w * 240 / PORTRAIT_GAME_WIDTH, (h - top) * 62 / 100);
@@ -107,19 +117,30 @@ public class RsdkActivity extends SDLActivity {
                 game.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
                 pad.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY));
             }
+            // #6 #7: a row of two buttons; portrait: as big as the pause button's row, landscape: small at the top
+            int fh = portrait ? Math.min(w, h) * 13 / 100 : h * 11 / 100;
+            if (feat != null)
+                feat.measure(MeasureSpec.makeMeasureSpec(fh * 23 / 10, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(fh, MeasureSpec.EXACTLY));
             if (portrait != portraitLayout) setPortrait(portrait);
         }
 
         @Override
         protected void onLayout(boolean changed, int l, int t, int r, int b) {
-            View game = getChildAt(0), pad = getChildAt(1);
+            View game = getChildAt(0), pad = getChildAt(1), feat = getChildAt(2);
+            int fw = feat != null ? feat.getMeasuredWidth() : 0, fh = feat != null ? feat.getMeasuredHeight() : 0;
             if (portraitLayout) {
                 int top = cutoutTop;
                 game.layout(0, top, game.getMeasuredWidth(), top + game.getMeasuredHeight());
                 pad.layout(0, top + game.getMeasuredHeight(), pad.getMeasuredWidth(), top + game.getMeasuredHeight() + pad.getMeasuredHeight());
+                // top left of the control area (pause is top right)
+                int y = top + game.getMeasuredHeight() + fh / 4;
+                if (feat != null) feat.layout(fh / 4, y, fh / 4 + fw, y + fh);
             } else {
                 game.layout(0, 0, game.getMeasuredWidth(), game.getMeasuredHeight());
                 pad.layout(0, 0, 0, 0);
+                // top of the picture, right of centre: clear of the HUD (top left) and the engine's pause button (top right)
+                int x = (r - l) * 62 / 100 - fw / 2;
+                if (feat != null) feat.layout(x, fh / 5, x + fw, fh / 5 + fh);
             }
         }
     }
@@ -140,11 +161,26 @@ public class RsdkActivity extends SDLActivity {
         root.addView(sdl);
         controls = new TouchControlsView(this);
         root.addView(controls);
+        features = new FeatureButtonsView(this);
+        root.addView(features);
+        applyFeaturePrefs();
         if (mSurface != null) mSurface.requestFocus();
+    }
+
+    /** #6 #7 #8: the launcher's settings to the engine (applied at its next frame) */
+    private void applyFeaturePrefs() {
+        try {
+            nativeSetFastForwardSpeed(Prefs.FF_SPEEDS[Prefs.ffSpeed(this)]);
+            nativeSetSkipMode(Prefs.skipActEnd(this));
+            nativeSetZoom(Prefs.zoom(this));
+        } catch (UnsatisfiedLinkError ignored) {
+        }
+        if (features != null) features.setOpacity(Math.max(0.6f, Prefs.OPACITIES[Prefs.controlOpacity(this)]));
     }
 
     private void setPortrait(boolean portrait) {
         portraitLayout = portrait;
+        if (features != null) features.release();
         if (controls != null) {
             controls.release();
             controls.setVisibility(portrait ? View.VISIBLE : View.GONE);
@@ -185,6 +221,7 @@ public class RsdkActivity extends SDLActivity {
     protected void onPause() {
         super.onPause();
         if (controls != null) controls.release();
+        if (features != null) features.release();
         if (mHasMultiWindow) pauseNativeThread();
     }
 
@@ -193,6 +230,7 @@ public class RsdkActivity extends SDLActivity {
         super.onResume();
         if (controls != null) {
             controls.reloadPrefs();
+            applyFeaturePrefs();
             applyOrientation(); // the setting may have changed in the launcher while the game was in the background
         }
         if (mHasMultiWindow) resumeNativeThread();
