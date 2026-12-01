@@ -60,7 +60,7 @@ namespace sonic123
 		std::atomic<int> mDebugAction { 0 };		// Test hook, see sonic123_debugAction
 
 		// State published for other threads
-		std::atomic<int> mPublishedState { 0 };		// Bit 0: fast-forward active, bit 1: toggled on, bit 2: a skippable wait runs, bits 8..15: zoom level, bits 16..23: speed
+		std::atomic<int> mPublishedState { 0 };		// Bit 0: fast-forward active, bit 1: toggled on, bit 2: in a normal level (map available), bit 3: map open, bit 4: a skippable wait runs, bits 8..15: zoom level, bits 16..23: speed, bits 24..31: skip mode
 
 	public:
 		void update(float timeElapsed);		// Called once per application frame (game thread)
@@ -114,7 +114,7 @@ extern "C"
 	void sonic123_setScreenShape(int shape);
 	void sonic123_requestSkip();						// As pressing a button during a skippable wait (on-screen Skip, #24)			// 0 wide (default), 1 4:3 (Android portrait)
 	void sonic123_setSkipWaiting(int mode);			// 0 off, 1 on press, 2 automatic
-	int  sonic123_getState();							// See Features::mPublishedState
+	int  sonic123_getState();							// See Features::mPublishedState (bit 2: map available, bit 3: map open)
 	int  sonic123_getSkipWaiting();
 	void sonic123_debugAction(int action);				// For tests: 1 = act end like after a boss (signpost spawner)
 	int  sonic123_debugInfo(int what);					// For tests: 0 game timer (frames), 1 score/10, 2 lives, 3 screen width,

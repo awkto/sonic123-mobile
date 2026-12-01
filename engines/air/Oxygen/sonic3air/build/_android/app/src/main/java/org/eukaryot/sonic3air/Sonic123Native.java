@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// sonic123: engine entry points for the Android UI (fast-forward and zoom buttons, settings).
-// Implemented in libmain (sonic3air/source/sonic3air/sonic123/Features.cpp). All methods may be called from
+// sonic123: engine entry points for the Android UI (fast-forward and zoom buttons, settings, level map).
+// Implemented in libmain (sonic3air/source/sonic3air/sonic123/Features.cpp and Map.cpp). All methods may be called from
 // the UI thread at any time after the game library is loaded (GameActivity loads it); the engine applies
 // them on its next frame.
 package org.eukaryot.sonic3air;
@@ -35,9 +35,20 @@ public final class Sonic123Native
 
 	/**
 	 * Current state, for button highlights: bit 0 = fast-forward active, bit 1 = fast-forward toggled on,
-	 * bit 2 = a skippable wait runs, bits 8..15 = zoom level, bits 16..23 = fast-forward speed, bits 24..31 = skip mode.
+	 * bit 2 = in a normal level (the map can open), bit 3 = map open, bit 4 = a skippable wait runs (#24),
+	 * bits 8..15 = zoom level, bits 16..23 = fast-forward speed, bits 24..31 = skip mode.
 	 */
 	public static native int getState();
+
+	// Level map (#10), see Sonic123MapView. mapOpen() asks the engine to pause and take a snapshot of the act on its
+	// next frame; poll mapState() until 2 (open) or 3 (not available here), then read mapInfo() (JSON) and draw with
+	// mapRender / mapStamp (ARGB ints) from any one thread; mapClose() resumes the game.
+	public static native int mapOpen();
+	public static native int mapState();
+	public static native String mapInfo();
+	public static native void mapRender(int layer, int x, int y, int w, int h, int shift, int[] out);
+	public static native void mapStamp(int id, int w, int h, int[] out);
+	public static native void mapClose();
 
 	public static boolean isFastForwarding()	{ return (getState() & 0x01) != 0; }
 	public static int getZoomLevel()			{ return (getState() >> 8) & 0xff; }

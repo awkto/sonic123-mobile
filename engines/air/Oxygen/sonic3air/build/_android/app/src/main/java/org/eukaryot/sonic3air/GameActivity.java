@@ -111,19 +111,51 @@ public class GameActivity extends SDLActivity
 	}
 
 	@Override
-	public boolean dispatchKeyEvent(KeyEvent event)
-	{
-		if (mSonic123Controls != null && mSonic123Controls.onKey(event))	// sonic123: Back closes the settings
-			return true;
-		return super.dispatchKeyEvent(event);
-	}
-
-	@Override
 	protected void onPause()
 	{
 		super.onPause();
 		if (mSonic123Controls != null)
 			mSonic123Controls.onPause();	// sonic123
+	}
+
+	// sonic123: level map (#10). The MAP buttons or a gamepad's Select button open it in a level; it covers the whole
+	// screen (game paused) until X, Back or gamepad B / Select close it.
+	private Sonic123MapView mSonic123Map = null;
+
+	public void sonic123OpenMap()
+	{
+		if (mLayout == null || (mSonic123Map != null && !mSonic123Map.isClosed()) || !Sonic123MapView.isAvailable())
+			return;
+		if (mSonic123Controls != null)
+		{
+			if (mSonic123Controls.isSettingsOpen())
+				return;
+			mSonic123Controls.onPause();	// lets go of the held buttons
+		}
+		mSonic123Map = new Sonic123MapView(this, () -> {
+			mSonic123Map = null;
+			if (mSurface != null) mSurface.requestFocus();
+		});
+		mLayout.addView(mSonic123Map, new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
+		mSonic123Map.bringToFront();
+		mSonic123Map.requestFocus();
+		mSonic123Map.requestApplyInsets();
+	}
+
+	@Override
+	public boolean dispatchKeyEvent(KeyEvent event)
+	{
+		if (mSonic123Map != null && !mSonic123Map.isClosed())
+			return mSonic123Map.handleKey(event);		// Nothing reaches the game while the map is open
+		if (mSonic123Controls != null && mSonic123Controls.onKey(event))	// Back closes the settings (#24)
+			return true;
+		if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_SELECT && Sonic123MapView.isAvailable())
+		{
+			if (event.getAction() == KeyEvent.ACTION_UP)
+				sonic123OpenMap();
+			return true;
+		}
+		return super.dispatchKeyEvent(event);
 	}
 
 	// sonic123: SDL asks for an orientation when the game window is created; use the app setting instead
@@ -147,6 +179,7 @@ public class GameActivity extends SDLActivity
 	protected void onDestroy()
 	{
 		instance = null;
+		Sonic123MapView.releaseCache();		// sonic123
 
 		// sonic123: if the SDL thread is blocked in a native message box (e.g. "ROM required") while the activity
 		// gets destroyed (relaunch on a config change), SDLActivity.onDestroy would wait forever for that thread.
