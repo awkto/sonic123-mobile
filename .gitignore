@@ -13,3 +13,8 @@ dist/
 local.properties
 tools/.remote-host
 tools/deploy.env
+# fetched by tools/build-apk.sh
+engines/rsdkv4/dependencies/android/*/
+# test output (only shots/issue*/ is committed)
+shots/*
+!shots/issue*/
