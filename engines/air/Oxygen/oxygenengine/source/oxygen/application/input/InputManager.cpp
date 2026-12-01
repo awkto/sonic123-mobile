@@ -334,7 +334,7 @@ void InputManager::updateInput(float timeElapsed)
 
 	// Update touches
 	mActiveTouches.clear();
-	if (mTouchInputEnabled && !FTX::System->wasEventConsumed())
+	if (mTouchInputEnabled && !mSonic123ExternalTouchControls && !FTX::System->wasEventConsumed())	// sonic123: see mSonic123ExternalTouchControls
 	{
 		const int touchDevices = SDL_GetNumTouchDevices();
 		for (int k = 0; k < touchDevices; ++k)

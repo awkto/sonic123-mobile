@@ -486,6 +486,19 @@ void Application::update(float timeElapsed)
 		RMX_LOG_INFO("Start of first application update call");
 	}
 
+#if defined(PLATFORM_ANDROID)
+	// sonic123: the window size can change while the engine is still starting up (e.g. the portrait layout
+	// shrinks the game view to a 16:9 band) and that resize event gets lost; keep the render size in sync
+	{
+		int width, height;
+		SDL_GetWindowSize(&EngineMain::instance().getSDLWindow(), &width, &height);
+		if (width > 0 && height > 0 && (width != FTX::screenWidth() || height != FTX::screenHeight()))
+		{
+			FTX::Video->reshape(width, height);
+		}
+	}
+#endif
+
 	// ImGui frame start must be done here (instead of at the start of "render"), to ensure that the mouse capturing flag is set correctly
 	//  -> This is particularly relevant for touch input, where we would miss the first touch into an ImGui window and falsely pass it to the touch overlay
 	mImGuiIntegration.startFrame();

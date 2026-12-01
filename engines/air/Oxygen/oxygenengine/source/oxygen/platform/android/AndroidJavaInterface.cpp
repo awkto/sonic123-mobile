@@ -12,6 +12,7 @@
 
 	#include "oxygen/platform/android/AndroidJavaInterface.h"
 	#include "oxygen/platform/android/AndroidJNIHelper.h"
+	#include "oxygen/application/input/InputManager.h"	// sonic123
 	#include "oxygen/application/Configuration.h"
 	#include "oxygen/helper/FileHelper.h"
 	#include "oxygen/helper/Logging.h"
@@ -58,6 +59,12 @@
 			{
 				instance.onFileImportFailed();
 			}
+		}
+
+		// sonic123: the app shows its own touch controls outside the game view (Android portrait layout)
+		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_GameActivity_setExternalTouchControls(JNIEnv* env, jclass jclazz, jboolean enabled)
+		{
+			InputManager::mSonic123ExternalTouchControls = (enabled != 0);
 		}
 
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_GameActivity_grantedFolderAccess(JNIEnv* env, jclass jclazz, jboolean success, jstring path)
