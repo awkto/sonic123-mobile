@@ -1,0 +1,120 @@
+# Sonic Classics: the Android app (one APK, #3) and its menu (#9)
+
+One app, `dev.awkto.sonic123` ("Sonic Classics"), runs all five games: Sonic 1 and Sonic 2 on RSDKv4, and Sonic 3 & Knuckles,
+Sonic 3 and Sonic & Knuckles on Sonic 3 A.I.R. Its own portrait menu is the launcher; the original title screens and menus of
+both engines are skipped.
+
+## One APK, three processes
+
+| Process | Activity | Native libraries |
+|---|---|---|
+| main | `dev.awkto.sonic123.LauncherActivity` (the menu) | none |
+| `:rsdk` | `dev.awkto.sonic123.RsdkActivity` (Sonic 1 / 2) | `libSDL2.so`, `libRetroEngine.so`, `libc++_shared.so` |
+| `:air` | `org.eukaryot.sonic3air.GameActivity` (S3&K, S3, S&K) | `libSDL2.so`, `libmain.so`, `librmxbase.so`, `librmxmedia.so`, `liboggvorbis.so`, `libminizip.so`, `libc++_shared.so` |
+
+- **One SDL2.** Both engines use A.I.R.'s vendored SDL 2.32.10 (`engines/air/framework/external/sdl/SDL2`) and its Java glue
+  (`org.libsdl.app`, which carries A.I.R.'s targetSdk 35 fixes). RSDKv4 was built against SDL 2.28.3 before; it needs nothing
+  newer and runs unchanged on 2.32. Two SDL builds in one APK cannot work: both would be `libSDL2.so` and both bind to the
+  same Java class `org.libsdl.app.SDLActivity`.
+- **No name clashes otherwise**: RSDKv4's library is `libRetroEngine.so`, A.I.R.'s is `libmain.so`; the CMake targets of the
+  two engines do not overlap (RSDKv4: `RetroEngine`, `libogg`, `libvorbis`; A.I.R.: `oggvorbis`, `minizip`, `imgui`, `rmx*`,
+  `lemonscript`, `oxygen*`, `main`). Nothing is renamed.
+- **One process per engine.** SDL and both engines keep static state, so each game runs in its own process, ended when the
+  game ends (back to the menu, Save and quit); the menu kills any game process before starting another, so the two engines
+  never share a process and never run at the same time.
+- `GameActivity` keeps its package and class name (`org.eukaryot.sonic3air.GameActivity`): A.I.R.'s JNI exports are named
+  after it.
+- Build: `android/` is the one Gradle project (AGP 8.13, Gradle 8.14, compileSdk 36, targetSdk 35, minSdk 26, NDK
+  29.0.14206865 for both engines, `c++_shared`). `android/app/jni/CMakeLists.txt` adds SDL2 once, RSDKv4, and A.I.R.'s
+  upstream Android CMakeLists (told to use that SDL2 with `SONIC123_SHARED_SDL`). The Java sources of A.I.R.'s activity are
+  compiled from where they live in `engines/air/.../build/_android/app/src/main/java`; `android/common/src` holds the menu
+  code shared by the game activities (also compiled into the standalone A.I.R. app).
+- `tools/build-apk.sh` fetches libogg / libvorbis for RSDKv4 and A.I.R.'s audio (`tools/fetch-air-audio.sh`), builds A.I.R. for
+  Linux and packs its data (`tools/air/pack-data.sh`, needs the ROM to compile the scripts, or `AIR_PACKED=<dir>` with packed
+  data), copies the packed data into `android/app/air-assets/` (gitignored) and runs Gradle:
+  `dist/sonic-classics-<version>-{debug,release}.apk`. `ABIS=arm64-v8a` for a phone-only APK; `AIR_REMASTER=0` leaves out
+  A.I.R.'s remastered soundtrack (126 MB; the game then offers its own download).
+- Size: about 150 MB for arm64-v8a, almost all of it the remastered soundtrack; the code is ~12 MB per ABI.
+- The standalone A.I.R. project (`engines/air/.../build/_android`, `dev.awkto.sonic3air`) still builds (`tools/air/build-apk.sh`);
+  the merged app supersedes it.
+
+### Data import and storage
+
+Settings > Game data imports everything in one place (system file picker; nothing is downloaded): `Data.rsdk` of Sonic 1 / 2
+into `files/s1/`, `files/s2/` (as before), the S3&K ROM (`Sonic_Knuckles_wSonic3.bin`, 4 MB) into A.I.R.'s app data
+(`getExternalFilesDir`), where A.I.R. looks for its ROM copy. Tapping a game without data asks for it.
+
+### Moving from the old apps
+
+Sonic 1 / 2: same package (`dev.awkto.sonic123`, versionCode 100 > 6), so it installs over the old app and keeps the imported
+`Data.rsdk` files and `SData.bin` saves; the old saves are the menu's slots 1-4 (they are the game's own four save files).
+
+Sonic 3 A.I.R. (`dev.awkto.sonic3air`) is a different package, so its files cannot be reached by the new app; the ROM is imported
+again. Its save slots are not migrated automatically: A.I.R. kept them in its persistent data (`Android/data/dev.awkto.sonic3air/files/
+persistentdata/s3air_saveslots.bin`), while the menu keeps one slot file per game. They could be moved by hand (export the old
+app's files with a file manager / adb, convert the first four 10-byte slots into `sonic123/slots-s3k.bin`), which is not done here.
+
+## The menu (#9)
+
+The approved game-styled mockup, built natively (`LauncherActivity` + `android/common/src/dev/awkto/sonic123/menu/`):
+
+- **Games**: a Continue card (the slot played last), then one card per game (zone picture, logo, character art, the last slot)
+  or, with Settings > Home screen > Big carousel, one big swipeable card with arrows and dots.
+- **Save select** per game: 4 slots (zone, picture, time played, character, lives, emeralds) and No save. An empty slot opens
+  "Who's playing?" (the game's characters, Metal Sonic as a locked placeholder) and starts the first act at once (Sonic &
+  Knuckles: Mushroom Hill). Holding a slot offers Copy to another slot / Delete. A cleared A.I.R. slot asks for the zone, as
+  A.I.R.'s data select does.
+- **In a game**: the pause button, Start, Back or leaving the app pause the game and open the pause sheet instead of the
+  game's own pause menu: Resume, Restart act, Map (the level map of #10), Settings, Save and quit to slots.
+- **Extras**: the intro of each game on demand (the original logos and title screen; it ends where the main menu would open,
+  or with Back), Start at any act (game, act, character; no save), placeholders for Speedrun mode, Ghost races and Act maps.
+- **Settings**, shared by all games: home screen, orientation, zoom, button size and opacity, fast-forward speed, skip end of
+  act, "Original title and menus" (On starts the games the old way, with their own menus), and Game data.
+
+### Art from the player's own data
+
+Nothing from the games ships with the app. `Art.java` reads the menu's pictures and fonts out of the imported `Data.rsdk`
+(`RsdkPack.java`, the engine's pack format and decryption) once after the import and caches them in `files/art/`: the title
+logos (`Data/Game/Menu/SonicLogo.png`), the HD character art of the player select (`PlayerSelect.png`), the save slot sprites,
+emerald / item monitor / star post / signpost icons (`Symbols.png`, `HelpGraphics.png`), the act select screenshots of every act
+(`TimeAttack1-4.png`) and the menu fonts (`Heading_EN`, `Label_EN`, `Text_EN`: BMFont descriptor + glyph page; `BmFont.java`).
+A.I.R. has no pictures outside the running engine, so for S3&K the menu uses what the engine renders: when the pause sheet
+opens, the game picture is captured (`PixelCopy`) as the slot's thumbnail and as that zone's picture on the S3&K cards. Where no
+picture exists yet the menu shows a neutral placeholder (a dashed box with a label, or the card's colour) and the system font.
+
+### Save slots on each engine
+
+- **Sonic 1 / 2**: the menu's slots are the game's own four save files (`SData.bin`, `SaveGame.files[0..3]`): character, lives,
+  score, stage, emeralds. Engine arguments (`engines/rsdkv4/RSDKv4/S123Menu.cpp`): `s123slot=N` continues slot N exactly as the
+  game's save select does (its stage, character, lives, score, emeralds, special stage), `s123slot=N s123new=P` starts a new game in
+  it as the player select does, but straight into the first act; `s123nosave=P` plays without saving. The game's scripts save as
+  they always do (at each new act), so a slot resumes at the act it was saved in.
+- **S3&K / S3 / S&K**: A.I.R.'s data select slots (10 bytes each + the score), one file per game in A.I.R.'s app data:
+  `sonic123/slots-s3k.bin`, `slots-s3.bin`, `slots-sk.bin`. Engine arguments (`sonic123/MenuBridge.*`): `-s123game=s3k|s3|sk
+  -s123slot=N [-s123chars=C] [-s123zone=Z]`. `scripts/sonic123/menu.lemon` starts the game the way the data select does when a
+  slot is picked (new game or continue: zone, characters, emeralds, lives, continues, score) and `general/saveslots.lemon` reads
+  and writes the game's slot file instead of A.I.R.'s persistent data. The game saves as it always does (at the end of each zone),
+  so a slot resumes at the start of the zone it was saved at, as in the original.
+- **Sonic 3 alone** ends after Launch Base: the slot is marked complete when Launch Base is finished and the engine stops at the
+  transition to Mushroom Hill; the app shows "Sonic 3 complete!" and returns to the slots.
+- **Sonic & Knuckles** starts new games at Mushroom Hill 1.
+- The menu's own record per slot (time played, last played, act, character) is `files/meta/<game>-<slot>.json`, the thumbnail
+  `files/art/thumb/<game>-<slot>.png`; Continue starts the slot played last (`files/meta/last.txt`), or returns to it while its
+  game is still running in the background.
+
+### Pause sheet: engine side
+
+- RSDKv4: the engine's pause (`ENGINE_INITPAUSE`: pause button, Start, losing focus) parks the main loop the way the level map
+  does (`S123_MenuPause`, nothing runs or draws, the sound pauses) instead of opening the pause menu; the app resumes it
+  (`nativeMenuRequest(1)`), restarts the act as the pause menu does (2), or hands the parked loop to the level map (3). A game
+  over or the end of the game (`ENGINE_ENDGAME`) ends the run instead of returning to the main menu.
+- A.I.R.: `GameApp::onGamePaused` pauses the simulation and the sound (as A.I.R. does) without its pause menu; resume and
+  Restart act (`Game::restartLevel`) come from the app. Returning to A.I.R.'s main menu, the data select or the title screen
+  ends the run.
+- `dev.awkto.sonic123.menu.GameMenuHost` (both activities) polls the engine state, shows the sheets, counts the time played
+  and returns to the menu.
+
+## Testing
+
+`tests/emu-menu-test.sh` (emulator, both engines in one install): imports, every game's slot flow, saves, Continue, pause sheet
+actions, settings, intros and switching between the games. See its header.

@@ -77,6 +77,8 @@ android {
             // A.I.R.'s activity (JNI names fix the package and class: org.eukaryot.sonic3air.GameActivity) and SDL's Java glue,
             // used by both engines; compiled from where they live in the vendored A.I.R. tree
             java.srcDirs += "${airAndroid}/src/main/java"
+            // the menu and the in-game parts shared by both engines' activities (also compiled into the standalone A.I.R. app)
+            java.srcDirs += '../common/src'
             // the level map's object groups (#10, web/object-groups.json) and the packed A.I.R. data (tools/build-apk.sh)
             assets.srcDirs += "$buildDir/generated/s123assets"
             assets.srcDirs += 'air-assets'

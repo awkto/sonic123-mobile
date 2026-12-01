@@ -173,6 +173,8 @@ namespace sonic123
 			return;
 		const uint8 gameMode = EmulatorInterface::instance().readMemory8(ADDRESS_GAME_MODE) & 0x7f;
 		const bool inLevel = (gameMode == 0x0c);
+		if (request == 3 && inLevel && !mPaused && Application::instance().getSimulation().getSpeed() > 0.0f)
+			onGamePaused();		// Back key: pause as Start does
 		if (inLevel)
 			mState |= 4;
 		else
@@ -276,8 +278,8 @@ extern "C"
 	// JNI wrappers for org.eukaryot.sonic3air.Sonic123Menu (static native methods)
 	extern "C"
 	{
-		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Menu_getState(JNIEnv*, jclass)				{ return sonic123_menuGetState(); }
-		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Menu_request(JNIEnv*, jclass, jint request)	{ sonic123_menuRequest(request); }
-		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Menu_info(JNIEnv*, jclass, jint what)		{ return sonic123_menuInfo(what); }
+		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Menu_nativeState(JNIEnv*, jclass)				{ return sonic123_menuGetState(); }
+		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Menu_nativeRequest(JNIEnv*, jclass, jint request)	{ sonic123_menuRequest(request); }
+		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Menu_nativeInfo(JNIEnv*, jclass, jint what)		{ return sonic123_menuInfo(what); }
 	}
 #endif
