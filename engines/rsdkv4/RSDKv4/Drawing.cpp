@@ -3764,6 +3764,10 @@ void DrawAlphaBlendedSprite(int XPos, int YPos, int width, int height, int sprX,
 }
 void DrawAdditiveBlendedSprite(int XPos, int YPos, int width, int height, int sprX, int sprY, int alpha, int sheetID)
 {
+#if !RETRO_USE_ORIGINAL_CODE
+    if (s123MapCapturing) // sonic123 (#10): the map's black / white alpha recovery cannot represent additive / subtractive ink (glows)
+        return;
+#endif
     if (alpha > 0xFF)
         alpha = 0xFF;
 #if RETRO_SOFTWARE_RENDER
@@ -3817,6 +3821,10 @@ void DrawAdditiveBlendedSprite(int XPos, int YPos, int width, int height, int sp
 }
 void DrawSubtractiveBlendedSprite(int XPos, int YPos, int width, int height, int sprX, int sprY, int alpha, int sheetID)
 {
+#if !RETRO_USE_ORIGINAL_CODE
+    if (s123MapCapturing) // sonic123 (#10): the map's black / white alpha recovery cannot represent additive / subtractive ink (glows)
+        return;
+#endif
     if (alpha > 0xFF)
         alpha = 0xFF;
 
