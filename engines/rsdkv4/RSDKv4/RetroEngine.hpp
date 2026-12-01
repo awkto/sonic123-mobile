@@ -296,8 +296,15 @@ enum RetroGameType {
 };
 
 // General Defines
-#define SCREEN_YSIZE   (240)
-#define SCREEN_CENTERY (SCREEN_YSIZE / 2)
+// sonic123 (#7 zoom out): the screen height is a variable. 240 is the game's own height; a zoom level makes the screen
+// taller (and wider by the same factor) in zone stages, see S123Features.cpp. Tables indexed by scanline / column are
+// sized for the maximum.
+extern int SCREEN_YSIZE;
+#define SCREEN_YSIZE_BASE (240)
+#define SCREEN_YSIZE_MAX  (480)
+#define SCREEN_XSIZE_MAX  (1024)
+#define GFX_LINESIZE_MAX  (SCREEN_XSIZE_MAX + 16)
+#define SCREEN_CENTERY    (SCREEN_YSIZE / 2)
 
 #if RETRO_PLATFORM == RETRO_WIN || RETRO_PLATFORM == RETRO_UWP || RETRO_PLATFORM == RETRO_ANDROID || RETRO_PLATFORM == RETRO_LINUX
 #if RETRO_USING_SDL2
@@ -348,6 +355,7 @@ extern bool engineDebugMode;
 #include "Renderer.hpp"
 #include "Userdata.hpp"
 #include "Debug.hpp"
+#include "S123Features.hpp" // sonic123 (#6 #7 #8)
 #include "S123Android.hpp" // sonic123 (#5)
 #include "ModAPI.hpp"
 

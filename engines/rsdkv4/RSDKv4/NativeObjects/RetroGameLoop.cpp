@@ -36,6 +36,10 @@ void RetroGameLoop_Main(void *objPtr)
             render3DEnabled     = false;
 #endif
             ProcessStage();
+#if !RETRO_USE_ORIGINAL_CODE
+            if (!S123_StepIsLast()) // sonic123 (#6 #8): a fast frame shows only its last step
+                break;
+#endif
             TransferRetroBuffer();
             RenderRetroBuffer(64, 160.0);
             break;

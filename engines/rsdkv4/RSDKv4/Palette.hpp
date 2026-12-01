@@ -23,7 +23,7 @@ extern ushort fullPalette[PALETTE_COUNT][PALETTE_COLOR_COUNT];
 extern ushort *activePalette; // Pointers to the 256 color set thats active
 extern PaletteEntry *activePalette32;
 
-extern byte gfxLineBuffer[SCREEN_YSIZE]; // Pointers to active palette
+extern byte gfxLineBuffer[SCREEN_YSIZE_MAX]; // sonic123 (#7): was SCREEN_YSIZE // Pointers to active palette
 extern int GFX_LINESIZE;
 extern int GFX_LINESIZE_MINUSONE;
 extern int GFX_LINESIZE_DOUBLE;
@@ -51,9 +51,16 @@ extern int paletteMode;
 
 void LoadPalette(const char *filePath, int paletteID, int startPaletteIndex, int startIndex, int endIndex);
 
+#if !RETRO_USE_ORIGINAL_CODE
+int S123_ZoomPaletteEnd(int endLine); // sonic123 (#7), S123Features.cpp
+#endif
+
 inline void SetActivePalette(byte newActivePal, int startLine, int endLine)
 {
 #if RETRO_SOFTWARE_RENDER
+#if !RETRO_USE_ORIGINAL_CODE
+    endLine = S123_ZoomPaletteEnd(endLine); // sonic123 (#7): "to the bottom" of a zoomed screen
+#endif
     if (newActivePal < PALETTE_COUNT)
         for (int l = startLine; l < endLine && l < SCREEN_YSIZE; l++) gfxLineBuffer[l] = newActivePal;
 

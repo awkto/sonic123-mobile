@@ -54,7 +54,7 @@ static void S123_FitSurface()
     fitW = w;
     fitH = h;
     // engine width = 240 x the surface aspect, even, within what the buffers hold (the portrait band is 400 x 240)
-    int width = (int)(SCREEN_YSIZE * (w / (float)h) + 0.5f) & ~1;
+    int width = (int)(SCREEN_YSIZE_BASE * (w / (float)h) + 0.5f) & ~1;
     if (width > maxWidth)
         width = maxWidth;
     if (width < 320)
@@ -63,7 +63,7 @@ static void S123_FitSurface()
     // engine width and remakes the screen texture; at 240 lines it keeps the hi-res path off, which draws stages wrong on
     // GLES), then the viewport over the real surface
     displaySettings.width   = width;
-    displaySettings.height  = SCREEN_YSIZE;
+    displaySettings.height  = SCREEN_YSIZE_BASE;
     displaySettings.offsetX = 0;
     glMatrixMode(GL_PROJECTION); // SetupViewport scales the projection matrix, so start it from identity as at start
     glLoadIdentity();
@@ -76,8 +76,8 @@ static void S123_FitSurface()
     displaySettings.width   = w;
     displaySettings.height  = h;
     displaySettings.offsetX = 0;
-    if (width * h != SCREEN_YSIZE * w) { // clamped: keep the picture's aspect, pillarbox
-        displaySettings.width   = width * h / SCREEN_YSIZE;
+    if (width * h != SCREEN_YSIZE_BASE * w) { // clamped: keep the picture's aspect, pillarbox
+        displaySettings.width   = width * h / SCREEN_YSIZE_BASE;
         displaySettings.offsetX = (w - displaySettings.width) / 2;
     }
     glViewport(displaySettings.offsetX, 0, displaySettings.width, displaySettings.height);
@@ -90,11 +90,11 @@ static void S123_TestWidth()
 {
     static int frames = 0;
     static const char *env = getenv("S123_TEST_WIDTH");
-    if (!env || (++frames != 180 && frames != 360))
+    if (!env || !*env || (++frames != 180 && frames != 360)) // (run-linux.sh passes it empty when unset)
         return;
     int width               = frames == 180 ? atoi(env) : SCREEN_XSIZE_CONFIG; // and back at 6 s
     displaySettings.width   = width * 2;
-    displaySettings.height  = SCREEN_YSIZE * 2;
+    displaySettings.height  = SCREEN_YSIZE_BASE * 2;
     displaySettings.offsetX = 0;
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();

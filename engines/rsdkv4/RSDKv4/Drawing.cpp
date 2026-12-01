@@ -11,6 +11,7 @@ ushort tintLookupTable[0x10000];
 bool windowCreated = false;
 
 int SCREEN_XSIZE_CONFIG = 424;
+int SCREEN_YSIZE        = SCREEN_YSIZE_BASE; // sonic123 (#7): a variable (zoom)
 int SCREEN_XSIZE        = 424;
 int SCREEN_CENTERX      = 424 / 2;
 
@@ -275,13 +276,14 @@ int InitRenderDevice()
 #endif
 
 #if RETRO_SOFTWARE_RENDER
-    Engine.frameBuffer   = new ushort[GFX_LINESIZE * SCREEN_YSIZE];
-    Engine.frameBuffer2x = new ushort[GFX_LINESIZE_DOUBLE * (SCREEN_YSIZE * 2)];
-    memset(Engine.frameBuffer, 0, (GFX_LINESIZE * SCREEN_YSIZE) * sizeof(ushort));
-    memset(Engine.frameBuffer2x, 0, GFX_LINESIZE_DOUBLE * (SCREEN_YSIZE * 2) * sizeof(ushort));
+    // sonic123 (#7): sized for the largest screen (a zoom level renders a bigger screen into the same buffers)
+    Engine.frameBuffer   = new ushort[GFX_LINESIZE_MAX * SCREEN_YSIZE_MAX];
+    Engine.frameBuffer2x = new ushort[(GFX_LINESIZE_MAX * 2) * (SCREEN_YSIZE_MAX * 2)];
+    memset(Engine.frameBuffer, 0, (GFX_LINESIZE_MAX * SCREEN_YSIZE_MAX) * sizeof(ushort));
+    memset(Engine.frameBuffer2x, 0, (GFX_LINESIZE_MAX * 2) * (SCREEN_YSIZE_MAX * 2) * sizeof(ushort));
 #endif
-    Engine.texBuffer = new uint[GFX_LINESIZE * SCREEN_YSIZE];
-    memset(Engine.texBuffer, 0, (GFX_LINESIZE * SCREEN_YSIZE) * sizeof(uint));
+    Engine.texBuffer = new uint[GFX_LINESIZE_MAX * SCREEN_YSIZE_MAX];
+    memset(Engine.texBuffer, 0, (GFX_LINESIZE_MAX * SCREEN_YSIZE_MAX) * sizeof(uint));
 
 #endif
 
@@ -587,6 +589,9 @@ void ClearScreen(byte index)
 
 void SetScreenDimensions(int width, int height)
 {
+#if !RETRO_USE_ORIGINAL_CODE
+    S123_ZoomSuspend(); // sonic123 (#7): computed on the unzoomed screen, the zoom is made again at the end
+#endif
     touchWidth               = width;
     touchHeight              = height;
     displaySettings.width    = width;
@@ -682,6 +687,9 @@ void SetScreenDimensions(int width, int height)
     screenBufferVertexList[29] = 1.0;
     screenBufferVertexList[33] = w2;
     screenBufferVertexList[34] = 0.0;
+#if !RETRO_USE_ORIGINAL_CODE
+    S123_ZoomResume(); // sonic123 (#7)
+#endif
 }
 
 void SetScreenSize(int width, int lineSize)
@@ -760,7 +768,7 @@ void S123_WebFitCanvas()
     fitW = w;
     fitH = h;
 
-    float aspect            = SCREEN_XSIZE_CONFIG / (float)SCREEN_YSIZE;
+    float aspect            = SCREEN_XSIZE_CONFIG / (float)SCREEN_YSIZE_BASE; // sonic123 (#7): the unzoomed aspect
     displaySettings.height  = h;
     displaySettings.width   = aspect * h;
     displaySettings.offsetX = (w - displaySettings.width) / 2;
@@ -771,12 +779,15 @@ void S123_WebFitCanvas()
     // only the viewport: the aspect is unchanged, and SetupViewport (which also resets matrices) breaks the GL state
     // when it runs between the frames of a stage
     glViewport(displaySettings.offsetX, 0, displaySettings.width, displaySettings.height);
-    Engine.useHighResAssets = displaySettings.height > (SCREEN_YSIZE * 2);
+    Engine.useHighResAssets = displaySettings.height > (SCREEN_YSIZE_BASE * 2);
 }
 #endif
 
 void SetupViewport()
 {
+#if !RETRO_USE_ORIGINAL_CODE
+    S123_ZoomSuspend(); // sonic123 (#7): computed on the unzoomed screen, the zoom is made again at the end
+#endif
     double aspect    = displaySettings.width / (double)displaySettings.height;
     SCREEN_XSIZE_F   = SCREEN_YSIZE * aspect;
     SCREEN_CENTERX_F = aspect * SCREEN_CENTERY;
@@ -969,7 +980,86 @@ void SetupViewport()
 
     if (transfer && Engine.frameBuffer)
         TransferRetroBuffer();
+#if !RETRO_USE_ORIGINAL_CODE
+    S123_ZoomResume(); // sonic123 (#7)
+#endif
 }
+
+#if !RETRO_USE_ORIGINAL_CODE
+// sonic123 (#7 zoom out): render the software screen at w x h and show it in the same place on the display. The frame
+// buffers are allocated for the largest size (InitRenderDevice); the retro buffer texture, its texture coordinates and the
+// high-res filter buffer follow the new size, the quad it is drawn on (retroVertexList positions) stays where it is.
+// Called between engine steps only (S123Features.cpp).
+void S123_SetSoftwareScreen(int w, int h)
+{
+    SCREEN_YSIZE     = h;
+    OBJECT_BORDER_Y2 = h + 0x100;
+    OBJECT_BORDER_Y4 = h + 0x80;
+    SetScreenSize(w, (w + 9) & -0x8);
+    for (int y = 0; y < SCREEN_YSIZE_MAX; ++y) // new lines take the palette bank of the bottom line until a script sets them
+        if (y >= SCREEN_YSIZE_BASE)
+            gfxLineBuffer[y] = gfxLineBuffer[SCREEN_YSIZE_BASE - 1];
+
+    int width2 = 0, wBuf = GFX_LINESIZE - 1;
+    while (wBuf > 0) {
+        width2++;
+        wBuf >>= 1;
+    }
+    int height2 = 0, hBuf = SCREEN_YSIZE - 1;
+    while (hBuf > 0) {
+        height2++;
+        hBuf >>= 1;
+    }
+    int texWidth  = 1 << width2;
+    int texHeight = 1 << height2;
+
+    textureList[0].width   = texWidth;
+    textureList[0].height  = texHeight;
+    textureList[0].widthN  = 1.0f / texWidth;
+    textureList[0].heightN = 1.0f / texHeight;
+
+    float tw  = SCREEN_XSIZE * textureList[0].widthN;
+    float tw2 = GFX_LINESIZE * textureList[0].widthN;
+    float th  = SCREEN_YSIZE * textureList[0].heightN;
+    retroVertexList[15] = tw;
+    retroVertexList[25] = th;
+    retroVertexList[33] = tw;
+    retroVertexList[34] = th;
+
+#if RETRO_USING_OPENGL
+    if (Engine.useHighResAssets && framebufferHiRes != (GLuint)-1 && renderbufferHiRes != (GLuint)-1) {
+        float hw = (((((GFX_LINESIZE >> 16) * 65536.0) + GFX_LINESIZE) + 0.5) * textureList[0].widthN) - 0.001;
+        float hh = (SCREEN_YSIZE * textureList[0].heightN) - 0.001;
+        screenBufferVertexList[7]  = hh;
+        screenBufferVertexList[16] = hh;
+        screenBufferVertexList[15] = hw;
+        screenBufferVertexList[33] = hw;
+        glBindTexture(GL_TEXTURE_2D, renderbufferHiRes);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, texWidth << 1, texHeight << 1, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, 0);
+        glBindTexture(GL_TEXTURE_2D, 0);
+    }
+    else {
+        screenBufferVertexList[7]  = th;
+        screenBufferVertexList[16] = th;
+        screenBufferVertexList[15] = tw2;
+        screenBufferVertexList[33] = tw2;
+    }
+
+    if (textureList[0].id != (GLuint)-1)
+        glDeleteTextures(1, &textureList[0].id);
+    glGenTextures(1, &textureList[0].id);
+    glBindTexture(GL_TEXTURE_2D, textureList[0].id);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, texWidth, texHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
+    glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, Engine.scalingMode ? GL_LINEAR : GL_NEAREST);
+    glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, Engine.scalingMode ? GL_LINEAR : GL_NEAREST);
+    glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    convertTo32Bit = true;
+#endif
+    memset(Engine.frameBuffer, 0, GFX_LINESIZE * SCREEN_YSIZE * sizeof(ushort));
+}
+#endif
 
 void SetFullScreen(bool fs)
 {
@@ -1047,6 +1137,9 @@ void DrawObjectList(int Layer)
 }
 void DrawStageGFX()
 {
+#if !RETRO_USE_ORIGINAL_CODE
+    S123_ZoomDrawBegin(); // sonic123 (#7): deformation tables long enough for a zoomed screen
+#endif
     waterDrawPos = waterLevel - yScrollOffset;
 
 #if RETRO_SOFTWARE_RENDER
