@@ -58,7 +58,8 @@ game/             local game data (gitignored)
 - **1b** S3&K on A.I.R.: Linux build boots with the ROM, then the Android build with ROM import.
   Verified: title → Angel Island 1, audio (remastered + emulated), save.
 - **1c** One APK with a launcher for the three games (or decide to keep separate apps).
-- **1d** CI: GitHub Actions builds the APK on `v*` tags (as timeflash `release.yml`).
+- **1d** CI: GitHub Actions builds both APKs and web builds on every push / PR, and a GitHub Release on `v*` tags
+  (`docs/ci.md`).
 
 ### Phase 2 — mobile baseline (ported from timeflash / mania)
 - **2a** Touch controls: portrait (game on top, controls below) + landscape overlay, layout/size/opacity/vibration settings, gamepad auto-hide.
