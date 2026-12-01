@@ -61,6 +61,7 @@ static int keyZoom     = 25; // SDL_SCANCODE_V (Shift+V goes back)
 static int padFF       = 10; // SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, hold
 static int padFFToggle = 8;  // SDL_CONTROLLER_BUTTON_RIGHTSTICK
 static int padZoom     = 9;  // SDL_CONTROLLER_BUTTON_LEFTSHOULDER
+static int padMap      = 4;  // SDL_CONTROLLER_BUTTON_BACK: level map (#10, web; the Android app reads Select itself)
 
 static int Clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -79,6 +80,7 @@ void S123_ReadSettings(IniParser *ini)
     ini->GetInteger("sonic123", "PadFastForward", &padFF);
     ini->GetInteger("sonic123", "PadFastForwardToggle", &padFFToggle);
     ini->GetInteger("sonic123", "PadZoom", &padZoom);
+    ini->GetInteger("sonic123", "PadMap", &padMap);
 }
 
 void S123_WriteSettings(IniParser *ini)
@@ -96,6 +98,7 @@ void S123_WriteSettings(IniParser *ini)
     ini->SetInteger("sonic123", "PadFastForward", padFF);
     ini->SetInteger("sonic123", "PadFastForwardToggle", padFFToggle);
     ini->SetInteger("sonic123", "PadZoom", padZoom);
+    ini->SetInteger("sonic123", "PadMap", padMap);
 }
 
 // ---------------------------------------------------------------- requests (any thread)
@@ -152,7 +155,7 @@ bool S123_ParseArgument(const char *a)
         }
     }
     else
-        return false;
+        return S123_MapParseArgument(a); // sonic123 (#10): s123maptest=
     return true;
 }
 
@@ -477,6 +480,8 @@ static int S123_EventWatch(void *, SDL_Event *e)
             S123_SetFastForwardToggle(-1);
         else if (padZoom >= 0 && b == padZoom)
             S123_CycleZoom(1);
+        else if (padMap >= 0 && b == padMap)
+            S123_RequestMap(); // #10
     }
     return 1;
 }
@@ -616,6 +621,7 @@ void S123_StageLoad()
 
 void S123_StageStarted()
 {
+    S123_MapStageStarted(); // #10
     if (warpType[0] && activeStageList != STAGELIST_PRESENTATION) {
         warpCountdown = 30;
     }

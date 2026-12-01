@@ -60,6 +60,65 @@ launcher write them and can change them live.
   is over), `s123list=3` with `s123stage=` (quick start into a special stage), `s123ff=1`, `s123skip=`, `s123zoom=`.
   `WEB_TEST=web-features-test.js FEATURE=ff|zoom|skip|actend tools/web-test.sh ...` (see the test's header).
 
+## Level map (#10)
+
+A map of the act you are playing, drawn at runtime from your own `Data.rsdk` (nothing is committed or shipped except object
+type names). A port of the Sonic CD app's level map (RSDKv3) to RSDKv4; the Sonic Mania app's map is the same idea (pause,
+draw the act from the game data, pan / zoom). Sonic 1 and 2 have one layout per act, so the CD map's time-period switcher is gone.
+
+| | Opens | In the map | Returns |
+|---|---|---|---|
+| Web | **M**, the **Map** button under the game, gamepad **Back** | drag / wheel / pinch, double click, arrows, **+** / **-**, **C** find me; gamepad stick / d-pad pan, LB / RB zoom, Y find me | **M** / **Esc** / the X, gamepad **B** / **Back** |
+| Web, standalone | `map.html?game=s1\|s2` ("All level maps" link) | every act without playing, `#<stage>/<x>/<y>/<zoom>` keeps the view | |
+| Android | the **map** button next to `>>` and the magnifier (portrait: control area; landscape: top of the picture), gamepad **Select** | pan, pinch, fling, double tap, the ◎ button, the ☰ menu; gamepad d-pad / stick, L1 / R1, Y | the X, **Back**, gamepad **B** / **Select** |
+
+- **The game pauses** while the map is open: the engine loop parks at the start of its next frame (`S123_MapFrame`,
+  RetroEngine.cpp), the sound pauses, and closing it resumes exactly where it was (keys pressed on the map never reach the game).
+  Only in a zone (`s123_map_in_stage`): the menus, special stages and a stage load ignore the button.
+- **What it shows**: the foreground layer in 256 px chunks (128x128 chunks of 16x16 tiles read from the layout, chunk table,
+  tileset and palette; box-filtered mip levels when zoomed out); a still dimmed backdrop drawn by the engine's own background
+  layer code; objects drawn by **their own draw scripts** (rings, item boxes with their icon, enemies, springs, ...), in groups
+  that the ☰ menu toggles (rings, item boxes, enemies, springs, checkpoints, giant rings / goal, hazards, breakables with a dashed
+  outline, gimmicks, invisible logic objects off); checkpoints (lamp posts / star posts), Sonic 1's giant rings, the sign post
+  and the capsule are circled and labelled so they stay findable zoomed out; the water level (Labyrinth, Scrap Brain 3,
+  Chemical Plant 2, Aquatic Ruin, Hidden Palace) as a blue tint; the player as the game draws him with a pulsing ring, and
+  Tails when he follows Sonic. The state is live: collected rings, broken boxes and beaten enemies are gone.
+- **Object groups**: `web/object-groups.json` (type names only, from `S123_MAP_TYPES=1 tests/map-selftest.sh`); the APK gets
+  it as an asset at build time (`android/app/build.gradle`, `s123MapAssets`). Names not listed fall into springs / hazards /
+  breakables / enemies by name, else gimmicks.
+- **Engine** (`engines/rsdkv4/RSDKv4/S123Map.cpp`, C API `s123_map_*`, exported to JS and through JNI as `MapNative`): `pause`,
+  `open` (JSON: stage, player, sidekick, water, layers, objects), `capture` (objects in batches of 48: each is drawn alone into
+  an offscreen 512x240 screen twice, on black and on white, to recover alpha, cropped and deduplicated by FNV hash; a stamp
+  that fills the whole screen is a screen effect and is dropped), `stamp`, `render` (a 256x256 texel region at mip shift 0-6),
+  `backdrop`, `close`; `load` / `status` for the standalone page.
+- **The map never changes the game**: everything a draw script or the background code can touch is saved before and restored
+  after (entities, globals, script engine, sprite frames, palettes, line buffer, draw lists, camera, boundaries, timers, screen
+  size, parallax and layer scroll), script opcodes with effects outside that state do nothing while it draws (sound, music,
+  files, sprite sheets, the layout, menus, native calls; `S123_MapSkipsOpcode` in Script.cpp), the scripts get private random
+  numbers and additive / subtractive ink is skipped. `tests/map-selftest.sh <s1|s2> <Data.rsdk> <out>` quick-starts every zone
+  act on the Linux build and runs `s123maptest=240:exit` (open, capture every object, every mip level, backdrop, close): the
+  engine state hash is the same before and after in all 19 Sonic 1 and 21 Sonic 2 acts.
+- **Performance** (the game is paused while the map is open, so it cannot slow the game; the numbers are for opening and moving
+  the map). Native (Linux build, 8 vCPU build host): open 2-5 ms, all objects of an act 4-59 ms (19-642 objects, 0.05-0.1 ms
+  each), a 256x256 chunk 0.6 ms (full res) to 3 ms (mip levels), backdrop 0.6 ms. Web (headless Chrome with SwiftShader, no
+  GPU): open 31 ms, all objects 68-110 ms in batches between frames; the game runs at 60 fps before and after the map; the map
+  view draws in 0.3-1 ms of script per frame and reaches 45 fps (30 fps fully zoomed out) in software rendering at 1100x900, the
+  compositing being the limit there. The dimmed backdrop is its own canvas under the view, drawn once (scaling it every frame
+  halved the frame rate). Standalone act load 150-340 ms. Android: chunks render on a worker thread, an LRU of at least 120
+  bitmaps; the map logs its timings and the view's frame rate to logcat (`sonic123`) when it closes. On the x86_64 emulator
+  (software GPU, no real phone available): parked in 5-99 ms, open + backdrop 150-600 ms, 300-500 objects drawn in 46-510 ms
+  (the map shows the level at once, sprites fill in), the view at 4-12 fps with 6-24 ms per onDraw, which is the emulator's
+  software canvas; a real phone draws the same bitmaps on its GPU.
+- Tests: `tests/map-selftest.sh` (native, state hash), `WEB_TEST=web-map-test.js tools/web-test.sh s1 <Data.rsdk> <out> 0
+  stage=GHZ1` (overlay: M / button / gamepad Back and B, frame counter stops and resumes, game fps before / after, view fps,
+  the marker follows the player, console errors), `WEB_PAGE=map.html WEB_TEST=web-map-test.js MODE=standalone tools/web-test.sh
+  ...` (every act), `tests/emu-map-test.sh <apk> <s1|s2> <Data.rsdk> <out>` (emulator: portrait and landscape button, Back, gamepad).
+- Known gaps: the backdrop is one still view at the player, not parallax-correct across the map; the water is a tint at the
+  current level (the underwater palette is not applied to the tiles); objects whose look depends on state only their main
+  script sets show what their draw script draws at their current state; Tails' tails (a separate object) are not on his
+  marker; only the foreground layer (layer 0) is drawn, so a background layer used as moving terrain (Hill Top's rising ground)
+  is not on the map.
+
 ## Web (WebAssembly)
 
 ```
@@ -97,7 +156,7 @@ tools/build-apk.sh                         # dist/sonic123-<ver>-debug.apk and -
 - App `dev.awkto.sonic123`: `LauncherActivity` (one row per game: Play, Import / Replace Data.rsdk through the
   system file picker) and `RsdkActivity` (SDL2 + `libRetroEngine.so`, landscape, process `:rsdk`, ended when the
   game quits). Each game has its own folder in app storage (`files/s1/`, `files/s2/`: Data.rsdk, settings.ini,
-  saves); the engine gets it through `getBasePath()`. Touch controls are the engine's own.
+  saves); the engine gets it through `getBasePath()`.
 - Portrait and landscape (#5, #23, #24): the game follows the device rotation; the in-game settings (gear) or the
   launcher's Settings can lock portrait or landscape. Portrait: the game in a 4:3 band at the top (320 x 240, the
   Mega Drive's width; zoom out keeps the shape: 400 x 300, 480 x 360), under the camera cut-out, the control panel
@@ -108,7 +167,8 @@ tools/build-apk.sh                         # dist/sonic123-<ver>-debug.apk and -
   stock Android viewport sequence). `S123_TEST_WIDTH=320 tools/run-linux.sh ...` exercises the runtime width change on Linux.
 - Controls (#24): the shared `GamePadView` (`android/common`, also used by the Sonic 3 A.I.R. app, in the look of our
   Sonic CD and Sonic Mania apps): d-pad in a round well, A and B (both jump; B is back in menus) as tinted rings, a START
-  pill, and a toolbar with the settings gear, zoom out (dots show the level), and fast-forward (held = fast while held,
+  pill, and a toolbar with the settings gear, the level map (#10, `MapOverlayView`; a gamepad's Select opens it too), zoom out
+  (dots show the level), and fast-forward (held = fast while held,
   a tap toggles it; a gold ring and "3x ON" while toggled). Held buttons go to the engine as a bitmask
   (`nativeSetTouchPad`). Haptic tick on every press.
 - In-game settings (#24): the gear opens `SettingsPanel` over the paused game (`pauseNativeThread`): fast-forward speed,

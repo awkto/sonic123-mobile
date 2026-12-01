@@ -3341,6 +3341,54 @@ void ClearScriptData()
     SetObjectTypeName("Blank Object", OBJ_TYPE_BLANKOBJECT);
 }
 
+#if !RETRO_USE_ORIGINAL_CODE
+// sonic123 (#10): while the level map draws objects with their own draw scripts (S123Map.cpp), opcodes whose effects reach
+// beyond the state the map saves and restores (sound, music, files, sprite sheets, the layout, menus, native calls) do nothing
+static bool S123_MapSkipsOpcode(int opcode)
+{
+    switch (opcode) {
+        case FUNC_LOADSPRITESHEET:
+        case FUNC_REMOVESPRITESHEET:
+        case FUNC_LOADPALETTE:
+        case FUNC_SETUPMENU:
+        case FUNC_ADDMENUENTRY:
+        case FUNC_EDITMENUENTRY:
+        case FUNC_LOADSTAGE:
+        case FUNC_LOADANIMATION:
+        case FUNC_SETMUSICTRACK:
+        case FUNC_PLAYMUSIC:
+        case FUNC_STOPMUSIC:
+        case FUNC_PAUSEMUSIC:
+        case FUNC_RESUMEMUSIC:
+        case FUNC_SWAPMUSICTRACK:
+        case FUNC_PLAYSFX:
+        case FUNC_STOPSFX:
+        case FUNC_SETSFXATTRIBUTES:
+        case FUNC_DRAW3DSCENE:
+        case FUNC_SETLAYERDEFORMATION:
+        case FUNC_SETTILELAYERENTRY:
+        case FUNC_SET16X16TILEINFO:
+        case FUNC_COPY16X16TILE:
+        case FUNC_READSAVERAM:
+        case FUNC_WRITESAVERAM:
+        case FUNC_LOADTEXTFILE:
+        case FUNC_CALLNATIVEFUNCTION:
+        case FUNC_CALLNATIVEFUNCTION2:
+        case FUNC_CALLNATIVEFUNCTION4:
+        case FUNC_SETOBJECTRANGE:
+        case FUNC_PRINT:
+#if RETRO_REV03
+        case FUNC_SETSCREENCOUNT:
+        case FUNC_SETSCREENVERTICES:
+        case FUNC_ASSIGNINPUTSLOTTODEVICE:
+        case FUNC_RESETINPUTSLOTASSIGNMENTS:
+#endif
+            return true;
+        default: return false;
+    }
+}
+#endif
+
 void ProcessScript(int scriptCodeStart, int jumpTableStart, byte scriptEvent)
 {
     bool running      = true;
@@ -4190,6 +4238,11 @@ void ProcessScript(int scriptCodeStart, int jumpTableStart, byte scriptEvent)
         Entity *entity           = &objectEntityList[objectEntityPos];
         SpriteFrame *spriteFrame = nullptr;
 
+#if !RETRO_USE_ORIGINAL_CODE
+        if (s123MapCapturing && S123_MapSkipsOpcode(opcode))
+            opcode = -1; // sonic123 (#10): the level map draws (operands are written back unchanged)
+#endif
+
         // Functions
         switch (opcode) {
             default: break;
@@ -4409,7 +4462,13 @@ void ProcessScript(int scriptCodeStart, int jumpTableStart, byte scriptEvent)
                 opcodeSize = 0;
                 --jumpTableStackPos;
                 break;
+#if !RETRO_USE_ORIGINAL_CODE
+            case FUNC_RAND: // sonic123 (#10): the level map gives its draws private numbers (the game's rand() stays as it was)
+                scriptEng.operands[0] = (s123MapCapturing ? S123_MapRand() : rand()) % scriptEng.operands[1];
+                break;
+#else
             case FUNC_RAND: scriptEng.operands[0] = rand() % scriptEng.operands[1]; break;
+#endif
             case FUNC_SIN: {
                 scriptEng.operands[0] = Sin512(scriptEng.operands[1]);
                 break;
