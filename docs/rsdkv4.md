@@ -60,6 +60,116 @@ launcher write them and can change them live.
   is over), `s123list=3` with `s123stage=` (quick start into a special stage), `s123ff=1`, `s123skip=`, `s123zoom=`.
   `WEB_TEST=web-features-test.js FEATURE=ff|zoom|skip|actend tools/web-test.sh ...` (see the test's header).
 
+## Level map (#10)
+
+A map of the act you are playing, drawn at runtime from your own `Data.rsdk` (nothing is committed or shipped except object
+type names). A port of the Sonic CD app's level map (RSDKv3) to RSDKv4; the Sonic Mania app's map is the same idea (pause,
+draw the act from the game data, pan / zoom). Sonic 1 and 2 have one layout per act, so the CD map's time-period switcher is gone.
+
+| | Opens | In the map | Returns |
+|---|---|---|---|
+| Web | **M**, the **Map** button under the game, gamepad **Back** | drag / wheel / pinch, double click, arrows, **+** / **-**, **C** find me; gamepad stick / d-pad pan, LB / RB zoom, Y find me | **M** / **Esc** / the X, gamepad **B** / **Back** |
+| Web, standalone | `map.html?game=s1\|s2` ("All level maps" link) | every act without playing, `#<stage>/<x>/<y>/<zoom>` keeps the view | |
+| Android | the **map** button next to `>>` and the magnifier (portrait: control area; landscape: top of the picture), gamepad **Select** | pan, pinch, fling, double tap, the ◎ button, the ☰ menu; gamepad d-pad / stick, L1 / R1, Y | the X, **Back**, gamepad **B** / **Select** |
+
+- **The game pauses** while the map is open: the engine loop parks at the start of its next frame (`S123_MapFrame`,
+  RetroEngine.cpp), the sound pauses, and closing it resumes exactly where it was (keys pressed on the map never reach the game).
+  Only in a zone (`s123_map_in_stage`): the menus, special stages and a stage load ignore the button.
+- **What it shows**: the foreground layer in 256 px chunks (128x128 chunks of 16x16 tiles read from the layout, chunk table,
+  tileset and palette; box-filtered mip levels when zoomed out); a still dimmed backdrop drawn by the engine's own background
+  layer code; objects drawn by **their own draw scripts** (rings, item boxes with their icon, enemies, springs, ...), in groups
+  that the ☰ menu toggles (rings, item boxes, enemies, springs, checkpoints, giant rings / goal, hazards, breakables with a dashed
+  outline, gimmicks, invisible logic objects off); checkpoints (lamp posts / star posts), Sonic 1's giant rings, the sign post
+  and the capsule are circled and labelled so they stay findable zoomed out; the water level (Labyrinth, Scrap Brain 3,
+  Chemical Plant 2, Aquatic Ruin, Hidden Palace) as a blue tint; the player as the game draws him with a pulsing ring, and
+  Tails when he follows Sonic. The state is live: collected rings, broken boxes and beaten enemies are gone.
+- **Object groups**: `web/object-groups.json` (type names only, from `S123_MAP_TYPES=1 tests/map-selftest.sh`); the APK gets
+  it as an asset at build time (`android/app/build.gradle`, `s123MapAssets`). Names not listed fall into springs / hazards /
+  breakables / enemies by name, else gimmicks.
+- **Engine** (`engines/rsdkv4/RSDKv4/S123Map.cpp`, C API `s123_map_*`, exported to JS and through JNI as `MapNative`): `pause`,
+  `open` (JSON: stage, player, sidekick, water, layers, objects), `capture` (objects in batches of 48: each is drawn alone into
+  an offscreen 512x240 screen twice, on black and on white, to recover alpha, cropped and deduplicated by FNV hash; a stamp
+  that fills the whole screen is a screen effect and is dropped), `stamp`, `render` (a 256x256 texel region at mip shift 0-6),
+  `backdrop`, `close`; `load` / `status` for the standalone page.
+- **The map never changes the game**: everything a draw script or the background code can touch is saved before and restored
+  after (entities, globals, script engine, sprite frames, palettes, line buffer, draw lists, camera, boundaries, timers, screen
+  size, parallax and layer scroll), script opcodes with effects outside that state do nothing while it draws (sound, music,
+  files, sprite sheets, the layout, menus, native calls; `S123_MapSkipsOpcode` in Script.cpp), the scripts get private random
+  numbers and additive / subtractive ink is skipped. `tests/map-selftest.sh <s1|s2> <Data.rsdk> <out>` quick-starts every zone
+  act on the Linux build and runs `s123maptest=240:exit` (open, capture every object, every mip level, backdrop, close): the
+  engine state hash is the same before and after in all 19 Sonic 1 and 21 Sonic 2 acts.
+- **Performance** (the game is paused while the map is open, so it cannot slow the game; the numbers are for opening and moving
+  the map). Native (Linux build, 8 vCPU build host): open 2-5 ms, all objects of an act 4-59 ms (19-642 objects, 0.05-0.1 ms
+  each), a 256x256 chunk 0.6 ms (full res) to 3 ms (mip levels), backdrop 0.6 ms. Web (headless Chrome with SwiftShader, no
+  GPU): open 31 ms, all objects 68-110 ms in batches between frames; the game runs at 60 fps before and after the map; the map
+  view draws in 0.3-1 ms of script per frame and reaches 45 fps (30 fps fully zoomed out) in software rendering at 1100x900, the
+  compositing being the limit there. The dimmed backdrop is its own canvas under the view, drawn once (scaling it every frame
+  halved the frame rate). Standalone act load 150-340 ms. Android: chunks render on a worker thread, an LRU of at least 120
+  bitmaps; the map logs its timings and the view's frame rate to logcat (`sonic123`) when it closes. On the x86_64 emulator
+  (software GPU, no real phone available): parked in 5-99 ms, open + backdrop 150-600 ms, 300-500 objects drawn in 46-510 ms
+  (the map shows the level at once, sprites fill in), the view at 4-12 fps with 6-24 ms per onDraw, which is the emulator's
+  software canvas; a real phone draws the same bitmaps on its GPU.
+- Tests: `tests/map-selftest.sh` (native, state hash), `WEB_TEST=web-map-test.js tools/web-test.sh s1 <Data.rsdk> <out> 0
+  stage=GHZ1` (overlay: M / button / gamepad Back and B, frame counter stops and resumes, game fps before / after, view fps,
+  the marker follows the player, console errors), `WEB_PAGE=map.html WEB_TEST=web-map-test.js MODE=standalone tools/web-test.sh
+  ...` (every act), `tests/emu-map-test.sh <apk> <s1|s2> <Data.rsdk> <out>` (emulator: portrait and landscape button, Back, gamepad).
+- Known gaps: the backdrop is one still view at the player, not parallax-correct across the map; the water is a tint at the
+  current level (the underwater palette is not applied to the tiles); objects whose look depends on state only their main
+  script sets show what their draw script draws at their current state; Tails' tails (a separate object) are not on his
+  marker; only the foreground layer (layer 0) is drawn, so a background layer used as moving terrain (Hill Top's rising ground)
+  is not on the map.
+
+## Sidekick switch (#12): play Tails, Sonic follows or stands still
+
+With Sonic & Tails (Sonic 2's player select; Sonic 1 has it too, from its title screen cheat or quick start `player=st`) a
+swap gives you Tails; Sonic becomes the CPU sidekick. Swap again for Sonic.
+
+| | Swap | Setting "Sonic when you play Tails" |
+|---|---|---|
+| Web | **T**, the **Swap** button under the game (shown only with Sonic & Tails in a zone, dimmed while not possible), gamepad **Y** | select next to the button (`?sidekick=0\|1`), kept per browser |
+| Android | the swap button in the controls' top row (shown only when `STATE_SWAP_AVAILABLE`), gamepad **Y** | in-game settings, preference `sidekickMode` |
+
+- **How**: the game keeps player 1 in object slot 0 and the CPU sidekick in slot 1 (type "Player 2 Object", whose script is
+  Tails' follow AI, his fly-in respawn and the delayed copy of player 1's input). A swap exchanges the two characters between
+  the slots, so **the controlled character is always player 1**: the camera, rings, hits that cost rings, a death that costs a
+  life, sign posts, capsules, giant rings, bosses and title cards follow it with the game's own code. Tails in slot 0 is the
+  game's solo-Tails object ("Tails Object", with his flight); Sonic in slot 1 runs the sidekick script: **follows you** with
+  the game's own sidekick AI (the one Tails uses), or **stands still** (no input). Either way he comes back next to you like
+  Tails does: after 4 s off screen he flies in from above (curled up), and after falling out of the level or drowning.
+- **Death**: whoever you control is player 1, so its death costs a life (as Sonic's does in the original); the sidekick's death
+  just brings it back next to you (as Tails' does).
+- **What stays with the player**: rings, shield, invincibility and speed shoes stay in slot 0 (the shield objects follow their
+  slot), so a swap hands them to the character you take over; physics are recomputed by the game's own
+  `Player_UpdatePhysicsState`. The sidekick Sonic gets no jump ability (no CPU Super Sonic, no shield moves).
+- **When**: in a zone while the timer runs (not during the title card, the act end or results), the player has control, both
+  characters touch the ground or fly normally (not dying, flying in, in a tube / transport, carried by Tails, transforming,
+  Super), the sidekick is on screen, not in debug mode or 2P versus, not in special / bonus stages. Mid-air and under water are
+  fine. A press at another time is ignored (`S123_STATE_SWAP_READY` tells a UI to dim the button).
+- **Persistence**: the choice survives stage loads: after the next act, a special stage or a lost life you are Tails again as
+  soon as the title card is over (the stage itself creates Sonic as player 1). Back to the menus resets it.
+- **No changes to Data.rsdk**: the bytecode has no names, so `S123Sidekick.cpp` finds what it needs by where the scripts use it
+  (the "Player 2 Object" startup sets the sidekick's input function and jump ability and calls `Player_UpdatePhysicsState`; the
+  AI's first call reads player 1's states; the update's last call is the respawn function, ...; `S123_ScriptDecode` in
+  Script.cpp). If anything is not found, the switch stays off and logs why. The engine calls one script function between two
+  steps through a 4-word trampoline (`S123_CallScriptFunction`). While the sidekick script runs for Sonic, slot 0 shows the
+  type "Player Object" (the script follows only that type); Tails' solo object gets the sidekick's animation file and tail
+  frames, the sidekick type Sonic's animation file.
+- **API**: `S123_SwapCharacter()`, `S123_SetSidekickMode(0 AI | 1 still)`; `S123_GetState()` bits 5 available, 6 ready now,
+  7 swapped, 16 mode still. Web: `Module._s123_swap_character()`, `_s123_set_sidekick_mode(m)`. Android:
+  `RsdkActivity.nativeSwapCharacter()`, `nativeSetSidekickMode(int)`, `nativeGetState()` with `STATE_SWAP_AVAILABLE`,
+  `STATE_SWAP_READY`, `STATE_SWAPPED`. settings.ini `[sonic123]` `SidekickMode`, `KeySwap` (SDL scancode, 23 = T),
+  `PadSwap` (SDL game controller button, 3 = Y).
+- **Tests**: `WEB_TEST=web-sidekick-test.js SCENARIO=<basic|still|water|boss|actend|death|sidedeath> tools/web-test.sh ...`
+  (see the test's header; test aids `s123swap=<steps>`, `s123sidekick=`, `s123rings=`, `s123warp=@x:y[:slot]`,
+  `S123_DUMP_OBJECTS=1`). Verified in headless Chrome: Sonic 2 Emerald Hill 1 (keys, button, camera, AI follow, mid-air swap,
+  stands still and the fly-back), Chemical Plant 2 under water, Emerald Hill 2 boss arena, the act end by Tails into Emerald
+  Hill 2 with Tails again, Tails' death (life lost, restart as Tails), Sonic's fall (no life lost, he comes back); Sonic 1
+  Green Hill 1 the same basics, act end and death, Marble Zone 1 stands still. No console errors. Screenshots
+  `shots/issue12/`. The Android app (new controls, #24) shows the swap button in its top row while `STATE_SWAP_AVAILABLE`
+  and has the setting in its in-game settings; built, not run on an emulator.
+- **Known gaps**: the HUD's life icon and "SONIC GOT THROUGH" stay Sonic's (they follow the player select); Tails as player 1
+  cannot carry Sonic; the swap moves the camera to the other character at its normal follow speed (16 px per frame), not a cut.
+
 ## Web (WebAssembly)
 
 ```
@@ -88,6 +198,9 @@ tools/web-test.sh s2 ~/game/s2/Data.rsdk shots/web/s2-ehz1 15 'list=1&pos=0'
 
 ## Android
 
+Since the one-app merge (#3, #9) the APK is "Sonic Classics" with its own menu and both engines; see docs/android.md for the
+build, the processes, the menu and the save slots. The notes below are about RsdkActivity.
+
 ```
 tools/build-apk.sh                         # dist/sonic123-<ver>-debug.apk and -release.apk (arm64-v8a + x86_64)
 ```
@@ -97,17 +210,27 @@ tools/build-apk.sh                         # dist/sonic123-<ver>-debug.apk and -
 - App `dev.awkto.sonic123`: `LauncherActivity` (one row per game: Play, Import / Replace Data.rsdk through the
   system file picker) and `RsdkActivity` (SDL2 + `libRetroEngine.so`, landscape, process `:rsdk`, ended when the
   game quits). Each game has its own folder in app storage (`files/s1/`, `files/s2/`: Data.rsdk, settings.ini,
-  saves); the engine gets it through `getBasePath()`. Touch controls are the engine's own.
-- Portrait and landscape (#5): the game follows the device rotation; the launcher's Settings can lock portrait or
-  landscape and set the portrait controls' size and opacity. Landscape: the game full screen with the engine's own touch
-  controls. Portrait: the game in a band at the top, 400 x 240 (S1/S2 run 400 to 520 wide; 400 keeps the menus wide
-  and makes the band taller than 424 would), under the camera cut-out, and the app's `TouchControlsView` below it
-  (d-pad left, A and B right, pause top right; held buttons go to the engine as a bitmask). The engine hides its own pad
-  in portrait and ignores touches on the picture during play (menus stay touch). Rotation only resizes the game surface;
-  the engine follows it every frame (`S123Android.cpp`: engine width = 240 x the surface aspect, then the stock Android
-  viewport sequence). `S123_TEST_WIDTH=320 tools/run-linux.sh ...` exercises the runtime width change on Linux.
-- Fast-forward and zoom buttons (#6 #7, `FeatureButtonsView`): portrait at the top left of the control area, landscape
-  small at the top of the picture. The launcher's Settings also hold the fast-forward speed, zoom and skip mode.
+  saves); the engine gets it through `getBasePath()`.
+- Portrait and landscape (#5, #23, #24): the game follows the device rotation; the in-game settings (gear) or the
+  launcher's Settings can lock portrait or landscape. Portrait: the game in a 4:3 band at the top (320 x 240, the
+  Mega Drive's width; zoom out keeps the shape: 400 x 300, 480 x 360), under the camera cut-out, the control panel
+  below it. Landscape: the game full screen (240 lines x the screen's aspect, e.g. 532 x 240 on 20:9) with the same
+  controls as an overlay; touches that hit no control fall through to the game (menus). The engine hides its own pad
+  and ignores touches on the picture during play (`nativeSetPortrait(1)`, both orientations). Rotation only resizes the
+  game surface; the engine follows it every frame (`S123Android.cpp`: engine width = 240 x the surface aspect, then the
+  stock Android viewport sequence). `S123_TEST_WIDTH=320 tools/run-linux.sh ...` exercises the runtime width change on Linux.
+- Controls (#24): the shared `GamePadView` (`android/common`, also used by the Sonic 3 A.I.R. app, in the look of our
+  Sonic CD and Sonic Mania apps): an 8-way d-pad in a round well and one big JUMP button (every face button jumps in
+  S1/S2; B is back in menus); an optional second jump button (B, setting, off by default). A utility row: the settings
+  gear, the level map (#10, `MapOverlayView`; a gamepad's Select opens it too), zoom out (dots show the level), a
+  reserved slot for the character swap (#12), START, and fast-forward (fast while held; a long press or a double tap
+  keeps it on, a gold ring and "3x ON"; a tap turns it off). A SKIP pill appears while the act end can be skipped
+  (`S123_STATE_SKIPPABLE`, `nativeRequestSkip`). Held buttons go to the engine as a bitmask (`nativeSetTouchPad`).
+  Haptic tick on every press.
+- In-game settings (#24): the gear opens `SettingsPanel` over the paused game (`pauseNativeThread`): fast-forward speed,
+  zoom, skip the act end, orientation, the controls' size, landscape opacity, second jump button and vibration, and
+  "Quit to the game list".
+  Back or "Back to game" closes it. The launcher's Settings hold the same values (`Prefs`, shared by both games).
 - Release signing: `S123_KEYSTORE`, `S123_KEYSTORE_PASS` (+ `S123_KEY_ALIAS`, `S123_KEY_PASS`); otherwise the debug key.
 - Emulator helpers: `tools/emu.sh tap-text '<regex>'`, `wait-text`, `tap x y`, `shot out.png`
   (`ANDROID_SERIAL`, default `emulator-5554`).

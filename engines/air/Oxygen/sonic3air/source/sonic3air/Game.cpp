@@ -18,6 +18,7 @@
 #include "sonic3air/menu/SharedResources.h"
 #include "sonic3air/scriptimpl/ScriptImplementations.h"
 #include "sonic3air/sonic123/Features.h"	// sonic123
+#include "sonic3air/sonic123/MenuBridge.h"	// sonic123
 
 #include "oxygen/application/Application.h"
 #include "oxygen/application/Configuration.h"
@@ -108,6 +109,7 @@ void Game::update(float timeElapsed)
 
 	// sonic123: fast-forward, zoom levels, settings requested by the platform UI
 	sonic123::Features::instance().update(timeElapsed);
+	sonic123::MenuBridge::instance().update();	// sonic123 (#9): the app's menu
 
 	// Discord rich presence update
 	{
@@ -224,6 +226,7 @@ void Game::registerScriptBindings(lemon::Module& module)
 
 	// sonic123: native functions for scripts/standalone/sonic123.lemon
 	sonic123::Features::instance().registerScriptBindings(module);
+	sonic123::MenuBridge::instance().registerScriptBindings(module);	// sonic123 (#9)
 
 	// Discord
 	{
@@ -347,6 +350,17 @@ void Game::startIntoDataSelect()
 
 	Simulation& simulation = Application::instance().getSimulation();
 	simulation.resetIntoGame("EntryFunctions.dataSelect");
+
+	startIntoGameInternal();
+}
+
+// sonic123 (#9): straight into a game from the app's save slot screen (scripts/sonic123/menu.lemon)
+void Game::startIntoSonic123SaveSlot()
+{
+	mMode = Mode::NORMAL_GAME;
+
+	Simulation& simulation = Application::instance().getSimulation();
+	simulation.resetIntoGame("EntryFunctions.sonic123SaveSlot");
 
 	startIntoGameInternal();
 }
@@ -999,7 +1013,7 @@ void Game::onZoneActCompleted(uint16 zoneAndAct)
 
 uint16 Game::onTriggerNextZone(uint16 zoneAndAct)
 {
-	return zoneAndAct;
+	return sonic123::MenuBridge::instance().onTriggerNextZone(zoneAndAct);	// sonic123 (#9): Sonic 3 ends after Launch Base
 }
 
 uint16 Game::onFadedOutLoadingZone(uint16 zoneAndAct)

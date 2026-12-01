@@ -34,8 +34,9 @@ function bool Sonic123.skipWaiting()
 	if (mode >= 2)
 		return true
 
-	// On button press: one press of A/B/C/Start skips the rest of this sequence
-	if (control.pad1.pressed & (CONTROL_ABC | CONTROL_START))
+	// On button press: one press of A/B/C/Start (or the Android Skip button, #24) skips the rest of this sequence
+	Sonic123Native.markSkippable()
+	if ((control.pad1.pressed & (CONTROL_ABC | CONTROL_START)) || Sonic123Native.takeSkipRequest())
 		Sonic123.skipLatched = true
 	return Sonic123.skipLatched
 #else
@@ -61,6 +62,7 @@ function void Sonic123.onGameModeStart()
 // Called when the main game starts a level (normal zones, bonus stages, Competition Mode)
 function void Sonic123.onLevelInit()
 {
+	Sonic123.resetSidekickSwitch()		// #12: the level creates Sonic as player 1 (sonic123/sidekick.lemon)
 #if GAMEAPP
 	// Zoom only in normal levels (AIZ .. DDZ, LRZ boss act / Hidden Palace): not in the ending (0x0d),
 	// Competition Mode (0x0e..0x12), the bonus stages (0x13..0x15) or the final boss (0x17)
@@ -81,6 +83,18 @@ function u16 Sonic123.getPlaneDrawWidth()
 }
 
 
+// Number of 16 pixel tile rows that a newly drawn plane column covers (instead of 0x0f): a zoomed-out screen is 240
+// lines tall, which needs 16 rows when the camera is not on a tile boundary (#23)
+function u16 Sonic123.getPlaneDrawRows()
+{
+#if GAMEAPP
+	return Sonic123Native.getPlaneDrawRows()
+#else
+	return 0x0f
+#endif
+}
+
+
 // Test hook, run by the engine for sonic123_debugAction(1): end the act the way a defeated boss does it
 // (signpost spawner: wait, signpost falls and spins, level results), so the skip can be tested anywhere
 function void Sonic123.debugActEnd()
@@ -96,4 +110,23 @@ function void Sonic123.debugActEnd()
 	}
 	A0 = backupA0
 	A1 = backupA1
+}
+
+
+// Test hook (#12), run by the engine for sonic123_debugWarp(x, y): restart the level at a checkpoint at x, y
+// (the level loads around it as after a lost life; no life is lost)
+function void Sonic123.debugWarp()
+{
+#if GAMEAPP
+	Checkpoint.SaveCurrentState()
+	checkpoint.number = 1
+	checkpoint.number.backup = 1
+	checkpoint.x = Sonic123Native.getDebugValue(0)
+	checkpoint.y = Sonic123Native.getDebugValue(1)
+	checkpoint.camera.x = (checkpoint.x > getScreenWidth() / 2) ? (checkpoint.x - getScreenWidth() / 2) : 0
+	checkpoint.camera.y = (checkpoint.y > 0x70) ? (checkpoint.y - 0x70) : 0
+	if (checkpoint.move_area.bottom < checkpoint.y + 0x100)
+		checkpoint.move_area.bottom = checkpoint.y + 0x100
+	level.restart = 1
+#endif
 }

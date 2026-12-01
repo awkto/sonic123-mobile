@@ -16,7 +16,14 @@
 
 #define MIX_BUFFER_SAMPLES (256)
 
-#if RETRO_USING_SDL1 || RETRO_USING_SDL2
+#if RETRO_USING_SDL2 && !RETRO_USE_ORIGINAL_CODE
+// sonic123: SDL_LockAudio() locks the legacy device 1, but the device is opened with SDL_OpenAudioDevice (id 2 or higher), so
+// the mixer thread was never locked out while the game loaded or freed streams and sounds (a rare double free at startup)
+extern SDL_AudioDeviceID audioDevice;
+#define LockAudioDevice()   SDL_LockAudioDevice(audioDevice)
+#define UnlockAudioDevice() SDL_UnlockAudioDevice(audioDevice)
+
+#elif RETRO_USING_SDL1 || RETRO_USING_SDL2
 
 #define LockAudioDevice()   SDL_LockAudio()
 #define UnlockAudioDevice() SDL_UnlockAudio()

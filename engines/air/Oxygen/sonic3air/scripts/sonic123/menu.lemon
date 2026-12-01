@@ -1,0 +1,210 @@
+/*
+	sonic123: the app's own menu (#9) (SPDX-License-Identifier: MIT)
+
+	The Android app (Sonic Classics) has its own save slot screen and starts A.I.R. straight into a game with
+	the engine arguments -s123game= / -s123slot= / -s123chars= / -s123zone= (sonic3air/source/sonic3air/sonic123/MenuBridge.*).
+	"EntryFunctions.sonic123SaveSlot" then does what the data select does when a slot (or "No Save") is picked,
+	without showing any menu: a new game, or continuing a slot at its zone with its characters, emeralds, lives,
+	continues and score, and the same saving afterwards.
+
+	Each of the app's games (Sonic 3 & Knuckles, Sonic 3, Sonic & Knuckles) has its own slot file, which
+	InitSaveSlots / SaveGameSlot (general/saveslots.lemon) read and write instead of A.I.R.'s persistent data
+	while the game was started by the app. Sonic 3 alone ends after Launch Base: SaveGameOnLevelFinished marks the
+	slot as completed there, and the engine stops at the transition to Mushroom Hill (MenuBridge::onTriggerNextZone).
+*/
+
+
+function void EntryFunctions.sonic123SaveSlot()
+{
+	EntryFunctions.sharedInit()
+	System.setupCallFrame("GameModeControlLoop", "@EntryPoint")
+	System.setupCallFrame("Sonic123Menu.startGame")
+}
+
+
+// True if the game was started from the app's menu (its slot files replace the persistent data)
+function bool Sonic123Menu.usesAppSlots()
+{
+#if GAMEAPP
+	return Sonic123Menu.isActive() != 0
+#else
+	return false
+#endif
+}
+
+
+// Sonic 3 alone (the app's "Sonic 3" entry): the game is complete when it would continue into Mushroom Hill
+function bool Sonic123Menu.isSonic3Complete(u8 nextZone)
+{
+#if GAMEAPP
+	return Sonic123Menu.isActive() != 0 && Sonic123Menu.getGame() == 1 && nextZone >= 6
+#else
+	return false
+#endif
+}
+
+
+// Data select zone index (0 = Angel Island .. 13 = Doomsday, as in the slots) to zone and act, as fn00da4e does
+function u16 Sonic123Menu.zoneIndexToZoneAct(u8 index)
+{
+	if (levelselect.characters >= 3 && index == 0x0b)		// Knuckles (and Knuckles & Tails): Knuckles' Sky Sanctuary
+		return 0x0a01
+	return u16[0x00da6e + (index & 0x0f) * 2]
+}
+
+
+function void Sonic123Menu.startGame()
+{
+#if GAMEAPP
+	// Load the save slots (from the app's slot file, see InitSaveSlots)
+	InitSaveSlots()
+
+	u8 slot = Sonic123Menu.getSlot()
+	u8 characters = Sonic123Menu.getCharacters()
+	u8 startZone = Sonic123Menu.getStartZone()
+	if (characters > 4)
+		characters = 0		// Sonic & Tails
+
+	if (slot > 3)
+	{
+		// No Save, as the data select's "No Save" slot
+		levelselect.characters = characters
+		DataSelect.sharedNewGameStartup()
+		global.active_saveslot = 0
+		DataSelect.SharedGameSlotContinue()
+		if (startZone <= 13)
+		{
+			global.zone_act = Sonic123Menu.zoneIndexToZoneAct(startZone)
+			global.zone_act.apparent = global.zone_act
+		}
+		global.game_mode = 0x0c			// Main Game
+		return
+	}
+
+	A1 = 0xffffe6ac + u32(slot) * 0x0a
+	if (Sonic123Menu.getCharacters() <= 4 || (u8[A1] & 0x80))
+	{
+		// New game in this slot, as the data select's new game (fn00d42c)
+		levelselect.characters = characters
+		u32[A1] = 0
+		u8[A1 + 0x02] = (levelselect.characters << 4)
+		u32[A1 + 0x04] = 0
+		u16[A1 + 0x08] = 0x0300		// 3 lives, no continues
+
+		DataSelect.sharedNewGameStartup()
+		global.active_saveslot = A1
+		DataSelect.SharedGameSlotContinue()
+		u8[A1 + 0x01] = global.game_random_base
+
+		// Clear the slot's extra data (score)
+		u32 slotIndex = (A1 - 0xffffe6ac) / 0x0a
+		zeroMemory(0x801100 + slotIndex * 0x20, 0x20)
+
+		if (startZone <= 13)
+		{
+			// Sonic & Knuckles starts at Mushroom Hill
+			u8[A1 + 0x03] = startZone
+			global.zone_act = Sonic123Menu.zoneIndexToZoneAct(startZone)
+			global.zone_act.apparent = global.zone_act
+		}
+
+		sram.block_interrupts.u8 = 0xff
+		SaveGameSlot()
+		global.game_mode = 0x0c			// Main Game
+		return
+	}
+
+	// Continue the slot, as the data select does for a used slot (fn00d458)
+	levelselect.characters = (u8[A1 + 0x02] >> 4)
+	global.next_bluespheres = (u8[A1 + 0x02] & 0x0f)
+	level.giantrings_clear.u16 = u16[A1 + 0x04]
+	u8 zoneIndex = u8[A1 + 0x03]
+	if (u8[A1] & 0x03)
+	{
+		// Completed game: the app lets the player pick the zone
+		zoneIndex = (startZone <= 13) ? startZone : 0
+		level.giantrings_clear = 0
+	}
+	global.zone_act = Sonic123Menu.zoneIndexToZoneAct(zoneIndex)
+	global.zone_act.apparent = global.zone_act
+
+	D0 = u16[A1 + 0x06]
+	A2 = 0xffffffb2		// Start of emerald collection states
+	fn00da1e()
+	global.chaos_emeralds = D1.u8
+	global.super_emeralds = D2.u8
+
+	global.game_random_base = u8[A1 + 0x01]
+	if (global.game_random_base == 0)
+	{
+		global.game_random_base = 1 + (System.rand() % 0xff)		// Avoid the 0 value
+	}
+
+	global.active_saveslot = A1
+	DataSelect.SharedGameSlotContinue()
+
+	D0.u8 = u8[A1 + 0x08]
+	if ((D0.u8 == 0) || (D0.u8 < 3 && u8[A1 + 0x09] == 0))
+	{
+		u8[A1 + 0x08] = 3
+		if (u8[A1 + 0x09] > 0)
+			--u8[A1 + 0x09]
+	}
+	lives_counter = u8[A1 + 0x08]
+	continues_counter = u8[A1 + 0x09]
+
+	// Score, only for non-completed games (as the data select)
+	u32 address = 0x801100 + ((A1 - 0xffffe6ac) / 0x0a) * 0x20
+	if (u8[A1] == 0)
+	{
+		player.score = u32[address]
+		player.next_life_score = (player.score / 5000 + 1) * 5000
+	}
+
+	sram.block_interrupts.u8 = 0xff
+	SaveGameSlot()
+	global.game_mode = 0x0c			// Main Game
+#endif
+}
+
+
+// The game's pause (GamePause.Menu) when the app shows its pause sheet: the game stays frozen on screen until the app resumes
+// it (Resume, Map, Settings) or restarts the act
+function void Sonic123Menu.pauseForApp()
+{
+#if GAMEAPP
+	Audio.pauseContext(AudioContext.CONTEXT_MUSIC)
+	Audio.pauseContext(AudioContext.CONTEXT_SOUND)
+	bool wasInSkippableCutscene = Game.isInSkippableCutscene()
+	Game.endSkippableCutscene()
+
+	Sonic123Menu.setPaused(1)
+	u8 request = 0
+	while (true)
+	{
+		// As GamePause.Menu: keep the game's rendered content, draw nothing over it
+		Renderer.resetLifetimeContext(1)
+		Renderer.setLifetimeContext(1)
+		enableCustomPlaneReset = false
+		waitForNextFrame()
+		enableCustomPlaneReset = false
+		--global.framecounter
+
+		request = Sonic123Menu.takeRequest()
+		if (request != 0)
+			break
+	}
+	Sonic123Menu.setPaused(0)
+	Renderer.resetLifetimeContext(1)
+
+	if (request == 2)
+	{
+		restartLevel()
+	}
+
+	Audio.resumeContext(AudioContext.CONTEXT_MUSIC)
+	Audio.resumeContext(AudioContext.CONTEXT_SOUND)
+	if (wasInSkippableCutscene)
+		Game.startSkippableCutscene()
+#endif
+}

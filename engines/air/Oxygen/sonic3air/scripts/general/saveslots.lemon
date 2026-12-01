@@ -39,6 +39,13 @@ function void InitSaveSlots()
 		loadAndMigratePersistentData(0xffffe600, 0x50, "s3air_competitionmode", "SRAM_CompetitionRecords", false)
 	}
 
+	// sonic123 (#9): started from the app's menu, the slots come from the app's slot file of that game
+	if (Sonic123Menu.usesAppSlots())
+	{
+		Sonic123Menu.loadSlots(0xffffe6ac, 0x801100)
+	}
+	else
+
 	// Read data select saves persistent data
 	{
 		// Before trying to load persistent data, write some default data first
@@ -390,7 +397,12 @@ function void SaveGameSlot()
 		}
 	}
 
-	if (!invalidOrDefault)
+	if (!invalidOrDefault && Sonic123Menu.usesAppSlots())
+	{
+		// sonic123 (#9): the app's slot file of the game started from its menu
+		Sonic123Menu.saveSlots(0xffffe6ac, 0x801100)
+	}
+	else if (!invalidOrDefault)
 	{
 		System.savePersistentData(0xffffe6ac, 0x50, "s3air_saveslots", "SRAM_Saveslots", false)
 		System.savePersistentData(0x801100, 0x100, "s3air_saveslots", "SRAM_SaveslotsExt", false)
@@ -454,6 +466,13 @@ function void SaveGameOnLevelFinished()
 			{
 				gameCompleted = (nextZone >= 0x0e) || (nextZone == 0x0d && global.chaos_emeralds < 7)
 			}
+		#if STANDALONE
+			// sonic123 (#9): Sonic 3 alone (the app's "Sonic 3") is complete after Launch Base
+			if (Sonic123Menu.isSonic3Complete(nextZone))
+			{
+				gameCompleted = true
+			}
+		#endif
 
 			if (gameCompleted)
 			{

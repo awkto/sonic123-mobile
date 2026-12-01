@@ -61,6 +61,7 @@ static int keyZoom     = 25; // SDL_SCANCODE_V (Shift+V goes back)
 static int padFF       = 10; // SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, hold
 static int padFFToggle = 8;  // SDL_CONTROLLER_BUTTON_RIGHTSTICK
 static int padZoom     = 9;  // SDL_CONTROLLER_BUTTON_LEFTSHOULDER
+static int padMap      = 4;  // SDL_CONTROLLER_BUTTON_BACK: level map (#10, web; the Android app reads Select itself)
 
 static int Clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -79,6 +80,8 @@ void S123_ReadSettings(IniParser *ini)
     ini->GetInteger("sonic123", "PadFastForward", &padFF);
     ini->GetInteger("sonic123", "PadFastForwardToggle", &padFFToggle);
     ini->GetInteger("sonic123", "PadZoom", &padZoom);
+    ini->GetInteger("sonic123", "PadMap", &padMap);
+    S123_SidekickReadSettings(ini); // #12
 }
 
 void S123_WriteSettings(IniParser *ini)
@@ -96,6 +99,8 @@ void S123_WriteSettings(IniParser *ini)
     ini->SetInteger("sonic123", "PadFastForward", padFF);
     ini->SetInteger("sonic123", "PadFastForwardToggle", padFFToggle);
     ini->SetInteger("sonic123", "PadZoom", padZoom);
+    ini->SetInteger("sonic123", "PadMap", padMap);
+    S123_SidekickWriteSettings(ini); // #12
 }
 
 // ---------------------------------------------------------------- requests (any thread)
@@ -123,6 +128,8 @@ int S123_GetState() { return stateBits.load(); }
 // s123warp=<TypeName>[:dx[:dy]]: 30 steps after a stage starts, put player 0 dx, dy pixels from the first object of that
 //   type (names without spaces, e.g. SignPost:-120:0, AnimalPrison:0:-64, GoalBlock:-40:0) and keep it there for a few
 //   frames (so a test reaches an act end in seconds).
+//   s123warp=@x:y[:slot] puts object slot (default 0; 1 = the sidekick, #12) at that position (y < 0: from the bottom of the
+//   stage, e.g. @600:-8 drops it out of the level).
 static int argFFToggle = -1, argFFSpeed = 0, argSkip = -1, argZoom = -1;
 static char warpType[0x40];
 static int warpDX = 0, warpDY = 0, warpCountdown = -1;
@@ -151,8 +158,10 @@ bool S123_ParseArgument(const char *a)
                 warpDY = atoi(d + 1);
         }
     }
+    else if (S123_SidekickParseArgument(a)) // #12: s123sidekick=, s123swap=
+        return true;
     else
-        return false;
+        return S123_MapParseArgument(a); // sonic123 (#10): s123maptest=
     return true;
 }
 
@@ -196,7 +205,9 @@ static bool PadHeld(int button)
 static void PublishState()
 {
     int s = (ffActive ? S123_STATE_FF_ACTIVE : 0) | (ffToggle ? S123_STATE_FF_TOGGLED : 0) | (skipping ? S123_STATE_SKIPPING : 0) | (skippable ? S123_STATE_SKIPPABLE : 0)
-            | (zoomApplied ? S123_STATE_ZOOMED : 0) | (zoomLevel << 8) | (ffSpeed << 12);
+            | (zoomApplied ? S123_STATE_ZOOMED : 0) | (zoomLevel << 8) | (ffSpeed << 12)
+            | (S123_SidekickAvailable() ? S123_STATE_SWAP_AVAILABLE : 0) | (S123_SidekickReady() ? S123_STATE_SWAP_READY : 0)
+            | (S123_SidekickSwapped() ? S123_STATE_SWAPPED : 0) | (S123_SidekickInfo(9) ? S123_STATE_SIDEKICK_STILL : 0);
     stateBits.store(s);
 }
 
@@ -470,6 +481,8 @@ static int S123_EventWatch(void *, SDL_Event *e)
             S123_SetFastForwardToggle(-1);
         else if (keyZoom > 0 && sc == keyZoom)
             S123_CycleZoom((e->key.keysym.mod & KMOD_SHIFT) ? -1 : 1);
+        else
+            S123_SidekickKey(sc); // #12
     }
     else if (e->type == SDL_CONTROLLERBUTTONDOWN) {
         int b = e->cbutton.button;
@@ -477,6 +490,10 @@ static int S123_EventWatch(void *, SDL_Event *e)
             S123_SetFastForwardToggle(-1);
         else if (padZoom >= 0 && b == padZoom)
             S123_CycleZoom(1);
+        else if (padMap >= 0 && b == padMap)
+            S123_RequestMap(); // #10
+        else
+            S123_SidekickPad(b); // #12
     }
     return 1;
 }
@@ -532,6 +549,7 @@ int S123_FrameBegin()
 void S123_StepBegin(int s, int n)
 {
     ++stepCount;
+    S123_SidekickStep(); // #12: the swap happens between two engine steps
     lastStep = s >= n - 1;
     // a stage load or leaving the game ends the extra steps: this step is shown
     if (n > 1 && (Engine.gameMode != ENGINE_MAINGAME || stageMode != STAGEMODE_NORMAL))
@@ -541,6 +559,23 @@ void S123_StepBegin(int s, int n)
     if (warpCountdown > 0 && Engine.gameMode == ENGINE_MAINGAME && stageMode == STAGEMODE_NORMAL
         && (warpCountdown < 30 || timeEnabled || activeStageList != STAGELIST_REGULAR) && --warpCountdown <= 8) {
         int t = TypeID(warpType);
+        if (warpType[0] == '@') { // absolute position (#12)
+            t       = -1;
+            int slot  = warpDY == 1 ? 1 : 0;
+            Entity *w = &objectEntityList[slot];
+            int x = atoi(warpType + 1), y = warpDX;
+            if (y < 0)
+                y += stageLayouts[0].ysize << 7;
+            w->xpos = x << 16;
+            w->ypos = y << 16;
+            w->xvel = w->yvel = w->speed = 0;
+            if (!slot) {
+                cameraXPos = x;
+                cameraYPos = y;
+            }
+            if (!warpCountdown)
+                printf("sonic123: warp: slot %d to (%d, %d)\n", slot, x, y);
+        }
         for (int e = 0; t > 0 && e < ENTITY_COUNT; ++e) {
             if (objectEntityList[e].type == t) {
                 objectEntityList[0].xpos = objectEntityList[e].xpos + (warpDX << 16);
@@ -559,7 +594,7 @@ void S123_StepBegin(int s, int n)
                 break;
             }
         }
-        if (t <= 0 && !warpCountdown)
+        if (t <= 0 && warpType[0] != '@' && !warpCountdown)
             printf("sonic123: warp: no object type %s\n", warpType);
         if (!warpCountdown)
             warpType[0] = 0; // once
@@ -601,6 +636,7 @@ bool S123_SfxAllowed(int sfx)
 
 void S123_StageLoad()
 {
+    S123_SidekickStageLoad(); // #12
     typesValid       = false;
     anchorCacheValid = false;
     if (skipping) {
@@ -616,6 +652,7 @@ void S123_StageLoad()
 
 void S123_StageStarted()
 {
+    S123_MapStageStarted(); // #10
     if (warpType[0] && activeStageList != STAGELIST_PRESENTATION) {
         warpCountdown = 30;
     }
@@ -634,7 +671,7 @@ EMSCRIPTEN_KEEPALIVE void s123_cycle_zoom(int dir) { S123_CycleZoom(dir); }
 EMSCRIPTEN_KEEPALIVE int s123_state() { return S123_GetState(); }
 // test probe: 0 engine steps, 1 shown frames, 2 score, 3 lives, 4 stage list, 5 stage position, 6 skipping, 7 zoom applied,
 // 8 screen width, 9 screen height, 10 continues, 11 stage mode, 12 player x, 13 player y, 14 active objects, 15 game mode,
-// 16 active objects outside the unzoomed activation range
+// 16 active objects outside the unzoomed activation range, 20.. the sidekick switch (S123_SidekickInfo(n - 20))
 EMSCRIPTEN_KEEPALIVE int s123_info(int what)
 {
     switch (what) {
@@ -671,7 +708,7 @@ EMSCRIPTEN_KEEPALIVE int s123_info(int what)
             }
             return n;
         }
-        default: return 0;
+        default: return what >= 20 ? S123_SidekickInfo(what - 20) : 0;
     }
 }
 }

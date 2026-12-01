@@ -10,7 +10,7 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 
-/** Copies a user-picked Data.rsdk (Storage Access Framework) into a game's folder. Game data is never bundled. */
+/** Copies a user-picked Data.rsdk or the S3&K ROM (Storage Access Framework) into the app. Game data is never bundled. */
 public final class DataImporter {
     public interface Listener {
         void onProgress(int percent);
@@ -19,10 +19,17 @@ public final class DataImporter {
 
     private DataImporter() {}
 
+    /** the Sonic 3 & Knuckles ROM for A.I.R.: where A.I.R. keeps its copy (its app data = getExternalFilesDir) */
+    public static File romFile(Activity act) {
+        File ext = act.getExternalFilesDir(null);
+        return new File(ext != null ? ext : act.getFilesDir(), "Sonic_Knuckles_wSonic3.bin");
+    }
+
     public static void importAsync(Activity act, String gameId, Uri uri, Listener l) {
         new Thread(() -> {
             String err = null;
-            File dest = Games.dataFile(act, gameId);
+            boolean rom = "s3".equals(gameId);
+            File dest = rom ? romFile(act) : Games.dataFile(act, gameId);
             File tmp = new File(dest.getPath() + ".part");
             try {
                 long total = -1;
@@ -37,7 +44,9 @@ public final class DataImporter {
                     int n, lastPct = -1;
                     boolean first = true;
                     while ((n = in.read(buf)) > 0) {
-                        if (first) {
+                        if (first && rom) {
+                            first = false;
+                        } else if (first) {
                             first = false;
                             // RSDKv4 data packs start with "RSDKvB" (v3 has no magic, v5 is "RSDKv5")
                             if (n < 6 || !new String(buf, 0, 6, "US-ASCII").equals("RSDKvB"))
@@ -55,7 +64,9 @@ public final class DataImporter {
                         }
                     }
                 }
-                if (done < 4L * 1024 * 1024) throw new Exception("That file is too small to be a game's Data.rsdk.");
+                if (rom && done != 4L * 1024 * 1024)
+                    throw new Exception("That is not the Sonic 3 & Knuckles ROM (Sonic_Knuckles_wSonic3.bin, 4 MB).");
+                if (!rom && done < 4L * 1024 * 1024) throw new Exception("That file is too small to be a game's Data.rsdk.");
                 if (dest.exists() && !dest.delete()) throw new Exception("Could not replace the old Data.rsdk.");
                 if (!tmp.renameTo(dest)) throw new Exception("Could not move the copied file into place.");
             } catch (Exception e) {

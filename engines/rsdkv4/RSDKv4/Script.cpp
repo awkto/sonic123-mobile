@@ -3341,6 +3341,135 @@ void ClearScriptData()
     SetObjectTypeName("Blank Object", OBJ_TYPE_BLANKOBJECT);
 }
 
+#if !RETRO_USE_ORIGINAL_CODE
+// sonic123 (#10): while the level map draws objects with their own draw scripts (S123Map.cpp), opcodes whose effects reach
+// beyond the state the map saves and restores (sound, music, files, sprite sheets, the layout, menus, native calls) do nothing
+static bool S123_MapSkipsOpcode(int opcode)
+{
+    switch (opcode) {
+        case FUNC_LOADSPRITESHEET:
+        case FUNC_REMOVESPRITESHEET:
+        case FUNC_LOADPALETTE:
+        case FUNC_SETUPMENU:
+        case FUNC_ADDMENUENTRY:
+        case FUNC_EDITMENUENTRY:
+        case FUNC_LOADSTAGE:
+        case FUNC_LOADANIMATION:
+        case FUNC_SETMUSICTRACK:
+        case FUNC_PLAYMUSIC:
+        case FUNC_STOPMUSIC:
+        case FUNC_PAUSEMUSIC:
+        case FUNC_RESUMEMUSIC:
+        case FUNC_SWAPMUSICTRACK:
+        case FUNC_PLAYSFX:
+        case FUNC_STOPSFX:
+        case FUNC_SETSFXATTRIBUTES:
+        case FUNC_DRAW3DSCENE:
+        case FUNC_SETLAYERDEFORMATION:
+        case FUNC_SETTILELAYERENTRY:
+        case FUNC_SET16X16TILEINFO:
+        case FUNC_COPY16X16TILE:
+        case FUNC_READSAVERAM:
+        case FUNC_WRITESAVERAM:
+        case FUNC_LOADTEXTFILE:
+        case FUNC_CALLNATIVEFUNCTION:
+        case FUNC_CALLNATIVEFUNCTION2:
+        case FUNC_CALLNATIVEFUNCTION4:
+        case FUNC_SETOBJECTRANGE:
+        case FUNC_PRINT:
+#if RETRO_REV03
+        case FUNC_SETSCREENCOUNT:
+        case FUNC_SETSCREENVERTICES:
+        case FUNC_ASSIGNINPUTSLOTTODEVICE:
+        case FUNC_RESETINPUTSLOTASSIGNMENTS:
+#endif
+            return true;
+        default: return false;
+    }
+}
+
+// sonic123 (#12): read the game's bytecode, so the sidekick switch (S123Sidekick.cpp) can find script functions by where
+// the scripts use them (the bytecode has no names), and call one script function from the engine
+int S123_ScriptOpcode(const char *name)
+{
+    for (int i = 0; i < FUNC_MAX_CNT; ++i)
+        if (!strcmp(functions[i].name, name))
+            return i;
+    return -1;
+}
+
+int S123_ScriptVariable(const char *name)
+{
+    for (int i = 0; i < VAR_MAX_CNT; ++i)
+        if (!strcmp(variableNames[i], name))
+            return i;
+    return -1;
+}
+
+// decodes the instruction at ptr like ProcessScript reads it; returns the position of the next one, or -1 at the end of an
+// event (or on anything unexpected)
+int S123_ScriptDecode(int ptr, S123ScriptOp *op)
+{
+    if (ptr < 0 || ptr >= SCRIPTCODE_COUNT - 1)
+        return -1;
+    int opcode = scriptCode[ptr++];
+    if (opcode < 0 || opcode >= FUNC_MAX_CNT)
+        return -1;
+    op->opcode = opcode;
+    op->count  = functions[opcode].opcodeSize;
+    if (op->count > S123_SCRIPTOP_ARGS)
+        return -1;
+    for (int i = 0; i < op->count; ++i) {
+        S123ScriptArg *a = &op->args[i];
+        memset(a, 0, sizeof(*a));
+        a->kind = scriptCode[ptr++];
+        if (a->kind == SCRIPTVAR_VAR) {
+            a->arrMode = scriptCode[ptr++];
+            if (a->arrMode != VARARR_NONE) {
+                a->arrIsVar = scriptCode[ptr++] == 1;
+                a->arrValue = scriptCode[ptr++];
+            }
+            a->var = scriptCode[ptr++];
+        }
+        else if (a->kind == SCRIPTVAR_INTCONST) {
+            a->value = scriptCode[ptr++];
+        }
+        else if (a->kind == SCRIPTVAR_STRCONST) {
+            int len = scriptCode[ptr++];
+            ptr += len / 4 + 1; // as ProcessScript skips it
+        }
+        else {
+            return -1;
+        }
+        if (ptr >= SCRIPTCODE_COUNT - 1)
+            return -1;
+    }
+    return opcode == FUNC_END ? -1 : ptr; // (a function ends with "return", which can also come earlier: callers bound it)
+}
+
+// runs script function fn for entity slot entityPos (currentPlayer = arrayPos6 = the same slot), between two engine steps;
+// the script engine's registers are kept. A 4-word trampoline at the end of the code area calls it.
+bool S123_CallScriptFunction(int fn, int entityPos)
+{
+    const int at = SCRIPTCODE_COUNT - 8;
+    if (fn < 0 || fn >= FUNCTION_COUNT || scriptCodePos >= at || scriptFunctionList[fn].ptr.scriptCodePtr >= scriptCodePos)
+        return false;
+    scriptCode[at]     = FUNC_CALLFUNCTION;
+    scriptCode[at + 1] = SCRIPTVAR_INTCONST;
+    scriptCode[at + 2] = fn;
+    scriptCode[at + 3] = FUNC_END;
+    ScriptEngine saved = scriptEng;
+    int savedPos       = objectEntityPos;
+    objectEntityPos             = entityPos;
+    scriptEng.arrayPosition[6]  = entityPos;
+    ProcessScript(at, JUMPTABLE_COUNT - 1, EVENT_MAIN);
+    scriptEng       = saved;
+    objectEntityPos = savedPos;
+    scriptCode[at]  = FUNC_END;
+    return true;
+}
+#endif
+
 void ProcessScript(int scriptCodeStart, int jumpTableStart, byte scriptEvent)
 {
     bool running      = true;
@@ -4190,6 +4319,11 @@ void ProcessScript(int scriptCodeStart, int jumpTableStart, byte scriptEvent)
         Entity *entity           = &objectEntityList[objectEntityPos];
         SpriteFrame *spriteFrame = nullptr;
 
+#if !RETRO_USE_ORIGINAL_CODE
+        if (s123MapCapturing && S123_MapSkipsOpcode(opcode))
+            opcode = -1; // sonic123 (#10): the level map draws (operands are written back unchanged)
+#endif
+
         // Functions
         switch (opcode) {
             default: break;
@@ -4409,7 +4543,13 @@ void ProcessScript(int scriptCodeStart, int jumpTableStart, byte scriptEvent)
                 opcodeSize = 0;
                 --jumpTableStackPos;
                 break;
+#if !RETRO_USE_ORIGINAL_CODE
+            case FUNC_RAND: // sonic123 (#10): the level map gives its draws private numbers (the game's rand() stays as it was)
+                scriptEng.operands[0] = (s123MapCapturing ? S123_MapRand() : rand()) % scriptEng.operands[1];
+                break;
+#else
             case FUNC_RAND: scriptEng.operands[0] = rand() % scriptEng.operands[1]; break;
+#endif
             case FUNC_SIN: {
                 scriptEng.operands[0] = Sin512(scriptEng.operands[1]);
                 break;
