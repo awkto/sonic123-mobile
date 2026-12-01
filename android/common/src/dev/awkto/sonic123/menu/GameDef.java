@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: MIT
+package dev.awkto.sonic123.menu;
+
+/**
+ * The five games of the menu: Sonic 1 and Sonic 2 on RSDKv4, and three ways to play the Sonic 3 & Knuckles ROM on Sonic 3
+ * A.I.R. (the whole game from Angel Island, Sonic 3 alone which ends after Launch Base, Sonic & Knuckles from Mushroom Hill).
+ */
+public final class GameDef {
+    public static final int RSDK = 0, AIR = 1;
+
+    /** a "Who's playing?" choice: label, note, the engine's id, the art (null = placeholder) */
+    public static final class Char {
+        public final String label, note;
+        public final int id;
+        public final String[] art;
+
+        Char(String label, String note, int id, String... art) {
+            this.label = label;
+            this.note = note;
+            this.id = id;
+            this.art = art;
+        }
+    }
+
+    public final String id, data, title, shortName, sub;
+    public final int engine, color, emeralds;
+    public final String[] acts;      // "Start at any act" list, display names
+    public final String[] actKeys;   // engine values: RSDK stage list index, A.I.R. quick start stage (aiz1)
+    public final Char[] chars;
+    public final int startZone;      // A.I.R. data select zone index of a new game (-1 = the game's first)
+
+    private GameDef(String id, int engine, String data, String title, String shortName, String sub, int color, int emeralds,
+                    String[] acts, String[] actKeys, int startZone, Char... chars) {
+        this.id = id;
+        this.engine = engine;
+        this.data = data;
+        this.title = title;
+        this.shortName = shortName;
+        this.sub = sub;
+        this.color = color;
+        this.emeralds = emeralds;
+        this.acts = acts;
+        this.actKeys = actKeys;
+        this.startZone = startZone;
+        this.chars = chars;
+    }
+
+    public boolean isAir() { return engine == AIR; }
+    public String firstAct() { return acts[0]; }
+
+    // ---------------------------------------------------------------- the stage lists
+    public static final String[] S1_ACTS = { "Green Hill Zone 1", "Green Hill Zone 2", "Green Hill Zone 3", "Marble Zone 1", "Marble Zone 2",
+        "Marble Zone 3", "Spring Yard Zone 1", "Spring Yard Zone 2", "Spring Yard Zone 3", "Labyrinth Zone 1", "Labyrinth Zone 2",
+        "Labyrinth Zone 3", "Star Light Zone 1", "Star Light Zone 2", "Star Light Zone 3", "Scrap Brain Zone 1", "Scrap Brain Zone 2",
+        "Scrap Brain Zone 3", "Final Zone" };
+    public static final String[] S2_ACTS = { "Emerald Hill Zone 1", "Emerald Hill Zone 2", "Chemical Plant Zone 1", "Chemical Plant Zone 2",
+        "Aquatic Ruin Zone 1", "Aquatic Ruin Zone 2", "Casino Night Zone 1", "Casino Night Zone 2", "Hill Top Zone 1", "Hill Top Zone 2",
+        "Mystic Cave Zone 1", "Mystic Cave Zone 2", "Oil Ocean Zone 1", "Oil Ocean Zone 2", "Metropolis Zone 1", "Metropolis Zone 2",
+        "Metropolis Zone 3", "Sky Chase Zone", "Wing Fortress Zone", "Death Egg Zone", "Hidden Palace Zone" };
+
+    /** A.I.R. zone ids (high byte of zone/act) */
+    public static final String[] AIR_ZONES = { "Angel Island", "Hydrocity", "Marble Garden", "Carnival Night", "Flying Battery", "IceCap",
+        "Launch Base", "Mushroom Hill", "Sandopolis", "Lava Reef", "Sky Sanctuary", "Death Egg", "The Doomsday" };
+    private static final String[] AIR_KEYS = { "aiz", "hcz", "mgz", "cnz", "fbz", "icz", "lbz", "mhz", "soz", "lrz", "ssz", "dez", "ddz" };
+    /** data select zone index (save slots) -> zone/act, as the ROM's table A.I.R. uses */
+    public static final int[] AIR_INDEX_ZONEACT = { 0x0000, 0x0100, 0x0200, 0x0300, 0x0500, 0x0600, 0x0700, 0x0400, 0x0800, 0x0900, 0x1601,
+        0x0a00, 0x0b00, 0x0c00 };
+
+    public static String airZoneAct(int zoneAct) {
+        int z = zoneAct >> 8, a = zoneAct & 0xFF;
+        if (z == 0x16 && a == 1) return "Hidden Palace Zone";
+        if (z == 0x16 || z == 0x17) return "Lava Reef Zone 2";
+        if (z < 0 || z >= AIR_ZONES.length) return "Bonus Stage";
+        if (z == 12) return "The Doomsday Zone";
+        return AIR_ZONES[z] + " Zone " + (a + 1);
+    }
+
+    /** a save slot's zone (data select index): the zone without an act */
+    public static String airIndexName(int index) {
+        if (index < 0 || index >= AIR_INDEX_ZONEACT.length) return "Complete";
+        int za = AIR_INDEX_ZONEACT[index];
+        if (za == 0x1601) return "Hidden Palace Zone";
+        if ((za >> 8) == 12) return "The Doomsday Zone";
+        return AIR_ZONES[za >> 8] + " Zone";
+    }
+
+    private static String[][] airActs(int[] zones) {
+        java.util.ArrayList<String> names = new java.util.ArrayList<>(), keys = new java.util.ArrayList<>();
+        for (int z : zones) {
+            int acts = (z == 10 || z == 12) ? 1 : 2; // Sky Sanctuary, Doomsday: one act
+            for (int a = 0; a < acts; a++) {
+                names.add(z == 12 ? "The Doomsday Zone" : AIR_ZONES[z] + " Zone" + (acts > 1 ? " " + (a + 1) : ""));
+                keys.add(AIR_KEYS[z] + (a + 1));
+            }
+        }
+        return new String[][] { names.toArray(new String[0]), keys.toArray(new String[0]) };
+    }
+
+    private static String[] indices(int n) {
+        String[] s = new String[n];
+        for (int i = 0; i < n; i++) s[i] = Integer.toString(i);
+        return s;
+    }
+
+    private static final String[][] S3_ACTS = airActs(new int[] { 0, 1, 2, 3, 5, 6 });
+    private static final String[][] SK_ACTS = airActs(new int[] { 7, 4, 8, 9, 10, 11, 12 });
+    private static final String[][] S3K_ACTS = airActs(new int[] { 0, 1, 2, 3, 5, 6, 7, 4, 8, 9, 10, 11, 12 });
+
+    // A.I.R. character values (levelselect.characters): 0 Sonic & Tails, 1 Sonic, 2 Tails, 3 Knuckles, 4 Knuckles & Tails
+    public static final GameDef[] ALL = {
+        new GameDef("s1", RSDK, "s1", "Sonic the Hedgehog", "Sonic 1", "2013 remaster · RSDKv4", 0xFF2F6BFF, 6, S1_ACTS, indices(S1_ACTS.length), -1,
+            new Char("Sonic", "Classic", 0, "s1/char-sonic"), new Char("Tails", "Flies, swims", 1, "s1/char-tails"),
+            new Char("Knuckles", "Glides, climbs", 2, "s1/char-knuckles")),
+        new GameDef("s2", RSDK, "s2", "Sonic the Hedgehog 2", "Sonic 2", "2013 remaster · RSDKv4", 0xFFF5A623, 7, S2_ACTS, indices(S2_ACTS.length), -1,
+            new Char("Sonic & Tails", "Tails follows", 3, "s2/char-sonic", "s2/char-tails"), new Char("Sonic", "Alone", 0, "s2/char-sonic"),
+            new Char("Tails", "Alone", 1, "s2/char-tails"), new Char("Knuckles", "Glides, climbs", 2, "s2/char-knuckles")),
+        new GameDef("s3k", AIR, "s3", "Sonic 3 & Knuckles", "Sonic 3 & K", "Sonic 3 A.I.R. · from Angel Island", 0xFFE5484D, 7,
+            S3K_ACTS[0], S3K_ACTS[1], -1,
+            new Char("Sonic & Tails", "Tails follows", 0), new Char("Sonic", "Alone", 1), new Char("Tails", "Alone", 2),
+            new Char("Knuckles", "Own route", 3)),
+        new GameDef("s3", AIR, "s3", "Sonic 3", "Sonic 3", "Sonic 3 A.I.R. · ends after Launch Base", 0xFF2E9BD6, 7, S3_ACTS[0], S3_ACTS[1], -1,
+            new Char("Sonic & Tails", "Tails follows", 0), new Char("Sonic", "Alone", 1), new Char("Tails", "Alone", 2),
+            new Char("Knuckles", "Own route", 3)),
+        new GameDef("sk", AIR, "s3", "Sonic & Knuckles", "Sonic & Knuckles", "Sonic 3 A.I.R. · from Mushroom Hill", 0xFF19A974, 7,
+            SK_ACTS[0], SK_ACTS[1], 6,
+            new Char("Sonic", "Alone", 1), new Char("Knuckles", "Own route", 3), new Char("Sonic & Tails", "Tails follows", 0),
+            new Char("Knuckles & Tails", "A.I.R. extra", 4)),
+    };
+
+    public static GameDef byId(String id) {
+        for (GameDef g : ALL)
+            if (g.id.equals(id)) return g;
+        return null;
+    }
+
+    /** A.I.R. -char= value for a character id */
+    public static String airCharArg(int id) {
+        return new String[] { "sonictails", "sonic", "tails", "knuckles", "knucklestails" }[Math.max(0, Math.min(4, id))];
+    }
+
+    public String charName(int engineId) {
+        if (isAir()) return new String[] { "Sonic & Tails", "Sonic", "Tails", "Knuckles", "Knuckles & Tails" }[Math.max(0, Math.min(4, engineId))];
+        return new String[] { "Sonic", "Tails", "Knuckles", "Sonic & Tails" }[Math.max(0, Math.min(3, engineId))];
+    }
+
+    /** the save slot sprite of the lead character (Sonic 1 / 2 data) */
+    public String charSprite(int engineId) {
+        String lead = charName(engineId).split(" & ")[0].toLowerCase();
+        return lead;
+    }
+
+    /** a zone picture for an act of this game: the act select screenshot (S1 / S2) or a captured frame (S3&K) */
+    public String zoneArt(int key) {
+        if (!isAir()) return data + "/zone-" + key;
+        return "s3/zone-" + String.format(java.util.Locale.ROOT, "%04x", key & 0xFF00);
+    }
+
+}
