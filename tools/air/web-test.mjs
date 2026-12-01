@@ -8,6 +8,7 @@
 //     touch:<x>:<y> (0..1 of the viewport), click:<x>:<y>, wait:<ms>, shot:<name>)
 //     sonic123 feature tests (#6 #7 #8):
 //       down:<key> / up:<key>     press / release a key across steps (e.g. hold F during "rate")
+//       pad:<button>:<0|1>        fake standard gamepad button (needs AIR_FAKEPAD=1), 4 = L shoulder, 5 = R shoulder
 //       call:<fn>[:<arg>]         call the engine entry point sonic123_<fn>(arg), e.g. call:setZoomLevel:2
 //       info:<label>              print game state (timer, score, lives, screen width, speed, zone/act, ...)
 //       rate:<label>:<ms>         measure game timer frames per real second over <ms> (60 = normal speed)
@@ -33,6 +34,16 @@ const browser = await puppeteer.launch({
   protocolTimeout: 10 * 60 * 1000,
 });
 const page = await browser.newPage();
+// AIR_FAKEPAD=1: a fake "standard" gamepad (navigator.getGamepads), driven with the pad:<button>:<0|1> step
+if (process.env.AIR_FAKEPAD) {
+  await page.evaluateOnNewDocument(() => {
+    const pad = { id: 'Fake Pad (STANDARD GAMEPAD Vendor: 045e Product: 028e)', index: 0, connected: true, mapping: 'standard',
+      timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+    window.__fakePad = pad;
+    navigator.getGamepads = () => [pad, null, null, null];
+    window.addEventListener('load', () => { const e = new Event('gamepadconnected'); e.gamepad = pad; window.dispatchEvent(e); });
+  });
+}
 const errors = [];
 page.on('console', (m) => {
   const t = m.text();
@@ -81,6 +92,7 @@ if (process.env.AIR_STEPS) {
     if (op === 'wait') await sleep(+a);
     else if (op === 'down') { await page.focus('#canvas'); await page.keyboard.down(a); }
     else if (op === 'up') await page.keyboard.up(a);
+    else if (op === 'pad') await page.evaluate((i, v) => { const p = window.__fakePad; p.buttons[i] = { pressed: !!v, touched: !!v, value: v }; p.timestamp++; }, +a, +b);
     else if (op === 'call') console.log(`call sonic123_${a}(${b ?? ''}) -> ${await engine(a, b === undefined ? [] : [+b])}`);
     else if (op === 'info') { last = { ...last, ...await readInfo() }; console.log(`info ${a}: ${JSON.stringify(last)}`); }
     else if (op === 'rate') {
