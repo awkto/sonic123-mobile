@@ -57,7 +57,8 @@ game/             local game data (gitignored)
   emulator: title → Green Hill 1 / Emerald Hill 1, sound, save.
 - **1b** S3&K on A.I.R.: Linux build boots with the ROM, then the Android build with ROM import.
   Verified: title → Angel Island 1, audio (remastered + emulated), save.
-- **1c** One APK with a launcher for the three games (or decide to keep separate apps).
+- **1c** One APK with a launcher for the three games (or decide to keep separate apps). Done with 2e: one app "Sonic Classics"
+  (`dev.awkto.sonic123`), both engines on one SDL2, each in its own process, see docs/android.md.
 - **1d** CI: GitHub Actions builds the APK on `v*` tags (as timeflash `release.yml`).
 
 ### Phase 2 — mobile baseline (ported from timeflash / mania)
@@ -67,7 +68,11 @@ game/             local game data (gitignored)
 - **2d** Skip end-of-level waiting (score tally, sign post, capsule, special stage results).
 - **2e** Native touch menus + save slots. Decide: re-layout the original menus (Mania approach) vs our own
   native screens (timeflash slot screen). A.I.R. already has its own menus; needs touch-first layout.
-  Decided 2026-12-01: make mockups of both options first; the user decides from those. Not now.
+  Decided 2026-12-01: one unified native portrait menu for all games (approved game-styled mockup): Games (cards or
+  carousel, Continue), 4 save slots per game + No save mapped onto each engine's own saves, "Who's playing?" straight into the
+  act, pause sheet instead of the games' pause menus, Extras (intros, start at any act), shared Settings; five entries: Sonic 1,
+  Sonic 2, Sonic 3 & Knuckles, Sonic 3 (ends after Launch Base), Sonic & Knuckles (from Mushroom Hill). Art only from the
+  player's own data at runtime. See docs/android.md.
 - **2f** Dynamic map view: full-act map with live player position + map viewer (port from timeflash
   RSDKv3 map / mania MapViewer.cpp + MapOverlayView.java; A.I.R. needs its own plane/sprite capture).
   S1/S2: done (#10, docs/rsdkv4.md "Level map"): like the reference apps the map pauses the game; the player's position is

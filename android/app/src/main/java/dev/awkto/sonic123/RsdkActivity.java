@@ -23,6 +23,8 @@ import dev.awkto.sonic123.ui.Ui;
 
 import org.libsdl.app.SDLActivity;
 
+import dev.awkto.sonic123.menu.GameMenuHost;
+
 /**
  * An RSDKv4 game (Sonic 1 or Sonic 2) on SDL2 + RSDKv4 (libRetroEngine.so), in the ":rsdk" process.
  * The engine reads Data.rsdk, settings.ini and the saves from getBasePath() (Userdata.cpp / RetroEngine.cpp, RETRO_ANDROID),
@@ -51,6 +53,11 @@ public class RsdkActivity extends SDLActivity {
     public static native void nativeSetZoom(int level); // 0..2
     public static native void nativeCycleZoom(int dir);
     public static native int nativeGetState(); // S123StateBits | zoom << 8 | speed << 12
+    // the app's menu (#9, engines/rsdkv4/RSDKv4/S123Menu.cpp)
+    public static native int nativeMenuState(); // S123MenuStateBits
+    public static native void nativeMenuRequest(int request); // 1 resume, 2 restart the act, 3 hand the parked loop to the map
+    public static native int nativeMenuInfo(int what); // 0 stage list position, 2 lives, 5 stage list
+    private GameMenuHost menuHost; // started from the menu: its pause sheet, saves, end of the game
     // sidekick switch (#12, engines/rsdkv4/RSDKv4/S123Sidekick.cpp): Sonic & Tails, swap who the player controls
     public static native void nativeSwapCharacter(); // ignored while a swap is not possible (see STATE_SWAP_READY)
     public static native void nativeSetSidekickMode(int mode); // what Sonic does while you play Tails: 0 follows (AI), 1 stands still
@@ -224,6 +231,34 @@ public class RsdkActivity extends SDLActivity {
         padLandscape.setOpenMap(this::openMap);
         applyFeaturePrefs();
         if (mSurface != null) mSurface.requestFocus();
+        menuHost = GameMenuHost.attach(this, mSurface, new MenuEngine());
+    }
+
+    /** #9: the menu's pause sheet and slots on this engine */
+    private class MenuEngine implements GameMenuHost.Engine {
+        @Override public int state() { return nativeMenuState(); }
+        @Override public void request(int r) { nativeMenuRequest(r); }
+        @Override public void pauseNow() { nativeMenuRequest(4); }
+        @Override public String where() {
+            int list = nativeMenuInfo(5), pos = nativeMenuInfo(0);
+            String[] acts = "s1".equals(gameId) ? dev.awkto.sonic123.menu.GameDef.S1_ACTS : dev.awkto.sonic123.menu.GameDef.S2_ACTS;
+            if (list == 1 && pos >= 0 && pos < acts.length) return acts[pos];
+            return list == 3 ? "Special Stage" : null;
+        }
+        @Override public int zoneKey() { return nativeMenuInfo(5) == 1 ? nativeMenuInfo(0) : -1; }
+        @Override public boolean canRestart() { return nativeMenuInfo(2) > 1 && nativeMenuInfo(5) == 1; }
+        @Override public boolean hasMap() {
+            try { return MapNative.nativeInStage(); } catch (UnsatisfiedLinkError e) { return false; }
+        }
+        @Override public void openMap() {
+            nativeMenuRequest(3); // the loop stays parked; the map resumes it when it closes
+            new android.os.Handler(getMainLooper()).postDelayed(RsdkActivity.this::openMap, 50);
+        }
+        @Override public void openSettings(Runnable onClosed) { RsdkActivity.this.openSettings(onClosed); }
+        @Override public void applySettings() {
+            applyFeaturePrefs();
+            applyOrientation();
+        }
     }
 
     /**
@@ -296,6 +331,11 @@ public class RsdkActivity extends SDLActivity {
     // ---- in-game settings (#24): the gear opens them over the paused game
 
     private void openSettings() {
+        openSettings(null);
+    }
+
+    /** onClosed: after the panel closes (#9: back to the menu's pause sheet) */
+    private void openSettings(Runnable onClosed) {
         if (settings != null || root == null) return;
         if (padPortrait != null) padPortrait.release();
         if (padLandscape != null) padLandscape.release();
@@ -306,6 +346,7 @@ public class RsdkActivity extends SDLActivity {
             applyOrientation();
             resumeNativeThread();
             if (mSurface != null) mSurface.requestFocus();
+            if (onClosed != null) onClosed.run();
         });
         root.addView(settings);
     }
@@ -363,6 +404,7 @@ public class RsdkActivity extends SDLActivity {
             if (e.getAction() == KeyEvent.ACTION_UP) settings.close();
             return true;
         }
+        if (menuHost != null && menuHost.dispatchKey(e)) return true; // #9: Back opens / closes the menu's pause sheet
         return super.dispatchKeyEvent(e);
     }
 
@@ -374,11 +416,14 @@ public class RsdkActivity extends SDLActivity {
     /** engine arguments (main argv): the quick start, if one was picked; only for this start, not after a restore */
     @Override
     protected String[] getArguments() {
+        if (restored) return new String[0];
+        String[] menu = GameMenuHost.arguments(this); // #9: the menu's slot / new game / intro
         int stage = getIntent().getIntExtra(EXTRA_STAGE, -1);
-        if (stage < 0 || restored) return new String[0];
-        java.util.ArrayList<String> args = new java.util.ArrayList<>();
-        args.add("s123stage=" + stage);
-        args.add("s123player=" + getIntent().getIntExtra(EXTRA_PLAYER, 0));
+        java.util.ArrayList<String> args = new java.util.ArrayList<>(java.util.Arrays.asList(menu));
+        if (stage >= 0) {
+            args.add("s123stage=" + stage);
+            args.add("s123player=" + getIntent().getIntExtra(EXTRA_PLAYER, 0));
+        }
         // test aid: extra engine arguments, e.g. adb shell am start ... --es s123args "s123warp=SignPost:16:0"
         String extra = getIntent().getStringExtra("s123args");
         if (extra != null)
@@ -406,6 +451,7 @@ public class RsdkActivity extends SDLActivity {
         if (padPortrait != null) padPortrait.release();
         if (padLandscape != null) padLandscape.release();
         if (mHasMultiWindow) pauseNativeThread();
+        if (menuHost != null) menuHost.onPause();
     }
 
     @Override
@@ -419,6 +465,7 @@ public class RsdkActivity extends SDLActivity {
             if (settings != null) pauseNativeThread(); // the settings stay open over the paused game
             else resumeNativeThread();
         }
+        if (menuHost != null) menuHost.onResume();
     }
 
     @Override

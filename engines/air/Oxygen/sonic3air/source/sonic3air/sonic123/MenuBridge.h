@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: MIT
+// sonic123: the bridge between the app's own menu (Sonic Classics, android/) and A.I.R. (#9).
+//
+// The app starts the engine straight into a game from its save slot screen, skipping the disclaimer, title and
+// menus, and shows its own pause sheet instead of A.I.R.'s pause menu. Engine arguments (Android: GameActivity):
+//
+//   -s123game=s3k|s3|sk   which game: Sonic 3 & Knuckles (from Angel Island), Sonic 3 (ends after Launch Base),
+//                         Sonic & Knuckles (from Mushroom Hill). Each has its own slot file.
+//   -s123slot=0..3        the save slot; -1 = no save
+//   -s123chars=0..4       new game in that slot (or no save) with these characters (0 Sonic & Tails, 1 Sonic,
+//                         2 Tails, 3 Knuckles, 4 Knuckles & Tails); without it the slot is continued
+//   -s123zone=<index>     start zone (data select zone index, 0 = Angel Island .. 13 = Doomsday): for a cleared slot,
+//                         and Sonic & Knuckles' new games (6 = Mushroom Hill)
+//   -s123intro=1          play the original intro and title screen only; ends when it would open the main menu
+//
+// Save slots: the 8 x 10 byte data select slots (+ 8 x 0x20 bytes of extra data, A.I.R.'s "SRAM_SaveslotsExt") of each game
+// live in <app data>/sonic123/slots-<game>.bin (0x50 + 0x100 bytes, raw 68k memory order), which the app reads for its
+// slot screen and edits (delete / copy) while the engine is not running. A.I.R.'s own persistent data is not used then.
+//
+// State for the app (getState): bit 0 = pause requested (the game is paused, the app shows its sheet), bit 1 = the game
+// ended (Sonic 3 finished after Launch Base, game over back to the data select, or the intro reached the main menu),
+// bit 2 = in a level, bit 3 = Sonic 3 completed.
+
+#pragma once
+
+#include <atomic>
+#include <string>
+
+namespace lemon
+{
+	class Module;
+}
+
+
+namespace sonic123
+{
+	class MenuBridge
+	{
+	public:
+		enum Game { S3K = 0, S3 = 1, SK = 2 };
+
+		static MenuBridge& instance();
+
+		bool readParameter(const std::string& parameter);	// Engine arguments, see above
+		bool isActive() const		{ return mActive; }			// Started from the app's menu: no A.I.R. menus
+		bool isIntro() const		{ return mIntro; }
+		bool takeStartRequest();								// Once: start into the save slot (GameApp::initialize)
+
+		void registerScriptBindings(lemon::Module& module);
+		void update();											// Game thread, once per frame
+
+		// Hooks in the engine (return true when handled here)
+		bool onGamePaused();									// GameApp::onGamePaused
+		bool onOpenMainMenu();									// GameApp::openMainMenu
+		uint16_t onTriggerNextZone(uint16_t zoneAndAct);		// Game::onTriggerNextZone
+
+		// Called from other threads (JNI)
+		std::atomic<int> mState { 0 };
+		std::atomic<int> mRequest { 0 };		// 1 resume, 2 restart act, 3 pause (in a level)
+
+		// Script bindings
+		int mGame = S3K;
+		int mSlot = -1;
+		int mChars = -1;
+		int mStartZone = -1;
+
+	private:
+		std::wstring slotFilePath() const;
+		void loadSlots(uint32_t slotsAddress, uint32_t extAddress);
+		void saveSlots(uint32_t slotsAddress, uint32_t extAddress);
+		void resumeGame();
+		void endGame(int extraBits);
+
+		static uint8_t scriptActive();
+		static uint8_t scriptGetGame();
+		static uint8_t scriptGetSlot();
+		static uint8_t scriptGetChars();
+		static uint8_t scriptGetStartZone();
+		static void scriptLoadSlots(uint32_t slotsAddress, uint32_t extAddress);
+		static void scriptSaveSlots(uint32_t slotsAddress, uint32_t extAddress);
+		static void scriptSetPaused(uint8_t paused);
+		static uint8_t scriptTakeRequest();
+
+	private:
+		bool mActive = false;
+		bool mIntro = false;
+		bool mStartPending = false;
+		bool mPaused = false;
+		bool mEnded = false;
+		bool mScriptPaused = false;
+		int mScriptRequest = 0;
+	};
+}
+
+
+extern "C"
+{
+	int  sonic123_menuGetState();
+	void sonic123_menuRequest(int request);			// 1 resume, 2 restart act, 3 pause (as the pause button)
+	int  sonic123_menuInfo(int what);				// 0 zone/act, 1 characters, 2 lives, 3 emeralds (bits), 4 score, 5 game mode
+}

@@ -77,8 +77,12 @@ public class GameActivity extends SDLActivity
 			}
 		}
 
+		if (mSurface != null)
+			mSonic123MenuHost = Sonic123Menu.attach(this, mSurface);	// sonic123 (#9): started from the Sonic Classics menu
 		sonic123SetupLayout();	// sonic123
 	}
+
+	private dev.awkto.sonic123.menu.GameMenuHost mSonic123MenuHost = null;	// sonic123 (#9)
 
 
 	// sonic123: portrait / landscape layout, on-screen controls and in-game settings, see Sonic123Controls (#5, #23, #24).
@@ -116,6 +120,17 @@ public class GameActivity extends SDLActivity
 		super.onPause();
 		if (mSonic123Controls != null)
 			mSonic123Controls.onPause();	// sonic123
+		if (mSonic123MenuHost != null)
+			mSonic123MenuHost.onPause();	// sonic123 (#9)
+	}
+
+	// sonic123 (#9): the in-game settings, opened from the menu's pause sheet
+	void sonic123OpenSettings(Runnable onClosed)
+	{
+		if (mSonic123Controls != null)
+			mSonic123Controls.openSettings(onClosed);
+		else if (onClosed != null)
+			onClosed.run();
 	}
 
 	// sonic123: level map (#10). The MAP buttons or a gamepad's Select button open it in a level; it covers the whole
@@ -149,6 +164,8 @@ public class GameActivity extends SDLActivity
 			return mSonic123Map.handleKey(event);		// Nothing reaches the game while the map is open
 		if (mSonic123Controls != null && mSonic123Controls.onKey(event))	// Back closes the settings (#24)
 			return true;
+		if (mSonic123MenuHost != null && mSonic123MenuHost.dispatchKey(event))
+			return true;		// sonic123 (#9): Back opens / closes the menu's pause sheet
 		if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_SELECT && Sonic123MapView.isAvailable())
 		{
 			if (event.getAction() == KeyEvent.ACTION_UP)
@@ -169,6 +186,8 @@ public class GameActivity extends SDLActivity
 	protected void onResume()
 	{
 		super.onResume();
+		if (mSonic123MenuHost != null)
+			mSonic123MenuHost.onResume();	// sonic123 (#9)
 		if (mSonic123Controls != null)
 			setRequestedOrientation(Sonic123Settings.requestedOrientation(this));	// sonic123: setting may have changed
 		if (mSonic123Paused)
@@ -220,6 +239,8 @@ public class GameActivity extends SDLActivity
 			if (chr != null && chr.matches("[A-Za-z&]+"))
 				args.add("-char=" + chr);
 		}
+		for (String a : dev.awkto.sonic123.menu.GameMenuHost.arguments(this))	// sonic123 (#9): the menu's slot / new game
+			args.add(a);
 		Log.i("oxygen", "sonic123 quick start arguments: " + args);
 		return args.toArray(new String[0]);
 	}

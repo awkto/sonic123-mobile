@@ -59,6 +59,23 @@ void RetroGameLoop_Main(void *objPtr)
             break;
 
         case ENGINE_INITPAUSE:
+#if !RETRO_USE_ORIGINAL_CODE
+            if (S123_MenuPause()) { // sonic123 (#9): the app's pause sheet instead of the pause menu
+                // show the last game picture again (this frame drew nothing), it stays on screen while the loop is parked
+#if RETRO_HARDWARE_RENDER
+                gfxIndexSize        = 0;
+                gfxVertexSize       = 0;
+                gfxIndexSizeOpaque  = 0;
+                gfxVertexSizeOpaque = 0;
+                vertexSize3D        = 0;
+                indexSize3D         = 0;
+                render3DEnabled     = false;
+#endif
+                TransferRetroBuffer();
+                RenderRetroBuffer(64, 160.0);
+                break;
+            }
+#endif
             mixFiltersOnJekyll = false;
             InitPauseMenu();
             break;
@@ -70,6 +87,10 @@ void RetroGameLoop_Main(void *objPtr)
             break;
 
         case ENGINE_ENDGAME:
+#if !RETRO_USE_ORIGINAL_CODE
+            if (S123_MenuEndGame()) // sonic123 (#9): started from the app's menu, the app's slot screen takes over
+                break;
+#endif
             ClearScreen(1);
             TransferRetroBuffer();
 #if !RETRO_USE_ORIGINAL_CODE

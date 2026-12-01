@@ -20,7 +20,10 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
 
 
 # SDL2 sources as virtual subdirectory "SDL"
+# sonic123: the one-app build (android/app/jni) adds SDL2 itself, shared with RSDKv4
+if(NOT SONIC123_SHARED_SDL)
 add_subdirectory(${WORKSPACE_DIR}/framework/external/sdl/SDL2 SDL)
+endif()
 
 find_library(SDL2 SDL2)
 
