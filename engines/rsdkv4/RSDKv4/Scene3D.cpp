@@ -19,12 +19,12 @@ int projectionY = 160;
 int fogColor    = 0;
 int fogStrength = 0;
 
-int faceLineStart[SCREEN_YSIZE];
-int faceLineEnd[SCREEN_YSIZE];
-int faceLineStartU[SCREEN_YSIZE];
-int faceLineEndU[SCREEN_YSIZE];
-int faceLineStartV[SCREEN_YSIZE];
-int faceLineEndV[SCREEN_YSIZE];
+int faceLineStart[SCREEN_YSIZE_MAX]; // sonic123 (#7)
+int faceLineEnd[SCREEN_YSIZE_MAX]; // sonic123 (#7)
+int faceLineStartU[SCREEN_YSIZE_MAX]; // sonic123 (#7)
+int faceLineEndU[SCREEN_YSIZE_MAX]; // sonic123 (#7)
+int faceLineStartV[SCREEN_YSIZE_MAX]; // sonic123 (#7)
+int faceLineEndV[SCREEN_YSIZE_MAX]; // sonic123 (#7)
 
 void SetIdentityMatrix(Matrix *matrix)
 {

@@ -28,6 +28,38 @@ The run dir is `build/run-<name>/` (Data.rsdk symlink, settings.ini, saves). `KE
   Android: "Start at…" in each game's row. Linux: `ARGS="s123stage=3 s123player=1" tools/run-linux.sh ...`.
 - The stage lists (in `web/index.html` and `Games.java`) come from `S123_DUMP_STAGES=1 build/linux/RSDKv4`.
 
+## Gameplay features (#6 fast-forward, #7 zoom out, #8 skip the act end)
+
+All in the engine (`engines/rsdkv4/RSDKv4/S123Features.cpp`), the same on the web and Android. Settings live in
+`settings.ini` `[sonic123]` (`FastForwardSpeed`, `Zoom`, `SkipActEnd`, key / pad bindings); the web page and the Android
+launcher write them and can change them live.
+
+| | Keyboard | Gamepad | Web page | Android |
+|---|---|---|---|---|
+| Fast-forward | hold Tab, toggle F | hold R1, toggle R3 | Hold / Toggle buttons, Speed | `>>` button: hold, or tap to toggle |
+| Zoom out | V (Shift+V back) | L1 | Zoom select | magnifier button |
+| Skip act end | Enter (Start) or jump | Start or A/B/X | Skip select (mode) | Start / jump; Settings for the mode |
+
+- **Fast-forward**: 2x / 3x / 4x (default 3x) whole engine steps per shown frame; only the last step is rendered. Music
+  keeps its normal speed and pitch (the stream is clocked by the audio device); each sound effect starts at most once per
+  shown frame. Only in a running game (not in menus or while paused).
+- **Skip the act end**: the sign post spin, the capsule, the score tally and the special stage results are run by the
+  game's own scripts at 32 steps per frame until the next stage loads, so score, bonuses, extra lives, continues,
+  emeralds and the save are counted exactly as without the skip. The engine finds these objects by type name
+  (`SignPost`, `AnimalPrison`, `ActFinish`, `SpecialFinish`); `Data.rsdk` is not modified. Modes: off, on press (Start or
+  jump; while Sonic 1's sign post spins only Start, since a giant ring can still be reached), automatic. During an act end
+  Start skips instead of pausing.
+- **Zoom out**: zones only, 0 = default, 1 = 1.25x, 2 = 1.5x of the width and height (300 / 360 lines). The software
+  screen is rendered bigger and shown in the same place; camera, object activation, layers, parallax and water follow
+  the screen size. The title card, results and game over text are laid out over the taller screen, the lives counter stays
+  at the bottom; touches stay in the unzoomed layout. Special stages, menus and the pause menu are not zoomed.
+- Engine API for the platform layers (any thread, applied at the next frame): `S123_SetFastForwardHeld`,
+  `S123_SetFastForwardToggle`, `S123_SetFastForwardSpeed`, `S123_SetSkipMode`, `S123_RequestSkip`, `S123_SetZoom`,
+  `S123_CycleZoom`, `S123_GetState`. Web: `Module._s123_*`; Android: `RsdkActivity.native*`.
+- Test aids (engine arguments; web `?arg=...`): `s123warp=SignPost:16:0` (put the player at an object once the title card
+  is over), `s123list=3` with `s123stage=` (quick start into a special stage), `s123ff=1`, `s123skip=`, `s123zoom=`.
+  `WEB_TEST=web-features-test.js FEATURE=ff|zoom|skip|actend tools/web-test.sh ...` (see the test's header).
+
 ## Web (WebAssembly)
 
 ```
@@ -74,6 +106,8 @@ tools/build-apk.sh                         # dist/sonic123-<ver>-debug.apk and -
   in portrait and ignores touches on the picture during play (menus stay touch). Rotation only resizes the game surface;
   the engine follows it every frame (`S123Android.cpp`: engine width = 240 x the surface aspect, then the stock Android
   viewport sequence). `S123_TEST_WIDTH=320 tools/run-linux.sh ...` exercises the runtime width change on Linux.
+- Fast-forward and zoom buttons (#6 #7, `FeatureButtonsView`): portrait at the top left of the control area, landscape
+  small at the top of the picture. The launcher's Settings also hold the fast-forward speed, zoom and skip mode.
 - Release signing: `S123_KEYSTORE`, `S123_KEYSTORE_PASS` (+ `S123_KEY_ALIAS`, `S123_KEY_PASS`); otherwise the debug key.
 - Emulator helpers: `tools/emu.sh tap-text '<regex>'`, `wait-text`, `tap x y`, `shot out.png`
   (`ANDROID_SERIAL`, default `emulator-5554`).

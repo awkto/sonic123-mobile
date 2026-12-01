@@ -85,8 +85,9 @@ bool ProcessEvents()
 
                     touchXF[0] = (((touchX[0] - displaySettings.offsetX) / (float)displaySettings.width) * SCREEN_XSIZE_F) - SCREEN_CENTERX_F;
                     touchYF[0] = -(((touchY[0] / (float)displaySettings.height) * SCREEN_YSIZE_F) - SCREEN_CENTERY_F);
-                    touchX[0]  = ((touchX[0] - displaySettings.offsetX) / (float)displaySettings.width) * SCREEN_XSIZE;
-                    touchY[0]  = (touchY[0] / (float)displaySettings.height) * SCREEN_YSIZE;
+                    // sonic123 (#7): touches in the unzoomed layout (S123_ZoomTouchRect)
+                    touchX[0]  = ((touchX[0] - displaySettings.offsetX) / (float)displaySettings.width) * S123_BaseScreenWidth();
+                    touchY[0]  = (touchY[0] / (float)displaySettings.height) * SCREEN_YSIZE_BASE;
 
                     touchDown[0] = state & SDL_BUTTON_LMASK;
                     if (touchDown[0])
@@ -127,8 +128,8 @@ bool ProcessEvents()
                     SDL_Finger *finger = SDL_GetTouchFinger(Engine.sdlEvents.tfinger.touchId, i);
                     if (finger) {
                         touchDown[touches] = true;
-                        touchX[touches]    = finger->x * SCREEN_XSIZE;
-                        touchY[touches]    = finger->y * SCREEN_YSIZE;
+                        touchX[touches]    = finger->x * S123_BaseScreenWidth(); // sonic123 (#7): unzoomed layout
+                        touchY[touches]    = finger->y * SCREEN_YSIZE_BASE;
                         touchXF[touches]   = (finger->x * SCREEN_XSIZE_F) - SCREEN_CENTERX_F;
                         touchYF[touches]   = -((finger->y * SCREEN_YSIZE_F) - SCREEN_CENTERY_F);
 
@@ -587,8 +588,11 @@ void RetroEngine::Run()
 
         if (!(Engine.focusState & 1) || vsPlaying) {
 #if !RETRO_USE_ORIGINAL_CODE
-            for (int s = 0; s < gameSpeed; ++s) {
+            // sonic123 (#6 #8): fast-forward and the act end skip run several engine steps per shown frame
+            int s123Steps = gameSpeed * S123_FrameBegin();
+            for (int s = 0; s < s123Steps; ++s) {
                 ProcessInput();
+                S123_StepBegin(s, s123Steps);
 #endif
 
 #if !RETRO_USE_ORIGINAL_CODE
@@ -597,6 +601,8 @@ void RetroEngine::Run()
                     ProcessNativeObjects();
 #if !RETRO_USE_ORIGINAL_CODE
                 }
+                if (S123_StepIsLast()) // sonic123: a stage load ends the extra steps (this one was rendered)
+                    break;
 #endif
             }
 
