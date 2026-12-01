@@ -166,3 +166,45 @@ function void Sonic123Menu.startGame()
 	global.game_mode = 0x0c			// Main Game
 #endif
 }
+
+
+// The game's pause (GamePause.Menu) when the app shows its pause sheet: the game stays frozen on screen until the app resumes
+// it (Resume, Map, Settings) or restarts the act
+function void Sonic123Menu.pauseForApp()
+{
+#if GAMEAPP
+	Audio.pauseContext(AudioContext.CONTEXT_MUSIC)
+	Audio.pauseContext(AudioContext.CONTEXT_SOUND)
+	bool wasInSkippableCutscene = Game.isInSkippableCutscene()
+	Game.endSkippableCutscene()
+
+	Sonic123Menu.setPaused(1)
+	u8 request = 0
+	while (true)
+	{
+		// As GamePause.Menu: keep the game's rendered content, draw nothing over it
+		Renderer.resetLifetimeContext(1)
+		Renderer.setLifetimeContext(1)
+		enableCustomPlaneReset = false
+		waitForNextFrame()
+		enableCustomPlaneReset = false
+		--global.framecounter
+
+		request = Sonic123Menu.takeRequest()
+		if (request != 0)
+			break
+	}
+	Sonic123Menu.setPaused(0)
+	Renderer.resetLifetimeContext(1)
+
+	if (request == 2)
+	{
+		restartLevel()
+	}
+
+	Audio.resumeContext(AudioContext.CONTEXT_MUSIC)
+	Audio.resumeContext(AudioContext.CONTEXT_SOUND)
+	if (wasInSkippableCutscene)
+		Game.startSkippableCutscene()
+#endif
+}
