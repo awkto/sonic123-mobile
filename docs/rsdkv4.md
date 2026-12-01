@@ -18,6 +18,16 @@ tools/run-linux.sh s1 ~/game/s1/Data.rsdk shots/linux/s1-ghz1 15 1 0 # dev start
 
 The run dir is `build/run-<name>/` (Data.rsdk symlink, settings.ini, saves). `KEYS="t:key ..."` presses keys via xdotool.
 
+## Fast path into gameplay (#19)
+
+- Any key, button or tap during the Sega / CW logos, the intro or the title goes straight to the main menu (it fires
+  when the input is released, so the same press does not select in the menu).
+- Quick start: engine arguments `s123stage=<index in the regular stage list>` and `s123player=<0 Sonic, 1 Tails,
+  2 Knuckles, 3 Sonic & Tails>`. The main menu is set up first, so pause > Exit returns to it; the stage starts in
+  no save mode with 3 lives, as from the player select. Web: the "Start at" selector or `?stage=GHZ1|<index>&player=tails`.
+  Android: "Start at…" in each game's row. Linux: `ARGS="s123stage=3 s123player=1" tools/run-linux.sh ...`.
+- The stage lists (in `web/index.html` and `Games.java`) come from `S123_DUMP_STAGES=1 build/linux/RSDKv4`.
+
 ## Web (WebAssembly)
 
 ```
@@ -32,6 +42,9 @@ tools/web-test.sh s2 ~/game/s2/Data.rsdk shots/web/s2-ehz1 15 'list=1&pos=0'
   fails the page asks for the player's own file and keeps it in IndexedDB.
 - `?game=s1|s2` picks the game (the header buttons reload the page; one engine run per page). Saves (`SData.bin`)
   are copied to IndexedDB per game. `?list=1&pos=0` starts the first zone directly (testing).
+- Audio: the engine opens the SDL audio subsystem on its own. On Emscripten `SDL_Init(SDL_INIT_EVERYTHING)` fails
+  (no haptics) and shuts audio down again, which made the first web builds silent (#17). `REQUIRE_AUDIO=1
+  tools/web-test.sh ...` fails unless a running AudioContext produces non-silent output.
 - Wide (424x240) like the PC version; keyboard and gamepads (SDL2 game controller API through the browser).
 - Rendering: the engine's hardware renderer is OpenGL 1.x fixed function; on the web it runs through Emscripten's
   legacy GL emulation (`-sLEGACY_GL_EMULATION`). GL lighting is skipped on the web (it made the menu's 3D meshes

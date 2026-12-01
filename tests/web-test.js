@@ -52,6 +52,7 @@ setTimeout(() => { console.log('WATCHDOG: timed out'); process.exit(3); }, (secs
   page.on('requestfailed', (r) => errors.push('[reqfail] ' + r.url() + ' ' + (r.failure() && r.failure().errorText)));
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForFunction('window.__s123Ready === true', { timeout: 90000 });
+  await page.screenshot({ path: `${out}/page.png` });
   await page.click('#play');
   const canvas = await page.$('#canvas');
   const t0 = Date.now();
