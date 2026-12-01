@@ -11,12 +11,22 @@ build/
 # sonic123: upstream A.I.R. keeps its build projects in build/ dirs; keep those, ignore their outputs
 !engines/air/**/build/
 engines/air/**/build/_cmake/build/
+engines/air/**/build/_emscripten/build/
 engines/air/**/build/_android/**/build/
 engines/air/**/build/_android/app/.cxx/
 engines/air/**/build/_android/app/src/main/assets/
 # A.I.R. audio is fetched by tools/fetch-air-audio.sh, not committed
 engines/air/Oxygen/sonic3air/data/audio/
+# sonic123: packed data from tools/air/pack-data.sh
+engines/air/Oxygen/sonic3air/_master_image_template/data/
 dist/
 .gradle/
 local.properties
 tools/.remote-host
+
+# sonic123 A.I.R. build outputs pulled from the droplet
+/out/
+engines/air/Oxygen/sonic3air/sonic3air_linux
+# never commit the ROM, even inside engines/ (which re-includes *.bin)
+**/Sonic_Knuckles_wSonic3.bin
+/dist-web/
