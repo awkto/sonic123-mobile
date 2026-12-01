@@ -62,6 +62,9 @@ android {
         }
     }
 
+    // the on-screen controls and the in-game settings, shared with the Sonic 3 A.I.R. app (#24)
+    sourceSets.main.java.srcDirs += '../common/src'
+
     lint {
         abortOnError false
         checkReleaseBuilds false

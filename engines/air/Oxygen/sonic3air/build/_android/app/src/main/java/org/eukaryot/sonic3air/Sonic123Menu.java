@@ -33,8 +33,9 @@ public final class Sonic123Menu implements GameMenuHost.Engine
 	{
 		if (activity.getIntent() == null || activity.getIntent().getStringExtra(GameMenuHost.EXTRA_GAME) == null)
 			return null;
+		MenuPrefs.toAir(activity);	// the menu's shared settings (written before this process started)
 		Sonic123Menu engine = new Sonic123Menu(activity);
-		engine.applySettings();
+		engine.applyMenuSettings();
 		return GameMenuHost.attach(activity, surface, engine);
 	}
 
@@ -56,10 +57,23 @@ public final class Sonic123Menu implements GameMenuHost.Engine
 
 	@Override public void openSettings(Runnable onClosed)
 	{
-		GameMenuHost.settingsSheet(mActivity, onClosed);
+		mActivity.sonic123OpenSettings(onClosed);
 	}
 
+	/** after the in-game settings: they are shared with the menu and the other games */
 	@Override public void applySettings()
+	{
+		try
+		{
+			int st = Sonic123Native.getState();
+			MenuPrefs.fromAir(mActivity, (st >> 16) & 0xff, (st >> 8) & 0xff, (st >> 24) & 0xff);
+		}
+		catch (UnsatisfiedLinkError ignored)
+		{
+		}
+	}
+
+	private void applyMenuSettings()
 	{
 		try
 		{

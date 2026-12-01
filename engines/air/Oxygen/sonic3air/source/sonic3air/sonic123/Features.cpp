@@ -39,7 +39,10 @@ namespace sonic123
 		uint8 scriptGetSkipWaitingMode()					{ return (uint8)Features::instance().mSkipWaiting; }
 		void scriptSetZoomContext(uint8 zoomable)			{ Features::instance().setZoomContext(zoomable != 0); }
 		uint16 scriptGetPlaneDrawWidth()					{ return Features::instance().getPlaneDrawWidth(); }
+		uint16 scriptGetPlaneDrawRows()					{ return Features::instance().getPlaneDrawRows(); }
 		uint8 scriptIsFastForwarding()					{ return Features::instance().isFastForwarding() ? 1 : 0; }
+		void scriptMarkSkippable()						{ Features::instance().mSkippableFrames = 10; }
+		uint8 scriptTakeSkipRequest()					{ return Features::instance().mSkipRequest.exchange(0) ? 1 : 0; }
 	}
 
 
@@ -71,6 +74,13 @@ namespace sonic123
 			for (int toggles = mToggleRequests.exchange(0); toggles > 0; --toggles)
 				mFastForwardToggled = !mFastForwardToggled;
 
+			const int shape = mRequestedShape.exchange(-1);
+			if (shape >= 0 && shape != mShape)
+			{
+				mShape = (shape == SHAPE_4_3) ? SHAPE_4_3 : SHAPE_WIDE;
+				applyZoom(false);
+			}
+
 			int zoom = mRequestedZoomLevel.exchange(-1);
 			const int cycles = mZoomCycleRequests.exchange(0);
 			if (cycles > 0)
@@ -88,6 +98,9 @@ namespace sonic123
 		{
 			Application::instance().getSimulation().getCodeExec().executeScriptFunction("Sonic123.debugActEnd", false);
 		}
+
+		if (mLevelSettleFrames > 0 && --mLevelSettleFrames == 0)
+			applyZoom(false);
 
 		if (!Map::instance().isOpen())		// Keys pressed while the map is open belong to the map
 			updateInput();
@@ -176,15 +189,39 @@ namespace sonic123
 		}
 	}
 
-	int Features::getScreenWidthForZoom(int zoomLevel) const
+	void Features::getScreenSizeForZoom(int zoomLevel, int& width, int& height) const
 	{
-		const int baseWidth = Configuration::instance().mGameScreen.x;
-		const int maxWidth = std::max(baseWidth, MAX_SCREEN_WIDTH);
-		return std::min(baseWidth + clampZoom(zoomLevel) * 48, maxWidth);
+		// The base size is the configured game screen (400 x 224) or, for the 4:3 shape, about as many columns as
+		// 224 lines need for 4:3. Zooming out grows width and height by the same factor, so the picture keeps its
+		// shape; the height is limited by the 256 pixel high VDP planes (see MAX_SCREEN_HEIGHT).
+		// Widths are multiples of 16, like the dev-mode widths (320..496), so the shapes are within 2 % of their
+		// target: 304 x 224 and 320 x 240 for 4:3, 432 x 240 for the zoomed wide screen.
+		const Vec2i& screen = Configuration::instance().mGameScreen;
+		const int baseHeight = screen.y;
+		const float aspect = (mShape == SHAPE_4_3) ? (4.0f / 3.0f) : (float)screen.x / (float)baseHeight;
+		height = (clampZoom(zoomLevel) > 0 && baseHeight < MAX_SCREEN_HEIGHT) ? MAX_SCREEN_HEIGHT : baseHeight;
+		width = (int)(aspect * height / 16.0f + 0.5f) * 16;		// Nearest multiple of 16
+		if (mShape != SHAPE_4_3 && height == baseHeight)
+			width = screen.x;
+		width = std::min(width, MAX_SCREEN_WIDTH);
+	}
+
+	void Features::getScreenSizeOutsideLevels(int& width, int& height) const
+	{
+		// Menus, title, special and bonus stages: always the configured size (400 x 224), also in the 4:3 shape
+		// (letterboxed in the portrait band). Booting with a narrower screen left wrong patterns in AIZ 1's
+		// animated plant tiles on Android.
+		const Vec2i& screen = Configuration::instance().mGameScreen;
+		width = screen.x;
+		height = screen.y;
 	}
 
 	void Features::setZoomContext(bool zoomable)
 	{
+		// A level loads with the default screen size and gets its zoom / 4:3 size about a second later (behind the
+		// title card): loading AIZ 1 with a narrower screen left the animated plant tiles with wrong patterns
+		if (zoomable && !mZoomContext)
+			mLevelSettleFrames = 60;
 		mZoomContext = zoomable;
 		applyZoom(false);
 	}
@@ -197,25 +234,37 @@ namespace sonic123
 		const int screenWidth = (int)VideoOut::instance().getScreenWidth();
 		if (!mZoomContext)
 			return (uint16_t)screenWidth;
-		return (uint16_t)std::max(screenWidth, getScreenWidthForZoom(std::min(mZoomLevel + 1, NUM_ZOOM_LEVELS - 1)));
+		int width, height;
+		getScreenSizeForZoom(std::min(mZoomLevel + 1, NUM_ZOOM_LEVELS - 1), width, height);
+		return (uint16_t)std::max(screenWidth, width);
+	}
+
+	uint16_t Features::getPlaneDrawRows() const
+	{
+		// 15 rows of 16 pixels cover 224 lines at any camera position, 240 lines need 16 (the whole plane height)
+		return mZoomContext ? 0x10 : 0x0f;
 	}
 
 	void Features::applyZoom(bool showMessage)
 	{
-		const int width = mZoomContext ? getScreenWidthForZoom(mZoomLevel) : Configuration::instance().mGameScreen.x;
+		int width, height;
+		if (mZoomContext && mLevelSettleFrames <= 0)
+			getScreenSizeForZoom(mZoomLevel, width, height);
+		else
+			getScreenSizeOutsideLevels(width, height);
 		VideoOut& videoOut = VideoOut::instance();
-		if (width != mAppliedScreenWidth || (int)videoOut.getScreenWidth() != width)
+		// Do not fight against other code changing the resolution (dev mode): only apply when our value changed
+		if (width != mAppliedScreenWidth || height != mAppliedScreenHeight)
 		{
-			// Do not fight against other code changing the resolution (dev mode): only apply when our value changed
-			if (width != mAppliedScreenWidth)
-				videoOut.setScreenSize(width, Configuration::instance().mGameScreen.y);
+			videoOut.setScreenSize(width, height);
 			mAppliedScreenWidth = width;
+			mAppliedScreenHeight = height;
 		}
 
 		if (showMessage)
 		{
 			if (mZoomContext)
-				LogDisplay::instance().setLogDisplay(String(0, "Zoom %d (%d x %d)", mZoomLevel, width, Configuration::instance().mGameScreen.y), 1.5f);
+				LogDisplay::instance().setLogDisplay(String(0, "Zoom %d (%d x %d)", mZoomLevel, width, height), 1.5f);
 			else
 				LogDisplay::instance().setLogDisplay(String(0, "Zoom %d (applies in levels)", mZoomLevel), 1.5f);
 		}
@@ -223,8 +272,11 @@ namespace sonic123
 
 	void Features::publishState()
 	{
+		if (mSkippableFrames > 0)
+			--mSkippableFrames;
 		const int state = (mFastForwardActive ? 0x01 : 0) | (mFastForwardToggled ? 0x02 : 0) | (mZoomLevel << 8) | (mFastForwardSpeed << 16) | (mSkipWaiting << 24)
-						| ((mZoomContext && Map::isLevelReady()) ? 0x04 : 0) | (Map::instance().isOpen() ? 0x08 : 0);		// Bit 2: in a normal level (map available), bit 3: map open
+						| ((mZoomContext && Map::isLevelReady()) ? 0x04 : 0) | (Map::instance().isOpen() ? 0x08 : 0)		// Bit 2: in a normal level (map available), bit 3: map open
+						| (mSkippableFrames > 0 ? 0x10 : 0);		// Bit 4: a skippable wait runs (on-screen Skip, #24)
 		mPublishedState.store(state);
 	}
 
@@ -255,7 +307,10 @@ namespace sonic123
 		builder.addNativeFunction("Sonic123Native.setZoomContext", lemon::wrap(&scriptSetZoomContext), defaultFlags)
 			.setParameters("zoomable");
 		builder.addNativeFunction("Sonic123Native.getPlaneDrawWidth", lemon::wrap(&scriptGetPlaneDrawWidth), defaultFlags);
+		builder.addNativeFunction("Sonic123Native.getPlaneDrawRows", lemon::wrap(&scriptGetPlaneDrawRows), defaultFlags);
 		builder.addNativeFunction("Sonic123Native.isFastForwarding", lemon::wrap(&scriptIsFastForwarding), defaultFlags);
+		builder.addNativeFunction("Sonic123Native.markSkippable", lemon::wrap(&scriptMarkSkippable), defaultFlags);
+		builder.addNativeFunction("Sonic123Native.takeSkipRequest", lemon::wrap(&scriptTakeSkipRequest), defaultFlags);
 	}
 }
 
@@ -268,6 +323,8 @@ extern "C"
 	SONIC123_EXPORT void sonic123_cycleZoom()					{ ++sonic123::Features::instance().mZoomCycleRequests; }
 	SONIC123_EXPORT void sonic123_setZoomLevel(int level)		{ sonic123::Features::instance().mRequestedZoomLevel.store(level); }
 	SONIC123_EXPORT void sonic123_setSkipWaiting(int mode)		{ sonic123::Features::instance().mRequestedSkipWaiting.store(mode); }
+	SONIC123_EXPORT void sonic123_requestSkip()					{ sonic123::Features::instance().mSkipRequest.store(1); }
+	SONIC123_EXPORT void sonic123_setScreenShape(int shape)		{ sonic123::Features::instance().mRequestedShape.store(shape); }
 	SONIC123_EXPORT int  sonic123_getState()					{ return sonic123::Features::instance().mPublishedState.load(); }
 	SONIC123_EXPORT int  sonic123_getSkipWaiting()				{ return (sonic123::Features::instance().mPublishedState.load() >> 24) & 0xff; }
 
@@ -300,6 +357,7 @@ extern "C"
 			case 10: return emu.readMemory16(0xfffffe20);		// Rings
 			case 11: return emu.readMemory16(0xffffee4e);		// Apparent zone/act (shown on title cards and results)
 			case 12: return (emu.readMemory8(0xfffffaa8) ? 1 : 0) | (emu.readMemory8(0xfffffaaa) ? 2 : 0);	// Bit 0: waiting for results, bit 1: results done
+			case 13: return (int)VideoOut::instance().getScreenHeight();
 			default: return -1;
 		}
 	}
@@ -319,5 +377,7 @@ extern "C"
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setZoomLevel(JNIEnv*, jclass, jint level)			{ sonic123_setZoomLevel(level); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setSkipWaiting(JNIEnv*, jclass, jint mode)			{ sonic123_setSkipWaiting(mode); }
 		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_getState(JNIEnv*, jclass)							{ return sonic123_getState(); }
+		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_requestSkip(JNIEnv*, jclass)						{ sonic123_requestSkip(); }
+		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setScreenShape(JNIEnv*, jclass, jint shape)		{ sonic123_setScreenShape(shape); }
 	}
 #endif
