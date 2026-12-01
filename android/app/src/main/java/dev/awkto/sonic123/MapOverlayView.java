@@ -44,7 +44,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Level map overlay (#10), opened by the map button (FeatureButtonsView) or a gamepad's Select. The game is paused (the engine
+ * Level map overlay (#10), opened by the map button (GamePadView toolbar) or a gamepad's Select. The game is paused (the engine
  * loop parks) and the act being played is drawn from the game's own data by the engine (S123Map.cpp via MapNative): the
  * foreground in 256 px chunks with mip levels, objects drawn by their own scripts, a still backdrop and the player (and Tails
  * following him) as the game draws them. Checkpoints, giant rings and the act's goal are circled. Pan, pinch, fling, double tap;

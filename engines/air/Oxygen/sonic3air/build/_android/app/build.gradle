@@ -19,8 +19,8 @@ android {
         // sonic123: was 29 for requestLegacyExternalStorage, which A.I.R. does not need (all its files are in
         // app-specific storage, file import/export uses SAF). Play Protect blocks apps targeting old SDKs.
         targetSdkVersion 35
-        versionCode 4           // sonic123: was 1; 2 = portrait layout, 3 = fast-forward / zoom / skip (#6 #7 #8), 4 = level map (#10)
-        versionName "26.03.28.3"
+        versionCode 5           // sonic123: was 1; 2 = portrait layout, 3 = fast-forward / zoom / skip (#6 #7 #8), 4 = level map (#10), 5 = 4:3 portrait, new controls (#23 #24)
+        versionName "26.03.28.4"
         externalNativeBuild {
             cmake {
                 arguments "-DANDROID_APP_PLATFORM=android-23", "-DANDROID_STL=c++_static"
@@ -48,6 +48,8 @@ android {
     lint {
         abortOnError false
     }
+    // sonic123: the on-screen controls and in-game settings, shared with the Sonic 1 / 2 app (repo android/common, #24)
+    sourceSets.main.java.srcDirs += '../../../../../../../android/common/src'
     if (!project.hasProperty('EXCLUDE_NATIVE_LIBS')) {
         sourceSets.main {
             jniLibs.srcDir 'libs'

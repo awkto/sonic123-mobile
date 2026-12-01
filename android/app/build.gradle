@@ -17,8 +17,8 @@ android {
         applicationId 'dev.awkto.sonic123'
         minSdk 26
         targetSdk 34
-        versionCode 5
-        versionName '0.4.0'
+        versionCode 6
+        versionName '0.5.0'
         externalNativeBuild {
             cmake {
                 // RETRO_DISABLE_PLUS=ON as for every shared build (engines/rsdkv4 README)
@@ -54,6 +54,9 @@ android {
             version '3.22.1'
         }
     }
+
+    // the on-screen controls and the in-game settings, shared with the Sonic 3 A.I.R. app (#24)
+    sourceSets.main.java.srcDirs += '../common/src'
 
     lint {
         abortOnError false
