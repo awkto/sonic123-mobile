@@ -40,6 +40,7 @@
   #opts button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
   #opts label { display:flex; gap:6px; align-items:center; }
   #opts a { color:var(--mute); }
+  #opts button.wait { opacity:.55; } /* #12: swapping is not possible right now (title card, act end, tube, ...) */
 </style>
 </head>
 <body>
@@ -82,6 +83,9 @@
       <option value="0">Off</option><option value="1">On press (Start / jump)</option><option value="2">Automatic</option></select></label>
     <button id="mapbtn" title="Map of the act you are in: the game pauses (M, gamepad Back)">&#128506; Map</button>
     <a id="maplink" href="map.html" title="Browse every act's map without playing">All level maps</a>
+    <button id="swapbtn" hidden title="Sonic &amp; Tails: swap who you control (T, gamepad Y)">&#8644; Swap</button>
+    <label id="sidekick-opt">Sonic when you play Tails <select id="sidekick" title="What Sonic does while you control Tails">
+      <option value="0">Follows you (AI)</option><option value="1">Stands still</option></select></label>
   </div>
 
   <div class="legend">
@@ -94,15 +98,17 @@
         <tr><td><kbd>V</kbd></td><td>Zoom out (<kbd>Shift</kbd>+<kbd>V</kbd> back)</td></tr>
         <tr><td><kbd>M</kbd></td><td>Level map: the game pauses; drag / wheel / arrows, <kbd>+</kbd> <kbd>-</kbd> zoom, <kbd>C</kbd> find me,
           <kbd>M</kbd> or <kbd>Esc</kbd> returns</td></tr>
+        <tr><td><kbd>T</kbd></td><td>Sonic &amp; Tails: swap who you control (the camera follows); Sonic follows you or stands still (setting)</td></tr>
       </table></section>
     <section><h2>Gamepad</h2>
       <small>Plug in a controller and press a button; the browser then shows it to the game (d-pad, A/B/X, Start).
       R1 holds fast-forward, R3 toggles it, L1 zooms out, Back opens the level map (stick / d-pad pan, LB / RB zoom, Y find me,
-      B or Back returns).</small></section>
+      B or Back returns), Y swaps Sonic and Tails.</small></section>
     <section><h2>Notes</h2>
       <small>Progress is saved in this browser, per game. Click the game once if the keys do nothing.
       Switch game with the buttons above (the page reloads). Quick start link: <code>?game=s2&amp;stage=CPZ2&amp;player=tails</code>
-      (<code>stage</code> is a code like GHZ1 or a list index, <code>player</code> sonic, tails, knuckles or st).</small></section>
+      (<code>stage</code> is a code like GHZ1 or a list index, <code>player</code> sonic, tails, knuckles or st).
+      Sonic 1 has Sonic &amp; Tails too (<code>player=st</code>, or its title screen cheat).</small></section>
   </div>
 </main>
 
@@ -257,8 +263,9 @@
     return isNaN(v) || v < (k === "ffspeed" ? 2 : 0) || v > max ? def : v;
   }
   function optSet(k, v) { try { localStorage.setItem("s123." + k, String(v)); } catch (e) {} }
-  var OPT = { speed: optGet("ffspeed", 3, 4), zoom: optGet("zoom", 0, 2), skip: optGet("skip", 1, 2) };
+  var OPT = { speed: optGet("ffspeed", 3, 4), zoom: optGet("zoom", 0, 2), skip: optGet("skip", 1, 2), sidekick: optGet("sidekick", 0, 1) };
   $("ff-speed").value = String(OPT.speed); $("zoom").value = String(OPT.zoom); $("skip").value = String(OPT.skip);
+  $("sidekick").value = String(OPT.sidekick);
   function engineCall(fn, a) { if (window.__s123Started && Module["_" + fn]) Module["_" + fn](a); }
   $("ff-speed").onchange = function () { OPT.speed = +this.value; optSet("ffspeed", OPT.speed); engineCall("s123_set_ff_speed", OPT.speed); $("canvas").focus(); };
   $("zoom").onchange = function () { OPT.zoom = +this.value; optSet("zoom", OPT.zoom); engineCall("s123_set_zoom", OPT.zoom); $("canvas").focus(); };
@@ -269,11 +276,18 @@
   hold.addEventListener("pointerdown", holdOn);
   ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) { hold.addEventListener(t, holdOff); });
   $("ff-toggle").onclick = function () { engineCall("s123_set_ff_toggle", -1); $("canvas").focus(); };
+  // #12 sidekick switch: the button shows while playing Sonic & Tails in a zone
+  $("swapbtn").onclick = function () { engineCall("s123_swap_character"); $("canvas").focus(); };
+  $("sidekick").onchange = function () { OPT.sidekick = +this.value; optSet("sidekick", OPT.sidekick); engineCall("s123_set_sidekick_mode", OPT.sidekick); $("canvas").focus(); };
   // the engine reports its state when it changes (keys and gamepad buttons change it too)
   function s123State(s) {
     $("ff-toggle").className = s & 2 ? "on" : "";
     var z = (s >> 8) & 15;
     if (+$("zoom").value !== z) { $("zoom").value = String(z); OPT.zoom = z; optSet("zoom", z); }
+    var sw = $("swapbtn"); // #12: bit 5 available, 6 ready now, 7 you play Tails
+    sw.hidden = !(s & 32);
+    sw.className = (s & 128 ? "on" : "") + (s & 64 ? "" : " wait");
+    sw.innerHTML = s & 128 ? "&#8644; Swap to Sonic" : "&#8644; Swap to Tails";
   }
 
   // ---- the engine ----
@@ -284,7 +298,7 @@
     printErr: function (t) { console.warn(t); },
     onAbort: function (w) { fail("Engine aborted: " + w); },
     onRuntimeInitialized: function () { runtimeReady = true; boot(); },
-    s123State: s123State, // sonic123 (#6 #7): S123Features.cpp calls it when the state changes
+    s123State: s123State, // sonic123 (#6 #7 #12): S123Features.cpp calls it when the state changes
     s123OpenMap: function () { openMap(); } // sonic123 (#10): the gamepad's Back button (S123Map.cpp)
   };
   function loadEngine() {
@@ -309,7 +323,7 @@
         "StartingCategory=" + list, "StartingScene=" + pos, "DataFile=Data.rsdk",
         "[Game]", "Language=0", "GameType=0",
         "[Window]", "FullScreen=false", "VSync=false", "WindowScale=2", "ScreenWidth=424", "RefreshRate=60",
-        "[sonic123]", "FastForwardSpeed=" + OPT.speed, "SkipActEnd=" + OPT.skip, "Zoom=" + OPT.zoom, ""
+        "[sonic123]", "FastForwardSpeed=" + OPT.speed, "SkipActEnd=" + OPT.skip, "Zoom=" + OPT.zoom, "SidekickMode=" + OPT.sidekick, ""
       ].join("\n"));
       setStatus("Ready", 100);
       bar.hidden = true;
