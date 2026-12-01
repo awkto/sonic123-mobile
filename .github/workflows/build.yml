@@ -37,23 +37,23 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/android-sdk
         with:
           ndk: 26.3.11579264
           packages: platforms;android-34 build-tools;34.0.0 cmake;3.22.1
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: gradle-rsdkv4-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-rsdkv4-
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: engines/rsdkv4/dependencies/android
           key: rsdkv4-android-deps-${{ hashFiles('tools/build-apk.sh') }}
-      - uses: hendrikmuhs/ccache-action@v1.2
+      - uses: hendrikmuhs/ccache-action@v1.2.26
         with:
           key: rsdkv4-apk
           max-size: 300M
@@ -61,7 +61,7 @@ jobs:
         env:
           KS_B64: ${{ secrets.S123_KEYSTORE_B64 }}
           S123_KEYSTORE_PASS: ${{ secrets.S123_KEYSTORE_PASS }}
-          S123_KEY_ALIAS: ${{ secrets.S123_KEY_ALIAS }}
+          S123_KEY_ALIAS: ${{ vars.S123_KEY_ALIAS }}
           S123_KEY_PASS: ${{ secrets.S123_KEY_PASS }}
         run: |
           set -eu
@@ -85,7 +85,7 @@ jobs:
           mv "dist/sonic123-$ver-release.apk" "$apk"
           tools/ci/check-apk.sh "$apk"
           tools/ci/guard-no-game-data.sh "$apk"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rsdkv4-apk
           path: out/*.apk
@@ -97,12 +97,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/emsdk
         with:
           version: ${{ env.EMSDK_VERSION }}
           cache-key: rsdkv4
-      - uses: hendrikmuhs/ccache-action@v1.2
+      - uses: hendrikmuhs/ccache-action@v1.2.26
         with:
           key: rsdkv4-web
           max-size: 200M
@@ -117,7 +117,7 @@ jobs:
           tools/ci/guard-no-game-data.sh dist-web
           mkdir -p out && mv dist-web "$name" && zip -qr "out/$name.zip" "$name"
           ls -l out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rsdkv4-web
           path: out/*.zip
@@ -131,17 +131,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install packages
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri \
             libasound2-dev libpulse-dev libxcomposite-dev libxxf86vm-dev libcurl4-openssl-dev xvfb xauth > /dev/null
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: engines/air/Oxygen/sonic3air/data/audio
           key: air-audio-${{ hashFiles('tools/fetch-air-audio.sh') }}
-      - uses: hendrikmuhs/ccache-action@v1.2
+      - uses: hendrikmuhs/ccache-action@v1.2.26
         with:
           key: air-linux
           max-size: 300M
@@ -153,7 +153,7 @@ jobs:
           # the remastered soundtrack only goes into release builds
           [ "$GITHUB_REF_TYPE" = tag ] || rm engines/air/Oxygen/sonic3air/_master_image_template/data/audioremaster.bin
           tools/ci/guard-no-game-data.sh engines/air/Oxygen/sonic3air/_master_image_template/data
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: air-data
           path: engines/air/Oxygen/sonic3air/_master_image_template/data
@@ -166,23 +166,23 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/android-sdk
         with:
           ndk: 29.0.14206865
           packages: platforms;android-36 cmake;3.22.1
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: gradle-air-${{ hashFiles('engines/air/Oxygen/sonic3air/build/_android/**/*.gradle', 'engines/air/Oxygen/sonic3air/build/_android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-air-
-      - uses: hendrikmuhs/ccache-action@v1.2
+      - uses: hendrikmuhs/ccache-action@v1.2.26
         with:
           key: air-apk
           max-size: 500M
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: air-data
           path: engines/air/Oxygen/sonic3air/_master_image_template/data
@@ -190,7 +190,7 @@ jobs:
         env:
           KS_B64: ${{ secrets.S123_KEYSTORE_B64 }}
           S123_KEYSTORE_PASS: ${{ secrets.S123_KEYSTORE_PASS }}
-          S123_KEY_ALIAS: ${{ secrets.S123_KEY_ALIAS }}
+          S123_KEY_ALIAS: ${{ vars.S123_KEY_ALIAS }}
           S123_KEY_PASS: ${{ secrets.S123_KEY_PASS }}
         run: |
           set -eu
@@ -214,7 +214,7 @@ jobs:
           mv "out/sonic3air-$ver.apk" "$apk"
           tools/ci/check-apk.sh "$apk"
           tools/ci/guard-no-game-data.sh "$apk"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: air-apk
           path: out/sonic123-s3k-*.apk
@@ -227,16 +227,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/emsdk
         with:
           version: ${{ env.EMSDK_VERSION }}
           cache-key: air
-      - uses: hendrikmuhs/ccache-action@v1.2
+      - uses: hendrikmuhs/ccache-action@v1.2.26
         with:
           key: air-web
           max-size: 300M
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: air-data
           path: engines/air/Oxygen/sonic3air/_master_image_template/data
@@ -253,7 +253,7 @@ jobs:
           tools/ci/guard-no-game-data.sh dist-web
           mkdir -p out && mv dist-web "$name" && zip -qr "out/$name.zip" "$name"
           ls -l out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: air-web
           path: out/*.zip
@@ -269,12 +269,12 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: out
           pattern: '*-apk'
           merge-multiple: true
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: out
           pattern: '*-web'
