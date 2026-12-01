@@ -547,7 +547,7 @@ void Application::update(float timeElapsed)
 
 	if (mPausedByFocusLoss)
 	{
-		if (InputManager::instance().anythingPressed())
+		if (InputManager::instance().anythingPressed() || mResumeFromFocusLossRequested.exchange(false))	// sonic123: or the level map wants to open
 		{
 			setPausedByFocusLoss(false);
 		}
@@ -1007,5 +1007,6 @@ void Application::setPausedByFocusLoss(bool enable)
 	{
 		mPausedByFocusLoss = enable;
 		mSimulation->setRunning(!enable);
+		mResumeFromFocusLossRequested = false;	// sonic123
 	}
 }

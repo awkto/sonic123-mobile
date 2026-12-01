@@ -224,7 +224,7 @@ namespace sonic123
 	void Features::publishState()
 	{
 		const int state = (mFastForwardActive ? 0x01 : 0) | (mFastForwardToggled ? 0x02 : 0) | (mZoomLevel << 8) | (mFastForwardSpeed << 16) | (mSkipWaiting << 24)
-						| (mZoomContext ? 0x04 : 0) | (Map::instance().isOpen() ? 0x08 : 0);		// Bit 2: in a normal level (map available), bit 3: map open
+						| ((mZoomContext && Map::isLevelReady()) ? 0x04 : 0) | (Map::instance().isOpen() ? 0x08 : 0);		// Bit 2: in a normal level (map available), bit 3: map open
 		mPublishedState.store(state);
 	}
 

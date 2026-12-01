@@ -289,8 +289,6 @@ public class Sonic123MapView extends FrameLayout
 		return t;
 	}
 
-	private static String groupName(int index)	{ return (index >= 0 && index < GROUPS.length) ? GROUPS[index][0] : "gimmicks"; }
-
 	private static int groupColor(String group)
 	{
 		for (int i = 0; i < GROUPS.length; i++)
@@ -330,6 +328,7 @@ public class Sonic123MapView extends FrameLayout
 				final int w = info.getInt("w"), h = info.getInt("h");
 				JSONObject p = info.getJSONObject("player");
 				JSONArray names = info.getJSONArray("names");
+				JSONArray groupNames = info.getJSONArray("groups");		// The engine's group order
 				JSONArray os = info.getJSONArray("objects");
 				List<Obj> objs = new ArrayList<>();
 				int boxes = 0, giants = 0, enemies = 0, posts = 0;
@@ -340,7 +339,7 @@ public class Sonic123MapView extends FrameLayout
 					o.x = a.getInt(0);
 					o.y = a.getInt(1);
 					o.name = names.getString(a.getInt(2));
-					o.group = groupName(a.getInt(3));
+					o.group = groupNames.optString(a.getInt(3), "gimmicks");
 					o.state = a.getInt(4);
 					o.stamp = a.getInt(5);
 					o.color = groupColor(o.group);
