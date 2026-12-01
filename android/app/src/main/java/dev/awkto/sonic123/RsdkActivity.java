@@ -353,7 +353,15 @@ public class RsdkActivity extends SDLActivity {
     protected String[] getArguments() {
         int stage = getIntent().getIntExtra(EXTRA_STAGE, -1);
         if (stage < 0 || restored) return new String[0];
-        return new String[] { "s123stage=" + stage, "s123player=" + getIntent().getIntExtra(EXTRA_PLAYER, 0) };
+        java.util.ArrayList<String> args = new java.util.ArrayList<>();
+        args.add("s123stage=" + stage);
+        args.add("s123player=" + getIntent().getIntExtra(EXTRA_PLAYER, 0));
+        // test aid: extra engine arguments, e.g. adb shell am start ... --es s123args "s123warp=SignPost:16:0"
+        String extra = getIntent().getStringExtra("s123args");
+        if (extra != null)
+            for (String a : extra.trim().split("\\s+"))
+                if (a.startsWith("s123")) args.add(a);
+        return args.toArray(new String[0]);
     }
     private boolean restored; // recreated by the system (savedInstanceState): start normally
 
