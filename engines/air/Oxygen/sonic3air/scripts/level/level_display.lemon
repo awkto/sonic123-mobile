@@ -971,7 +971,7 @@ function void LoadTileContentDefault()
 	A6 = addressof(camera.foreground.x)			// Address: 0xffffee80
 	A5 = addressof(camera.foreground.x.old)		// Address: 0xffffee88
 	D1.u16 = camera.foreground.y.u16
-	D6 = 0x0f
+	D6 = Sonic123.getPlaneDrawRows()		// sonic123: was 0x0f, see sonic123/sonic123.lemon
 	LoadTileContentInDirX()
 
 	A6 = addressof(camera.foreground.y)			// Address: 0xffffee84
@@ -1009,7 +1009,7 @@ function void UpdateBackgroundTiles.General()
 	A6 = addressof(camera.background.x)			// Address: 0xffffee8c
 	A5 = addressof(camera.background.x.old)		// Address: 0xffffee94
 	D1.u16 = camera.background.y.u16
-	D6 = 0x0f
+	D6 = Sonic123.getPlaneDrawRows()		// sonic123: was 0x0f, see sonic123/sonic123.lemon
 	LoadTileContentInDirX()
 
 	A6 = addressof(camera.background.y)			// Address: 0xffffee90

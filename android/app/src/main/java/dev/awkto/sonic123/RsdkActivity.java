@@ -15,6 +15,11 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+
+import dev.awkto.sonic123.ui.GamePadView;
+import dev.awkto.sonic123.ui.SettingsPanel;
+import dev.awkto.sonic123.ui.Ui;
 
 import org.libsdl.app.SDLActivity;
 
@@ -24,9 +29,10 @@ import dev.awkto.sonic123.menu.GameMenuHost;
  * An RSDKv4 game (Sonic 1 or Sonic 2) on SDL2 + RSDKv4 (libRetroEngine.so), in the ":rsdk" process.
  * The engine reads Data.rsdk, settings.ini and the saves from getBasePath() (Userdata.cpp / RetroEngine.cpp, RETRO_ANDROID),
  * which is the picked game's folder.
- * Landscape: full screen with the engine's own touch controls. Portrait (#5): the game in a 400 x 240 band at the top, the
- * app's TouchControlsView below it (the engine hides its own pad, S123Android.cpp). Follows the device rotation unless the
- * launcher's setting locks it; the layout switches without recreating anything (the game surface is only resized).
+ * Portrait (#5, #23): the game in a 4:3 (320 x 240) band at the top, the app's controls (GamePadView, #24) below it.
+ * Landscape: the game full screen with the same controls as an overlay. The engine hides its own pad (S123Android.cpp).
+ * The gear opens the in-game settings over the paused game. Follows the device rotation unless the setting locks it; the
+ * layout switches without recreating anything (the game surface is only resized).
  */
 public class RsdkActivity extends SDLActivity {
     public static final String EXTRA_GAME = "game";
@@ -53,12 +59,35 @@ public class RsdkActivity extends SDLActivity {
     public static native int nativeMenuInfo(int what); // 0 stage list position, 2 lives, 5 stage list
     private GameMenuHost menuHost; // started from the menu: its pause sheet, saves, end of the game
 
-    /** engine picture in portrait: 400 x 240 (S1/S2 run 400 to 520 wide; 400 keeps the menus wide and the band tall) */
-    static final int PORTRAIT_GAME_WIDTH = 400;
-    private TouchControlsView controls;
-    private FeatureButtonsView features; // #6 #7 #10: fast-forward, zoom and map buttons
-    private MapOverlayView mapOverlay;   // #10: the level map while it is open
-    private boolean portraitLayout;
+    /** engine picture in portrait (#23): 4:3, 320 x 240 (the Mega Drive's width; zoom out keeps the shape, 400 x 300, 480 x 360) */
+    static final int PORTRAIT_GAME_WIDTH = 320;
+    private GamePadView padPortrait, padLandscape; // #24: the panel under the game / the overlay over it
+    private SettingsPanel settings; // #24: the gear's in-game settings, while open
+    private boolean portraitLayout, layoutKnown;
+    private int savedZoom = -1;
+    private MapOverlayView mapOverlay; // #10: the level map while it is open
+
+    /** what the on-screen controls do: the engine's natives (S123Android.cpp, S123Features.cpp) */
+    private final GamePadView.Host padHost = new GamePadView.Host() {
+        @Override public void setButtons(int mask) { nativeSetTouchPad(mask); }
+        @Override public void setFastForwardHeld(boolean held) { nativeSetFastForwardHeld(held); }
+        @Override public void toggleFastForward() { nativeSetFastForwardToggle(-1); }
+        @Override public void cycleZoom() { nativeCycleZoom(1); }
+        @Override public int zoomLevels() { return Prefs.ZOOM_TITLES.length; }
+        @Override public void openSettings() { RsdkActivity.this.openSettings(); }
+        @Override public void requestSkip() { nativeRequestSkip(); }
+        @Override public boolean hasSuper() { return false; } // S1/S2: every face button jumps
+        @Override public int state() {
+            // S123_GetState: FF active / toggled bits 0 and 1, zoom << 8, speed << 12, as GamePadView reads it
+            int s = nativeGetState();
+            int zoom = (s >> 8) & 15;
+            if (zoom != savedZoom) { // the in-game choice (button, V, L1) is the setting for the next start too
+                if (savedZoom >= 0) Prefs.set(RsdkActivity.this, "zoom", zoom);
+                savedZoom = zoom;
+            }
+            return (s & 3) | ((s & 8) != 0 ? GamePadView.STATE_SKIPPABLE : 0) | (s & 0xFF00); // S123_STATE_SKIPPABLE = 8
+        }
+    };
 
     @Override
     protected String[] getLibraries() {
@@ -86,6 +115,10 @@ public class RsdkActivity extends SDLActivity {
             getWindow().setAttributes(lp);
         }
         applyOrientation();
+        // edge to edge (#23): the game and the controls lay out under the hidden navigation bar too; without it the window
+        // stopped above the bar (2400 x 1017 on a 20:9 phone) while the engine sized its picture for the whole display, and
+        // the picture was stretched sideways by 6 %
+        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         super.onCreate(savedInstanceState);
         if (SDLActivity.mBrokenLibraries) return;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -93,8 +126,9 @@ public class RsdkActivity extends SDLActivity {
     }
 
     /**
-     * The game surface (SDL's layout) and the controls in one frame that places them by its own shape: portrait = game band
-     * on top (below the camera cut-out) and the controls under it, landscape = game full screen, no app controls.
+     * The game surface (SDL's layout), the controls and the settings panel in one frame that places them by its own shape:
+     * portrait = 4:3 game band on top (below the camera cut-out) and the control panel under it, landscape = game full
+     * screen with the control overlay over it. Anything added after the three (the settings panel) covers everything.
      */
     private class GameRoot extends FrameLayout {
         int cutoutTop;
@@ -109,7 +143,8 @@ public class RsdkActivity extends SDLActivity {
                 if (dc != null) cutoutTop = dc.getSafeInsetTop();
             }
             requestLayout();
-            return super.onApplyWindowInsets(in);
+            for (int i = 3; i < getChildCount(); i++) getChildAt(i).dispatchApplyWindowInsets(in);
+            return in;
         }
 
         @Override
@@ -117,41 +152,38 @@ public class RsdkActivity extends SDLActivity {
             int w = MeasureSpec.getSize(ws), h = MeasureSpec.getSize(hs);
             setMeasuredDimension(w, h);
             boolean portrait = h > w;
-            View game = getChildAt(0), pad = getChildAt(1), feat = getChildAt(2);
+            View game = getChildAt(0), pad = getChildAt(1), over = getChildAt(2);
+            int full = MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), fullH = MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY);
+            int none = MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY);
             if (portrait) {
                 int top = cutoutTop;
-                int band = Math.min(w * 240 / PORTRAIT_GAME_WIDTH, (h - top) * 62 / 100);
-                game.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(band, MeasureSpec.EXACTLY));
-                pad.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h - top - band, MeasureSpec.EXACTLY));
+                int band = Math.min(w * 240 / PORTRAIT_GAME_WIDTH, (h - top) * 55 / 100);
+                game.measure(full, MeasureSpec.makeMeasureSpec(band, MeasureSpec.EXACTLY));
+                pad.measure(full, MeasureSpec.makeMeasureSpec(h - top - band, MeasureSpec.EXACTLY));
+                over.measure(none, none);
             } else {
-                game.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
-                pad.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY));
+                game.measure(full, fullH);
+                pad.measure(none, none);
+                over.measure(full, fullH);
             }
-            // #6 #7 #10: a row of three buttons; portrait: as big as the pause button's row, landscape: small at the top
-            int fh = portrait ? Math.min(w, h) * 13 / 100 : h * 11 / 100;
-            if (feat != null)
-                feat.measure(MeasureSpec.makeMeasureSpec(fh * 31 / 10, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(fh, MeasureSpec.EXACTLY));
-            if (portrait != portraitLayout) setPortrait(portrait);
+            for (int i = 3; i < getChildCount(); i++) getChildAt(i).measure(full, fullH);
+            if (portrait != portraitLayout || !layoutKnown) setPortrait(portrait);
         }
 
         @Override
         protected void onLayout(boolean changed, int l, int t, int r, int b) {
-            View game = getChildAt(0), pad = getChildAt(1), feat = getChildAt(2);
-            int fw = feat != null ? feat.getMeasuredWidth() : 0, fh = feat != null ? feat.getMeasuredHeight() : 0;
+            View game = getChildAt(0), pad = getChildAt(1), over = getChildAt(2);
             if (portraitLayout) {
                 int top = cutoutTop;
                 game.layout(0, top, game.getMeasuredWidth(), top + game.getMeasuredHeight());
                 pad.layout(0, top + game.getMeasuredHeight(), pad.getMeasuredWidth(), top + game.getMeasuredHeight() + pad.getMeasuredHeight());
-                // top left of the control area (pause is top right)
-                int y = top + game.getMeasuredHeight() + fh / 4;
-                if (feat != null) feat.layout(fh / 4, y, fh / 4 + fw, y + fh);
+                over.layout(0, 0, 0, 0);
             } else {
                 game.layout(0, 0, game.getMeasuredWidth(), game.getMeasuredHeight());
                 pad.layout(0, 0, 0, 0);
-                // top of the picture, right of centre: clear of the HUD (top left) and the engine's pause button (top right)
-                int x = (r - l) * 62 / 100 - fw / 2;
-                if (feat != null) feat.layout(x, fh / 5, x + fw, fh / 5 + fh);
+                over.layout(0, 0, over.getMeasuredWidth(), over.getMeasuredHeight());
             }
+            for (int i = 3; i < getChildCount(); i++) getChildAt(i).layout(0, 0, r - l, b - t);
         }
     }
 
@@ -163,17 +195,20 @@ public class RsdkActivity extends SDLActivity {
                 : o == 2 ? ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
     }
 
+    private GameRoot root;
+
     private void buildLayout() {
         ViewGroup sdl = mLayout; // SDL's RelativeLayout with the SDLSurface
-        GameRoot root = new GameRoot(this);
+        root = new GameRoot(this);
         root.setBackgroundColor(0xFF000000);
         setContentView(root); // detaches mLayout from the content frame SDL put it in
         root.addView(sdl);
-        controls = new TouchControlsView(this);
-        root.addView(controls);
-        features = new FeatureButtonsView(this);
-        features.setOpenMap(this::openMap);
-        root.addView(features);
+        padPortrait = new GamePadView(this, padHost, false);
+        root.addView(padPortrait);
+        padLandscape = new GamePadView(this, padHost, true);
+        root.addView(padLandscape);
+        padPortrait.setOpenMap(this::openMap); // #10
+        padLandscape.setOpenMap(this::openMap);
         applyFeaturePrefs();
         if (mSurface != null) mSurface.requestFocus();
         menuHost = GameMenuHost.attach(this, mSurface, new MenuEngine());
@@ -199,11 +234,10 @@ public class RsdkActivity extends SDLActivity {
             nativeMenuRequest(3); // the loop stays parked; the map resumes it when it closes
             new android.os.Handler(getMainLooper()).postDelayed(RsdkActivity.this::openMap, 50);
         }
-        @Override public void openSettings(Runnable onClosed) { GameMenuHost.settingsSheet(RsdkActivity.this, onClosed); }
+        @Override public void openSettings(Runnable onClosed) { RsdkActivity.this.openSettings(onClosed); }
         @Override public void applySettings() {
             applyFeaturePrefs();
             applyOrientation();
-            if (controls != null) controls.reloadPrefs();
         }
     }
 
@@ -212,14 +246,14 @@ public class RsdkActivity extends SDLActivity {
      * zone (menus, special stages, a stage load).
      */
     void openMap() {
-        if (mapOverlay != null) return;
+        if (mapOverlay != null || settings != null) return;
         try {
             if (!MapNative.nativeInStage()) return;
         } catch (UnsatisfiedLinkError e) {
             return;
         }
-        if (controls != null) controls.release();
-        if (features != null) features.release();
+        if (padPortrait != null) padPortrait.release();
+        if (padLandscape != null) padLandscape.release();
         mapOverlay = new MapOverlayView(this, () -> {
             mapOverlay = null;
             if (mSurface != null) mSurface.requestFocus();
@@ -230,25 +264,13 @@ public class RsdkActivity extends SDLActivity {
         mapOverlay.requestApplyInsets();
     }
 
-    /** #10: while the map is open keys and gamepad buttons go to it, never to the game; a gamepad's Select opens it */
-    @Override
-    public boolean dispatchKeyEvent(KeyEvent e) {
-        if (mapOverlay != null) return mapOverlay.handleKey(e);
-        if (menuHost != null && menuHost.dispatchKey(e)) return true; // #9: Back opens / closes the pause sheet
-        if (e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_SELECT) {
-            if (e.getAction() == KeyEvent.ACTION_UP) openMap();
-            return true;
-        }
-        return super.dispatchKeyEvent(e);
-    }
-
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
         if (mapOverlay != null) return mapOverlay.handleMotion(e);
         return super.dispatchGenericMotionEvent(e);
     }
 
-    /** #6 #7 #8: the launcher's settings to the engine (applied at its next frame) */
+    /** #6 #7 #8: the settings to the engine (applied at its next frame), #24 the controls' look */
     private void applyFeaturePrefs() {
         try {
             nativeSetFastForwardSpeed(Prefs.FF_SPEEDS[Prefs.ffSpeed(this)]);
@@ -256,20 +278,111 @@ public class RsdkActivity extends SDLActivity {
             nativeSetZoom(Prefs.zoom(this));
         } catch (UnsatisfiedLinkError ignored) {
         }
-        if (features != null) features.setOpacity(Math.max(0.6f, Prefs.OPACITIES[Prefs.controlOpacity(this)]));
+        applyPadStyle();
+    }
+
+    private void applyPadStyle() {
+        float size = Prefs.SIZES[Prefs.controlSize(this)], opacity = Prefs.OPACITIES[Prefs.controlOpacity(this)];
+        boolean haptics = Prefs.haptics(this), second = Prefs.secondJump(this);
+        if (padPortrait != null) padPortrait.setStyle(size, opacity, haptics, second);
+        if (padLandscape != null) padLandscape.setStyle(size, opacity, haptics, second);
     }
 
     private void setPortrait(boolean portrait) {
         portraitLayout = portrait;
-        if (features != null) features.release();
-        if (controls != null) {
-            controls.release();
-            controls.setVisibility(portrait ? View.VISIBLE : View.GONE);
+        layoutKnown = true;
+        if (padPortrait != null) {
+            padPortrait.release();
+            padPortrait.setVisibility(portrait ? View.VISIBLE : View.GONE);
+        }
+        if (padLandscape != null) {
+            padLandscape.release();
+            padLandscape.setVisibility(portrait ? View.GONE : View.VISIBLE);
         }
         try {
-            nativeSetPortrait(portrait ? 1 : 0);
+            // the app's pad is shown in both orientations: the engine hides its own and ignores touches on the picture
+            // during play (S123Android.cpp)
+            nativeSetPortrait(1);
         } catch (UnsatisfiedLinkError ignored) {
         }
+    }
+
+    // ---- in-game settings (#24): the gear opens them over the paused game
+
+    private void openSettings() {
+        openSettings(null);
+    }
+
+    /** onClosed: after the panel closes (#9: back to the menu's pause sheet) */
+    private void openSettings(Runnable onClosed) {
+        if (settings != null || root == null) return;
+        if (padPortrait != null) padPortrait.release();
+        if (padLandscape != null) padLandscape.release();
+        pauseNativeThread();
+        settings = new SettingsPanel(this, Games.TITLES[Games.index(gameId)], this::buildSettings, () -> {
+            settings = null;
+            applyFeaturePrefs();
+            applyOrientation();
+            resumeNativeThread();
+            if (mSurface != null) mSurface.requestFocus();
+            if (onClosed != null) onClosed.run();
+        });
+        root.addView(settings);
+    }
+
+    private void buildSettings(SettingsPanel panel, LinearLayout body, Ui ui) {
+        LinearLayout play = ui.section(body, "Gameplay");
+        ui.addRow(play, ui.segmentRow("Fast-forward speed", "The >> button: fast while held; a long press or a double tap keeps it on", Prefs.FF_SPEED_TITLES,
+                Prefs.ffSpeed(this), i -> Prefs.set(this, "ffSpeed", i)));
+        ui.addRow(play, ui.segmentRow("Zoom out", "In zones: see more of the level, same picture shape", Prefs.ZOOM_TITLES,
+                Prefs.zoom(this), i -> Prefs.set(this, "zoom", i)));
+        ui.addRow(play, ui.segmentRow("Skip the act end", "Sign post, capsule and score tally run at once; score and bonuses count as usual. On press: the SKIP button, Start or jump",
+                Prefs.SKIP_SHORT_TITLES, Prefs.skipActEnd(this), i -> Prefs.set(this, "skipActEnd", i)));
+
+        LinearLayout screen = ui.section(body, "Screen");
+        ui.addRow(screen, ui.segmentRow("Orientation", "Portrait: 4:3 picture with the controls below. Landscape: full screen",
+                Prefs.ORIENTATION_SHORT_TITLES, Prefs.orientation(this), i -> Prefs.set(this, "orientation", i)));
+
+        LinearLayout pad = ui.section(body, "Controls");
+        ui.addRow(pad, ui.segmentRow("Size", null, Prefs.SIZE_TITLES, Prefs.controlSize(this), i -> {
+            Prefs.set(this, "controlSize", i);
+            applyPadStyle();
+        }));
+        ui.addRow(pad, ui.segmentRow("Opacity in landscape", "The controls over the picture", Prefs.OPACITY_TITLES,
+                Prefs.controlOpacity(this), i -> {
+                    Prefs.set(this, "controlOpacity", i);
+                    applyPadStyle();
+                }));
+        ui.addRow(pad, ui.switchRow("Second jump button", "A B button left of JUMP, for playing with two thumbs", Prefs.secondJump(this), on -> {
+            Prefs.set(this, "secondJump", on ? 1 : 0);
+            applyPadStyle();
+        }));
+        ui.addRow(pad, ui.switchRow("Vibration", "A short tick when a button is pressed", Prefs.haptics(this), on -> {
+            Prefs.set(this, "haptics", on ? 1 : 0);
+            applyPadStyle();
+        }));
+
+        LinearLayout game = ui.section(body, "Game");
+        ui.addRow(game, SettingsPanel.actionRow(ui, "Quit to the game list", "Unsaved progress in the act is lost", v -> {
+            panel.close();
+            finish();
+        }));
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        // #10: while the map is open keys and gamepad buttons go to it, never to the game; a gamepad's Select opens it
+        if (mapOverlay != null) return mapOverlay.handleKey(e);
+        if (settings == null && e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_SELECT) {
+            if (e.getAction() == KeyEvent.ACTION_UP) openMap();
+            return true;
+        }
+        if (settings != null && e.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+            if (e.getAction() == KeyEvent.ACTION_UP) settings.close();
+            return true;
+        }
+        if (menuHost != null && menuHost.dispatchKey(e)) return true; // #9: Back opens / closes the menu's pause sheet
+        return super.dispatchKeyEvent(e);
     }
 
     /** the engine asks SDL for landscape (SDL_HINT_ORIENTATIONS); the orientation is ours (onCreate, launcher setting) */
@@ -283,11 +396,17 @@ public class RsdkActivity extends SDLActivity {
         if (restored) return new String[0];
         String[] menu = GameMenuHost.arguments(this); // #9: the menu's slot / new game / intro
         int stage = getIntent().getIntExtra(EXTRA_STAGE, -1);
-        if (stage < 0) return menu;
-        String[] a = java.util.Arrays.copyOf(menu, menu.length + 2);
-        a[menu.length] = "s123stage=" + stage;
-        a[menu.length + 1] = "s123player=" + getIntent().getIntExtra(EXTRA_PLAYER, 0);
-        return a;
+        java.util.ArrayList<String> args = new java.util.ArrayList<>(java.util.Arrays.asList(menu));
+        if (stage >= 0) {
+            args.add("s123stage=" + stage);
+            args.add("s123player=" + getIntent().getIntExtra(EXTRA_PLAYER, 0));
+        }
+        // test aid: extra engine arguments, e.g. adb shell am start ... --es s123args "s123warp=SignPost:16:0"
+        String extra = getIntent().getStringExtra("s123args");
+        if (extra != null)
+            for (String a : extra.trim().split("\\s+"))
+                if (a.startsWith("s123")) args.add(a);
+        return args.toArray(new String[0]);
     }
     private boolean restored; // recreated by the system (savedInstanceState): start normally
 
@@ -306,8 +425,8 @@ public class RsdkActivity extends SDLActivity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (controls != null) controls.release();
-        if (features != null) features.release();
+        if (padPortrait != null) padPortrait.release();
+        if (padLandscape != null) padLandscape.release();
         if (mHasMultiWindow) pauseNativeThread();
         if (menuHost != null) menuHost.onPause();
     }
@@ -315,12 +434,14 @@ public class RsdkActivity extends SDLActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (controls != null) {
-            controls.reloadPrefs();
+        if (padPortrait != null) {
             applyFeaturePrefs();
             applyOrientation(); // the setting may have changed in the launcher while the game was in the background
         }
-        if (mHasMultiWindow) resumeNativeThread();
+        if (mHasMultiWindow || settings != null) {
+            if (settings != null) pauseNativeThread(); // the settings stay open over the paused game
+            else resumeNativeThread();
+        }
         if (menuHost != null) menuHost.onResume();
     }
 

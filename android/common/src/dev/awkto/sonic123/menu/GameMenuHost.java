@@ -31,7 +31,7 @@ import org.json.JSONObject;
  */
 public final class GameMenuHost {
     private static final String TAG = "sonic123";
-    public static final String EXTRA_GAME = "s123game", EXTRA_SLOT = "s123slot", EXTRA_ARGS = "s123args", EXTRA_WHO = "s123who";
+    public static final String EXTRA_GAME = "s123game", EXTRA_SLOT = "s123slot", EXTRA_ARGS = "s123menuArgs", EXTRA_WHO = "s123who";
     public static final int STATE_PAUSED = 1, STATE_ENDED = 2, STATE_STAGE = 4, STATE_S3_COMPLETE = 8;
 
     /** what the host needs from an engine */

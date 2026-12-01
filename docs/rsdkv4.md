@@ -156,17 +156,27 @@ tools/build-apk.sh                         # dist/sonic123-<ver>-debug.apk and -
 - App `dev.awkto.sonic123`: `LauncherActivity` (one row per game: Play, Import / Replace Data.rsdk through the
   system file picker) and `RsdkActivity` (SDL2 + `libRetroEngine.so`, landscape, process `:rsdk`, ended when the
   game quits). Each game has its own folder in app storage (`files/s1/`, `files/s2/`: Data.rsdk, settings.ini,
-  saves); the engine gets it through `getBasePath()`. Touch controls are the engine's own.
-- Portrait and landscape (#5): the game follows the device rotation; the launcher's Settings can lock portrait or
-  landscape and set the portrait controls' size and opacity. Landscape: the game full screen with the engine's own touch
-  controls. Portrait: the game in a band at the top, 400 x 240 (S1/S2 run 400 to 520 wide; 400 keeps the menus wide
-  and makes the band taller than 424 would), under the camera cut-out, and the app's `TouchControlsView` below it
-  (d-pad left, A and B right, pause top right; held buttons go to the engine as a bitmask). The engine hides its own pad
-  in portrait and ignores touches on the picture during play (menus stay touch). Rotation only resizes the game surface;
-  the engine follows it every frame (`S123Android.cpp`: engine width = 240 x the surface aspect, then the stock Android
-  viewport sequence). `S123_TEST_WIDTH=320 tools/run-linux.sh ...` exercises the runtime width change on Linux.
-- Fast-forward, zoom and map buttons (#6 #7 #10, `FeatureButtonsView`): portrait at the top left of the control area,
-  landscape small at the top of the picture. A gamepad's Select opens the level map (`MapOverlayView`). The launcher's Settings also hold the fast-forward speed, zoom and skip mode.
+  saves); the engine gets it through `getBasePath()`.
+- Portrait and landscape (#5, #23, #24): the game follows the device rotation; the in-game settings (gear) or the
+  launcher's Settings can lock portrait or landscape. Portrait: the game in a 4:3 band at the top (320 x 240, the
+  Mega Drive's width; zoom out keeps the shape: 400 x 300, 480 x 360), under the camera cut-out, the control panel
+  below it. Landscape: the game full screen (240 lines x the screen's aspect, e.g. 532 x 240 on 20:9) with the same
+  controls as an overlay; touches that hit no control fall through to the game (menus). The engine hides its own pad
+  and ignores touches on the picture during play (`nativeSetPortrait(1)`, both orientations). Rotation only resizes the
+  game surface; the engine follows it every frame (`S123Android.cpp`: engine width = 240 x the surface aspect, then the
+  stock Android viewport sequence). `S123_TEST_WIDTH=320 tools/run-linux.sh ...` exercises the runtime width change on Linux.
+- Controls (#24): the shared `GamePadView` (`android/common`, also used by the Sonic 3 A.I.R. app, in the look of our
+  Sonic CD and Sonic Mania apps): an 8-way d-pad in a round well and one big JUMP button (every face button jumps in
+  S1/S2; B is back in menus); an optional second jump button (B, setting, off by default). A utility row: the settings
+  gear, the level map (#10, `MapOverlayView`; a gamepad's Select opens it too), zoom out (dots show the level), a
+  reserved slot for the character swap (#12), START, and fast-forward (fast while held; a long press or a double tap
+  keeps it on, a gold ring and "3x ON"; a tap turns it off). A SKIP pill appears while the act end can be skipped
+  (`S123_STATE_SKIPPABLE`, `nativeRequestSkip`). Held buttons go to the engine as a bitmask (`nativeSetTouchPad`).
+  Haptic tick on every press.
+- In-game settings (#24): the gear opens `SettingsPanel` over the paused game (`pauseNativeThread`): fast-forward speed,
+  zoom, skip the act end, orientation, the controls' size, landscape opacity, second jump button and vibration, and
+  "Quit to the game list".
+  Back or "Back to game" closes it. The launcher's Settings hold the same values (`Prefs`, shared by both games).
 - Release signing: `S123_KEYSTORE`, `S123_KEYSTORE_PASS` (+ `S123_KEY_ALIAS`, `S123_KEY_PASS`); otherwise the debug key.
 - Emulator helpers: `tools/emu.sh tap-text '<regex>'`, `wait-text`, `tap x y`, `shot out.png`
   (`ANDROID_SERIAL`, default `emulator-5554`).

@@ -30,13 +30,15 @@ public final class MenuPrefs {
     public static final Row ORIENTATION = new Row("orientation", "Orientation", 0, true, "Rotate with device", "Portrait", "Landscape");
     public static final Row ZOOM = new Row("zoom", "Zoom", 0, true, "Normal", "Out 1", "Out 2");
     public static final Row SIZE = new Row("controlSize", "Button size", 1, true, "Small", "Normal", "Large");
-    public static final Row OPACITY = new Row("controlOpacity", "Opacity", 1, true, "Faint", "Normal", "Solid");
+    public static final Row OPACITY = new Row("controlOpacity", "Opacity (landscape)", 1, true, "Faint", "Normal", "Solid");
+    public static final Row HAPTICS = new Row("haptics", "Vibration", 1, true, "Off", "On");
+    public static final Row SECOND_JUMP = new Row("secondJump", "Second jump button", 0, true, "Off", "On");
     public static final Row FF = new Row("ffSpeed", "Fast-forward speed", 1, true, "2×", "3×", "4×");
     public static final Row SKIP = new Row("skipActEnd", "Skip end of act", 1, true, "Off", "On press", "Automatic");
     public static final Row CLASSIC = new Row("classic", "Original title and menus", 0, false, "Off", "On");
 
     public static final String[] GROUPS = { "Screen", "Controls", "Gameplay" };
-    public static final Row[][] ROWS = { { HOME, ORIENTATION, ZOOM }, { SIZE, OPACITY }, { FF, SKIP, CLASSIC } };
+    public static final Row[][] ROWS = { { HOME, ORIENTATION, ZOOM }, { SIZE, OPACITY, HAPTICS, SECOND_JUMP }, { FF, SKIP, CLASSIC } };
 
     private MenuPrefs() {}
 
@@ -53,8 +55,36 @@ public final class MenuPrefs {
 
     public static void set(Context c, Row r, int v) {
         sp(c).edit().putInt(r.key, v).commit();
-        if (r == ORIENTATION) // A.I.R.'s own copy (org.eukaryot.sonic3air.Sonic123Settings)
-            c.getSharedPreferences("sonic123", Context.MODE_PRIVATE).edit().putInt("orientation", v).commit();
+        // A.I.R.'s activity keeps the orientation and the controls in its own "sonic123" preferences (Sonic123Settings,
+        // Sonic123Controls, the same keys)
+        for (String k : AIR_KEYS)
+            if (k.equals(r.key)) airPrefs(c).edit().putInt(k, v).commit();
+    }
+
+    private static final String[] AIR_KEYS = { "orientation", "controlSize", "controlOpacity", "haptics", "secondJump" };
+
+    @SuppressWarnings("deprecation")
+    private static SharedPreferences airPrefs(Context c) {
+        return c.getSharedPreferences("sonic123", Context.MODE_MULTI_PROCESS);
+    }
+
+    /** before an A.I.R. game: the shared settings into A.I.R.'s preferences */
+    public static void toAir(Context c) {
+        SharedPreferences.Editor e = airPrefs(c).edit();
+        for (String k : AIR_KEYS)
+            if (sp(c).contains(k)) e.putInt(k, sp(c).getInt(k, 0));
+        e.commit();
+    }
+
+    /** after A.I.R.'s in-game settings: back into the shared settings (zoom / speed / skip: the engine's values) */
+    public static void fromAir(Context c, int ffSpeed, int zoom, int skip) {
+        SharedPreferences.Editor e = sp(c).edit();
+        for (String k : AIR_KEYS)
+            if (airPrefs(c).contains(k)) e.putInt(k, airPrefs(c).getInt(k, 0));
+        if (ffSpeed >= 2 && ffSpeed <= 4) e.putInt(FF.key, ffSpeed - 2);
+        if (zoom >= 0 && zoom <= 2) e.putInt(ZOOM.key, zoom);
+        if (skip >= 0 && skip <= 2) e.putInt(SKIP.key, skip);
+        e.commit();
     }
 
     public static int ffSpeed(Context c) { return 2 + get(c, FF); }
