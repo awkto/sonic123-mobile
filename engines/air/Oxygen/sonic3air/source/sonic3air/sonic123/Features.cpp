@@ -38,6 +38,7 @@ namespace sonic123
 		uint8 scriptGetSkipWaitingMode()					{ return (uint8)Features::instance().mSkipWaiting; }
 		void scriptSetZoomContext(uint8 zoomable)			{ Features::instance().setZoomContext(zoomable != 0); }
 		uint16 scriptGetPlaneDrawWidth()					{ return Features::instance().getPlaneDrawWidth(); }
+		uint16 scriptGetPlaneDrawRows()					{ return Features::instance().getPlaneDrawRows(); }
 		uint8 scriptIsFastForwarding()					{ return Features::instance().isFastForwarding() ? 1 : 0; }
 		void scriptMarkSkippable()						{ Features::instance().mSkippableFrames = 10; }
 		uint8 scriptTakeSkipRequest()					{ return Features::instance().mSkipRequest.exchange(0) ? 1 : 0; }
@@ -233,6 +234,12 @@ namespace sonic123
 		return (uint16_t)std::max(screenWidth, width);
 	}
 
+	uint16_t Features::getPlaneDrawRows() const
+	{
+		// 15 rows of 16 pixels cover 224 lines at any camera position, 240 lines need 16 (the whole plane height)
+		return mZoomContext ? 0x10 : 0x0f;
+	}
+
 	void Features::applyZoom(bool showMessage)
 	{
 		int width, height;
@@ -293,6 +300,7 @@ namespace sonic123
 		builder.addNativeFunction("Sonic123Native.setZoomContext", lemon::wrap(&scriptSetZoomContext), defaultFlags)
 			.setParameters("zoomable");
 		builder.addNativeFunction("Sonic123Native.getPlaneDrawWidth", lemon::wrap(&scriptGetPlaneDrawWidth), defaultFlags);
+		builder.addNativeFunction("Sonic123Native.getPlaneDrawRows", lemon::wrap(&scriptGetPlaneDrawRows), defaultFlags);
 		builder.addNativeFunction("Sonic123Native.isFastForwarding", lemon::wrap(&scriptIsFastForwarding), defaultFlags);
 		builder.addNativeFunction("Sonic123Native.markSkippable", lemon::wrap(&scriptMarkSkippable), defaultFlags);
 		builder.addNativeFunction("Sonic123Native.takeSkipRequest", lemon::wrap(&scriptTakeSkipRequest), defaultFlags);
