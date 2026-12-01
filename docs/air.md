@@ -78,8 +78,9 @@ and the portrait layout offsets the game band by the top inset / display cutout.
 the game and the controls whenever the window changes shape:
 
 - Portrait: the SDL surface is a 4:3 band at the top (below the camera cut-out) and the engine renders a 4:3
-  picture (`Sonic123Native.setScreenShape(1)`, see "Zoom levels" below): 298 x 224 in levels, 320 x 224 (the
-  Mega Drive's size, slightly letterboxed) in menus, special and bonus stages. The control panel fills the rest.
+  picture (`Sonic123Native.setScreenShape(1)`, see "Zoom levels" below): 298 x 224 in levels; menus, special and
+  bonus stages stay 400 x 224, letterboxed in the band (a narrower screen from the start garbled AIZ 1's animated
+  plant tiles on Android). The control panel fills the rest.
 - Landscape: the game fills the screen with A.I.R.'s wide 400 x 224 picture and the same controls as an overlay;
   touches that hit no control fall through to the game.
 
@@ -220,7 +221,7 @@ V cycles 0 -> 1 -> 0; setting in Options ("Zoom Out: Off / On") and in the web c
 platform layer (`sonic123_setScreenShape`, Android: `Sonic123Native.setScreenShape`); the web stays wide.
 
 - Applies in normal levels only. Special stages, bonus stages, Competition Mode, the final boss, the ending, menus and the
-  title screen keep 400 x 224, or 320 x 224 in the 4:3 shape (`Sonic123.onGameModeStart` / `Sonic123.onLevelInit`).
+  title screen keep 400 x 224 in both shapes (`Sonic123.onGameModeStart` / `Sonic123.onLevelInit`).
   The HUD is drawn at the same pixel size and stays at the screen edges.
 - Why only 1.07x: A.I.R. draws the levels with the Mega Drive VDP planes, 512 x 256 pixels each, which the level code
   fills incrementally as the camera moves (only the newly visible 16 pixel row or column). The plane height allows
