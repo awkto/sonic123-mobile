@@ -140,6 +140,25 @@ namespace sonic123
 	void MenuBridge::scriptLoadSlots(uint32_t slotsAddress, uint32_t extAddress)	{ instance().loadSlots(slotsAddress, extAddress); }
 	void MenuBridge::scriptSaveSlots(uint32_t slotsAddress, uint32_t extAddress)	{ instance().saveSlots(slotsAddress, extAddress); }
 
+	// The game's own pause (scripts/maingame/game_pause.lemon, "GamePause.Menu") runs Sonic123Menu.pauseForApp instead of its
+	// menu: it keeps the frozen game on screen frame by frame until the app's sheet resumes it or restarts the act
+	void MenuBridge::scriptSetPaused(uint8_t paused)
+	{
+		MenuBridge& b = instance();
+		b.mScriptPaused = (paused != 0);
+		if (paused)
+			b.mState |= 1;
+		else
+			b.mState &= ~1;
+	}
+
+	uint8_t MenuBridge::scriptTakeRequest()
+	{
+		const int r = instance().mScriptRequest;
+		instance().mScriptRequest = 0;
+		return (uint8_t)r;
+	}
+
 	void MenuBridge::registerScriptBindings(lemon::Module& module)
 	{
 		lemon::ModuleBindingsBuilder builder(module);
@@ -154,6 +173,9 @@ namespace sonic123
 			.setParameters("slotsAddress", "extAddress");
 		builder.addNativeFunction("Sonic123Menu.saveSlots", lemon::wrap(&scriptSaveSlots), defaultFlags)
 			.setParameters("slotsAddress", "extAddress");
+		builder.addNativeFunction("Sonic123Menu.setPaused", lemon::wrap(&scriptSetPaused), defaultFlags)
+			.setParameters("paused");
+		builder.addNativeFunction("Sonic123Menu.takeRequest", lemon::wrap(&scriptTakeRequest), defaultFlags);
 	}
 
 	void MenuBridge::update()
@@ -162,7 +184,11 @@ namespace sonic123
 			return;
 
 		const int request = mRequest.exchange(0);
-		if (request == 1 || request == 2)
+		if (mScriptPaused && (request == 1 || request == 2))
+		{
+			mScriptRequest = request;		// For Sonic123Menu.pauseForApp
+		}
+		else if (request == 1 || request == 2)
 		{
 			resumeGame();
 			if (request == 2)

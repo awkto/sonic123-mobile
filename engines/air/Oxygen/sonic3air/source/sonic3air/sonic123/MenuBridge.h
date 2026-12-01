@@ -78,6 +78,8 @@ namespace sonic123
 		static uint8_t scriptGetStartZone();
 		static void scriptLoadSlots(uint32_t slotsAddress, uint32_t extAddress);
 		static void scriptSaveSlots(uint32_t slotsAddress, uint32_t extAddress);
+		static void scriptSetPaused(uint8_t paused);
+		static uint8_t scriptTakeRequest();
 
 	private:
 		bool mActive = false;
@@ -85,6 +87,8 @@ namespace sonic123
 		bool mStartPending = false;
 		bool mPaused = false;
 		bool mEnded = false;
+		bool mScriptPaused = false;
+		int mScriptRequest = 0;
 	};
 }
 
