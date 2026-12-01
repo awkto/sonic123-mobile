@@ -22,6 +22,7 @@ export ANDROID_SERIAL="${ANDROID_SERIAL:-emulator-5554}"
 PATH="${ANDROID_HOME:-/opt/android-sdk}/platform-tools:$PATH"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 EMU="$ROOT/tools/emu.sh"
+export TAP_MS="${TAP_MS:-120}" # short taps: a long press holds a save slot
 GAME_DIR="${GAME_DIR:-$HOME/game}"
 PKG=dev.awkto.sonic123
 mkdir -p "$OUT"
