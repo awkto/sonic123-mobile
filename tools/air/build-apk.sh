@@ -10,7 +10,7 @@
 #   AIR_REMASTER  1 (default) = ship the remastered soundtrack (audioremaster.bin, ~120 MB) in the APK,
 #                 0 = leave it out like upstream (the game then offers to download it)
 #   ANDROID_HOME  default /opt/android-sdk; needs NDK 29.0.14206865 + platform 36 (see app/build.gradle)
-#   AIR_PACKED    1 = the packed data is already in _master_image_template/data (CI), skip the Linux build + packing
+#   AIR_PACKED    <dir> with packed data to use (as tools/build-apk.sh), skips the Linux build + packing
 #   S123_KEYSTORE / S123_KEYSTORE_PASS / S123_KEY_ALIAS / S123_KEY_PASS: release key (else the debug key signs)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -18,14 +18,14 @@ S="$ROOT/engines/air/Oxygen/sonic3air"
 A="$S/build/_android"
 export ANDROID_HOME=${ANDROID_HOME:-/opt/android-sdk}
 
-if [[ "${AIR_PACKED:-0}" != 1 ]]; then
+if [[ -z "${AIR_PACKED:-}" ]]; then
     "$ROOT/tools/air/build-linux.sh"
     "$ROOT/tools/air/pack-data.sh"
 fi
 
 ASSETS="$A/app/src/main/assets"
 rm -rf "$ASSETS"; mkdir -p "$ASSETS/data"
-M="$S/_master_image_template/data"
+M="${AIR_PACKED:-$S/_master_image_template/data}"
 cp "$M/enginedata.bin" "$M/gamedata.bin" "$M/audiodata.bin" "$M/metadata.json" "$M/scripts.bin" "$ASSETS/data/"
 [[ "${AIR_REMASTER:-1}" == 1 ]] && cp "$M/audioremaster.bin" "$ASSETS/data/"
 cp "$S/_master_image_template/config.json" "$ASSETS/"

@@ -13,16 +13,16 @@
 #                                    page asks the player to pick it (URL: ?rom=<url>)
 #
 # Env: EMSDK (default /opt/emsdk, upstream pins emsdk 4.0.23), JOBS (default nproc)
-#      AIR_PACKED=1: the packed data is already in _master_image_template/data (CI), skip the Linux build + packing
+#      AIR_PACKED=<dir>: packed data to use (as tools/build-apk.sh), skips the Linux build + packing
 #      AIR_REMASTER=0: leave audioremaster.bin out of dist-web/ (default 1)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 S="$ROOT/engines/air/Oxygen/sonic3air"
 E="$S/build/_emscripten"
-M="$S/_master_image_template/data"
+M="${AIR_PACKED:-$S/_master_image_template/data}"
 OUT="$ROOT/dist-web"
 
-if [[ "${AIR_PACKED:-0}" != 1 ]]; then
+if [[ -z "${AIR_PACKED:-}" ]]; then
     "$ROOT/tools/air/build-linux.sh"
     "$ROOT/tools/air/pack-data.sh"
 fi
