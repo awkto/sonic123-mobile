@@ -3387,6 +3387,87 @@ static bool S123_MapSkipsOpcode(int opcode)
         default: return false;
     }
 }
+
+// sonic123 (#12): read the game's bytecode, so the sidekick switch (S123Sidekick.cpp) can find script functions by where
+// the scripts use them (the bytecode has no names), and call one script function from the engine
+int S123_ScriptOpcode(const char *name)
+{
+    for (int i = 0; i < FUNC_MAX_CNT; ++i)
+        if (!strcmp(functions[i].name, name))
+            return i;
+    return -1;
+}
+
+int S123_ScriptVariable(const char *name)
+{
+    for (int i = 0; i < VAR_MAX_CNT; ++i)
+        if (!strcmp(variableNames[i], name))
+            return i;
+    return -1;
+}
+
+// decodes the instruction at ptr like ProcessScript reads it; returns the position of the next one, or -1 at the end of an
+// event (or on anything unexpected)
+int S123_ScriptDecode(int ptr, S123ScriptOp *op)
+{
+    if (ptr < 0 || ptr >= SCRIPTCODE_COUNT - 1)
+        return -1;
+    int opcode = scriptCode[ptr++];
+    if (opcode < 0 || opcode >= FUNC_MAX_CNT)
+        return -1;
+    op->opcode = opcode;
+    op->count  = functions[opcode].opcodeSize;
+    if (op->count > S123_SCRIPTOP_ARGS)
+        return -1;
+    for (int i = 0; i < op->count; ++i) {
+        S123ScriptArg *a = &op->args[i];
+        memset(a, 0, sizeof(*a));
+        a->kind = scriptCode[ptr++];
+        if (a->kind == SCRIPTVAR_VAR) {
+            a->arrMode = scriptCode[ptr++];
+            if (a->arrMode != VARARR_NONE) {
+                a->arrIsVar = scriptCode[ptr++] == 1;
+                a->arrValue = scriptCode[ptr++];
+            }
+            a->var = scriptCode[ptr++];
+        }
+        else if (a->kind == SCRIPTVAR_INTCONST) {
+            a->value = scriptCode[ptr++];
+        }
+        else if (a->kind == SCRIPTVAR_STRCONST) {
+            int len = scriptCode[ptr++];
+            ptr += len / 4 + 1; // as ProcessScript skips it
+        }
+        else {
+            return -1;
+        }
+        if (ptr >= SCRIPTCODE_COUNT - 1)
+            return -1;
+    }
+    return opcode == FUNC_END ? -1 : ptr; // (a function ends with "return", which can also come earlier: callers bound it)
+}
+
+// runs script function fn for entity slot entityPos (currentPlayer = arrayPos6 = the same slot), between two engine steps;
+// the script engine's registers are kept. A 4-word trampoline at the end of the code area calls it.
+bool S123_CallScriptFunction(int fn, int entityPos)
+{
+    const int at = SCRIPTCODE_COUNT - 8;
+    if (fn < 0 || fn >= FUNCTION_COUNT || scriptCodePos >= at || scriptFunctionList[fn].ptr.scriptCodePtr >= scriptCodePos)
+        return false;
+    scriptCode[at]     = FUNC_CALLFUNCTION;
+    scriptCode[at + 1] = SCRIPTVAR_INTCONST;
+    scriptCode[at + 2] = fn;
+    scriptCode[at + 3] = FUNC_END;
+    ScriptEngine saved = scriptEng;
+    int savedPos       = objectEntityPos;
+    objectEntityPos             = entityPos;
+    scriptEng.arrayPosition[6]  = entityPos;
+    ProcessScript(at, JUMPTABLE_COUNT - 1, EVENT_MAIN);
+    scriptEng       = saved;
+    objectEntityPos = savedPos;
+    scriptCode[at]  = FUNC_END;
+    return true;
+}
 #endif
 
 void ProcessScript(int scriptCodeStart, int jumpTableStart, byte scriptEvent)

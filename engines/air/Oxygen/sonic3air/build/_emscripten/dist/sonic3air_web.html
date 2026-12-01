@@ -146,6 +146,10 @@ input[type="file"] {display: none;}
 /* sonic123: level map button (#10), next to the corner menu */
 #qs > button#s123map{margin-left:4px;}
 #qs > button#s123map:disabled{opacity:0.2;cursor:default;}
+/* sonic123 (#12): swap button next to "Menu", only while playing Sonic & Tails in a level */
+#qs > button.s123swap{margin-left:4px;opacity:0.7;}
+#qs > button.s123swap.on{background:rgba(34,170,102,0.7);color:#fff;}
+#qs > button.s123swap.wait{opacity:0.3;}
 </style>
 <script src="s3map.js"></script><!-- sonic123: level map view (#10) -->
 <script>
@@ -313,6 +317,25 @@ function sonic123SetupOptions(form){
 	zoom.onchange = function(){ sonic123Call('sonic123_setZoomLevel', [+zoom.value]); };
 	skip.onchange = function(){ sonic123Call('sonic123_setSkipWaiting', [+skip.value]); };
 	setInterval(function(){ if(document.getElementById('qs').classList.contains('open')) refresh(); }, 500);
+
+	// #12 sidekick switch (Sonic & Tails): T or the gamepad's left stick button in the game, or this button.
+	// sonic123_getSidekickState: bit 0 available, bit 1 possible now, bit 2 you play Tails, bit 4 setting "stands still"
+	var swap = document.querySelector('#qs > button.s123swap'), sidekick = form.elements['sidekick'];
+	swap.onclick = function(){ sonic123Call('sonic123_swapCharacter'); document.getElementById('canvas').focus(); };
+	sidekick.onchange = function(){ sonic123Call('sonic123_setSidekickMode', [+sidekick.value]); };
+	if(sonic123Params.get('sidekick') !== null){
+		var mode = +sonic123Params.get('sidekick');
+		var applyMode = setInterval(function(){ if(sonic123Call('sonic123_setSidekickMode', [mode]) !== null) clearInterval(applyMode); }, 500);
+	}
+	setInterval(function(){
+		var st = sonic123Call('sonic123_getSidekickState');
+		if(st === null) return;
+		swap.hidden = (st & 1) == 0;
+		swap.classList.toggle('on', (st & 4) != 0);
+		swap.classList.toggle('wait', (st & 2) == 0);
+		swap.innerHTML = (st & 4) ? '&#8644; Sonic' : '&#8644; Tails';
+		if(document.activeElement !== sidekick) sidekick.value = (st & 16) ? '1' : '0';
+	}, 250);
 }
 // sonic123: level map (#10). The Map button, M or the gamepad's Select button open it in a level: the game pauses
 // and s3map.js shows the whole act (engine side: sonic3air/sonic123/Map.cpp). M, Esc, the X button or gamepad B /
@@ -637,7 +660,7 @@ function fileManagerExportFile(filePath){
 </head>
 <body>
 <!-- sonic123: quick start selector -->
-<div id="qs"><button type="button" title="Quick start, fast-forward, zoom, skip options">Menu</button><button type="button" id="s123map" title="Level map (M, gamepad Select)" disabled>Map</button>
+<div id="qs"><button type="button" title="Quick start, fast-forward, zoom, skip options">Menu</button><button type="button" id="s123map" title="Level map (M, gamepad Select)" disabled>Map</button><button type="button" class="s123swap" hidden title="Sonic &amp; Tails: swap who you control (T, gamepad left stick button)">&#8644; Tails</button>
 	<form><select name="stage"></select> <select name="char"></select>
 	<button type="submit">Start</button> <button type="button" name="normal">Normal start</button>
 	<div class="s123opts">
@@ -645,7 +668,8 @@ function fileManagerExportFile(filePath){
 			speed <select name="ffspeed"><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option></select></label>
 		<label>Zoom out <select name="zoom"><option value="0">Off</option><option value="1">On (1.07x)</option></select></label>
 		<label>Skip level end waits <select name="skip"><option value="0">Off</option><option value="1">On button press</option><option value="2">Automatic</option></select></label>
-		<div class="s123hint">Keys: F / Tab hold = fast-forward, Shift+F toggle, V zoom, M level map.<br>Gamepad: R hold = fast-forward, L toggle, Select level map.</div>
+		<label>Sonic when you play Tails <select name="sidekick"><option value="0">Follows you</option><option value="1">Stands still</option></select></label>
+		<div class="s123hint">Keys: F / Tab hold = fast-forward, Shift+F toggle, V zoom, M level map, T swap Sonic / Tails.<br>Gamepad: R hold = fast-forward, L toggle, Select level map, left stick button swap.</div>
 	</div></form>
 </div>
 <script>sonic123SetupQuickStart(); sonic123SetupMap();</script>

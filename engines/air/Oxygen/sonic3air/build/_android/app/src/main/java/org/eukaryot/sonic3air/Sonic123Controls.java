@@ -40,6 +40,20 @@ final class Sonic123Controls implements GamePadView.Host
 	private final RelativeLayout layout;
 	private final View surface;
 	private final GamePadView padPortrait, padLandscape;
+	private volatile boolean swapShown;		// #12: the swap button is in the pads' top row
+
+	/** #12: the swap button shows while playing Sonic & Tails in a level (a press when a swap is not possible is ignored) */
+	private void showSwap(boolean show)
+	{
+		if (show == swapShown)
+			return;
+		swapShown = show;
+		final Runnable swap = show ? Sonic123Native::swapCharacter : null;
+		activity.runOnUiThread(() -> {
+			padPortrait.setSwap(swap);
+			padLandscape.setSwap(swap);
+		});
+	}
 	private SettingsPanel settings = null;
 	private String lastLayout = "";
 	private int shape = -1;
@@ -177,6 +191,7 @@ final class Sonic123Controls implements GamePadView.Host
 	{
 		// Sonic123Native.getState: bit 0 active, bit 1 toggled, zoom in bits 8..15, speed in 16..23
 		final int s = Sonic123Native.getState();
+		showSwap(Sonic123Native.isSwapAvailable());	// #12
 		return (s & 3) | ((s & 0x10) != 0 ? GamePadView.STATE_SKIPPABLE : 0) | (((s >> 8) & 15) << 8) | (((s >> 16) & 15) << 12);	// bit 4: a skippable wait runs
 	}
 
@@ -222,6 +237,8 @@ final class Sonic123Controls implements GamePadView.Host
 			ZOOM_TITLES, Math.max(0, Math.min(ZOOM_TITLES.length - 1, zoom)), Sonic123Native::setZoomLevel));
 		ui.addRow(play, ui.segmentRow("Skip level end waits", "Signpost, capsule and score tally; score and bonuses count as usual. On press: the SKIP button or any button",
 			SKIP_TITLES, Math.max(0, Math.min(2, skip)), Sonic123Native::setSkipWaiting));
+		ui.addRow(play, ui.segmentRow("Sonic when you play Tails", "Sonic & Tails: the swap button gives you Tails; Sonic follows you or stands still (he comes back when left far behind)",
+			new String[] { "Follows you", "Stands still" }, (Sonic123Native.getSidekickState() & 0x10) != 0 ? 1 : 0, Sonic123Native::setSidekickMode));	// #12
 
 		LinearLayout screen = ui.section(body, "Screen");
 		ui.addRow(screen, ui.segmentRow("Orientation", "Portrait: 4:3 picture with the controls below. Landscape: full screen",

@@ -113,8 +113,14 @@ void ProcessObjects()
 
         if (processObjectFlag[objectEntityPos] && entity->type > OBJ_TYPE_BLANKOBJECT) {
             ObjectScript *scriptInfo = &objectScriptList[entity->type];
+#if !RETRO_USE_ORIGINAL_CODE
+            S123_SidekickPreUpdate(objectEntityPos); // sonic123 (#12)
+#endif
             if (scriptCode[scriptInfo->eventUpdate.scriptCodePtr] > 0)
                 ProcessScript(scriptInfo->eventUpdate.scriptCodePtr, scriptInfo->eventUpdate.jumpTablePtr, EVENT_MAIN);
+#if !RETRO_USE_ORIGINAL_CODE
+            S123_SidekickPostUpdate(objectEntityPos); // sonic123 (#12)
+#endif
 
             if (entity->drawOrder < DRAWLAYER_COUNT)
                 drawListEntries[entity->drawOrder].entityRefs[drawListEntries[entity->drawOrder].listSize++] = objectEntityPos;
@@ -204,8 +210,15 @@ void ProcessFrozenObjects()
 
         if (processObjectFlag[objectEntityPos] && entity->type > OBJ_TYPE_BLANKOBJECT) {
             ObjectScript *scriptInfo = &objectScriptList[entity->type];
-            if (scriptCode[scriptInfo->eventUpdate.scriptCodePtr] > 0 && entity->priority == PRIORITY_ALWAYS)
+            if (scriptCode[scriptInfo->eventUpdate.scriptCodePtr] > 0 && entity->priority == PRIORITY_ALWAYS) {
+#if !RETRO_USE_ORIGINAL_CODE
+                S123_SidekickPreUpdate(objectEntityPos); // sonic123 (#12)
+#endif
                 ProcessScript(scriptInfo->eventUpdate.scriptCodePtr, scriptInfo->eventUpdate.jumpTablePtr, EVENT_MAIN);
+#if !RETRO_USE_ORIGINAL_CODE
+                S123_SidekickPostUpdate(objectEntityPos); // sonic123 (#12)
+#endif
+            }
 
             if (entity->drawOrder < DRAWLAYER_COUNT && entity->drawOrder >= 0)
                 drawListEntries[entity->drawOrder].entityRefs[drawListEntries[entity->drawOrder].listSize++] = objectEntityPos;
