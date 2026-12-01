@@ -1,0 +1,91 @@
+{
+ "tag": "lbz1-sonic",
+ "url": "http://127.0.0.1:8611/?stage=lbz1&char=sonic",
+ "rateBefore": 60,
+ "openMs": 2,
+ "info": {
+  "name": "Launch Base Zone 1",
+  "zone": 6,
+  "act": 0,
+  "w": 20480,
+  "h": 3072,
+  "key": "0600-98882eafb19567a0",
+  "player": {
+   "ok": 1,
+   "x": 520,
+   "y": 1515,
+   "dir": 0,
+   "char": 0,
+   "sprite": 6,
+   "stamp": 0
+  },
+  "water": -1,
+  "rings": 294,
+  "ringsTotal": 294,
+  "ringsTaken": 0,
+  "objects": 431,
+  "objectsLoaded": 2,
+  "objectsWithStamp": 37,
+  "stamps": 11,
+  "groups": {
+   "giantrings": 3,
+   "gimmicks": 169,
+   "monitors": 31,
+   "hazards": 45,
+   "enemies": 39,
+   "logic": 112,
+   "springs": 26,
+   "checkpoints": 6
+  },
+  "status": "Launch Base Zone 1 · rings 294 of 294 left · 31 item boxes · 3 giant rings · 39 enemies · 6 starposts",
+  "perf": {
+   "open": 55.70000000298023,
+   "info": 56.30000000447035,
+   "ready": 66.80000000447035,
+   "chunks": {
+    "0": {
+     "n": 8,
+     "ms": 1.5
+    }
+   }
+  }
+ },
+ "mapFps": 9,
+ "chunkMs": {
+  "0": {
+   "n": 28,
+   "avgMs": 0.17
+  },
+  "1": {
+   "n": 16,
+   "avgMs": 0.35
+  },
+  "4": {
+   "n": 5,
+   "avgMs": 4.4
+  }
+ },
+ "rateAfter": 60,
+ "player": [
+  {
+   "ok": 1,
+   "x": 520,
+   "y": 1515,
+   "dir": 0,
+   "char": 0,
+   "sprite": 6,
+   "stamp": 0
+  },
+  {
+   "ok": 1,
+   "x": 932,
+   "y": 1729,
+   "dir": 0,
+   "char": 0,
+   "sprite": 167,
+   "stamp": 0
+  }
+ ],
+ "errors": [],
+ "failures": []
+}

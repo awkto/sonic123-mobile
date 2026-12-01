@@ -1,0 +1,73 @@
+{
+ "tag": "mhz1-knuckles",
+ "url": "http://127.0.0.1:8611/?stage=mhz1&char=knuckles",
+ "rateBefore": 60,
+ "openMs": 5,
+ "info": {
+  "name": "Mushroom Hill Zone 1",
+  "zone": 7,
+  "act": 0,
+  "w": 17920,
+  "h": 2944,
+  "key": "0700-ab5b8992021d237b",
+  "player": {
+   "ok": 1,
+   "x": 423,
+   "y": 2458,
+   "dir": 0,
+   "char": 2,
+   "sprite": 4,
+   "stamp": 0
+  },
+  "water": -1,
+  "rings": 360,
+  "ringsTotal": 360,
+  "ringsTaken": 0,
+  "objects": 589,
+  "objectsLoaded": 13,
+  "objectsWithStamp": 324,
+  "stamps": 19,
+  "groups": {
+   "gimmicks": 182,
+   "enemies": 51,
+   "giantrings": 5,
+   "logic": 269,
+   "hazards": 16,
+   "springs": 37,
+   "monitors": 24,
+   "checkpoints": 5
+  },
+  "status": "Mushroom Hill Zone 1 · rings 360 of 360 left · 24 item boxes · 5 giant rings · 51 enemies · 5 starposts",
+  "perf": {
+   "open": 77,
+   "info": 77.59999999403954,
+   "ready": 93.89999999850988,
+   "chunks": {
+    "0": {
+     "n": 6,
+     "ms": 1.7000000029802322
+    }
+   }
+  }
+ },
+ "mapFps": 8,
+ "chunkMs": {
+  "0": {
+   "n": 30,
+   "avgMs": 0.31
+  },
+  "1": {
+   "n": 12,
+   "avgMs": 0.51
+  },
+  "3": {
+   "n": 18,
+   "avgMs": 0.54
+  }
+ },
+ "rateAfter": 61,
+ "errors": [],
+ "failures": [
+  "Map button opens the map"
+ ]
+}
