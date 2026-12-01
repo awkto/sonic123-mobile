@@ -460,8 +460,7 @@ void OptionsConfig::buildGameplay()
 
 		configBuilder.addSetting("Zoom Out:", option::S123_ZOOM_LEVEL)
 			.addOption("Off", 0)
-			.addOption("Level 1", 1)
-			.addOption("Level 2", 2);
+			.addOption("On", 1);
 	}
 
 	CATEGORY("Levels")
