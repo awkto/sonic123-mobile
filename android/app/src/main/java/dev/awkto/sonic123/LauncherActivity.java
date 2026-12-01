@@ -149,8 +149,8 @@ public class LauncherActivity extends Activity {
 
     private void openSettings() {
         String[] items = { "Screen orientation: " + Prefs.ORIENTATION_TITLES[Prefs.orientation(this)],
-                "Portrait controls size: " + Prefs.SIZE_TITLES[Prefs.controlSize(this)],
-                "Portrait controls opacity: " + Prefs.OPACITY_TITLES[Prefs.controlOpacity(this)],
+                "Controls size: " + Prefs.SIZE_TITLES[Prefs.controlSize(this)],
+                "Controls opacity (landscape): " + Prefs.OPACITY_TITLES[Prefs.controlOpacity(this)],
                 "Fast-forward speed: " + Prefs.FF_SPEED_TITLES[Prefs.ffSpeed(this)], // #6
                 "Zoom out (zones): " + Prefs.ZOOM_TITLES[Prefs.zoom(this)], // #7
                 "Skip act end: " + Prefs.SKIP_TITLES[Prefs.skipActEnd(this)] }; // #8

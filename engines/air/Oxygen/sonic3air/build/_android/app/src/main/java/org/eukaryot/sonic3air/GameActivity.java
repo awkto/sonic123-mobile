@@ -11,9 +11,7 @@ import android.os.Bundle;
 import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.util.Log;
-import android.os.Build;					// sonic123
-import android.view.View;					// sonic123
-import android.view.WindowInsets;			// sonic123
+import android.view.KeyEvent;				// sonic123
 import android.widget.RelativeLayout;		// sonic123
 
 import org.libsdl.app.SDLActivity;
@@ -83,13 +81,9 @@ public class GameActivity extends SDLActivity
 	}
 
 
-	// sonic123: portrait layout. In portrait the game is a 16:9 band at the top and our own touch controls fill
-	// the area below it (A.I.R.'s built-in overlay is switched off then); in landscape the game fills the screen
-	// with A.I.R.'s overlay as before. The orientation follows the device by default (Sonic123Settings).
-	private Sonic123TouchControls mSonic123Controls = null;
-	private Sonic123FeatureButtons mSonic123Landscape = null;	// sonic123 #6 #7: FF / ZOOM pills in landscape
-	private String mSonic123LastLayout = "";
-	private int mSonic123ExternalControls = -1;
+	// sonic123: portrait / landscape layout, on-screen controls and in-game settings, see Sonic123Controls (#5, #23, #24).
+	// The orientation follows the device by default (Sonic123Settings).
+	private Sonic123Controls mSonic123Controls = null;
 
 	private void sonic123SetupLayout()
 	{
@@ -97,79 +91,39 @@ public class GameActivity extends SDLActivity
 			return;		// SDL failed to start (e.g. broken libraries)
 		setRequestedOrientation(Sonic123Settings.requestedOrientation(this));
 		mLayout.setBackgroundColor(0xFF000000);
-		mSonic123Controls = new Sonic123TouchControls(this, () -> Sonic123Settings.showOrientationDialog(this,
-			() -> setRequestedOrientation(Sonic123Settings.requestedOrientation(this))));
-		mSonic123Controls.setVisibility(View.GONE);
-		mLayout.addView(mSonic123Controls, new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, 0));
-		mSonic123Landscape = new Sonic123FeatureButtons(this);
-		mSonic123Landscape.setVisibility(View.GONE);
-		mLayout.addView(mSonic123Landscape, new RelativeLayout.LayoutParams(0, 0));
-		mLayout.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> mLayout.post(this::sonic123ApplyLayout));
+		mSonic123Controls = new Sonic123Controls(this, (RelativeLayout)mLayout, mSurface);
+		mLayout.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> mLayout.post(() -> {
+			if (mSonic123Controls != null)
+				mSonic123Controls.applyLayout();
+		}));
 	}
 
-	private void sonic123ApplyLayout()
+	// sonic123: the in-game settings pause the game while they are open
+	private boolean mSonic123Paused = false;
+
+	void sonic123PauseGame(boolean pause)
 	{
-		if (mLayout == null || mSurface == null || mSonic123Controls == null)
-			return;
-		final int w = mLayout.getWidth(), h = mLayout.getHeight();
-		if (w <= 0 || h <= 0)
-			return;
-		final boolean portrait = (h > w);
+		mSonic123Paused = pause;
+		if (pause)
+			pauseNativeThread();
+		else
+			resumeNativeThread();
+	}
 
-		int top = 0, bottom = 0;
-		if (Build.VERSION.SDK_INT >= 23)
-		{
-			WindowInsets insets = mLayout.getRootWindowInsets();
-			if (insets != null)
-			{
-				top = insets.getSystemWindowInsetTop();
-				bottom = insets.getSystemWindowInsetBottom();
-				if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null)
-					top = Math.max(top, insets.getDisplayCutout().getSafeInsetTop());
-			}
-		}
+	@Override
+	public boolean dispatchKeyEvent(KeyEvent event)
+	{
+		if (mSonic123Controls != null && mSonic123Controls.onKey(event))	// sonic123: Back closes the settings
+			return true;
+		return super.dispatchKeyEvent(event);
+	}
 
-		final String key = w + "x" + h + ":" + top + ":" + bottom;
-		if (!key.equals(mSonic123LastLayout))
-		{
-			mSonic123LastLayout = key;
-			RelativeLayout.LayoutParams sp, cp;
-			if (portrait)
-			{
-				final int band = Math.round(w * 9f / 16f);
-				sp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, band);
-				sp.topMargin = top;
-				cp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, Math.max(0, h - top - band - bottom));
-				cp.topMargin = top + band;
-				mSonic123Controls.setVisibility(View.VISIBLE);
-				mSonic123Landscape.releaseAll();
-				mSonic123Landscape.setVisibility(View.GONE);
-			}
-			else
-			{
-				sp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT);
-				cp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, 0);
-				mSonic123Controls.releaseAll();
-				mSonic123Controls.setVisibility(View.GONE);
-
-				// Small FF / ZOOM pills at the top centre of the game
-				RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(
-					Sonic123FeatureButtons.preferredWidth(this), Sonic123FeatureButtons.preferredHeight(this));
-				lp.addRule(RelativeLayout.CENTER_HORIZONTAL);
-				lp.topMargin = top;
-				mSonic123Landscape.setLayoutParams(lp);
-				mSonic123Landscape.setVisibility(View.VISIBLE);
-				mSonic123Landscape.bringToFront();
-			}
-			mSurface.setLayoutParams(sp);
-			mSonic123Controls.setLayoutParams(cp);
-		}
-
-		if (mSonic123ExternalControls != (portrait ? 1 : 0))
-		{
-			mSonic123ExternalControls = portrait ? 1 : 0;
-			setExternalTouchControls(portrait);
-		}
+	@Override
+	protected void onPause()
+	{
+		super.onPause();
+		if (mSonic123Controls != null)
+			mSonic123Controls.onPause();	// sonic123
 	}
 
 	// sonic123: SDL asks for an orientation when the game window is created; use the app setting instead
@@ -185,6 +139,8 @@ public class GameActivity extends SDLActivity
 		super.onResume();
 		if (mSonic123Controls != null)
 			setRequestedOrientation(Sonic123Settings.requestedOrientation(this));	// sonic123: setting may have changed
+		if (mSonic123Paused)
+			pauseNativeThread();	// sonic123: the settings are still open over the paused game
 	}
 
 	@Override

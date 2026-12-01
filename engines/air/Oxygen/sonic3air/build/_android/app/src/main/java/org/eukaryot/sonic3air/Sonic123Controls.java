@@ -1,0 +1,253 @@
+// SPDX-License-Identifier: MIT
+// sonic123: the game layout, on-screen controls and in-game settings of the Android app (#5, #23, #24).
+package org.eukaryot.sonic3air;
+
+import android.content.SharedPreferences;
+import android.content.Context;
+import android.os.Build;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.WindowInsets;
+import android.widget.LinearLayout;
+import android.widget.RelativeLayout;
+
+import org.libsdl.app.SDLActivity;
+
+import dev.awkto.sonic123.ui.GamePadView;
+import dev.awkto.sonic123.ui.SettingsPanel;
+import dev.awkto.sonic123.ui.Ui;
+
+/**
+ * Portrait: the game in a 4:3 band at the top (the engine renders a 4:3 picture then, Features.cpp "screen shape"), the
+ * control panel below it. Landscape: the game full screen (A.I.R.'s wide 400 x 224) with the controls as an overlay.
+ * The controls are the shared GamePadView (same look as the Sonic 1 / 2 app); they send the keys A.I.R. maps by default
+ * (arrows, A, S, Enter) and A.I.R.'s own touch overlay is off (setExternalTouchControls). The gear opens the in-game
+ * settings over the paused game: fast-forward speed, zoom, skip, orientation, the controls' size, opacity and vibration.
+ */
+final class Sonic123Controls implements GamePadView.Host
+{
+	private static final String PREFS = "sonic123";
+	static final String[] SIZE_TITLES = { "Small", "Normal", "Large" };
+	static final float[] SIZES = { 0.8f, 1f, 1.2f };
+	static final String[] OPACITY_TITLES = { "Faint", "Normal", "Solid" };
+	static final float[] OPACITIES = { 0.35f, 0.6f, 0.9f };
+	private static final String[] ORIENTATION_TITLES = { "Rotate", "Portrait", "Landscape" };
+	private static final String[] SPEED_TITLES = { "2x", "3x", "4x" };
+	private static final String[] ZOOM_TITLES = { "Default", "1.07x" };
+	private static final String[] SKIP_TITLES = { "Off", "On press", "Automatic" };
+
+	private final GameActivity activity;
+	private final RelativeLayout layout;
+	private final View surface;
+	private final GamePadView padPortrait, padLandscape;
+	private SettingsPanel settings = null;
+	private String lastLayout = "";
+	private int shape = -1;
+	private int heldMask = 0;
+
+	Sonic123Controls(GameActivity activity, RelativeLayout layout, View surface)
+	{
+		this.activity = activity;
+		this.layout = layout;
+		this.surface = surface;
+		padPortrait = new GamePadView(activity, this, false);
+		padPortrait.setVisibility(View.GONE);
+		layout.addView(padPortrait, new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, 0));
+		padLandscape = new GamePadView(activity, this, true);
+		padLandscape.setVisibility(View.GONE);
+		layout.addView(padLandscape, new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
+		applyStyle();
+		// the app's controls in both orientations: A.I.R.'s overlay stays off and touches on the picture are ignored
+		GameActivity.setExternalTouchControls(true);
+	}
+
+	private static SharedPreferences prefs(Context c)	{ return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
+	private static int pref(Context c, String key, int def, int count)
+	{
+		int v = prefs(c).getInt(key, def);
+		return (v < 0 || v >= count) ? def : v;
+	}
+	private static void setPref(Context c, String key, int v)	{ prefs(c).edit().putInt(key, v).apply(); }
+
+	private void applyStyle()
+	{
+		float size = SIZES[pref(activity, "controlSize", 1, SIZES.length)];
+		float opacity = OPACITIES[pref(activity, "controlOpacity", 1, OPACITIES.length)];
+		boolean haptics = pref(activity, "haptics", 1, 2) != 0;
+		padPortrait.setStyle(size, opacity, haptics);
+		padLandscape.setStyle(size, opacity, haptics);
+	}
+
+	/** place the game and the controls for the current shape of the window (layout change listener) */
+	void applyLayout()
+	{
+		final int w = layout.getWidth(), h = layout.getHeight();
+		if (w <= 0 || h <= 0)
+			return;
+		final boolean portrait = (h > w);
+
+		int top = 0, bottom = 0;
+		WindowInsets insets = layout.getRootWindowInsets();
+		if (insets != null)
+		{
+			top = insets.getSystemWindowInsetTop();
+			bottom = insets.getSystemWindowInsetBottom();
+			if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null)
+				top = Math.max(top, insets.getDisplayCutout().getSafeInsetTop());
+		}
+
+		final String key = w + "x" + h + ":" + top + ":" + bottom;
+		if (!key.equals(lastLayout))
+		{
+			lastLayout = key;
+			RelativeLayout.LayoutParams sp, cp;
+			if (portrait)
+			{
+				// 4:3 band (#23); the engine renders 298 x 224 in levels (320 x 224 in menus, letterboxed a little)
+				final int band = Math.min(Math.round(w * 3f / 4f), (h - top - bottom) * 55 / 100);
+				sp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, band);
+				sp.topMargin = top;
+				cp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, Math.max(0, h - top - band - bottom));
+				cp.topMargin = top + band;
+			}
+			else
+			{
+				sp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT);
+				cp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, 0);
+			}
+			padPortrait.release();
+			padLandscape.release();
+			padPortrait.setVisibility(portrait ? View.VISIBLE : View.GONE);
+			padLandscape.setVisibility(portrait ? View.GONE : View.VISIBLE);
+			surface.setLayoutParams(sp);
+			padPortrait.setLayoutParams(cp);
+			padLandscape.bringToFront();
+			if (settings != null)
+				settings.bringToFront();
+		}
+
+		final int wantShape = portrait ? 1 : 0;
+		if (shape != wantShape)
+		{
+			shape = wantShape;
+			try
+			{
+				Sonic123Native.setScreenShape(wantShape);
+			}
+			catch (UnsatisfiedLinkError ignored)
+			{
+			}
+		}
+	}
+
+	// ---- GamePadView.Host
+
+	private static final int[] KEYS = { KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+		KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_ENTER };	// UP DOWN LEFT RIGHT A B START, A.I.R.'s default keys
+
+	@Override
+	public void setButtons(int mask)
+	{
+		final int changed = mask ^ heldMask;
+		for (int i = 0; i < KEYS.length; i++)
+		{
+			final int bit = 1 << i;
+			if ((changed & bit) == 0)
+				continue;
+			if ((mask & bit) != 0)
+				SDLActivity.onNativeKeyDown(KEYS[i]);
+			else
+				SDLActivity.onNativeKeyUp(KEYS[i]);
+		}
+		heldMask = mask;
+	}
+
+	@Override public void setFastForwardHeld(boolean held)	{ Sonic123Native.setFastForwardHeld(held); }
+	@Override public void toggleFastForward()				{ Sonic123Native.toggleFastForward(); }
+	@Override public void cycleZoom()						{ Sonic123Native.cycleZoom(); }
+	@Override public int zoomLevels()						{ return ZOOM_TITLES.length; }
+	@Override public void openSettings()					{ open(); }
+
+	@Override
+	public int state()
+	{
+		// Sonic123Native.getState: bit 0 active, bit 1 toggled, zoom in bits 8..15, speed in 16..23
+		final int s = Sonic123Native.getState();
+		return (s & 3) | (((s >> 8) & 15) << 8) | (((s >> 16) & 15) << 12);
+	}
+
+	// ---- in-game settings
+
+	private void open()
+	{
+		if (settings != null)
+			return;
+		padPortrait.release();
+		padLandscape.release();
+		activity.sonic123PauseGame(true);
+		settings = new SettingsPanel(activity, "Sonic 3 & Knuckles (A.I.R.)", this::build, () -> {
+			settings = null;
+			applyStyle();
+			activity.setRequestedOrientation(Sonic123Settings.requestedOrientation(activity));
+			activity.sonic123PauseGame(false);
+			surface.requestFocus();
+		});
+		layout.addView(settings, new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
+		settings.bringToFront();
+	}
+
+	boolean isSettingsOpen()	{ return settings != null; }
+
+	private void build(SettingsPanel panel, LinearLayout body, Ui ui)
+	{
+		final int s = Sonic123Native.getState();
+		final int speed = (s >> 16) & 0xff, zoom = (s >> 8) & 0xff, skip = (s >> 24) & 0xff;
+
+		LinearLayout play = ui.section(body, "Gameplay");
+		ui.addRow(play, ui.segmentRow("Fast-forward speed", "The >> button: hold it, or tap to keep it on", SPEED_TITLES,
+			Math.max(0, Math.min(2, speed - 2)), i -> Sonic123Native.setFastForwardSpeed(i + 2)));
+		ui.addRow(play, ui.segmentRow("Zoom out", "In levels: a little more of the level, same picture shape (the Mega Drive's planes limit it to 240 lines)",
+			ZOOM_TITLES, Math.max(0, Math.min(ZOOM_TITLES.length - 1, zoom)), Sonic123Native::setZoomLevel));
+		ui.addRow(play, ui.segmentRow("Skip level end waits", "Signpost, capsule and score tally; score and bonuses count as usual",
+			SKIP_TITLES, Math.max(0, Math.min(2, skip)), Sonic123Native::setSkipWaiting));
+
+		LinearLayout screen = ui.section(body, "Screen");
+		ui.addRow(screen, ui.segmentRow("Orientation", "Portrait: 4:3 picture with the controls below. Landscape: full screen",
+			ORIENTATION_TITLES, Sonic123Settings.getOrientation(activity), i -> Sonic123Settings.setOrientation(activity, i)));
+
+		LinearLayout pad = ui.section(body, "Controls");
+		ui.addRow(pad, ui.segmentRow("Size", null, SIZE_TITLES, pref(activity, "controlSize", 1, SIZES.length), i -> {
+			setPref(activity, "controlSize", i);
+			applyStyle();
+		}));
+		ui.addRow(pad, ui.segmentRow("Opacity in landscape", "The controls over the picture", OPACITY_TITLES,
+			pref(activity, "controlOpacity", 1, OPACITIES.length), i -> {
+				setPref(activity, "controlOpacity", i);
+				applyStyle();
+			}));
+		ui.addRow(pad, ui.switchRow("Vibration", "A short tick when a button is pressed", pref(activity, "haptics", 1, 2) != 0, on -> {
+			setPref(activity, "haptics", on ? 1 : 0);
+			applyStyle();
+		}));
+
+		LinearLayout more = ui.section(body, "More");
+		ui.addRow(more, ui.infoRow("Soundtrack, display, game tweaks and the controls of a gamepad are in the game's own Options menu "
+			+ "(pause, Options); fast-forward, skip and zoom are also under Options > Gameplay > Speed & View."));
+	}
+
+	/** Back closes the settings; true when the key was used */
+	boolean onKey(KeyEvent e)
+	{
+		if (settings == null || e.getKeyCode() != KeyEvent.KEYCODE_BACK)
+			return false;
+		if (e.getAction() == KeyEvent.ACTION_UP)
+			settings.close();
+		return true;
+	}
+
+	void onPause()
+	{
+		padPortrait.release();
+		padLandscape.release();
+	}
+}
