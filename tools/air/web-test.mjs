@@ -6,6 +6,14 @@
 //   AIR_STEPS="wait:30000,shot:qs-1,key:Enter,touch:0.5:0.5,..." node tools/air/web-test.mjs ...
 //     runs the given steps instead of the default menu walk-through (key:<name>, hold:<name>:<ms>,
 //     touch:<x>:<y> (0..1 of the viewport), click:<x>:<y>, wait:<ms>, shot:<name>)
+//     sonic123 feature tests (#6 #7 #8):
+//       down:<key> / up:<key>     press / release a key across steps (e.g. hold F during "rate")
+//       call:<fn>[:<arg>]         call the engine entry point sonic123_<fn>(arg), e.g. call:setZoomLevel:2
+//       info:<label>              print game state (timer, score, lives, screen width, speed, zone/act, ...)
+//       rate:<label>:<ms>         measure game timer frames per real second over <ms> (60 = normal speed)
+//       until:<what>:<n>:<ms>     wait until the info value <what> equals n (timeout ms), records "elapsed"
+//       expect:<what>:<op>:<n>    check the last info/rate value, e.g. expect:width:eq:496, expect:rate:gt:150
+//     The run fails (exit 1) on console errors or failed expectations.
 // Needs puppeteer-core (NODE_PATH or a local node_modules) and Chrome (CHROME or 3rd arg).
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
@@ -52,11 +60,53 @@ console.log(`started after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 const shot = async (name) => { await page.screenshot({ path: `${shots}/${name}.png` }); console.log('shot', name); };
 const key = async (k) => { await page.focus('#canvas'); await page.keyboard.down(k); await sleep(150); await page.keyboard.up(k); };
 
+// sonic123: engine diagnostics (sonic123_debugInfo) and entry points
+const INFO = ['timer', 'score', 'lives', 'width', 'speed', 'zoneact', 'mode', 'continues', 'emeralds', 'frame', 'rings', 'apparent', 'results'];
+const engine = (fn, args = []) => page.evaluate((fn, args) => {
+  const f = window.Module && Module['_sonic123_' + fn];
+  return (typeof f === 'function') ? f(...args) : null;
+}, fn, args);
+const readInfo = async () => {
+  const r = {};
+  for (let i = 0; i < INFO.length; ++i) r[INFO[i]] = await engine('debugInfo', [i]);
+  return r;
+};
+let last = {};
+const failures = [];
+
 if (process.env.AIR_STEPS) {
   const cdp = await page.createCDPSession();
   for (const step of process.env.AIR_STEPS.split(',')) {
-    const [op, a, b] = step.split(':');
+    const [op, a, b, c] = step.split(':');
     if (op === 'wait') await sleep(+a);
+    else if (op === 'down') { await page.focus('#canvas'); await page.keyboard.down(a); }
+    else if (op === 'up') await page.keyboard.up(a);
+    else if (op === 'call') console.log(`call sonic123_${a}(${b ?? ''}) -> ${await engine(a, b === undefined ? [] : [+b])}`);
+    else if (op === 'info') { last = { ...last, ...await readInfo() }; console.log(`info ${a}: ${JSON.stringify(last)}`); }
+    else if (op === 'rate') {
+      const t0 = Date.now(), i0 = await readInfo();
+      await sleep(+b);
+      const i1 = await readInfo(), secs = (Date.now() - t0) / 1000;
+      last.rate = Math.round((i1.timer - i0.timer) / secs);
+      last.framerate = Math.round((i1.frame - i0.frame) / secs);
+      last.speed = i1.speed;
+      console.log(`rate ${a}: game timer ${last.rate} frames/s, simulation ${last.framerate} frames/s, speed ${i1.speed / 100}x over ${secs.toFixed(1)} s`);
+    }
+    else if (op === 'until') {
+      // until:<what>:<value>:<timeout ms> -- poll the game state until info[what] == value, print how long it took
+      const t0 = Date.now();
+      let v = null;
+      while (Date.now() - t0 < +c) { v = (await readInfo())[a]; if (v === +b) break; await sleep(100); }
+      last.elapsed = Date.now() - t0;
+      console.log(`until ${a}=${b}: ${v === +b ? 'reached' : 'TIMEOUT (' + v + ')'} after ${(last.elapsed / 1000).toFixed(1)} s`);
+      if (v !== +b) failures.push(step);
+    }
+    else if (op === 'expect') {
+      const v = last[a], n = +c;
+      const ok = (b === 'eq') ? v === n : (b === 'gt') ? v > n : (b === 'lt') ? v < n : (b === 'ne') ? v !== n : false;
+      console.log(`expect ${a} ${b} ${n}: ${v} -> ${ok ? 'OK' : 'FAIL'}`);
+      if (!ok) failures.push(step);
+    }
     else if (op === 'shot') await shot(a);
     else if (op === 'key') await key(a);
     else if (op === 'hold') { await page.focus('#canvas'); await page.keyboard.down(a); await sleep(+b); await page.keyboard.up(a); }
@@ -72,8 +122,9 @@ if (process.env.AIR_STEPS) {
   }
   console.log(`console errors: ${errors.length}`);
   for (const e of errors) console.log('  ' + e.slice(0, 300));
+  console.log(`failed expectations: ${failures.length}` + (failures.length ? ' (' + failures.join(' ') + ')' : ''));
   await browser.close();
-  process.exit(errors.length ? 1 : 0);
+  process.exit((errors.length || failures.length) ? 1 : 0);
 }
 
 // Enter every 10 s: intro flight -> title -> main menu -> data select -> game. Shots are named by step because
