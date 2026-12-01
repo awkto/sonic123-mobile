@@ -13,7 +13,7 @@ runs:
   using: composite
   steps:
     - id: cache
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ~/emsdk
         key: emsdk-${{ inputs.version }}-${{ inputs.cache-key }}

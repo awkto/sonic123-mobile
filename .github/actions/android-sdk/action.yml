@@ -13,7 +13,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-java@v4
+    - uses: actions/setup-java@v6
       with:
         distribution: temurin
         java-version: '17'
@@ -25,16 +25,18 @@ runs:
         echo "ndkdir=$ANDROID_HOME/ndk/${{ inputs.ndk }}" >> "$GITHUB_OUTPUT"
     - id: restore
       if: steps.check.outputs.ndk == 'missing'
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@v6
       with:
         path: ${{ steps.check.outputs.ndkdir }}
         key: android-ndk-${{ inputs.ndk }}
     - shell: bash
+      env:
+        PKGS: ndk;${{ inputs.ndk }} ${{ inputs.packages }}
       run: |
         set -eu
         SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
         need=""
-        for p in "ndk;${{ inputs.ndk }}" ${{ inputs.packages }}; do
+        for p in $PKGS; do
           [ -d "$ANDROID_HOME/${p//;//}" ] || need="$need $p"
         done
         if [ -n "$need" ]; then
@@ -46,7 +48,7 @@ runs:
           echo "all SDK packages present"
         fi
     - if: steps.check.outputs.ndk == 'missing' && steps.restore.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@v6
       with:
         path: ${{ steps.check.outputs.ndkdir }}
         key: android-ndk-${{ inputs.ndk }}
