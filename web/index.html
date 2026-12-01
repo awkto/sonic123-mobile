@@ -15,6 +15,8 @@
   h1 { font-size: 20px; margin: 0; flex: 1; }
   nav a { color:var(--mute); text-decoration:none; padding:6px 14px; border:1px solid var(--line); border-radius:6px; margin-left:6px; }
   nav a.on { color:#fff; background:var(--accent); border-color:var(--accent); }
+  #quick { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin: 0 0 10px; color:var(--mute); font-size:14px; }
+  #quick select { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:5px 8px; font:inherit; }
   #stage { position:relative; background:#000; border:1px solid var(--line); border-radius:8px; overflow:hidden; aspect-ratio: 424 / 240; width:100%; }
   canvas#canvas { display:block; width:100%; height:100%; image-rendering: pixelated; outline:none; }
   #overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px;
@@ -39,6 +41,15 @@
     <h1 id="title">Sonic 1 &amp; 2</h1>
     <nav><a id="nav-s1" href="?game=s1">Sonic 1</a><a id="nav-s2" href="?game=s2">Sonic 2</a><a id="nav-s3" href="s3/">Sonic 3 &amp; Knuckles</a></nav>
   </header>
+  <div id="quick">
+    <label for="qs-stage">Start at</label>
+    <select id="qs-stage"><option value="">Title and menus</option></select>
+    <label for="qs-player">as</label>
+    <select id="qs-player">
+      <option value="0">Sonic</option><option value="1">Tails</option><option value="2">Knuckles</option><option value="3">Sonic &amp; Tails</option>
+    </select>
+    <small>Any key or button skips the intro to the menu. Pause &gt; Exit returns to the menu.</small>
+  </div>
   <div id="stage">
     <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
     <div id="overlay">
@@ -67,8 +78,8 @@
       <small>Plug in a controller and press a button; the browser then shows it to the game (d-pad, A/B/X, Start).</small></section>
     <section><h2>Notes</h2>
       <small>Progress is saved in this browser, per game. Click the game once if the keys do nothing.
-      Switch game with the buttons above (the page reloads). Direct stage start for testing:
-      <code>?game=s1&amp;list=1&amp;pos=0</code> (first zone, act 1).</small></section>
+      Switch game with the buttons above (the page reloads). Quick start link: <code>?game=s2&amp;stage=CPZ2&amp;player=tails</code>
+      (<code>stage</code> is a code like GHZ1 or a list index, <code>player</code> sonic, tails, knuckles or st).</small></section>
   </div>
 </main>
 
@@ -85,6 +96,44 @@
   var $ = function (id) { return document.getElementById(id); };
   var statusEl = $("status"), bar = $("bar"), errEl = $("err");
   $("nav-" + GAME).className = "on";
+
+  // ---- quick start (#19): the regular stage list of each game (index = position in the game's stage list) ----
+  var STAGES = {
+    s1: [["GHZ1", "Green Hill 1"], ["GHZ2", "Green Hill 2"], ["GHZ3", "Green Hill 3"], ["MZ1", "Marble 1"], ["MZ2", "Marble 2"],
+         ["MZ3", "Marble 3"], ["SYZ1", "Spring Yard 1"], ["SYZ2", "Spring Yard 2"], ["SYZ3", "Spring Yard 3"], ["LZ1", "Labyrinth 1"],
+         ["LZ2", "Labyrinth 2"], ["LZ3", "Labyrinth 3"], ["SLZ1", "Star Light 1"], ["SLZ2", "Star Light 2"], ["SLZ3", "Star Light 3"],
+         ["SBZ1", "Scrap Brain 1"], ["SBZ2", "Scrap Brain 2"], ["SBZ3", "Scrap Brain 3"], ["FZ", "Final Zone"]],
+    s2: [["EHZ1", "Emerald Hill 1"], ["EHZ2", "Emerald Hill 2"], ["CPZ1", "Chemical Plant 1"], ["CPZ2", "Chemical Plant 2"],
+         ["ARZ1", "Aquatic Ruin 1"], ["ARZ2", "Aquatic Ruin 2"], ["CNZ1", "Casino Night 1"], ["CNZ2", "Casino Night 2"],
+         ["HTZ1", "Hill Top 1"], ["HTZ2", "Hill Top 2"], ["MCZ1", "Mystic Cave 1"], ["MCZ2", "Mystic Cave 2"], ["OOZ1", "Oil Ocean 1"],
+         ["OOZ2", "Oil Ocean 2"], ["MTZ1", "Metropolis 1"], ["MTZ2", "Metropolis 2"], ["MTZ3", "Metropolis 3"], ["SCZ", "Sky Chase"],
+         ["WFZ", "Wing Fortress"], ["DEZ", "Death Egg"], ["HPZ", "Hidden Palace"]]
+  };
+  var PLAYERS = { sonic: 0, tails: 1, knuckles: 2, knux: 2, st: 3 };
+  function stageIndex(v) {
+    if (v == null || v === "") return -1;
+    if (/^\d+$/.test(v)) return +v < STAGES[GAME].length ? +v : -1;
+    for (var i = 0; i < STAGES[GAME].length; i++) if (STAGES[GAME][i][0] === String(v).toUpperCase()) return i;
+    return -1;
+  }
+  var qStage = stageIndex(qs.get("stage"));
+  var qPlayer = qs.has("player") ? (PLAYERS[String(qs.get("player")).toLowerCase()] != null ? PLAYERS[String(qs.get("player")).toLowerCase()]
+                                     : Math.max(0, Math.min(3, parseInt(qs.get("player"), 10) || 0))) : 0;
+  STAGES[GAME].forEach(function (st, i) {
+    var o = document.createElement("option"); o.value = st[0]; o.textContent = st[1] + " (" + st[0] + ")"; $("qs-stage").appendChild(o);
+  });
+  $("qs-stage").value = qStage >= 0 ? STAGES[GAME][qStage][0] : "";
+  $("qs-player").value = String(qPlayer);
+  function quickChanged() {
+    var p = new URLSearchParams(location.search);
+    p.set("game", GAME);
+    if ($("qs-stage").value) { p.set("stage", $("qs-stage").value); p.set("player", ["sonic", "tails", "knuckles", "st"][+$("qs-player").value]); }
+    else { p.delete("stage"); p.delete("player"); }
+    if (window.__s123Started) { location.search = p.toString(); return; } // the engine runs once per page: reload
+    history.replaceState(null, "", "?" + p.toString());
+    qStage = stageIndex($("qs-stage").value); qPlayer = +$("qs-player").value;
+  }
+  $("qs-stage").onchange = $("qs-player").onchange = quickChanged;
   $("title").textContent = GAMES[GAME];
   document.title = GAMES[GAME];
   $("pickname").textContent = GAMES[GAME];
@@ -221,7 +270,7 @@
     $("overlay").hidden = true; $("canvas").focus();
     window.__s123Started = true;
     saveLoop();
-    Module.callMain([]);
+    Module.callMain(qStage >= 0 ? ["s123stage=" + qStage, "s123player=" + qPlayer] : []);
   }
 
   // copy save files to IndexedDB whenever the game writes them

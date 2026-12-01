@@ -433,10 +433,53 @@ void InitNativeObjectSystem()
         if (Engine.gameDeviceType == RETRO_MOBILE)
             CREATE_ENTITY(VirtualDPad);
     }
+    else if (s123QuickStage >= 0)
+        S123_QuickStart();
     else
 #endif
         CREATE_ENTITY(SegaSplash);
 }
+
+#if !RETRO_USE_ORIGINAL_CODE
+// sonic123 (#19): quick start into a stage (argument s123stage=<regular stage list index> [s123player=0 Sonic, 1 Tails,
+// 2 Knuckles, 3 Sonic & Tails]). The main menu is set up first (it backs itself up), so pause > Exit returns to the
+// menu as after a normal start; then the stage starts as from the player select in no save mode.
+int s123QuickStage  = -1;
+int s123QuickPlayer = 0;
+
+void S123_QuickStart()
+{
+    if (s123QuickStage >= stageListCount[STAGELIST_REGULAR])
+        s123QuickStage = 0;
+    if (s123QuickPlayer < 0 || s123QuickPlayer > 3)
+        s123QuickPlayer = 0;
+
+    CREATE_ENTITY(SegaSplash); // its create loads the menu fonts
+    ClearNativeObjects();
+    CREATE_ENTITY(MenuControl); // backs up the menu for pause > Exit (RestoreNativeObjects)
+    ClearNativeObjects();
+
+    SetGlobalVariableByName("options.saveSlot", 0);
+    SetGlobalVariableByName("options.gameMode", 0);
+    SetGlobalVariableByName("options.stageSelectFlag", 0);
+    SetGlobalVariableByName("player.lives", 3);
+    SetGlobalVariableByName("player.score", 0);
+    SetGlobalVariableByName("player.scoreBonus", 50000);
+    SetGlobalVariableByName("specialStage.listPos", 0);
+    SetGlobalVariableByName("specialStage.emeralds", 0);
+    SetGlobalVariableByName("specialStage.nextZone", 0);
+    SetGlobalVariableByName("timeAttack.result", 0);
+    SetGlobalVariableByName("lampPostID", 0);
+    SetGlobalVariableByName("starPostID", 0);
+    debugMode = false;
+    InitStartingStage(STAGELIST_REGULAR, s123QuickStage, s123QuickPlayer);
+
+    CREATE_ENTITY(RetroGameLoop);
+    if (Engine.gameDeviceType == RETRO_MOBILE)
+        CREATE_ENTITY(VirtualDPad);
+    s123QuickStage = -1; // once per engine run
+}
+#endif
 NativeEntity *CreateNativeObject(void (*create)(void *objPtr), void (*main)(void *objPtr))
 {
     if (!nativeEntityCount) {

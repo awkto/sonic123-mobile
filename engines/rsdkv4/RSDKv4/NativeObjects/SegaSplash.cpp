@@ -99,6 +99,13 @@ void SegaSplash_Main(void *objPtr)
 {
     RSDK_THIS(SegaSplash);
 
+#if !RETRO_USE_ORIGINAL_CODE
+    if (S123_IntroSkip()) { // sonic123 (#19): straight to the main menu (the fonts were loaded by SegaSplash_Create)
+        ResetNativeObject(self, MenuControl_Create, MenuControl_Main);
+        return;
+    }
+#endif
+
     switch (self->state) {
         case SEGAPLASH_STATE_ENTER:
             self->rectAlpha -= 300.0 * Engine.deltaTime;

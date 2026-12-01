@@ -63,7 +63,8 @@ int InitRenderDevice()
     setenv("SDL_AUDIODRIVER", "openslES", 1);   // This is a workaround to eliminate audio delay, since we use SDL 2.28 (as of this commit this is coming from.)
                                                 // This could be resolved by properly updating SDL to 2.32.10, but that'd involve updating a lot of app related files.
 #endif
-    SDL_Init(SDL_INIT_EVERYTHING);
+    if (SDL_Init(SDL_INIT_EVERYTHING) != 0) // sonic123: say why (on the web this took audio down with it, #17)
+        printf("sonic123: SDL_Init: %s\n", SDL_GetError());
 
     SDL_DisableScreenSaver();
 

@@ -46,4 +46,8 @@ struct NativeEntity_TitleScreen : NativeEntityBase {
 void TitleScreen_Create(void *objPtr);
 void TitleScreen_Main(void *objPtr);
 
+#if !RETRO_USE_ORIGINAL_CODE
+bool S123_IntroSkip(); // sonic123 (#19)
+#endif
+
 #endif // !NATIVE_TITLESCREEN_H
