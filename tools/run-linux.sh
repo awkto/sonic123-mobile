@@ -39,7 +39,7 @@ DISP=:${DISPLAY_NUM:-77}
 Xvfb $DISP -screen 0 848x480x24 >/dev/null 2>&1 & XPID=$!
 sleep 1
 cd "$RUN"
-DISPLAY=$DISP SDL_AUDIODRIVER=${SDL_AUDIODRIVER:-dummy} "$BIN" ${ARGS:-} > "$OUT/log.txt" 2>&1 & GPID=$!
+DISPLAY=$DISP S123_TEST_WIDTH=${S123_TEST_WIDTH:-} SDL_AUDIODRIVER=${SDL_AUDIODRIVER:-dummy} "$BIN" ${ARGS:-} > "$OUT/log.txt" 2>&1 & GPID=$!
 cleanup() { kill $GPID 2>/dev/null || true; sleep 0.5; kill -9 $GPID 2>/dev/null || true; kill $XPID 2>/dev/null || true; }
 trap cleanup EXIT
 EVERY=${SHOT_EVERY:-2}

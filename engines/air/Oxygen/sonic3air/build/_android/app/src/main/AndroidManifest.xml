@@ -40,10 +40,10 @@
     <!-- Reduce audio latency -->
     <uses-feature android:name="android.hardware.audio.low_latency" android:required="false" />
 
-    <!-- Allow writing to external storage -->
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-    <!-- Allow access to Bluetooth devices -->
-    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <!-- sonic123: no external storage permission: A.I.R. keeps everything in app-specific storage
+         (getExternalFilesDir) and imports / exports files through the Storage Access Framework -->
+    <!-- Allow access to Bluetooth devices (legacy permission, SDL's HIDAPI asks for BLUETOOTH_CONNECT on 31+) -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <!-- Allow access to the vibrator -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Needed for TCP/UDP sockets -->
@@ -66,7 +66,9 @@
         android:allowBackup="true"
         android:theme="@style/AppTheme"
         android:hardwareAccelerated="true"
-        android:requestLegacyExternalStorage="true" >
+        android:enableOnBackInvokedCallback="false" >
+        <!-- sonic123: no requestLegacyExternalStorage (see above). Predictive back stays off: the game handles
+             Back itself (SDL onBackPressed / KEYCODE_BACK) -->
 
         <!-- Example of setting SDL hints from AndroidManifest.xml:
         <meta-data android:name="SDL_ENV.SDL_ACCELEROMETER_AS_JOYSTICK" android:value="0"/>
@@ -80,7 +82,9 @@
             android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"
             android:preferMinimalPostProcessing="true"
             android:exported="true"
-            android:screenOrientation="landscape" >
+            android:screenOrientation="sensor" >
+            <!-- sonic123: was landscape; portrait shows the game on top with touch controls below
+                 (GameActivity / Sonic123Settings pick the actual orientation) -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -113,7 +117,8 @@
         </activity>
 
         <activity
-            android:name="IntentReceiverActivity">
+            android:name="IntentReceiverActivity"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
