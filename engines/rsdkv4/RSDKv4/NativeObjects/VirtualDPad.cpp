@@ -33,10 +33,11 @@ void VirtualDPad_Main(void *objPtr)
 
 #if !RETRO_USE_ORIGINAL_CODE
     // sonic123 (#5): the screen width can change while the game runs (rotation on Android), keep the pad on the edges
-    self->moveX    = saveGame->vDPadX_Move - SCREEN_CENTERX;
-    self->jumpX    = saveGame->vDPadX_Jump + SCREEN_CENTERX;
-    self->pauseX   = SCREEN_CENTERX - 76.0f;
-    self->pauseX_S = SCREEN_CENTERX - 52.0f;
+    float s123CenterX = S123_BaseScreenWidth() / 2; // sonic123 (#7): the unzoomed layout (the pad is drawn in screen units)
+    self->moveX    = saveGame->vDPadX_Move - s123CenterX;
+    self->jumpX    = saveGame->vDPadX_Jump + s123CenterX;
+    self->pauseX   = s123CenterX - 76.0f;
+    self->pauseX_S = s123CenterX - 52.0f;
     if (S123_Portrait()) { // the Android app draws its own pad below the game in portrait
         self->alpha = 0;
         return;

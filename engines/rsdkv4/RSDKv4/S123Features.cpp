@@ -114,7 +114,7 @@ int S123_GetState() { return stateBits.load(); }
 
 // ---------------------------------------------------------------- test aids (engine arguments)
 // s123ff=0|1 (toggle at start), s123ffspeed=N, s123skip=0|1|2, s123zoom=0|1|2: this run only, override settings.ini.
-// s123list=<stage list> with s123stage=: quick start into another list (1 regular, 2 special, 3 bonus).
+// s123list=<stage list> with s123stage=: quick start into another list (1 regular, 2 bonus, 3 special).
 // s123warp=<TypeName>[:dx[:dy]]: 30 steps after a stage starts, put player 0 dx, dy pixels from the first object of that
 //   type (names without spaces, e.g. SignPost:-120:0, AnimalPrison:0:-64, GoalBlock:-40:0) and keep it there for a few
 //   frames (so a test reaches an act end in seconds).
