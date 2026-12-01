@@ -12,6 +12,7 @@ import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.util.Log;
 import android.os.Build;					// sonic123
+import android.view.KeyEvent;				// sonic123
 import android.view.View;					// sonic123
 import android.view.WindowInsets;			// sonic123
 import android.widget.RelativeLayout;		// sonic123
@@ -101,7 +102,9 @@ public class GameActivity extends SDLActivity
 			() -> setRequestedOrientation(Sonic123Settings.requestedOrientation(this))));
 		mSonic123Controls.setVisibility(View.GONE);
 		mLayout.addView(mSonic123Controls, new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, 0));
+		mSonic123Controls.setMapListener(this::sonic123OpenMap);
 		mSonic123Landscape = new Sonic123FeatureButtons(this);
+		mSonic123Landscape.setMapListener(this::sonic123OpenMap);
 		mSonic123Landscape.setVisibility(View.GONE);
 		mLayout.addView(mSonic123Landscape, new RelativeLayout.LayoutParams(0, 0));
 		mLayout.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> mLayout.post(this::sonic123ApplyLayout));
@@ -172,6 +175,40 @@ public class GameActivity extends SDLActivity
 		}
 	}
 
+	// sonic123: level map (#10). The MAP buttons or a gamepad's Select button open it in a level; it covers the whole
+	// screen (game paused) until X, Back or gamepad B / Select close it.
+	private Sonic123MapView mSonic123Map = null;
+
+	public void sonic123OpenMap()
+	{
+		if (mLayout == null || (mSonic123Map != null && !mSonic123Map.isClosed()) || !Sonic123MapView.isAvailable())
+			return;
+		if (mSonic123Controls != null) mSonic123Controls.releaseAll();
+		if (mSonic123Landscape != null) mSonic123Landscape.releaseAll();
+		mSonic123Map = new Sonic123MapView(this, () -> {
+			mSonic123Map = null;
+			if (mSurface != null) mSurface.requestFocus();
+		});
+		mLayout.addView(mSonic123Map, new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
+		mSonic123Map.bringToFront();
+		mSonic123Map.requestFocus();
+		mSonic123Map.requestApplyInsets();
+	}
+
+	@Override
+	public boolean dispatchKeyEvent(KeyEvent event)
+	{
+		if (mSonic123Map != null && !mSonic123Map.isClosed())
+			return mSonic123Map.handleKey(event);		// Nothing reaches the game while the map is open
+		if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_SELECT && Sonic123MapView.isAvailable())
+		{
+			if (event.getAction() == KeyEvent.ACTION_UP)
+				sonic123OpenMap();
+			return true;
+		}
+		return super.dispatchKeyEvent(event);
+	}
+
 	// sonic123: SDL asks for an orientation when the game window is created; use the app setting instead
 	@Override
 	public void setOrientationBis(int w, int h, boolean resizable, String hint)
@@ -191,6 +228,7 @@ public class GameActivity extends SDLActivity
 	protected void onDestroy()
 	{
 		instance = null;
+		Sonic123MapView.releaseCache();		// sonic123
 
 		// sonic123: if the SDL thread is blocked in a native message box (e.g. "ROM required") while the activity
 		// gets destroyed (relaunch on a config change), SDLActivity.onDestroy would wait forever for that thread.
