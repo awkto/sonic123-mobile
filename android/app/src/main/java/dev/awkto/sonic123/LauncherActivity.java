@@ -89,6 +89,12 @@ public class LauncherActivity extends Activity {
     }
 
     private void handleIntent(Intent i) {
+        String tab = i != null ? i.getStringExtra("openTab") : null;
+        if (tab != null) {
+            current = tab;
+            closeSheet();
+            i.removeExtra("openTab");
+        }
         String g = i != null ? i.getStringExtra("openSlots") : null;
         if (g != null && GameDef.byId(g) != null) {
             slotsGame = GameDef.byId(g);

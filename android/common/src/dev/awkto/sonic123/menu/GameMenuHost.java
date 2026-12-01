@@ -57,7 +57,7 @@ public final class GameMenuHost {
     private final MenuUi ui;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Sheet sheet;
-    private boolean leaving, resumed = true, settingsOpen;
+    private boolean leaving, resumed = true, settingsOpen, intro;
     private long playStart = -1, playedMs;
     private String lastAct;
 
@@ -66,6 +66,8 @@ public final class GameMenuHost {
         GameDef g = i != null ? GameDef.byId(i.getStringExtra(EXTRA_GAME) != null ? i.getStringExtra(EXTRA_GAME) : "") : null;
         if (g == null) return null;
         GameMenuHost h = new GameMenuHost(a, g, i.getIntExtra(EXTRA_SLOT, -1), i.getStringExtra(EXTRA_WHO), surface, engine);
+        for (String arg : arguments(a))
+            if (arg.contains("intro=1")) h.intro = true;
         h.handler.post(h.poll);
         return h;
     }
@@ -137,6 +139,10 @@ public final class GameMenuHost {
 
     /** Back: open the pause sheet (the engine pauses first), or close it */
     public boolean onBack() {
+        if (intro) { // the intro extra: Back ends it
+            backToMenu();
+            return true;
+        }
         if (sheet != null) {
             resume();
             return true;
@@ -307,7 +313,7 @@ public final class GameMenuHost {
         if (leaving) return;
         leaving = true;
         Intent i = new Intent().setComponent(new ComponentName(act.getPackageName(), "dev.awkto.sonic123.LauncherActivity"))
-                .putExtra("openSlots", game.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+                .putExtra(intro ? "openTab" : "openSlots", intro ? "extras" : game.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         try {
             act.startActivity(i);
         } catch (Exception e) {
