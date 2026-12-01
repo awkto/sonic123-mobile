@@ -12,3 +12,4 @@ dist/
 .gradle/
 local.properties
 tools/.remote-host
+tools/deploy.env
