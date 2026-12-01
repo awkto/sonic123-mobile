@@ -130,13 +130,21 @@ input[type="file"] {display: none;}
 	cursor: default;
 	background-color: rgba(0,0,0,50%);
 }
+/* sonic123: quick start selector (top-left corner, small; ?stage=aiz1&char=sonic does the same) */
+#qs{position:fixed;top:6px;left:6px;z-index:9000;font-size:13px;color:#ddd;transition:opacity .3s;}
+#qs.idle:not(.open){opacity:0;}
+#qs > button{background:rgba(40,40,40,0.6);color:#ccc;border:1px solid #555;border-radius:4px;padding:2px 8px;cursor:pointer;font-size:12px;opacity:0.5;}
+#qs > button:hover{opacity:1;}
+#qs form{display:none;margin-top:4px;background:rgba(20,20,20,0.92);border:1px solid #555;border-radius:6px;padding:8px;}
+#qs.open form{display:block;}
+#qs select,#qs form button{font-size:13px;margin:2px;}
 </style>
 <script>
     //This wrapper around the wasm build of the game is intentionally not obfuscated.
     //Feel free to use it as an example of how to interact with emscripten WebAssembly builds for other projects.
 var hasRemasteredAudio = false;
 function startGame(){
-	callMain();
+	callMain(sonic123QuickStartArgs());	// sonic123: -stage= / -char= from the URL
 	
 	//Resize canvas AFTER it starts, because it needs an inital size to work properly.
 	var gameCanvas = document.getElementById('canvas');
@@ -222,6 +230,51 @@ function onGameExit(){
 // happens on the first visit. Config: ?rom=<url> or window.S3AIR_ROM_URL (default
 // data/s3/Sonic_Knuckles_wSonic3.bin, relative to the page); ?remaster=0 skips the soundtrack.
 var sonic123Params = new URLSearchParams(location.search);
+
+// sonic123: quick start into a level: ?stage=<zone><act> (aiz1, hcz2, ... or 0x0601) and ?char=<sonic|tails|knuckles|sonictails|knucklestails>
+var SONIC123_ZONES = [['aiz','Angel Island'],['hcz','Hydrocity'],['mgz','Marble Garden'],['cnz','Carnival Night'],['fbz','Flying Battery'],['icz','IceCap'],['lbz','Launch Base'],['mhz','Mushroom Hill'],['soz','Sandopolis'],['lrz','Lava Reef'],['ssz','Sky Sanctuary'],['dez','Death Egg'],['ddz','The Doomsday']];
+var SONIC123_CHARS = [['sonictails','Sonic & Tails'],['sonic','Sonic'],['tails','Tails'],['knuckles','Knuckles'],['knucklestails','Knuckles & Tails']];
+function sonic123QuickStartArgs(){
+	var args = [];
+	var stage = sonic123Params.get('stage'), chr = sonic123Params.get('char');
+	if(stage && /^[a-z0-9]+$/i.test(stage)){
+		args.push('-stage=' + stage);
+		if(chr && /^[a-z&]+$/i.test(chr)) args.push('-char=' + chr);
+	}
+	return args;
+}
+function sonic123SetupQuickStart(){
+	var form = document.querySelector('#qs form');
+	var stageSel = form.elements['stage'], charSel = form.elements['char'];
+	SONIC123_ZONES.forEach(function(z){
+		[1,2].forEach(function(act){
+			if((z[0] == 'ssz' || z[0] == 'ddz') && act == 2) return;
+			var o = document.createElement('option'); o.value = z[0] + act; o.text = z[1] + ' ' + act; stageSel.add(o);
+		});
+	});
+	SONIC123_CHARS.forEach(function(c){ var o = document.createElement('option'); o.value = c[0]; o.text = c[1]; charSel.add(o); });
+	if(sonic123Params.get('stage')) stageSel.value = sonic123Params.get('stage').toLowerCase();
+	if(sonic123Params.get('char')) charSel.value = sonic123Params.get('char').toLowerCase();
+	document.querySelector('#qs > button').onclick = function(){ document.getElementById('qs').classList.toggle('open'); };
+	form.onsubmit = function(e){
+		e.preventDefault();
+		var p = new URLSearchParams(location.search);
+		p.set('stage', stageSel.value); p.set('char', charSel.value);
+		location.search = p.toString();
+	};
+	form.elements['normal'].onclick = function(){
+		var p = new URLSearchParams(location.search);
+		p.delete('stage'); p.delete('char');
+		location.search = p.toString();
+	};
+	// Keep keyboard input for the game after using the selector
+	form.addEventListener('keydown', function(e){ e.stopPropagation(); });
+	// Fade out while the mouse is idle, so nothing sits on top of the game
+	var qs = document.getElementById('qs'), idleTimer = null;
+	function wake(){ qs.classList.remove('idle'); clearTimeout(idleTimer); idleTimer = setTimeout(function(){ qs.classList.add('idle'); }, 3000); }
+	document.addEventListener('mousemove', wake);
+	wake();
+}
 function sonic123RomUrl(){
 	return sonic123Params.get('rom') || window.S3AIR_ROM_URL || 'data/s3/Sonic_Knuckles_wSonic3.bin';
 }
@@ -504,6 +557,12 @@ function fileManagerExportFile(filePath){
 </script>
 </head>
 <body>
+<!-- sonic123: quick start selector -->
+<div id="qs"><button type="button" title="Start directly in a zone / act">Quick start</button>
+	<form><select name="stage"></select> <select name="char"></select>
+	<button type="submit">Start</button> <button type="button" name="normal">Normal start</button></form>
+</div>
+<script>sonic123SetupQuickStart();</script>
 <div id="startup"><h2>Loading...</h2></div>
 <div class="spinner pageUI hidden" id=spinner></div>
 <div class="emscripten pageUI hidden" id=status>Downloading...</div>
