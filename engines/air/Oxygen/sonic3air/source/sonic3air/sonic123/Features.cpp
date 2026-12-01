@@ -198,10 +198,11 @@ namespace sonic123
 
 	void Features::getScreenSizeOutsideLevels(int& width, int& height) const
 	{
-		// Menus, special and bonus stages: the configured size, or the Mega Drive's 320 x 224 for 4:3
-		// (scripts and menus are made for 320 and wider)
+		// Menus, title, special and bonus stages: always the configured size (400 x 224), also in the 4:3 shape
+		// (letterboxed in the portrait band). Booting with a narrower screen left wrong patterns in AIZ 1's
+		// animated plant tiles on Android.
 		const Vec2i& screen = Configuration::instance().mGameScreen;
-		width = (mShape == SHAPE_4_3) ? 320 : screen.x;
+		width = screen.x;
 		height = screen.y;
 	}
 

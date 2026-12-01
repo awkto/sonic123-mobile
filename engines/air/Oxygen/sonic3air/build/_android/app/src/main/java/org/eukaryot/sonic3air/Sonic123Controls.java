@@ -103,7 +103,7 @@ final class Sonic123Controls implements GamePadView.Host
 			RelativeLayout.LayoutParams sp, cp;
 			if (portrait)
 			{
-				// 4:3 band (#23); the engine renders 298 x 224 in levels (320 x 224 in menus, letterboxed a little)
+				// 4:3 band (#23); the engine renders 298 x 224 in levels (400 x 224 in menus, letterboxed)
 				final int band = Math.min(Math.round(w * 3f / 4f), (h - top - bottom) * 55 / 100);
 				sp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, band);
 				sp.topMargin = top;

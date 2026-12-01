@@ -12,7 +12,7 @@
 //    ratio: width and height grow by the same factor. The VDP planes (512 x 256) limit the height to 240,
 //    so level 1 is 240 lines (1.07x); see docs/air.md.
 //  - Picture shape (#23): wide (400 x 224, the A.I.R. default; desktop, web, Android landscape) or 4:3
-//    (298 x 224 in levels, 320 x 224 elsewhere; Android portrait), set by the platform layer.
+//    (298 x 224 in levels; elsewhere 400 x 224 letterboxed; Android portrait), set by the platform layer.
 //
 // Inputs (desktop / web): F or Tab held = fast-forward, Shift+F = toggle fast-forward, V = next zoom level.
 // Gamepad: right shoulder (R) held = fast-forward, left shoulder (L) = toggle fast-forward (only while no
