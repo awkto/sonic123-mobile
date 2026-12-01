@@ -55,6 +55,14 @@ function void fn02e3da()
 //# address-hook(0x02e410) end(0x02e4d2)
 function void fn02e410()
 {
+#if STANDALONE
+	// sonic123: skip the wait before counting; still passes 269 for the jingle and 1 -> 0 for the Super Emerald palette fade
+	if (objA0.countdown_value > 1 && Sonic123.skipWaiting())
+	{
+		objA0.countdown_value = (objA0.countdown_value > 270) ? 270 : 1
+	}
+#endif
+
 	if (objA0.countdown_value != 0)
 	{
 		// Still waiting
@@ -100,6 +108,21 @@ function void fn02e410()
 			{
 				delta = 200
 			}
+		}
+
+		// sonic123: skip the tally -- add the remaining bonus now, in chunks so that every extra life gets granted
+		if (Sonic123.skipWaiting())
+		{
+			while (results.time_bonus != 0 || results.ring_bonus != 0)
+			{
+				u16 s123time = min(1000, results.time_bonus)
+				results.time_bonus -= s123time
+				u16 s123ring = min(1000 - s123time, results.ring_bonus)
+				results.ring_bonus -= s123ring
+				results.total_bonus += s123time + s123ring
+				addScore(s123time + s123ring)
+			}
+			playSound(SFX_CLICK)
 		}
 	#endif
 
@@ -149,6 +172,12 @@ function void fn02e4d6()
 {
 	if (bluespheres.rings_collected >= 50)
 	{
+	#if STANDALONE
+		// sonic123: skip the wait before the continue icon (the continue itself was granted in the stage)
+		if (objA0.countdown_value > 0 && Sonic123.skipWaiting())
+			objA0.countdown_value = 0
+	#endif
+
 		if (objA0.countdown_value != 0)
 		{
 			--objA0.countdown_value
@@ -182,6 +211,12 @@ function void fn02e512()
 		fn02e616()
 		return
 	}
+
+#if STANDALONE
+	// sonic123: skip the wait before fading out
+	if (objA0.countdown_value > 0 && Sonic123.skipWaiting())
+		objA0.countdown_value = 0
+#endif
 
 	if (objA0.countdown_value != 0)
 	{
@@ -253,6 +288,12 @@ function void fn02e5c0()
 //# address-hook(0x02e5e0) end(0x02e5f2)
 function void fn02e5e0()
 {
+#if STANDALONE
+	// sonic123: skip the wait on the "now ... can be Super/Hyper ..." text
+	if (objA0.countdown_value > 0 && Sonic123.skipWaiting())
+		objA0.countdown_value = 0
+#endif
+
 	if (objA0.countdown_value != 0)
 	{
 		--objA0.countdown_value

@@ -8,6 +8,7 @@
 
 #include "sonic3air/pch.h"
 #include "sonic3air/menu/options/OptionsMenu.h"
+#include "sonic3air/sonic123/Features.h"	// sonic123
 #include "sonic3air/menu/options/ControllerSetupMenu.h"
 #include "sonic3air/menu/options/OptionsMenuEntries.h"
 #include "sonic3air/menu/entries/GeneralMenuEntries.h"
@@ -125,6 +126,9 @@ OptionsMenu::OptionsMenu(MenuBackground& menuBackground) :
 		setupOptionEntryInt(option::VGAMEPAD_BUTTONS_SIZE,		&config.mVirtualGamepad.mFaceButtonsSize);
 		setupOptionEntryInt(option::TIMEATTACK_INSTANTRESTART,	&config.mInstantTimeAttackRestart);
 		setupOptionEntryInt(option::GAME_SPEED,					&config.mSimulationFrequency);
+		setupOptionEntryInt(option::S123_FAST_FORWARD_SPEED,	&sonic123::Features::instance().mFastForwardSpeed);	// sonic123
+		setupOptionEntryInt(option::S123_SKIP_WAITING,			&sonic123::Features::instance().mSkipWaiting);		// sonic123
+		setupOptionEntryInt(option::S123_ZOOM_LEVEL,			&sonic123::Features::instance().mZoomLevel);		// sonic123
 
 		setupOptionEntryPercent(option::MASTER_VOLUME,			&config.mAudio.mMasterVolume);
 		setupOptionEntryPercent(option::MUSIC_VOLUME,			&config.mAudio.mMusicVolume);

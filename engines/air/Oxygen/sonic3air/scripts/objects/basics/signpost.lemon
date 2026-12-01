@@ -252,6 +252,12 @@ function void fn0838c2()
 {
 	if (objA0.flags38 & 0x01)
 	{
+	#if STANDALONE
+		// sonic123: skip the signpost spinning on the ground
+		if (objA0.countdown_value > 0 && Sonic123.skipWaiting())
+			objA0.countdown_value = 0
+	#endif
+
 		Object.AnimationProgressByLocalA1()
 		--objA0.countdown_value
 		if (objA0.countdown_value >= 0)
