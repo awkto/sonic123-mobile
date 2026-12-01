@@ -4,9 +4,10 @@
 //  - FF: fast-forward while held. Holding it for LATCH_MS (a long haptic tick confirms) latches it on, so it
 //    keeps running after release ("FF ON"); a tap while it is on turns it off again.
 //  - ZOOM: next zoom level (0 -> 1 -> 2 -> 0).
+//  - MAP: level map (#10, Sonic123MapView), only in levels.
 //
 // The press logic is shared by the portrait pad (Sonic123TouchControls, top bar) and the small landscape
-// overlay (the View in this file, two pills at the top centre of the game). Engine calls go through
+// overlay (the View in this file, three pills at the top centre of the game). Engine calls go through
 // Sonic123Native (thread-safe, applied on the next game frame).
 package org.eukaryot.sonic3air;
 
@@ -119,9 +120,44 @@ public class Sonic123FeatureButtons extends View
 	private final Paint mText = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final RectF mFfRect = new RectF();
 	private final RectF mZoomRect = new RectF();
+	private final RectF mMapRect = new RectF();
 	private final FastForward mFastForward = new FastForward(this);
 	private int mFfPointer = -1;
 	private boolean mZoomDown = false;
+	private boolean mMapDown = false;
+	private boolean mMapAvailable = false;
+	private Runnable mMapListener = null;
+
+	public void setMapListener(Runnable listener)	{ mMapListener = listener; }
+
+	// The MAP pill is dimmed outside of levels; check now and then while shown
+	private final Runnable mAvailabilityCheck = new Runnable()
+	{
+		@Override public void run()
+		{
+			final boolean available = Sonic123MapView.isAvailable();
+			if (available != mMapAvailable)
+			{
+				mMapAvailable = available;
+				invalidate();
+			}
+			postDelayed(this, 500);
+		}
+	};
+
+	@Override
+	protected void onAttachedToWindow()
+	{
+		super.onAttachedToWindow();
+		post(mAvailabilityCheck);
+	}
+
+	@Override
+	protected void onDetachedFromWindow()
+	{
+		removeCallbacks(mAvailabilityCheck);
+		super.onDetachedFromWindow();
+	}
 
 	public Sonic123FeatureButtons(Context context)
 	{
@@ -132,8 +168,8 @@ public class Sonic123FeatureButtons extends View
 		setHapticFeedbackEnabled(true);
 	}
 
-	// Preferred size of this overlay in pixels (two pills side by side plus margins)
-	public static int preferredWidth(Context c)		{ return Math.round(2 * 76 * c.getResources().getDisplayMetrics().density + 30 * c.getResources().getDisplayMetrics().density); }
+	// Preferred size of this overlay in pixels (three pills side by side plus margins)
+	public static int preferredWidth(Context c)		{ return Math.round(3 * 76 * c.getResources().getDisplayMetrics().density + 40 * c.getResources().getDisplayMetrics().density); }
 	public static int preferredHeight(Context c)	{ return Math.round(44 * c.getResources().getDisplayMetrics().density); }
 
 	@Override
@@ -141,9 +177,10 @@ public class Sonic123FeatureButtons extends View
 	{
 		final float density = getResources().getDisplayMetrics().density;
 		final float m = 6 * density, gap = 10 * density;
-		final float pillW = (w - 2 * m - gap) / 2, pillH = h - 2 * m;
+		final float pillW = (w - 2 * m - 2 * gap) / 3, pillH = h - 2 * m;
 		mFfRect.set(m, m, m + pillW, m + pillH);
-		mZoomRect.set(m + pillW + gap, m, w - m, m + pillH);
+		mZoomRect.set(m + pillW + gap, m, m + 2 * pillW + gap, m + pillH);
+		mMapRect.set(m + 2 * (pillW + gap), m, w - m, m + pillH);
 		mStroke.setStrokeWidth(Math.max(2f, 1.5f * density));
 	}
 
@@ -152,16 +189,25 @@ public class Sonic123FeatureButtons extends View
 	{
 		drawPill(canvas, mFfRect, mFastForward.label(), mFastForward.isLit());
 		drawPill(canvas, mZoomRect, zoomLabel(), mZoomDown);
+		drawPill(canvas, mMapRect, "MAP", mMapDown, mMapAvailable ? 0xff : 0x50);
 	}
 
 	private void drawPill(Canvas canvas, RectF rect, String label, boolean pressed)
 	{
+		drawPill(canvas, rect, label, pressed, 0xff);
+	}
+
+	private void drawPill(Canvas canvas, RectF rect, String label, boolean pressed, int alpha)
+	{
 		final float rr = rect.height() / 2;
 		mFill.setColor(pressed ? FILL_PRESSED : FILL);
+		if (alpha < 0xff) mFill.setAlpha(Math.min(mFill.getAlpha(), alpha / 4));
 		canvas.drawRoundRect(rect, rr, rr, mFill);
 		mStroke.setColor(STROKE);
+		if (alpha < 0xff) mStroke.setAlpha(alpha / 3);
 		canvas.drawRoundRect(rect, rr, rr, mStroke);
 		mText.setColor(TEXT);
+		if (alpha < 0xff) mText.setAlpha(alpha);
 		mText.setTextSize(rect.height() * 0.42f);
 		canvas.drawText(label, rect.centerX(), rect.centerY() - (mText.descent() + mText.ascent()) / 2, mText);
 	}
@@ -187,6 +233,10 @@ public class Sonic123FeatureButtons extends View
 					mZoomDown = true;
 					cycleZoom(this);
 				}
+				else if (mMapRect.contains(x, y) && mMapAvailable)
+				{
+					mMapDown = true;
+				}
 				break;
 			case MotionEvent.ACTION_UP:
 			case MotionEvent.ACTION_POINTER_UP:
@@ -195,13 +245,22 @@ public class Sonic123FeatureButtons extends View
 					mFfPointer = -1;
 					mFastForward.up();
 				}
+				if (mMapDown && mMapRect.contains(x, y) && mMapListener != null)
+				{
+					performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+					post(mMapListener);
+				}
 				if (action == MotionEvent.ACTION_UP)
+				{
 					mZoomDown = false;
+					mMapDown = false;
+				}
 				break;
 			case MotionEvent.ACTION_CANCEL:
 				mFfPointer = -1;
 				mFastForward.cancel();
 				mZoomDown = false;
+				mMapDown = false;
 				break;
 		}
 		invalidate();
@@ -213,6 +272,7 @@ public class Sonic123FeatureButtons extends View
 		mFfPointer = -1;
 		mFastForward.cancel();
 		mZoomDown = false;
+		mMapDown = false;
 		invalidate();
 	}
 }
