@@ -8,6 +8,7 @@
 
 #include "sonic3air/pch.h"
 #include "sonic3air/menu/GameApp.h"
+#include "sonic3air/sonic123/QuickStart.h"	// sonic123
 #include "sonic3air/menu/GameMenuManager.h"
 #include "sonic3air/menu/MenuBackground.h"
 #include "sonic3air/menu/PauseMenu.h"
@@ -71,10 +72,21 @@ void GameApp::initialize()
 	Simulation& simulation = Application::instance().getSimulation();
 	simulation.setRunning(false);
 
+	// sonic123: quick start into a zone/act, started like the Act Select menu does it (pause -> exit returns to the main menu)
+	sonic123::QuickStart& quickStart = sonic123::QuickStart::instance();
+	if (quickStart.mZoneAndAct >= 0)
+	{
+		gotoPhase(3);
+		Game::instance().startIntoLevel(Game::Mode::ACT_SELECT, 0, (uint16)quickStart.mZoneAndAct, (uint8)quickStart.mCharacters);
+		quickStart.mZoneAndAct = -1;	// Only once
+	}
+	else
+	{
 	gotoPhase(Configuration::instance().mStartPhase);
 	if (Configuration::instance().mLoadLevel >= 0 && Configuration::instance().mLoadLevel <= 0xffff)
 	{
 		Game::instance().startIntoLevel(Game::Mode::UNDEFINED, 0, Configuration::instance().mLoadLevel, Configuration::instance().mUseCharacters);
+	}
 	}
 
 	if (nullptr == mApplicationContextMenu)
