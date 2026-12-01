@@ -1,0 +1,266 @@
+// SPDX-License-Identifier: MIT
+// Headless Chrome checks of the Sonic & Tails sidekick switch (#12) in the S1/S2 web build.
+// usage: SCENARIO=<name> node tests/web-sidekick-test.js <url> <outdir>   (tools/web-test.sh runs it with WEB_TEST=web-sidekick-test.js)
+//   The URL quick-starts a stage as Sonic & Tails (stage=...&player=st), arg=... adds engine test aids (S123Features.cpp,
+//   S123Sidekick.cpp: s123warp=, s123swap=, s123sidekick=).
+//   basic   T swaps (slot 0 = the controlled character, the camera follows it), Tails runs and Sonic follows (AI), a swap
+//           in mid-air, the page's Swap button and its state, swap back to Sonic
+//   still   (?sidekick=1, s123swap=) "stands still": Sonic gets no input and stays, flies back in when left far behind,
+//           stands still again; the setting changed while swapped
+//   water   (warped under water) swap under water, both keep moving, air / physics, swap back
+//   boss    (warped before a boss) swap in the boss arena, camera, run around, swap back and forth
+//   actend  (s123swap=, warped to the sign post / capsule) Tails ends the act; the next act starts with Tails again
+//   death   (s123swap=, warp @x:-8) Tails falls out of the level: a life is lost, the act restarts with Tails again
+//   sidedeath (s123swap=, warp @x:-8:1) Sonic (sidekick) falls out: no life lost, he comes back
+// Probe: Module._s123_info(20 + n) = S123_SidekickInfo(n): 0 bits (1 available, 2 ready, 4 swapped, 8 wanted, 16 ids found),
+// 1 swaps, 2 slot 0 character (0 Sonic, 1 Tails), 3/4 sidekick x/y, 5 sidekick character, 6/7 camera centre, 8 rings,
+// 9 mode, 10 sidekick flying in, 11 slot 0 type (0 Player Object, 1 Tails Object), 12 sidekick input function (1 none,
+// 2 follow AI, 3 other AI steps), 13 sidekick input bits, 14 why a swap is not possible now (S123Sidekick.cpp notReady).
+'use strict';
+const fs = require('fs');
+const puppeteer = require('puppeteer');
+const [url, out] = process.argv.slice(2);
+const SCENARIO = process.env.SCENARIO || 'basic';
+fs.mkdirSync(out, { recursive: true });
+const errors = [], log = [], results = { scenario: SCENARIO, checks: [] };
+const finish = (code) => {
+  fs.writeFileSync(`${out}/console.txt`, log.join('\n') + '\n');
+  fs.writeFileSync(`${out}/results.json`, JSON.stringify(results, null, 1) + '\n');
+  process.exit(code);
+};
+setTimeout(() => { console.log('WATCHDOG: timed out'); errors.push('watchdog'); finish(3); }, 300 * 1000);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const INFO = { steps: 0, shown: 1, score: 2, lives: 3, list: 4, pos: 5, stageMode: 11, x: 12, y: 13, gameMode: 15,
+               sk: 20, swaps: 21, char0: 22, sx: 23, sy: 24, char1: 25, camx: 26, camy: 27, rings: 28, mode: 29, flyin: 30, type0: 31, input: 32, inbits: 33, why: 34 };
+
+(async () => {
+  const browser = await puppeteer.launch({
+    headless: 'new',
+    args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1100,900',
+           '--autoplay-policy=no-user-gesture-required'],
+  });
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1100, height: 900 });
+  page.on('console', (m) => { log.push('[' + m.type() + '] ' + m.text()); if (m.type() === 'error') errors.push('[console] ' + m.text()); });
+  page.on('pageerror', (e) => errors.push('[pageerror] ' + e.message));
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.waitForFunction('window.__s123Ready === true', { timeout: 90000 });
+  await page.click('#play');
+  const canvas = await page.$('#canvas');
+  const info = (k) => page.evaluate((n) => Module._s123_info(n), INFO[k]);
+  const infos = async (keys) => { const o = {}; for (const k of keys || Object.keys(INFO)) o[k] = await info(k); return o; };
+  const shot = (name) => canvas.screenshot({ path: `${out}/${name}.png` });
+  const check = (ok, what, data) => {
+    console.log((ok ? 'PASS ' : 'FAIL ') + what + (data !== undefined ? ' ' + JSON.stringify(data) : ''));
+    results.checks.push({ ok: !!ok, what, data });
+    if (!ok) errors.push('[check] ' + what);
+  };
+  const tap = async (key, ms = 100) => { await page.keyboard.down(key); await sleep(ms); await page.keyboard.up(key); };
+  const hold = async (key, ms) => { await page.keyboard.down(key); await sleep(ms); await page.keyboard.up(key); };
+  const waitFor = async (fn, ms, step = 100) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return Date.now() - t0; await sleep(step); } return -1; };
+  const bits = async () => info('sk');
+  const swapped = async () => ((await bits()) & 4) !== 0;
+  const readyNow = async () => ((await bits()) & 2) !== 0;
+  const pos = async () => infos(['x', 'y', 'sx', 'sy', 'camx', 'camy', 'char0', 'char1', 'type0']);
+  const dist = (p) => Math.abs(p.x - p.sx);
+  // the camera centre is within the follow window of the controlled character (slot 0)
+  const camOn = (p) => Math.abs(p.camx - p.x) < 80 && Math.abs(p.camy - p.y) < 140;
+  // in a boss arena the camera is locked: the controlled character is at least on screen
+  const onScreen = (p) => Math.abs(p.camx - p.x) <= 212 && Math.abs(p.camy - p.y) <= 120;
+  // after a warp of slot 0 the sidekick flies in: wait until it is next to the player
+  const sidekickHere = () => waitFor(async () => { const q = await pos(); return dist(q) < 64 && Math.abs(q.y - q.sy) < 64 && !(await info('flyin')); }, 25000, 200);
+  const swapKey = async () => {
+    if ((await waitFor(readyNow, 5000)) < 0) console.log('not ready: reason ' + (await info('why')));
+    await tap('t'); await sleep(250);
+  };
+
+  await page.focus('#canvas');
+  // in the stage, title card over
+  const t0 = await waitFor(async () => ((await bits()) & 1) && (await readyNow()), 30000, 200);
+  check(t0 >= 0, 'Sonic & Tails stage: the swap is available', await infos(['sk', 'list', 'pos', 'char0', 'char1']));
+  const st0 = await page.evaluate(() => Module._s123_state());
+  check((st0 & 32) && !(await page.$eval('#swapbtn', (b) => b.hidden)), 'state bit 5 (available) and the page shows the Swap button', st0);
+
+  if (SCENARIO === 'basic') {
+    await hold('ArrowRight', 1200);
+    await sleep(600);
+    let p = await pos();
+    check(!(await swapped()) && p.char0 === 0 && p.type0 === 0, 'Sonic is player 1 before the swap', p);
+    await shot('01-sonic');
+    await swapKey();
+    p = await pos();
+    check(await swapped(), 'T swaps', await bits());
+    check(p.char0 === 1 && p.type0 === 1 && p.char1 === 0, 'slot 0 is Tails (a Tails Object), slot 1 is Sonic', p);
+    await sleep(800);
+    p = await pos();
+    check(camOn(p), 'the camera follows Tails', p);
+    await shot('02-swapped');
+    const x0 = p.x;
+    await hold('ArrowRight', 3000);
+    p = await pos();
+    check(p.x - x0 > 60, 'Tails runs (player input moves slot 0)', { from: x0, to: p.x });
+    check(camOn(p), 'the camera follows Tails while running', p);
+    await sleep(1500);
+    p = await pos();
+    await shot('03-sonic-follows');
+    check(dist(p) < 140, 'Sonic follows Tails (game AI)', p);
+    // mid-air swap back
+    await page.keyboard.down('z');
+    await sleep(160);
+    const air = await pos();
+    await tap('t');
+    await sleep(120);
+    await page.keyboard.up('z');
+    p = await pos();
+    check(!(await swapped()) && p.char0 === 0, 'swap back to Sonic in mid-air', { air, now: p });
+    await sleep(1500);
+    // the page's button
+    await page.click('#swapbtn');
+    await sleep(400);
+    check(await swapped(), 'the Swap button swaps', await bits());
+    const cls = await page.$eval('#swapbtn', (b) => b.className + '|' + b.textContent);
+    check(cls.startsWith('on'), 'the button shows the swapped state', cls);
+    await page.click('#swapbtn');
+    await sleep(400);
+    check(!(await swapped()), 'the Swap button swaps back', await bits());
+    await swapKey();
+    check(!(await swapped()) && (await info('char0')) === 0, 'swap back: Sonic is player 1 again', await pos());
+    await hold('ArrowRight', 1500);
+    await sleep(1500);
+    p = await pos();
+    check(dist(p) < 160, 'Tails follows Sonic again', p);
+    await shot('06-sonic-again');
+  }
+
+
+  if (SCENARIO === 'still') {
+    // ?sidekick=1 (the page setting), s123swap= swapped after the title card
+    check((await info('mode')) === 1 && (await swapped()), 'stands still mode, Tails is player 1', await infos(['mode', 'sk']));
+    await sleep(500);
+    let p = await pos();
+    check((await info('input')) === 1 && (await info('inbits')) === 0, 'standing Sonic gets no input', await infos(['input', 'inbits']));
+    const sx0 = p.sx;
+    await page.keyboard.down(process.env.DIR || 'ArrowRight');
+    await waitFor(async () => dist(await pos()) > 330, 8000, 100);
+    await page.keyboard.up(process.env.DIR || 'ArrowRight');
+    await sleep(300);
+    p = await pos();
+    await shot('01-sonic-stands');
+    check(Math.abs(p.sx - sx0) < 24 && !onScreen({ x: p.sx, y: p.sy, camx: p.camx, camy: p.camy }), 'Sonic stands still while Tails runs away (off screen)', { sx0, p });
+    // off screen for 4 s: he flies back in next to Tails, then stands still again
+    let flew = false;
+    const back = await waitFor(async () => { if (await info('flyin')) flew = true; const q = await pos(); return flew && !(await info('flyin')) && dist(q) < 120; }, 15000, 100);
+    p = await pos();
+    check(back >= 0 && flew, 'left far behind, Sonic flies back in next to Tails', { ms: back, p });
+    await shot('02-sonic-back');
+    await sleep(600);
+    const sx1 = (await pos()).sx;
+    await hold(process.env.DIR || 'ArrowRight', 700);
+    await sleep(600);
+    p = await pos();
+    const inp = await infos(['input', 'inbits']);
+    check(inp.input === 1 && inp.inbits === 0 && Math.abs(p.sx - sx1) < 40, 'after flying in he stands still again (no input)', { sx1, p, inp });
+    // the setting can change while swapped: Sonic follows again
+    await page.select('#sidekick', '0');
+    await page.focus('#canvas');
+    await hold(process.env.DIR || 'ArrowRight', 1500);
+    await sleep(1500);
+    p = await pos();
+    check((await info('input')) >= 2 && dist(p) < 160, 'switched to AI while swapped: Sonic follows', p);
+    await shot('03-sonic-follows-again');
+  }
+
+  if (SCENARIO === 'water') {
+    const water = +(process.env.WATER || 0);
+    await waitFor(async () => (await info('y')) > water, 10000, 100);
+    await sleep(500);
+    check((await sidekickHere()) >= 0, 'Tails flew in next to Sonic after the warp', await pos());
+    let p = await pos();
+    check(p.y > water, 'Sonic is under water', { p, water });
+    await swapKey();
+    p = await pos();
+    check(await swapped() && p.char0 === 1, 'swap under water', p);
+    const x0 = p.x;
+    await hold('ArrowLeft', 1500);
+    await page.keyboard.down('z'); await sleep(300); await page.keyboard.up('z');
+    await sleep(1200);
+    p = await pos();
+    await shot('01-tails-underwater');
+    check(Math.abs(p.x - x0) > 40 && p.y > water && camOn(p), 'Tails moves under water, the camera follows', { x0, p });
+    await sleep(2000);
+    p = await pos();
+    check(dist(p) < 200, 'Sonic follows under water', p);
+    await swapKey();
+    check(!(await swapped()), 'swap back under water', await pos());
+    await sleep(1500);
+    await shot('02-sonic-underwater');
+  }
+
+  if (SCENARIO === 'boss') {
+    await waitFor(async () => (await info('x')) > 5000, 10000, 100);
+    await sleep(500);
+    await sidekickHere();
+    await swapKey();
+    check(await swapped(), 'swap before the boss', await pos());
+    // walk into the arena (the boss starts when the camera reaches it)
+    await hold('ArrowRight', +(process.env.WALK || 2500));
+    await sleep(2500);
+    let p = await pos();
+    await shot('01-tails-boss');
+    check(onScreen(p), 'the camera keeps Tails on screen in the (locked) arena', p);
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.down('z'); await sleep(200); await page.keyboard.up('z');
+      await hold(i % 2 ? 'ArrowLeft' : 'ArrowRight', 500);
+      await swapKey();
+    }
+    await sleep(1000);
+    p = await pos();
+    await shot('02-after-swaps');
+    check((await info('swaps')) >= 4, 'several swaps in the boss arena', await infos(['swaps', 'sk']));
+    check(onScreen(p) && p.char0 === 1, 'camera on the controlled character', p);
+  }
+
+  if (SCENARIO === 'actend') {
+    // s123swap= swapped right after the title card, the warp put Tails at the sign post / capsule
+    const pos0 = await info('pos');
+    check(await swapped(), 'Tails is player 1 (s123swap)', await pos());
+    if (process.env.ACTEND_KEYS) for (const k of process.env.ACTEND_KEYS.split(',')) { const [key, ms] = k.split(':'); await hold(key, +ms); }
+    await sleep(1500);
+    await shot('01-actend');
+    const next = await waitFor(async () => (await info('pos')) !== pos0, 60000, 250);
+    check(next >= 0, 'Tails ended the act: the next stage loads', { ms: next, pos: await info('pos') });
+    const again = await waitFor(async () => (await swapped()) && (await info('char0')) === 1, 30000, 200);
+    await sleep(500);
+    await shot('02-next-act');
+    check(again >= 0, 'the next act starts with Tails again', await pos());
+  }
+
+  if (SCENARIO === 'death' || SCENARIO === 'sidedeath') {
+    const lives0 = await info('lives');
+    check(await swapped(), 'Tails is player 1 (s123swap)', await pos());
+    if (SCENARIO === 'death') {
+      const lost = await waitFor(async () => (await info('lives')) < lives0, 20000, 100);
+      check(lost >= 0, 'Tails falls out of the level: a life is lost', { lives0, lives: await info('lives') });
+      await shot('01-tails-died');
+      const again = await waitFor(async () => (await swapped()) && (await info('char0')) === 1 && ((await bits()) & 2), 30000, 200);
+      await sleep(500);
+      await shot('02-restart-as-tails');
+      check(again >= 0, 'the act restarts with Tails again', await pos());
+    }
+    else {
+      await sleep(6000);
+      check((await info('lives')) === lives0, 'Sonic (sidekick) fell out: no life lost', { lives0, lives: await info('lives') });
+      const back = await waitFor(async () => { const q = await pos(); return dist(q) < 140 && Math.abs(q.y - q.sy) < 140 && !(await info('flyin')); }, 20000, 200);
+      await shot('01-sonic-back');
+      check(back >= 0, 'Sonic comes back next to Tails', await pos());
+    }
+  }
+
+  const final = await infos();
+  results.final = final;
+  console.log('final ' + JSON.stringify(final));
+  results.errors = errors;
+  check(errors.filter((e) => !e.startsWith('[check]')).length === 0, 'no console errors', errors);
+  await browser.close();
+  finish(errors.length ? 1 : 0);
+})().catch((e) => { console.log('ERROR ' + (e.stack || e)); errors.push(String(e)); finish(2); });
