@@ -11,6 +11,8 @@
 #include "oxygen/application/input/InputConfig.h"
 #include "oxygen/application/input/RumbleEffectQueue.h"
 
+#include <atomic>	// sonic123
+
 
 class InputManager;
 struct _SDL_Joystick;
@@ -130,6 +132,10 @@ public:
 
 	void startup();
 	void enableTouchInput(bool enable);
+
+	// sonic123: set while the app shows its own touch controls outside the game view (Android portrait);
+	// then touches on the game view are ignored and the built-in touch controls overlay stays hidden
+	static inline std::atomic<bool> mSonic123ExternalTouchControls { false };
 
 	void updateInput(float timeElapsed);
 	void injectSDLInputEvent(const SDL_Event& ev);

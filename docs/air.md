@@ -56,13 +56,35 @@ data, but a CI build (phase 1d) needs a ROM secret or a committed/cached `script
 ### Android
 
 Upstream project `engines/air/Oxygen/sonic3air/build/_android` (AGP 8.13, Gradle 8.14, compileSdk 36,
-NDK `29.0.14206865`, minSdk 23, targetSdk 29, JDK 17). Our changes: `applicationId dev.awkto.sonic3air`,
+NDK `29.0.14206865`, minSdk 23, targetSdk 35 (upstream: 29), JDK 17). Our changes: `applicationId dev.awkto.sonic3air`,
 `-PairAbis=...` (default in `build-apk.sh`: `arm64-v8a,x86_64`; upstream builds all four), release build
 signed with the debug key, label "Sonic 3 A.I.R. (sonic123)". `build-apk.sh` copies the packed data and
 `_master_image_template/config.json` into `app/src/main/assets` (gitignored). The APK (arm64-v8a + x86_64) is about 156 MB with
 the remastered soundtrack.
 
-targetSdk stays 29 as upstream (needed for `requestLegacyExternalStorage`). Google Play would require 34+.
+targetSdk 35 (#21; upstream pins 29 for `requestLegacyExternalStorage`, and Play Protect blocks apps built
+for old Android versions). A.I.R. does not need legacy storage: the ROM copy, saves (`storage/`),
+`settings.json`, `mods/` and screenshots are all in app-specific storage (`getExternalFilesDir`, via SDL), and
+file import / export uses SAF, so no storage permission and nothing to migrate on upgrade (tested: a
+26.03.28.0 install with ROM and save slot upgraded to 26.03.28.1 in place, ROM and save kept). Other
+targetSdk changes: `IntentReceiverActivity` exported explicitly, SDL's HIDDeviceManager registers its
+receivers with `RECEIVER_EXPORTED` (34+), legacy `BLUETOOTH` permission only up to API 30, predictive back
+off (the game handles Back), no notification permission needed. Edge-to-edge (35): the game runs immersive
+and the portrait layout offsets the game band by the top inset / display cutout.
+
+### Portrait layout (#5)
+
+`GameActivity` follows the device rotation by default (`SCREEN_ORIENTATION_SENSOR`). In portrait the SDL
+surface is a 16:9 band at the top and `Sonic123TouchControls` (a plain Android `View`) fills the area below:
+d-pad left, A / B right, pause (Start) top right, SCREEN (orientation setting) top left, dark background,
+round translucent buttons, haptic feedback. The buttons send the keys A.I.R. maps by default (arrows, A, S,
+Enter) via `SDLActivity.onNativeKeyDown/Up`. While portrait controls are shown, `setExternalTouchControls`
+(JNI) makes A.I.R. ignore touches on the game band and hide its own overlay. In landscape the game fills the
+screen with A.I.R.'s overlay, as before. The orientation setting (rotate / portrait / landscape,
+`Sonic123Settings`, SharedPreferences) is on the SCREEN button and in the "S3&K Quick start" launcher entry
+(which shows only this setting while the game is running). Portrait lock uses `USER_PORTRAIT` because
+SDLSurface treats a wide surface under `PORTRAIT` as not ready. On Android the engine re-syncs its render
+size with the SDL window every frame (a resize during startup was lost otherwise).
 
 ### Web
 
@@ -147,10 +169,10 @@ The A.I.R. part is self-contained enough to become one more activity in `dev.awk
   the engine opens assets (`librmx/source/rmxmedia/file/FileProviderSDL.cpp`).
 - Saves, settings and the ROM copy live in `getExternalFilesDir(null)` root; give A.I.R. a subfolder there
   if the other engine uses the same dir (`EngineMain.cpp`, `SDL_AndroidGetExternalStoragePath`).
-- Manifest: `GameActivity` (landscape, `configChanges`, singleInstance), the `IntentReceiverActivity`
-  filter for `application/octet-stream`, permissions `VIBRATE`, `INTERNET`, `WRITE_EXTERNAL_STORAGE`
-  (`requestLegacyExternalStorage` needs targetSdk 29; with a higher targetSdk the ROM import still works
-  through SAF, only upstream's legacy storage paths are affected).
+- Manifest: `GameActivity` (sensor orientation, `configChanges`, singleInstance), the `IntentReceiverActivity`
+  filter for `application/octet-stream` (exported), permissions `VIBRATE`, `INTERNET`, `BLUETOOTH`
+  (max API 30); no storage permission. Also `Sonic123QuickStartActivity` and the classes `Sonic123Settings`
+  / `Sonic123TouchControls` (the portrait controls could become shared with the RSDK games).
 
 ## GPL-3.0 obligations (distributing the app or the web build)
 
