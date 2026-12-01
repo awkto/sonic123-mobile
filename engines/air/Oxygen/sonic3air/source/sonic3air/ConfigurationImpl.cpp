@@ -8,6 +8,7 @@
 
 #include "sonic3air/pch.h"
 #include "sonic3air/ConfigurationImpl.h"
+#include "sonic3air/sonic123/Features.h"	// sonic123
 #include "sonic3air/data/SharedDatabase.h"
 #include "sonic3air/version.inc"
 
@@ -136,6 +137,9 @@ void ConfigurationImpl::serializeSettingsInternal(JsonSerializer& serializer)
 
 	// Time Attack
 	serializer.serialize("InstantTimeAttackRestart", mInstantTimeAttackRestart);
+
+	// sonic123: fast-forward speed, skip end-of-level waiting, zoom level
+	sonic123::Features::instance().serialize(serializer);
 
 	// Game settings
 	if (serializer.isReading())
