@@ -26,6 +26,11 @@ enum S123StateBits {
     S123_STATE_SKIPPING   = 1 << 2, // an act end is being skipped now
     S123_STATE_SKIPPABLE  = 1 << 3, // an act end is running and can be skipped (S123_SKIP_PRESS)
     S123_STATE_ZOOMED     = 1 << 4, // the screen is zoomed now (the level is in bits 8..11)
+    // #12 sidekick switch (S123Sidekick.hpp)
+    S123_STATE_SWAP_AVAILABLE = 1 << 5, // playing Sonic & Tails in a zone: show the swap button
+    S123_STATE_SWAP_READY     = 1 << 6, // a swap would happen now (else the press is ignored: title card, act end, tubes, ...)
+    S123_STATE_SWAPPED        = 1 << 7, // the player controls Tails (Sonic is the sidekick)
+    S123_STATE_SIDEKICK_STILL = 1 << 16, // the setting: Sonic stands still (else he follows with the AI)
 };
 
 // ---- public API ----
@@ -36,7 +41,7 @@ void S123_SetSkipMode(int mode);          // S123SkipModes
 void S123_RequestSkip();                  // as pressing Start during an act end (on-screen button)
 void S123_SetZoom(int level);             // 0..S123_ZOOM_COUNT-1, used in zone stages
 void S123_CycleZoom(int dir);             // 0 -> 1 -> 2 -> 0 (dir -1 goes back)
-int S123_GetState();                      // S123StateBits | zoom level << 8 | fast-forward speed << 12
+int S123_GetState();                      // S123StateBits | zoom level << 8 | fast-forward speed << 12 (bits 12..15)
 
 // ---- settings.ini [sonic123] ----
 class IniParser;

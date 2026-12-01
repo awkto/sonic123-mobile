@@ -29,6 +29,21 @@ function void Character.BaseUpdate.Sonic()
 	A5 = addressof(camera.yoffset.player)	// Address: 0xffffee2c
 	A6 = 0xffffcc54							// Base address of dust cloud object
 
+#if STANDALONE
+	// sonic123 (#12): Sonic as the CPU sidekick (sidekick switch): the input comes from the sidekick AI; the input
+	// variables of player 1 / Tails are restored afterwards for everything else in this frame
+	if (Sonic123.isSidekickSonic())
+	{
+		u16 backupPlayer1 = control.player1
+		u16 backupTails = control.tails
+		Sonic123.updateSonicSidekick()
+		call tableLookupAddress(0x010aec, char.base_state)
+		control.player1 = backupPlayer1
+		control.tails = backupTails
+		return
+	}
+#endif
+
 	// Check for debug mode
 	if (debug_mode.state == 0)
 	{
@@ -242,6 +257,14 @@ function void Character.UpdateNormalState.Sonic()
 	if (updateDebugModeInput(false))
 		return
 
+#if STANDALONE
+	if (Sonic123.isSidekickSonic())
+	{
+		// sonic123 (#12): Sonic as the CPU sidekick: AI input (or what a level event gives the second player)
+		control.player1 = (player2.control_override == 0) ? Sonic123.sidekickControl : control.tails
+	}
+	else
+#endif
 	if (player1.control_override == 0)
 	{
 		// Set player 1 control state
@@ -3171,6 +3194,12 @@ function bool Character.performSuperTransformation()
 	// Already super?
 	if (super.active)
 		return false
+
+#if STANDALONE
+	// sonic123 (#12): no Super form for the CPU sidekick
+	if (Sonic123.swapped && A0 != 0xffffb000)
+		return false
+#endif
 
 	u8 possibleSuperForm = 0	// 1 for Super, 2 for Hyper
 
@@ -6801,7 +6830,13 @@ function void Character.CheckDiedStateEnd()
 	else
 	{
 		// Normal game
+	#if STANDALONE
+		// sonic123 (#12): with the sidekick switch, the sidekick is whoever is in the second slot
+		bool isSidekick = Sonic123.swapped ? (A0 != 0xffffb000) : (char.character == CHARACTER_TAILS && !isMainCharacter(CHARACTER_TAILS))
+		if (isSidekick)
+	#else
 		if (char.character == CHARACTER_TAILS && !isMainCharacter(CHARACTER_TAILS))
+	#endif
 		{
 			// Second player Tails
 			char.base_state = base_state.NORMAL

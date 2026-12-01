@@ -119,6 +119,57 @@ draw the act from the game data, pan / zoom). Sonic 1 and 2 have one layout per 
   marker; only the foreground layer (layer 0) is drawn, so a background layer used as moving terrain (Hill Top's rising ground)
   is not on the map.
 
+## Sidekick switch (#12): play Tails, Sonic follows or stands still
+
+With Sonic & Tails (Sonic 2's player select; Sonic 1 has it too, from its title screen cheat or quick start `player=st`) a
+swap gives you Tails; Sonic becomes the CPU sidekick. Swap again for Sonic.
+
+| | Swap | Setting "Sonic when you play Tails" |
+|---|---|---|
+| Web | **T**, the **Swap** button under the game (shown only with Sonic & Tails in a zone, dimmed while not possible), gamepad **Y** | select next to the button (`?sidekick=0\|1`), kept per browser |
+| Android | the swap button in the controls' top row (shown only when `STATE_SWAP_AVAILABLE`), gamepad **Y** | in-game settings, preference `sidekickMode` |
+
+- **How**: the game keeps player 1 in object slot 0 and the CPU sidekick in slot 1 (type "Player 2 Object", whose script is
+  Tails' follow AI, his fly-in respawn and the delayed copy of player 1's input). A swap exchanges the two characters between
+  the slots, so **the controlled character is always player 1**: the camera, rings, hits that cost rings, a death that costs a
+  life, sign posts, capsules, giant rings, bosses and title cards follow it with the game's own code. Tails in slot 0 is the
+  game's solo-Tails object ("Tails Object", with his flight); Sonic in slot 1 runs the sidekick script: **follows you** with
+  the game's own sidekick AI (the one Tails uses), or **stands still** (no input). Either way he comes back next to you like
+  Tails does: after 4 s off screen he flies in from above (curled up), and after falling out of the level or drowning.
+- **Death**: whoever you control is player 1, so its death costs a life (as Sonic's does in the original); the sidekick's death
+  just brings it back next to you (as Tails' does).
+- **What stays with the player**: rings, shield, invincibility and speed shoes stay in slot 0 (the shield objects follow their
+  slot), so a swap hands them to the character you take over; physics are recomputed by the game's own
+  `Player_UpdatePhysicsState`. The sidekick Sonic gets no jump ability (no CPU Super Sonic, no shield moves).
+- **When**: in a zone while the timer runs (not during the title card, the act end or results), the player has control, both
+  characters touch the ground or fly normally (not dying, flying in, in a tube / transport, carried by Tails, transforming,
+  Super), the sidekick is on screen, not in debug mode or 2P versus, not in special / bonus stages. Mid-air and under water are
+  fine. A press at another time is ignored (`S123_STATE_SWAP_READY` tells a UI to dim the button).
+- **Persistence**: the choice survives stage loads: after the next act, a special stage or a lost life you are Tails again as
+  soon as the title card is over (the stage itself creates Sonic as player 1). Back to the menus resets it.
+- **No changes to Data.rsdk**: the bytecode has no names, so `S123Sidekick.cpp` finds what it needs by where the scripts use it
+  (the "Player 2 Object" startup sets the sidekick's input function and jump ability and calls `Player_UpdatePhysicsState`; the
+  AI's first call reads player 1's states; the update's last call is the respawn function, ...; `S123_ScriptDecode` in
+  Script.cpp). If anything is not found, the switch stays off and logs why. The engine calls one script function between two
+  steps through a 4-word trampoline (`S123_CallScriptFunction`). While the sidekick script runs for Sonic, slot 0 shows the
+  type "Player Object" (the script follows only that type); Tails' solo object gets the sidekick's animation file and tail
+  frames, the sidekick type Sonic's animation file.
+- **API**: `S123_SwapCharacter()`, `S123_SetSidekickMode(0 AI | 1 still)`; `S123_GetState()` bits 5 available, 6 ready now,
+  7 swapped, 16 mode still. Web: `Module._s123_swap_character()`, `_s123_set_sidekick_mode(m)`. Android:
+  `RsdkActivity.nativeSwapCharacter()`, `nativeSetSidekickMode(int)`, `nativeGetState()` with `STATE_SWAP_AVAILABLE`,
+  `STATE_SWAP_READY`, `STATE_SWAPPED`. settings.ini `[sonic123]` `SidekickMode`, `KeySwap` (SDL scancode, 23 = T),
+  `PadSwap` (SDL game controller button, 3 = Y).
+- **Tests**: `WEB_TEST=web-sidekick-test.js SCENARIO=<basic|still|water|boss|actend|death|sidedeath> tools/web-test.sh ...`
+  (see the test's header; test aids `s123swap=<steps>`, `s123sidekick=`, `s123rings=`, `s123warp=@x:y[:slot]`,
+  `S123_DUMP_OBJECTS=1`). Verified in headless Chrome: Sonic 2 Emerald Hill 1 (keys, button, camera, AI follow, mid-air swap,
+  stands still and the fly-back), Chemical Plant 2 under water, Emerald Hill 2 boss arena, the act end by Tails into Emerald
+  Hill 2 with Tails again, Tails' death (life lost, restart as Tails), Sonic's fall (no life lost, he comes back); Sonic 1
+  Green Hill 1 the same basics, act end and death, Marble Zone 1 stands still. No console errors. Screenshots
+  `shots/issue12/`. The Android app (new controls, #24) shows the swap button in its top row while `STATE_SWAP_AVAILABLE`
+  and has the setting in its in-game settings; built, not run on an emulator.
+- **Known gaps**: the HUD's life icon and "SONIC GOT THROUGH" stay Sonic's (they follow the player select); Tails as player 1
+  cannot carry Sonic; the swap moves the camera to the other character at its normal follow speed (16 px per frame), not a cut.
+
 ## Web (WebAssembly)
 
 ```

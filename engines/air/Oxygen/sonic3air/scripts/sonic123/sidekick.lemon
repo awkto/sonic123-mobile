@@ -1,0 +1,498 @@
+/*
+	sonic123 (#12): sidekick switch for Sonic & Tails (SPDX-License-Identifier: MIT)
+
+	A swap exchanges the two character objects: player 1's slot (0xffffb000) and the sidekick's slot (0xffffb04a).
+	The controlled character is always in player 1's slot, so everything that follows player 1 (camera, rings and
+	ring loss, a death that costs a life, monitors, signposts, capsules, bosses, level events) follows Tails after
+	a swap, using the game's own code for a Tails player 1 (getMainCharacter() reports Tails while swapped). Sonic
+	in the sidekick's slot runs his own character code with an input that comes from the game's own sidekick AI
+	(the routines Tails uses: follow player 1's recorded path, jump after him, spindash, respawn when off screen),
+	or no input at all with the "stands still" setting. Like Tails, he comes back next to player 1 after being
+	off screen for 5 seconds or after dying (curled up, instead of flying).
+
+	What stays with the slot, i.e. with the player and not with the character: shield, invincibility and speed
+	shoes (flags and timers in the character object; the shield objects follow their slot), rings (global).
+
+	Possible while both characters are in a normal state in a zone: the timer runs (not during title cards, act
+	ends, results), nobody is hurt / dying / flying in / attached to an object / carried / transforming / Super,
+	the sidekick is on screen and in its normal AI state, not in debug mode, special or bonus stages, Competition
+	Mode, the ending. A press at another time is ignored. The choice survives level (re)starts: after a lost life
+	or a new zone you play Tails again as soon as the level gives control; going back to the main menu resets it.
+
+	Engine side: sonic3air/source/sonic3air/sonic123/Features.* (key T, gamepad left stick button, the setting,
+	the C / JNI entry points). Hooks marked "sonic123 (#12)": general/game_queries.lemon (main / second character),
+	maingame/character/character.lemon (Sonic as sidekick: input, death, no Super), maingame/maingame.lemon.
+*/
+
+
+global bool Sonic123.swapped = false			// Tails is player 1 (0xffffb000), Sonic the sidekick (0xffffb04a)
+global bool Sonic123.wantSwapped = false		// The player's choice, kept across level (re)starts
+global u16 Sonic123.sidekickControl = 0		// Sonic's input as the sidekick (state << 8 | pressed, like control.player1)
+global u8 Sonic123.swapCooldown = 0
+global u8 Sonic123.notReady = 0
+
+constant u32 Sonic123.SONIC_UPDATE = 0x010a94
+constant u32 Sonic123.TAILS_UPDATE = 0x01365c
+
+
+// True while Sonic is the CPU sidekick and A0 is him
+function bool Sonic123.isSidekickSonic()
+{
+	return Sonic123.swapped && A0 == 0xffffb04a
+}
+
+
+// Called once per frame by the main game loop, before the objects update
+function void Sonic123.updateSidekickSwitch()
+{
+#if GAMEAPP
+	if (Sonic123Native.takeSwapReset())
+		Sonic123.wantSwapped = false
+
+	if (Sonic123.swapCooldown > 0)
+		--Sonic123.swapCooldown
+
+	bool available = Sonic123.sidekickAvailable()
+	bool ready = available && Sonic123.sidekickReady()
+	bool request = (Sonic123Native.takeSwapRequest() != 0)
+	if (request && ready)
+	{
+		Sonic123.wantSwapped = !Sonic123.swapped
+		Sonic123.doSwap()
+	}
+	else if (!request && ready && Sonic123.wantSwapped != Sonic123.swapped)
+	{
+		// After a level (re)start: Tails again
+		Sonic123.doSwap()
+	}
+	Sonic123Native.setSidekickState((available ? 1 : 0) | (ready ? 2 : 0) | (Sonic123.swapped ? 4 : 0) | (Sonic123.wantSwapped ? 8 : 0), Sonic123.notReady)
+#endif
+}
+
+
+// Playing Sonic & Tails in a normal zone, with both characters where we expect them
+function bool Sonic123.sidekickAvailable()
+{
+	if (global.characters != CHARS_SONIC_AND_TAILS || competition_mode.active != 0)
+		return false
+	if ((global.game_mode & 0x7f) != 0x0c)
+		return false
+
+	// Normal zones (AIZ .. DDZ) and Hidden Palace; not the ending (0x0d), Competition Mode, bonus stages, the final boss
+	if (global.zone > 0x0c && global.zone != 0x16)
+		return false
+
+	u32 p1 = u32[0xffffb000]
+	u32 p2 = u32[0xffffb04a]
+	if (Sonic123.swapped)
+		return (p1 == Sonic123.TAILS_UPDATE && p2 == Sonic123.SONIC_UPDATE)
+	else
+		return (p1 == Sonic123.SONIC_UPDATE && p2 == Sonic123.TAILS_UPDATE)
+}
+
+
+// Character state in which a swap is fine: moving, standing, jumping, rolling, Tails flying / swimming (not carrying)
+function bool Sonic123.plainState(u32 address)
+{
+	u8 s = u8[address + 0x20]
+	if (s <= char.state.SPINDASH || s == char.state.BALANCING2 || s == char.state.BRAKING || s == char.state.STRAIGHTJUMP)
+		return true
+	if (u8[address + 0x38] == CHARACTER_TAILS)
+	{
+		return (s == char.state.TAILS_FLYDOWN || s == char.state.TAILS_FLYUP || s == char.state.TAILS_FLYTIRED || s == char.state.TAILS_SWIMDOWN || s == char.state.TAILS_SWIMUP || s == char.state.TAILS_SWIMTIRED)
+	}
+	return false
+}
+
+
+function bool Sonic123.sidekickReady()
+{
+	// 1: timer stopped (title card, act end), debug mode, Super / Hyper
+	Sonic123.notReady = 1
+	if (hud.dirty.timer == 0 || debug_mode.state != 0 || super.active != 0 || super.active.tails != 0)
+		return false
+
+	// 2: hurt, dying, drowned, ...
+	Sonic123.notReady = 2
+	if (u8[0xffffb000 + 0x05] != base_state.NORMAL || u8[0xffffb04a + 0x05] != base_state.NORMAL)
+		return false
+
+	// 3: controlled by an object or a cutscene, flying in, carried
+	Sonic123.notReady = 3
+	if (u8[0xffffb000 + 0x2e] != 0 || u8[0xffffb04a + 0x2e] != 0 || player1.control_override != 0 || player2.control_override != 0 || tails.carrying != 0)
+		return false
+
+	// 4: the sidekick AI is not in its normal follow state (respawning, flying in, a level's special routine)
+	Sonic123.notReady = 4
+	if (tails.ai_routine != 0x06 && tails.ai_routine != 0x08)
+		return false
+
+	// 5: a special state (hanging, grabbed, transforming, carried, ...)
+	Sonic123.notReady = 5
+	if (!Sonic123.plainState(0xffffb000) || !Sonic123.plainState(0xffffb04a))
+		return false
+
+	// 6: the drowning countdown runs for player 1 (its music would stay)
+	Sonic123.notReady = 6
+	if (u8[0xffffb000 + 0x2c] <= 12)
+		return false
+
+	// 7: the sidekick is not on screen
+	Sonic123.notReady = 7
+	if ((u8[0xffffb04a + 0x04] & render_flag.VISIBLE) == 0)
+		return false
+
+	Sonic123.notReady = 8
+	if (Sonic123.swapCooldown > 0)
+		return false
+
+	Sonic123.notReady = 0
+	return true
+}
+
+
+// Exchange player 1 and 2 standing / pushing bits of an object (bits 3 / 4 and 5 / 6 of its status)
+function void Sonic123.swapObjectPlayerBits(u32 address)
+{
+	if (address == 0 || address < 0xffff0000 + 0xb094)
+		return
+	u8 flags = u8[address + 0x2a]
+	u8 swappedBits = ((flags & 0x08) << 1) | ((flags & 0x10) >> 1) | ((flags & 0x20) << 1) | ((flags & 0x40) >> 1)
+	u8[address + 0x2a] = (flags & ~0x78) | swappedBits
+}
+
+
+function void Sonic123.doSwap()
+{
+	u32 backupA0 = A0
+	u32 backupA1 = A1
+
+	// Objects the characters stand on: their player 1 / 2 bits change places with the characters
+	u32 objectP1 = (u8[0xffffb000 + 0x2a] & char.flag.ON_OBJECT) ? (0xffff0000 + u16[0xffffb000 + 0x42]) : 0
+	u32 objectP2 = (u8[0xffffb04a + 0x2a] & char.flag.ON_OBJECT) ? (0xffff0000 + u16[0xffffb04a + 0x42]) : 0
+	Sonic123.swapObjectPlayerBits(objectP1)
+	if (objectP2 != objectP1)
+		Sonic123.swapObjectPlayerBits(objectP2)
+
+	// Exchange the two character objects
+	for (u32 i = 0; i < 0x4a; i += 2)
+	{
+		u16 value = u16[0xffffb000 + i]
+		u16[0xffffb000 + i] = u16[0xffffb04a + i]
+		u16[0xffffb04a + i] = value
+	}
+
+	// The player's part stays in the slot: shield / invincibility / speed shoes flags, invincibility and speed shoes timers
+	for (u32 k = 0; k < 3; ++k)
+	{
+		u32 offset = (k == 0) ? 0x2b : (k == 1) ? 0x35 : 0x36
+		u8 value = u8[0xffffb000 + offset]
+		u8[0xffffb000 + offset] = u8[0xffffb04a + offset]
+		u8[0xffffb04a + offset] = value
+	}
+
+	Sonic123.swapped = !Sonic123.swapped
+	u32 tailsAddress = Sonic123.swapped ? 0xffffb000 : 0xffffb04a
+	u32 sonicAddress = Sonic123.swapped ? 0xffffb04a : 0xffffb000
+
+	// Tails' tails and the dust / splash effects follow their character
+	if (u32[0xffffcc0a] != 0)
+		u16[0xffffcc0a + 0x30] = u16(tailsAddress)
+	if (u32[0xffffcc54] != 0)
+		u16[0xffffcc54 + 0x42] = u16(sonicAddress)
+	if (u32[0xffffcc9e] != 0)
+		u16[0xffffcc9e + 0x42] = u16(tailsAddress)
+
+	// Sonic: no drop dash charge carried over
+	u8[sonicAddress + 0x25] = 0
+
+	// Speed caps of both (speed shoes stayed with player 1, being under water went with the character)
+	A0 = sonicAddress
+	setSpeedCapProperties(addressof(global.move.speedcap))
+	A0 = tailsAddress
+	setSpeedCapProperties(addressof(global.move.speedcap.tails))
+
+	// Player 1's recorded path (the sidekick AI follows it): start at player 1's position now
+	for (u32 i = 0; i < 0x100; i += 4)
+	{
+		u16[0xffffe500 + i] = u16[0xffffb000 + 0x10]
+		u16[0xffffe500 + i + 2] = u16[0xffffb000 + 0x14]
+		u16[0xffffe400 + i] = 0
+		u8[0xffffe400 + i + 2] = u8[0xffffb000 + 0x2a]
+		u8[0xffffe400 + i + 3] = u8[0xffffb000 + 0x0a]
+	}
+
+	// The sidekick AI starts fresh (it now drives Sonic, or Tails again); it respawns the sidekick when the object it
+	// stands on changes, so it learns the new sidekick's one
+	if (u8[0xffffb04a + 0x2a] & char.flag.ON_OBJECT)
+		u16[0xfffff700] = u16[0xffff0000 + u16[0xffffb04a + 0x42]]
+	tails.ai_routine = 0x06
+	tails.control_counter = 0
+	tails.respawn_counter = 0
+	tails.ai_jumping = 0
+	tails.catch_timeout = 0
+	Sonic123.sidekickControl = 0
+
+	// The camera reads the look up / down offset of the main character
+	camera.yoffset.player = 0x60
+	camera.yoffset.tails = 0x60
+
+	Sonic123.swapCooldown = 10
+#if GAMEAPP
+	Sonic123Native.onSwapped(Sonic123.swapped ? 1 : 0)
+#endif
+
+	A0 = backupA0
+	A1 = backupA1
+}
+
+
+// Called when a level (re)starts, before the characters are created (Sonic is player 1 again)
+function void Sonic123.resetSidekickSwitch()
+{
+	Sonic123.swapped = false
+	Sonic123.swapCooldown = 0
+	Sonic123.sidekickControl = 0
+}
+
+
+
+//-------------------------------------------------------//
+// Sonic as the CPU sidekick                             //
+//-------------------------------------------------------//
+
+// Called by Character.BaseUpdate.Sonic for Sonic in the sidekick's slot: computes Sonic123.sidekickControl.
+// Uses the game's sidekick AI routines (they write their input to control.tails, which is restored afterwards).
+function void Sonic123.updateSonicSidekick()
+{
+	Sonic123.sidekickControl = 0
+	if (char.base_state != base_state.NORMAL)
+		return
+
+	u16 backupTails = control.tails
+	A1 = 0xffffb000
+	control.tails = 0
+
+	bool standStill = false
+#if GAMEAPP
+	standStill = (Sonic123Native.getSidekickMode() == 1)
+#endif
+
+	u16 routine = tails.ai_routine
+	if (routine == 0x00)
+	{
+		tails.ai_routine = 0x06
+		routine = 0x06
+	}
+
+	if (routine == 0x02)
+	{
+		Sonic123.sidekickRespawn()
+	}
+	else if (routine == 0x04)
+	{
+		Sonic123.sidekickFlyIn()
+	}
+	else if (routine == 0x06 || routine == 0x08)
+	{
+		if (standStill)
+		{
+			// No input; still back next to player 1 after being off screen too long, or when player 1 dies
+			if (u8[0xffffb000 + 0x05] >= base_state.DIED)
+			{
+				Sonic123.sidekickFloatUp()
+			}
+			else
+			{
+				fn013efc()
+			}
+			control.tails = 0
+		}
+		else
+		{
+			if (routine == 0x08)
+				fn013f40()		// Spindash up a slope
+			else
+				fn013d4a()		// Follow player 1
+
+			if (tails.ai_routine == 0x04)
+			{
+				// Player 1 died: the AI made the sidekick fly; Sonic floats curled up instead
+				char.state = char.state.ROLLING
+			}
+		}
+	}
+	// (Other routines belong to level events made for Tails; Sonic just waits for them to end)
+
+	Sonic123.sidekickControl = control.tails
+	control.tails = backupTails
+
+	// No double jump moves for the CPU Sonic (insta-shield, shield moves, drop dash, Super)
+	if (char.flags & char.flag.IN_AIR)
+	{
+		Sonic123.sidekickControl &= ~0x0070
+	}
+}
+
+
+function void Sonic123.sidekickFloatUp()
+{
+	tails.ai_routine = 0x04
+	char.spindash = 0
+	char.spindash_charge = 0
+	char.control_flags = (control_flag.DISABLE_INTERACTION | control_flag.DISABLE_UPDATE)
+	char.flags = char.flag.IN_AIR
+	char.state = char.state.ROLLING
+}
+
+
+// Respawn: wait a moment, then appear above player 1 (like the game's fn013b26, curled up instead of flying)
+function void Sonic123.sidekickRespawn()
+{
+	if (tails.respawn_counter > 0)
+	{
+		--tails.respawn_counter
+		return
+	}
+
+	// Check only every 64 frames
+	if ((level.framecounter & 0x3f) != 0)
+		return
+	if (u8[A1 + 0x2e] & control_flag.DISABLE_INTERACTION)
+		return
+	if (u8[A1 + 0x2a] & 0x80)
+		return
+
+	tails.ai_routine = 0x04
+
+	u16 px = objA1.position.x.u16
+	u16 py = objA1.position.y.u16
+	char.position.x.u16 = px
+	char.position.y.u16 = py + (global.inv_gravity ? 0xc0 : -0xc0)
+	tails.flight_target.x = px
+	tails.flight_target.y = py
+
+	char.sprite_attributes |= sprite_attribute.PRIORITY
+	char.sprite_priority = 0x100
+	char.velocity.x = 0
+	char.velocity.y = 0
+	char.groundspeed = 0
+	u8[A0 + 0x2d] = 0
+	char.double_jump_state = 0
+	char.flags = char.flag.IN_AIR
+	char.drown_countdown = 30
+	char.control_flags = (control_flag.DISABLE_INTERACTION | control_flag.DISABLE_UPDATE)
+	u8[A0 + 0x30] = 0
+	u8[A0 + 0x31] = 0
+	char.hlock_countdown = 0
+	char.invuln.countdown = 0
+	char.protection_flag = 0
+	char.look_up_down_timer = 0
+	char.angle_sensor_1 = 0
+	char.angle_sensor_2 = 0
+	u8[A0 + 0x3c] = 0
+	char.spindash = 0
+	char.spindash_charge = 0
+	char.jumping = 0
+	sonic.dropdash_counter = 0
+	setSpeedCapProperties(A4, false)
+	u8[A0 + 0x41] = 0
+	char.state = char.state.ROLLING
+}
+
+
+// Coming back to player 1 (like the game's fn013bf8, curled up instead of flying)
+function void Sonic123.sidekickFlyIn()
+{
+	char.state = char.state.ROLLING
+	if (objA0.render_flags & render_flag.VISIBLE)
+	{
+		char.flags |= char.flag.IN_AIR
+		tails.respawn_counter = 0
+	}
+	else
+	{
+		++tails.respawn_counter
+		if (tails.respawn_counter >= 300)
+		{
+			tails.respawn_counter = 0
+			tails.ai_routine = 0x02
+			char.control_flags = (control_flag.DISABLE_INTERACTION | control_flag.DISABLE_UPDATE)
+			char.flags = char.flag.IN_AIR
+			char.position.x.u16 = 0
+			char.position.y.u16 = 0
+			return
+		}
+	}
+
+	D3.u8 = posbackup.offset.player1 - 0x44
+	tails.flight_target.x = u16[0xffffe500 + D3.u8]
+	tails.flight_target.y = u16[0xffffe500 + D3.u8 + 2]
+
+	s16 dx = char.position.x.u16 - tails.flight_target.x
+	if (dx != 0)
+	{
+		s16 moveX = min(abs(dx) >> 4, 12)
+		moveX += abs(objA1.velocity.x) + 1
+		if (dx >= 0)
+		{
+			char.flags |= char.flag.FACING_LEFT
+			if (moveX >= dx)
+			{
+				moveX = dx
+				dx = 0
+			}
+			char.position.x.u16 -= moveX
+		}
+		else
+		{
+			char.flags &= ~char.flag.FACING_LEFT
+			dx = -dx
+			if (moveX >= dx)
+			{
+				moveX = dx
+				dx = 0
+			}
+			char.position.x.u16 += moveX
+		}
+	}
+
+	s16 dy = char.position.y.u16 - tails.flight_target.y
+	if (dy != 0)
+	{
+		if (level.vertical_wrap == 0xff00)
+		{
+			dy &= level.height.bitmask
+			if (dy > level.height.bitmask / 2)
+				dy -= (level.height.bitmask + 1)
+		}
+		char.position.y.u16 += (dy > 0) ? -2 : 2
+		if (abs(dy) <= 2)
+			char.position.y.u16 = tails.flight_target.y
+	}
+
+	D2.u8 = u8[0xffffe400 + D3.u8 + 2] & 0x80
+	if (D2.u8 == 0 && u8[0xffffb000 + 0x05] < base_state.DIED)
+	{
+		// Drop down when close enough to the target point or to player 1
+		bool gainControlNow = (abs(dx) <= 4 && abs(dy) <= 4)
+		gainControlNow = gainControlNow || (abs(objA1.position.x.u16 - char.position.x.u16) <= 4 && abs(objA1.position.y.u16 - char.position.y.u16) <= 4)
+		if (gainControlNow)
+		{
+			tails.ai_routine = 0x06
+			char.control_flags = 0
+			char.velocity.x = 0
+			char.velocity.y = 0
+			char.groundspeed = 0
+			char.flags &= char.flag.UNDERWATER
+			char.flags |= (char.flag.IN_AIR | char.flag.ROLLING)
+			char.hlock_countdown = 0
+			char.sprite_attributes = (char.sprite_attributes & ~sprite_attribute.PRIORITY) | (objA1.sprite_attributes & sprite_attribute.PRIORITY)
+			char.layer_flags1 = u8[A1 + 0x46]
+			char.layer_flags2 = u8[A1 + 0x47]
+			char.state = char.state.ROLLING
+			return
+		}
+	}
+	char.control_flags = (control_flag.DISABLE_INTERACTION | control_flag.DISABLE_UPDATE)
+}
