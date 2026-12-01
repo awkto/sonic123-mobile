@@ -81,7 +81,11 @@ public class GameActivity extends SDLActivity
 		}
 
 		sonic123SetupLayout();	// sonic123
+		if (mSurface != null)
+			mSonic123MenuHost = Sonic123Menu.attach(this, mSurface);	// sonic123 (#9): started from the Sonic Classics menu
 	}
+
+	private dev.awkto.sonic123.menu.GameMenuHost mSonic123MenuHost = null;	// sonic123 (#9)
 
 
 	// sonic123: portrait layout. In portrait the game is a 16:9 band at the top and our own touch controls fill
@@ -200,6 +204,8 @@ public class GameActivity extends SDLActivity
 	{
 		if (mSonic123Map != null && !mSonic123Map.isClosed())
 			return mSonic123Map.handleKey(event);		// Nothing reaches the game while the map is open
+		if (mSonic123MenuHost != null && mSonic123MenuHost.dispatchKey(event))
+			return true;		// sonic123 (#9): Back opens / closes the menu's pause sheet
 		if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_SELECT && Sonic123MapView.isAvailable())
 		{
 			if (event.getAction() == KeyEvent.ACTION_UP)
@@ -220,8 +226,18 @@ public class GameActivity extends SDLActivity
 	protected void onResume()
 	{
 		super.onResume();
+		if (mSonic123MenuHost != null)
+			mSonic123MenuHost.onResume();	// sonic123 (#9)
 		if (mSonic123Controls != null)
 			setRequestedOrientation(Sonic123Settings.requestedOrientation(this));	// sonic123: setting may have changed
+	}
+
+	@Override
+	protected void onPause()
+	{
+		super.onPause();
+		if (mSonic123MenuHost != null)
+			mSonic123MenuHost.onPause();	// sonic123 (#9)
 	}
 
 	@Override
@@ -269,6 +285,8 @@ public class GameActivity extends SDLActivity
 			if (chr != null && chr.matches("[A-Za-z&]+"))
 				args.add("-char=" + chr);
 		}
+		for (String a : dev.awkto.sonic123.menu.GameMenuHost.arguments(this))	// sonic123 (#9): the menu's slot / new game
+			args.add(a);
 		Log.i("oxygen", "sonic123 quick start arguments: " + args);
 		return args.toArray(new String[0]);
 	}

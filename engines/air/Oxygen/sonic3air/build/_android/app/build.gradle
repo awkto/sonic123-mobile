@@ -48,6 +48,8 @@ android {
     lint {
         abortOnError false
     }
+    // sonic123: the menu's in-game parts (pause sheet, save slots), shared with the Sonic Classics app (repo android/common, #9)
+    sourceSets.main.java.srcDirs += '../../../../../../../android/common/src'
     if (!project.hasProperty('EXCLUDE_NATIVE_LIBS')) {
         sourceSets.main {
             jniLibs.srcDir 'libs'

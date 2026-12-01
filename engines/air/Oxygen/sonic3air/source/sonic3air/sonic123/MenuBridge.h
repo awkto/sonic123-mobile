@@ -56,7 +56,7 @@ namespace sonic123
 
 		// Called from other threads (JNI)
 		std::atomic<int> mState { 0 };
-		std::atomic<int> mRequest { 0 };		// 1 resume, 2 restart act, 3 pause
+		std::atomic<int> mRequest { 0 };		// 1 resume, 2 restart act, 3 pause (in a level)
 
 		// Script bindings
 		int mGame = S3K;
