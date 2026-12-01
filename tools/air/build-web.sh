@@ -13,6 +13,8 @@
 #                                    page asks the player to pick it (URL: ?rom=<url>)
 #
 # Env: EMSDK (default /opt/emsdk, upstream pins emsdk 4.0.23), JOBS (default nproc)
+#      AIR_PACKED=1: the packed data is already in _master_image_template/data (CI), skip the Linux build + packing
+#      AIR_REMASTER=0: leave audioremaster.bin out of dist-web/ (default 1)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 S="$ROOT/engines/air/Oxygen/sonic3air"
@@ -20,8 +22,10 @@ E="$S/build/_emscripten"
 M="$S/_master_image_template/data"
 OUT="$ROOT/dist-web"
 
-"$ROOT/tools/air/build-linux.sh"
-"$ROOT/tools/air/pack-data.sh"
+if [[ "${AIR_PACKED:-0}" != 1 ]]; then
+    "$ROOT/tools/air/build-linux.sh"
+    "$ROOT/tools/air/pack-data.sh"
+fi
 
 EMSDK=${EMSDK:-/opt/emsdk}
 # shellcheck disable=SC1091
@@ -46,6 +50,6 @@ rm -rf "$OUT"; mkdir -p "$OUT"
 cp "$E/dist/sonic3air_web.js" "$E/dist/sonic3air_web.wasm" "$E/dist/sonic3air_web.html" \
    "$E/dist/icon.png" "$E/dist/manifest.json" "$OUT/"
 cp "$E/dist/sonic3air_web.html" "$OUT/index.html"
-cp "$M/audioremaster.bin" "$OUT/"
+[[ "${AIR_REMASTER:-1}" == 1 ]] && cp "$M/audioremaster.bin" "$OUT/"
 mkdir -p "$OUT/data/s3"
 du -sh "$OUT"; ls -l "$OUT"
