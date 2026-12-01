@@ -442,7 +442,7 @@ void RetroEngine::Init()
 #if !RETRO_USE_ORIGINAL_CODE
     bool skipStore = skipStartMenu;
     skipStartMenu  = skipStart;
-    bool s123Quick = s123QuickStage >= 0 && !skipStart; // sonic123 (#19): quick start, the game runs at once
+    bool s123Quick = (s123QuickStage >= 0 || S123_MenuStartPending()) && !skipStart; // sonic123 (#19, #9): quick start / a save slot, the game runs at once
     InitNativeObjectSystem();
     skipStartMenu = skipStore;
 #else
