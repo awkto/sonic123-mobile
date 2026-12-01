@@ -11,7 +11,7 @@ HOST="${S123_HOST:-$(cat "$ROOT/tools/.remote-host" 2>/dev/null || true)}"
 [ -n "$HOST" ] || { echo "set S123_HOST or write user@host to tools/.remote-host" >&2; exit 1; }
 DIR="${S123_DIR:-w1a}"
 rsync -az --no-t --delete \
-  --exclude .git --exclude build --exclude /dist --exclude /shots --exclude /game \
+  --exclude .git --exclude build --exclude /dist --exclude /dist-web --exclude /shots --exclude /game \
   --exclude '*.rsdk' --exclude '*.bin' --exclude '.gradle' --exclude '.cxx' --exclude 'local.properties' \
   --exclude '/engines/rsdkv4/dependencies/android/*/' \
   --exclude '/android/app/src/main/java/org/libsdl' \
