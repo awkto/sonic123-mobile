@@ -138,6 +138,11 @@ input[type="file"] {display: none;}
 #qs form{display:none;margin-top:4px;background:rgba(20,20,20,0.92);border:1px solid #555;border-radius:6px;padding:8px;}
 #qs.open form{display:block;}
 #qs select,#qs form button{font-size:13px;margin:2px;}
+/* sonic123: fast-forward / zoom / skip options in the same corner menu */
+#qs .s123opts{margin-top:6px;border-top:1px solid #444;padding-top:6px;}
+#qs .s123opts label{display:block;margin:2px 0;}
+#qs .s123opts button.on{background:#2a6;color:#fff;}
+#qs .s123hint{font-size:11px;color:#999;margin-top:4px;}
 </style>
 <script>
     //This wrapper around the wasm build of the game is intentionally not obfuscated.
@@ -269,11 +274,41 @@ function sonic123SetupQuickStart(){
 	};
 	// Keep keyboard input for the game after using the selector
 	form.addEventListener('keydown', function(e){ e.stopPropagation(); });
+	sonic123SetupOptions(form);
 	// Fade out while the mouse is idle, so nothing sits on top of the game
 	var qs = document.getElementById('qs'), idleTimer = null;
 	function wake(){ qs.classList.remove('idle'); clearTimeout(idleTimer); idleTimer = setTimeout(function(){ qs.classList.add('idle'); }, 3000); }
 	document.addEventListener('mousemove', wake);
 	wake();
+}
+// sonic123: fast-forward (#6), zoom levels (#7) and skip end-of-level waiting (#8). The engine side is
+// sonic3air/sonic123/Features.cpp; these call its C entry points. Keys in the game: F or Tab (hold) =
+// fast-forward, Shift+F = toggle, V = next zoom level; gamepad: R (hold) = fast-forward, L = toggle.
+function sonic123Call(name, args){
+	// Exported with EMSCRIPTEN_KEEPALIVE, so available as Module._<name> once the runtime is up (no ccall needed)
+	try{
+		var f = window.Module && Module['_' + name];
+		if(typeof f !== 'function') return null;
+		var r = f.apply(null, args || []);
+		return (r === undefined) ? 0 : r;
+	}catch(e){ console.log('sonic123: ' + name + ' failed: ' + e); return null; }
+}
+function sonic123SetupOptions(form){
+	var ff = form.elements['ff'], speed = form.elements['ffspeed'], zoom = form.elements['zoom'], skip = form.elements['skip'];
+	function refresh(){
+		var st = sonic123Call('sonic123_getState');
+		if(st === null) return;
+		ff.classList.toggle('on', (st & 2) != 0);
+		ff.textContent = (st & 2) ? 'Fast-forward: on' : 'Fast-forward: off';
+		if(document.activeElement !== speed) speed.value = String((st >> 16) & 0xff);
+		if(document.activeElement !== zoom) zoom.value = String((st >> 8) & 0xff);
+		if(document.activeElement !== skip) skip.value = String((st >> 24) & 0xff);
+	}
+	ff.onclick = function(){ sonic123Call('sonic123_toggleFastForward'); setTimeout(refresh, 100); document.getElementById('canvas').focus(); };
+	speed.onchange = function(){ sonic123Call('sonic123_setFastForwardSpeed', [+speed.value]); };
+	zoom.onchange = function(){ sonic123Call('sonic123_setZoomLevel', [+zoom.value]); };
+	skip.onchange = function(){ sonic123Call('sonic123_setSkipWaiting', [+skip.value]); };
+	setInterval(function(){ if(document.getElementById('qs').classList.contains('open')) refresh(); }, 500);
 }
 function sonic123RomUrl(){
 	return sonic123Params.get('rom') || window.S3AIR_ROM_URL || 'data/s3/Sonic_Knuckles_wSonic3.bin';
@@ -558,9 +593,16 @@ function fileManagerExportFile(filePath){
 </head>
 <body>
 <!-- sonic123: quick start selector -->
-<div id="qs"><button type="button" title="Start directly in a zone / act">Quick start</button>
+<div id="qs"><button type="button" title="Quick start, fast-forward, zoom, skip options">Menu</button>
 	<form><select name="stage"></select> <select name="char"></select>
-	<button type="submit">Start</button> <button type="button" name="normal">Normal start</button></form>
+	<button type="submit">Start</button> <button type="button" name="normal">Normal start</button>
+	<div class="s123opts">
+		<label><button type="button" name="ff">Fast-forward: off</button>
+			speed <select name="ffspeed"><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option></select></label>
+		<label>Zoom out <select name="zoom"><option value="0">Off</option><option value="1">Level 1</option><option value="2">Level 2</option></select></label>
+		<label>Skip level end waits <select name="skip"><option value="0">Off</option><option value="1">On button press</option><option value="2">Automatic</option></select></label>
+		<div class="s123hint">Keys: F / Tab hold = fast-forward, Shift+F toggle, V zoom.<br>Gamepad: R hold = fast-forward, L toggle.</div>
+	</div></form>
 </div>
 <script>sonic123SetupQuickStart();</script>
 <div id="startup"><h2>Loading...</h2></div>

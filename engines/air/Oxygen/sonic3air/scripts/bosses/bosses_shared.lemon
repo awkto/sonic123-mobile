@@ -28,6 +28,12 @@ function void SetupAsSignpostSpawner()
 //# address-hook(0x085bd6) end(0x085bd6)
 function void fn085bd6()
 {
+#if STANDALONE
+	// sonic123: skip the wait between boss defeat and the signpost
+	if (objA0.countdown_value > 0 && Sonic123.skipWaiting())
+		objA0.countdown_value = 0
+#endif
+
 	Object.CountdownAndTrigger()
 }
 

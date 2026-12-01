@@ -140,7 +140,7 @@ Android is unchanged.
   (`source/sonic3air/sonic123/QuickStart.h`). The level starts the way the Act Select menu starts one
   (`Game::startIntoLevel` in `ACT_SELECT` mode), so pause > Exit Game returns to the main menu. Upstream's
   dev-mode `LoadLevel` is not used: it is persisted into `settings.json`.
-  - Web: `?stage=hcz1&char=knuckles`, or the small "Quick start" button in the top-left corner (fades out
+  - Web: `?stage=hcz1&char=knuckles`, or the small "Menu" button in the top-left corner (fades out
     while the mouse is idle) with zone/act + character pickers.
   - Android: a second launcher entry "S3&K Quick start" (dialog with zone/act + character, remembered), or
     `adb shell am start -n dev.awkto.sonic3air/org.eukaryot.sonic3air.GameActivity --es stage hcz1 --es char knuckles`.
@@ -149,6 +149,119 @@ Android is unchanged.
 - Tests: `AIR_STEPS="wait:20000,shot:x,key:Enter,touch:0.2:0.8,..." tools/air/web-serve-test.sh "?stage=hcz1"`
   drives the web build step by step (see `tools/air/web-test.mjs`). Screenshots: `shots/issue18/`,
   `shots/issue19/`.
+
+## Fast-forward, skip end-of-level waiting, zoom levels (#6, #8, #7)
+
+Engine side: `source/sonic3air/sonic123/Features.{h,cpp}` (settings, input, C entry points), script side:
+`scripts/sonic123/sonic123.lemon` plus small hooks marked `sonic123` in the game scripts. The settings are in
+the in-game Options menu (Gameplay tab, category "Speed & View") and saved in `settings.json` (object
+`"Sonic123"`: `FastForwardSpeed`, `SkipWaiting`, `ZoomLevel`).
+
+What upstream A.I.R. already had, and what we reuse:
+
+| Upstream | Used for |
+|---|---|
+| `Simulation::setSpeed` (dev-mode numpad speed keys 1x/2x/3x/5x/10x, Y-button cutscene skip at 4x) | fast-forward sets the same simulation speed |
+| real-time audio (`AudioOut::realtimeUpdate`): music and sounds play at wall-clock speed, independent of the simulation | nothing to do: under fast-forward the music keeps its pitch and tempo, sound effects just come more often |
+| "Game Speed" secret setting (50..144 Hz simulation frequency) | not used (it is a permanent speed change, locked behind a secret) |
+| widescreen: game screen 400x224 (`GameScreen` in config), scripts use `getScreenWidth()` everywhere; dev mode lets numpad `*` / `/` change the width 320..496 in 16 px steps | zoom levels set the screen width the same way (`VideoOut::setScreenSize`) |
+| "Score Tally Speed-Up" option (Tweaks): faster counting, holding A/B/C/Start counts in steps of 200 | kept; our skip ends the waits completely and works on any button press or automatically |
+| dev-mode Act Select / level select, our quick start (#19) | used by the tests to get into a level |
+
+### Fast-forward (#6)
+
+- Hold F or Tab (keyboard), or the right shoulder button R (gamepad) = fast-forward while held. Shift+F or the
+  left shoulder button L toggles it on/off (the keys planned for the S1/S2 builds as well: hold F / Tab, Shift+F).
+  L/R are only used for this while no active mod uses L/R itself (`InputManager::isUsingControlsLR`); note
+  that A.I.R.'s default keyboard layout maps E/R to L/R, so R holds and E toggles as well.
+- Speed setting: 2x, 3x (default) or 4x. While active, ">> 3x" shows in the lower left corner.
+- Only touches the speed while the game runs at normal speed (pause, menus, dev-mode speeds and the
+  cutscene skip are left alone); not in Time Attack and not in the main menu background.
+- Web: the corner "Menu" has a fast-forward toggle and the speed. Android: `Sonic123Native` (below) + gamepad.
+
+### Skip end-of-level waiting (#8)
+
+Setting: Off / On Button Press (default) / Automatic. "On button press": one press of A, B, C or Start during
+any of the waits skips the rest of that sequence. Skipped (all in lemonscript, see `scripts/sonic123/sonic123.lemon`):
+
+- wait between a boss defeat and the signpost falling (`bosses/bosses_shared.lemon`), the signpost spinning
+  on the ground (`objects/basics/signpost.lemon`), the wait after opening a capsule (`objects/basics/capsule.lemon`)
+- act results: the wait before counting (still passes the frame that starts the jingle and resets the
+  drowning timers), the score tally, the wait afterwards (`maingame/hud/levelresults.lemon`)
+- special stage results: same waits and tally, the continue icon wait and the "can be Super" text wait
+  (`level/special/bs_results.lemon`). The Hidden Palace / Super Emerald scenes are not skipped.
+
+Counting stays correct: the remaining bonus is added at once but in chunks of at most 10,000 points, so
+`addScore` grants every extra life (one per 50,000 points) on the way. Continues and emeralds are granted
+inside the special stage, not in the results, so the skip cannot lose them. The signpost fall itself is not
+skipped (hitting it for items is part of the game).
+
+### Zoom levels (#7)
+
+Zoom out in three stages: level 0 = 400x224 (A.I.R. default widescreen), 1 = 448x224, 2 = 496x224, i.e.
+1.0x / 1.12x / 1.24x the visible area. V cycles 0 -> 1 -> 2 -> 0; setting in Options and in the web corner menu.
+
+- Applies in normal levels only. Special stages, bonus stages, Competition Mode, the final boss, the ending, menus and the
+  title screen keep 400x224 (`Sonic123.onGameModeStart` / `Sonic123.onLevelInit`). The HUD is drawn at the
+  same pixel size and stays at the screen edges, so it scales with the picture.
+- Why not 1.5x / 2x: A.I.R. draws the levels with the Mega Drive VDP planes, 512x256 pixels each, which the
+  level code fills incrementally as the camera moves (only the newly visible row or column). A visible area
+  wider than 512 - 16 = 496 pixels or taller than 224 + 16 would show the wrapped-around plane, i.e. garbage
+  at the edges. That is also why upstream's dev mode stops at 496x224. Going further means drawing levels
+  outside the VDP model (or bigger planes in a bigger VRAM) and rewriting the per-zone background code; out
+  of scope here. Height cannot change for the same reason, so in the web page (16:9 canvas) zoom levels 1/2
+  are letterboxed; on 19.5:9 / 20:9 phones in landscape level 2 (2.21:1) fills the screen.
+- Live switching: the level drawing code (`level/level_display.lemon` and the HCZ/LBZ/SSZ/DDZ variants) keeps
+  the planes filled for the next zoom level too (`Sonic123.getPlaneDrawWidth`), so zooming out during play
+  shows no stale columns; the camera re-centres over a few frames.
+- Objects: the object manager spawns objects up to 0x280 = 640 px right of the camera's left edge and 0x80 to
+  the left, so there is no pop-in at 496 px; vertical ranges are unchanged.
+
+### Android on-screen buttons
+
+`Sonic123FeatureButtons.java`: FF fast-forwards while held; holding it for 0.6 s latches it on ("FF ON",
+long haptic tick), a tap turns it off. ZOOM cycles 0 -> 1 -> 2 -> 0. Portrait: two pills in the pad's top
+bar (same look as SCREEN / pause, `Sonic123TouchControls`). Landscape: two small translucent pills at the
+top centre of the game (`GameActivity.sonic123ApplyLayout`), over A.I.R.'s own touch overlay.
+
+### Entry points (Android buttons, web page)
+
+C (`Features.h`, thread-safe, applied on the next frame) and Java (`org.eukaryot.sonic3air.Sonic123Native`,
+JNI in `Features.cpp`):
+
+| Java | C | |
+|---|---|---|
+| `setFastForwardHeld(boolean)` | `sonic123_setFastForwardHeld(int)` | FF button press / release |
+| `toggleFastForward()` | `sonic123_toggleFastForward()` | |
+| `setFastForwardSpeed(int)` | `sonic123_setFastForwardSpeed(int)` | 2..4, saved |
+| `cycleZoom()` / `setZoomLevel(int)` | `sonic123_cycleZoom()` / `sonic123_setZoomLevel(int)` | saved |
+| `setSkipWaiting(int)` | `sonic123_setSkipWaiting(int)` | 0..2, saved |
+| `getState()` | `sonic123_getState()` | bit 0 FF active, bit 1 FF toggled, bits 8-15 zoom, 16-23 speed, 24-31 skip |
+
+The web page calls the same C functions as `Module._sonic123_*`. `sonic123_debugInfo(n)` and
+`sonic123_debugAction(1)` are test hooks (read game state; end the act like a defeated boss does).
+
+### Tests
+
+- Web (`AIR_STEPS`, new ops `down/up/call/info/rate/until/expect` in `tools/air/web-test.mjs`):
+  game timer 59 frames/s normal, 176 with F held (3x), 177 toggled with Shift+F, 119 with Tab at 2x,
+  237 with the entry point at 4x, back to 60 after release; with a fake standard gamepad (`AIR_FAKEPAD=1`)
+  175 with R held, 175 after an L press, 58 after another L press; screen width 400 / 448 / 496 at zoom 0 / 1 / 2,
+  V cycles back to 400; 0 console errors. Screenshots `shots/issue6/`, `shots/issue7/` (AIZ 1 at zoom 0/1/2,
+  no stale columns or missing objects at the edges, also while running at zoom 2), `shots/issue8/`.
+- Skip (`?stage=aiz2` / `hcz2`, `sonic123_debugAction(1)` = boss-style act end: wait, signpost, results):
+  from the act end to "results done" took 88 frames with Automatic and 1003 frames with Off (AIZ 2), with
+  the same result both ways: score +50,000 (time bonus) and lives 3 -> 4 (the 50,000 points extra life).
+  On Button Press: one B press while the signpost spins skips the rest (HCZ 2). The hook ends an act 1 the
+  same way, but outside the boss arena the act 1 -> 2 layout change of some zones reads invalid memory
+  (seen in HCZ 1 with skipping on and off), so the tests use act 2.
+- Android (x86_64 emulator, API 34, 1080x2400, this APK 26.03.28.2): portrait pad shows FF and ZOOM between
+  SCREEN and pause; ZOOM 0 -> 1 -> 2 narrows the game band (the 16:9 band letterboxes the wider picture);
+  holding FF 1.5 s latches "FF ON": the game timer ran 40.4 s in 13.2 s (3.06x), after a tap 13.3 s in 13.0 s;
+  the zoom level is saved in `settings.json`. Landscape (SCREEN > Landscape, or a cold start in landscape):
+  the FF / ZOOM pills sit at the top centre and ZOOM works there; zoom 2 (2.21:1) fills the 20:9 screen.
+  Screenshots `shots/issue6-android/`. Not verified on Android: the V / Shift+F keys via `adb input` (the
+  key events did not reach the game in the emulator; on the web they work) and a physical gamepad.
 
 ## Merging into the one app (phase 1c, #3)
 
