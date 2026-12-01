@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // sonic123: touch controls for the portrait layout, drawn in the area below the game (not on top of it).
 // D-pad on the left, A / B on the right, pause (Start) at the top right, screen orientation setting at the
-// top left, fast-forward and zoom (Sonic123FeatureButtons) between them. Presses are sent to the game as key events (arrows, A, S, Enter), which A.I.R. maps by default.
+// top left, fast-forward, zoom (Sonic123FeatureButtons) and the level map (#10) between them. Presses are sent to the game as key events (arrows, A, S, Enter), which A.I.R. maps by default.
 package org.eukaryot.sonic3air;
 
 import android.content.Context;
@@ -35,7 +35,7 @@ public class Sonic123TouchControls extends View
 	private static final int STROKE = 0x59FFFFFF;
 	private static final int TEXT = 0xB3FFFFFF;
 
-	private enum Control { NONE, DPAD, A, B, PAUSE, SETTINGS, FF, ZOOM }
+	private enum Control { NONE, DPAD, A, B, PAUSE, SETTINGS, FF, ZOOM, MAP }
 
 	private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final Paint mStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -49,6 +49,9 @@ public class Sonic123TouchControls extends View
 	private final RectF mSettingsRect = new RectF();
 	private final RectF mFfRect = new RectF();		// sonic123 #6: fast-forward (hold; long-press latches)
 	private final RectF mZoomRect = new RectF();	// sonic123 #7: next zoom level
+	private final RectF mMapRect = new RectF();		// sonic123 #10: level map
+	private Runnable mMapListener = null;
+	private boolean mMapAvailable = false;
 	private final Sonic123FeatureButtons.FastForward mFastForward = new Sonic123FeatureButtons.FastForward(this);
 
 	// Per pointer: which control it started on, and for the d-pad its current direction keys
@@ -64,6 +67,37 @@ public class Sonic123TouchControls extends View
 		mText.setTextAlign(Paint.Align.CENTER);
 		mText.setFakeBoldText(true);
 		setHapticFeedbackEnabled(true);
+	}
+
+	public void setMapListener(Runnable listener)	{ mMapListener = listener; }
+
+	// The MAP pill is dimmed outside of levels; check now and then while shown
+	private final Runnable mAvailabilityCheck = new Runnable()
+	{
+		@Override public void run()
+		{
+			final boolean available = Sonic123MapView.isAvailable();
+			if (available != mMapAvailable)
+			{
+				mMapAvailable = available;
+				invalidate();
+			}
+			postDelayed(this, 500);
+		}
+	};
+
+	@Override
+	protected void onAttachedToWindow()
+	{
+		super.onAttachedToWindow();
+		post(mAvailabilityCheck);
+	}
+
+	@Override
+	protected void onDetachedFromWindow()
+	{
+		removeCallbacks(mAvailabilityCheck);
+		super.onDetachedFromWindow();
 	}
 
 	@Override
@@ -94,13 +128,14 @@ public class Sonic123TouchControls extends View
 		mPauseY = margin + pillH / 2;
 		mSettingsRect.set(margin, margin, margin + pillW, margin + pillH);
 
-		// FF and ZOOM centred in the space between SCREEN and pause
-		final float gap = 10 * density;
+		// FF, ZOOM and MAP centred in the space between SCREEN and pause
+		final float gap = 8 * density;
 		final float spaceL = mSettingsRect.right + gap, spaceR = mPauseX - mPauseR - gap;
-		final float featW = Math.min(pillW, (spaceR - spaceL - gap) / 2);
-		final float featL = (spaceL + spaceR) / 2 - featW - gap / 2;
+		final float featW = Math.min(pillW, (spaceR - spaceL - 2 * gap) / 3);
+		final float featL = (spaceL + spaceR) / 2 - 1.5f * featW - gap;
 		mFfRect.set(featL, margin, featL + featW, margin + pillH);
 		mZoomRect.set(featL + featW + gap, margin, featL + 2 * featW + gap, margin + pillH);
+		mMapRect.set(featL + 2 * (featW + gap), margin, featL + 3 * featW + 2 * gap, margin + pillH);
 
 		mStroke.setStrokeWidth(Math.max(2f, 1.5f * density));
 	}
@@ -127,6 +162,9 @@ public class Sonic123TouchControls extends View
 		drawPill(canvas, mSettingsRect, "SCREEN", mPointerControl.containsValue(Control.SETTINGS));
 		drawPill(canvas, mFfRect, mFastForward.label(), mFastForward.isLit());
 		drawPill(canvas, mZoomRect, Sonic123FeatureButtons.zoomLabel(), mPointerControl.containsValue(Control.ZOOM));
+		final int alpha = mText.getAlpha();
+		drawPill(canvas, mMapRect, "MAP", mPointerControl.containsValue(Control.MAP), mMapAvailable ? 0xff : 0x50);
+		mText.setAlpha(alpha);
 	}
 
 	private void drawDpadArrow(Canvas canvas, int dx, int dy, boolean pressed)
@@ -160,12 +198,20 @@ public class Sonic123TouchControls extends View
 
 	private void drawPill(Canvas canvas, RectF rect, String label, boolean pressed)
 	{
+		drawPill(canvas, rect, label, pressed, 0xff);
+	}
+
+	private void drawPill(Canvas canvas, RectF rect, String label, boolean pressed, int alpha)
+	{
 		final float rr = rect.height() / 2;
 		mFill.setColor(pressed ? FILL_PRESSED : FILL);
+		if (alpha < 0xff) mFill.setAlpha(Math.min(mFill.getAlpha(), alpha / 4));
 		canvas.drawRoundRect(rect, rr, rr, mFill);
 		mStroke.setColor(STROKE);
+		if (alpha < 0xff) mStroke.setAlpha(alpha / 3);
 		canvas.drawRoundRect(rect, rr, rr, mStroke);
 		mText.setColor(TEXT);
+		if (alpha < 0xff) mText.setAlpha(alpha);
 		mText.setTextSize(rect.height() * 0.38f);
 		canvas.drawText(label, rect.centerX(), rect.centerY() - (mText.descent() + mText.ascent()) / 2, mText);
 	}
@@ -176,6 +222,7 @@ public class Sonic123TouchControls extends View
 		if (mSettingsRect.contains(x, y)) return Control.SETTINGS;
 		if (mFfRect.contains(x, y)) return Control.FF;
 		if (mZoomRect.contains(x, y)) return Control.ZOOM;
+		if (mMapRect.contains(x, y)) return Control.MAP;
 		if (dist(x, y, mDpadX, mDpadY) < mDpadR * 1.25f) return Control.DPAD;
 		final float dA = dist(x, y, mAX, mAY), dB = dist(x, y, mBX, mBY);
 		if (Math.min(dA, dB) < mBtnR * 1.4f) return (dA <= dB) ? Control.A : Control.B;
@@ -228,6 +275,11 @@ public class Sonic123TouchControls extends View
 					mListener.onSettingsPressed();
 				if (mPointerControl.get(id) == Control.FF)
 					mFastForward.up();
+				if (mPointerControl.get(id) == Control.MAP && mMapRect.contains(ev.getX(index), ev.getY(index)) && mMapListener != null && mMapAvailable)
+				{
+					performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+					post(mMapListener);
+				}
 				mPointerControl.remove(id);
 				mPointerPos.remove(id);
 				break;
