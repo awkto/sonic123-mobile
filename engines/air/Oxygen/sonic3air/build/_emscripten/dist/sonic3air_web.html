@@ -216,8 +216,74 @@ function onGameExit(){
 	exitRuntime();
 }
 
-function onDownloadsComplete(){
+// sonic123: before starting, fetch the ROM from a configurable URL and install the remastered
+// soundtrack that is served next to the page. Both are stored in IDBFS (savedata), so this only
+// happens on the first visit. Config: ?rom=<url> or window.S3AIR_ROM_URL (default
+// data/s3/Sonic_Knuckles_wSonic3.bin, relative to the page); ?remaster=0 skips the soundtrack.
+var sonic123Params = new URLSearchParams(location.search);
+function sonic123RomUrl(){
+	return sonic123Params.get('rom') || window.S3AIR_ROM_URL || 'data/s3/Sonic_Knuckles_wSonic3.bin';
+}
+function sonic123IsS3K(data){
+	// Same check as installS3kFile: 4 MB and serial MK-1563 (Sonic & Knuckles) in the header
+	return data.length == 4194304 && data[0x186] == 0x31 && data[0x187] == 0x35 && data[0x188] == 0x36 && data[0x189] == 0x33;
+}
+async function sonic123Download(url, label){
+	// Returns a Uint8Array, or null if the file is not there
+	let response = await fetch(url);
+	if(!response.ok){
+		console.log('sonic123: ' + url + ' not available (HTTP ' + response.status + ')');
+		return null;
+	}
+	const totalSize = +response.headers.get('Content-Length');
+	const reader = response.body.getReader();
+	let chunks = [], size = 0;
+	for(;;){
+		const {done, value} = await reader.read();
+		if(done) break;
+		chunks.push(value);
+		size += value.length;
+		Module.setStatus(label + (totalSize > 0 ? ' (' + size + '/' + totalSize + ')' : '...'));
+	}
+	let data = new Uint8Array(size), pos = 0;
+	for(const c of chunks){ data.set(c, pos); pos += c.length; }
+	Module.setStatus('');
+	return data;
+}
+async function sonic123Prepare(){
+	const sd = '/sonic3air/savedata/';
+	let changed = false;
+	if(FS.analyzePath(sd + 'Sonic_Knuckles_wSonic3.bin', true).exists !== true){
+		try{
+			let data = await sonic123Download(sonic123RomUrl(), 'Loading ROM');
+			if(data && sonic123IsS3K(data)){
+				FS.writeFile(sd + 'Sonic_Knuckles_wSonic3.bin', data);
+				changed = true;
+			}
+			else if(data){
+				console.warn('sonic123: file at ' + sonic123RomUrl() + ' is not the Sonic 3 & Knuckles ROM');
+			}
+		}
+		catch(e){ console.log('sonic123: ROM fetch failed: ' + e); }
+	}
+	if(sonic123Params.get('remaster') !== '0' && FS.analyzePath(sd + 'audioremaster.bin', true).exists !== true){
+		try{
+			let data = await sonic123Download('audioremaster.bin', 'Loading remastered soundtrack');
+			if(data && data.length > 0){
+				FS.writeFile(sd + 'audioremaster.bin', data);
+				changed = true;
+			}
+		}
+		catch(e){ console.log('sonic123: remastered soundtrack fetch failed: ' + e); }
+	}
+	if(changed){
+		await new Promise(function(resolve){ FS.syncfs(false, function(err){ if(err) console.warn('IDBFS sync error:', err); resolve(); }); });
+	}
+}
+
+async function onDownloadsComplete(){
 	FS.chdir("/sonic3air");
+	await sonic123Prepare();	// sonic123
 	hasRemasteredAudio = (FS.analyzePath("/sonic3air/savedata/audioremaster.bin", true).exists === true);
 	if(hasRemasteredAudio === true){
 		FS.symlink('/sonic3air/savedata/audioremaster.bin','/sonic3air/data/audioremaster.bin');
