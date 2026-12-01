@@ -45,6 +45,7 @@ namespace sonic123
 
 		void update(bool inNormalLevel);		// Game thread, once per application frame
 		bool isOpen() const  { return mState.load() == OPEN; }
+		static bool isLevelReady();				// Game thread: a level is running and loaded
 
 		// Any thread
 		int  requestOpen();

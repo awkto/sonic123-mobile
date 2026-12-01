@@ -1,0 +1,91 @@
+{
+ "tag": "aiz1-sonic",
+ "url": "http://127.0.0.1:8611/?stage=aiz1&char=sonic",
+ "rateBefore": 60,
+ "openMs": 2,
+ "info": {
+  "name": "Angel Island Zone 1",
+  "zone": 0,
+  "act": 0,
+  "w": 12416,
+  "h": 1664,
+  "key": "0000-823b5a2a07156246",
+  "player": {
+   "ok": 1,
+   "x": 5002,
+   "y": 1051,
+   "dir": 0,
+   "char": 0,
+   "sprite": 186,
+   "stamp": 0
+  },
+  "water": 1284,
+  "rings": 120,
+  "ringsTotal": 120,
+  "ringsTaken": 0,
+  "objects": 180,
+  "objectsLoaded": 0,
+  "objectsWithStamp": 14,
+  "stamps": 9,
+  "groups": {
+   "logic": 105,
+   "monitors": 13,
+   "enemies": 12,
+   "gimmicks": 28,
+   "springs": 12,
+   "giantrings": 1,
+   "hazards": 8,
+   "checkpoints": 1
+  },
+  "status": "Angel Island Zone 1 · rings 120 of 120 left · 13 item boxes · 1 giant rings · 12 enemies · 1 starposts",
+  "perf": {
+   "open": 58,
+   "info": 58.5,
+   "ready": 71.59999999403954,
+   "chunks": {
+    "0": {
+     "n": 6,
+     "ms": 1.5
+    }
+   }
+  }
+ },
+ "mapFps": 7,
+ "chunkMs": {
+  "0": {
+   "n": 28,
+   "avgMs": 0.32
+  },
+  "1": {
+   "n": 24,
+   "avgMs": 0.41
+  },
+  "3": {
+   "n": 7,
+   "avgMs": 0.64
+  }
+ },
+ "rateAfter": 60,
+ "player": [
+  {
+   "ok": 1,
+   "x": 5002,
+   "y": 1051,
+   "dir": 0,
+   "char": 0,
+   "sprite": 186,
+   "stamp": 0
+  },
+  {
+   "ok": 1,
+   "x": 5637,
+   "y": 1048,
+   "dir": 0,
+   "char": 0,
+   "sprite": 7,
+   "stamp": 0
+  }
+ ],
+ "errors": [],
+ "failures": []
+}

@@ -141,6 +141,9 @@ namespace sonic123
 			return 1;
 		mState.store(OPENING);
 		++mOpenRequests;
+		// The game does not update while "Tap to continue" (paused after a focus loss, e.g. a rotation on Android) is
+		// shown; leave that state, the map pauses the game itself
+		Application::instance().requestResumeFromFocusLoss();
 		return 1;
 	}
 
@@ -162,11 +165,21 @@ namespace sonic123
 		if (mOpenRequests.exchange(0) > 0 && mState.load() == OPENING)
 		{
 			Simulation& simulation = Application::instance().getSimulation();
-			if (inNormalLevel && simulation.isRunning() && EmulatorInterface::hasInstance())
+			if (inNormalLevel && simulation.isRunning() && isLevelReady())
 				open();
 			else
 				mState.store(UNAVAILABLE);
 		}
+	}
+
+	bool Map::isLevelReady()
+	{
+		// A level is running (game mode 0x0c, not while it loads: title card / restart after losing a life set bit 7),
+		// with a layout and a main character
+		if (!EmulatorInterface::hasInstance())
+			return false;
+		EmulatorInterface& emu = EmulatorInterface::instance();
+		return emu.readMemory8(0xfffff600) == 0x0c && emu.readMemory16(0xffff8000) != 0 && emu.readMemory32(0xffffb000) != 0;
 	}
 
 	void Map::open()
