@@ -49,16 +49,17 @@ back `shots/` and `out/*.apk`. On the host, `game/` should hold (or link to) the
 Linux packages: `g++ cmake libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev libxcomposite-dev
 libxxf86vm-dev libcurl4-openssl-dev`, for tests also `xvfb xdotool imagemagick pulseaudio pulseaudio-utils sox`.
 
-`pack-data.sh` compiles the game scripts by starting the engine once (it exits after script loading),
-and the engine loads the ROM before the scripts, so packing needs the ROM. `scripts.bin` contains no ROM
-data, but a CI build (phase 1d) needs a ROM secret or a committed/cached `scripts.bin`.
+`pack-data.sh` compiles the game scripts by starting the engine once (it exits after script loading).
+The engine loads the ROM before the scripts; for this compile-only run it goes on with a blank ROM when it
+finds none (`GameLoader.cpp`, `sonic123`), so packing works without the ROM (CI does that, see `docs/ci.md`).
+`scripts.bin` contains no ROM data either way.
 
 ### Android
 
 Upstream project `engines/air/Oxygen/sonic3air/build/_android` (AGP 8.13, Gradle 8.14, compileSdk 36,
 NDK `29.0.14206865`, minSdk 23, targetSdk 35 (upstream: 29), JDK 17). Our changes: `applicationId dev.awkto.sonic3air`,
 `-PairAbis=...` (default in `build-apk.sh`: `arm64-v8a,x86_64`; upstream builds all four), release build
-signed with the debug key, label "Sonic 3 A.I.R. (sonic123)". `build-apk.sh` copies the packed data and
+signed with the release key from `S123_KEYSTORE` etc. (as the RSDKv4 app, see `docs/ci.md`) or else the debug key, label "Sonic 3 A.I.R. (sonic123)". `build-apk.sh` copies the packed data and
 `_master_image_template/config.json` into `app/src/main/assets` (gitignored). The APK (arm64-v8a + x86_64) is about 156 MB with
 the remastered soundtrack.
 
