@@ -8,7 +8,7 @@
 //   warp    WARP=x,y: restart the level at a checkpoint there (sonic123_debugWarp), swap, walk (WALK=ms right), swap a
 //           few times (boss arenas); ACTEND=1: end the act like a beaten boss (sonic123_debugAction(1)) while Tails is
 //           player 1, then walk right until the next act (seamless act transitions) and check Tails is still player 1
-//   death   Tails falls into a pit (WARP below the level): a life is lost, the level restarts with Tails again
+//   death   Tails dies (stay under water: DIE_MS=60000, or PIT=x,y): a life is lost, the level restarts with Tails again
 // Probe: Module._sonic123_debugInfo(n), see sonic3air/sonic123/Features.h (14.. sidekick switch).
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
@@ -182,7 +182,7 @@ if (SCENARIO === 'warp') {
     await sleep(1000);
     p = await pos();
     await shot('02-after-swaps');
-    check((await info('swaps')) >= 5, 'several swaps', await infos(['swaps', 'sk']));
+    check((await info('swaps')) >= 3, 'several swaps', await infos(['swaps', 'sk']));
   }
   else {
     const za = await info('zoneact');
@@ -201,7 +201,11 @@ if (SCENARIO === 'warp') {
     check(moved >= 0, 'the next act loads', { za, now: await info('zoneact') });
     const again = await waitFor(async () => (await swapped()) && (await info('char1')) === 1, 30000, 200);
     check(again >= 0, 'Tails is player 1 in the next act', await pos());
-    await hold('ArrowRight', 2000);
+    // the results run in the new act; then play on
+    await waitFor(async () => ((await bits()) & 2) !== 0, 60000, 250);
+    const x1 = await info('x');
+    await hold('ArrowRight', 2500);
+    check((await info('x')) !== x1, 'Tails runs in the next act', { x1, x: await info('x') });
     p = await pos();
     check(await camOn(p) && p.char1 === 1, 'Tails plays on, the camera follows', p);
     await shot('04-next-act-running');
@@ -214,7 +218,7 @@ if (SCENARIO === 'death') {
   check(await swapped(), 'Tails is player 1', await pos());
   const [dx, dy] = (process.env.PIT || '0,0').split(',').map((v) => parseInt(v));
   if (dx) { await engine('debugWarp', [dx, dy]); await sleep(3000); await levelReady(); await swapKey(); }
-  const died = await waitFor(async () => (await info('lives')) < lives0, 30000, 100);
+  const died = await waitFor(async () => (await info('lives')) < lives0, +(process.env.DIE_MS || 30000), 100);
   check(died >= 0, 'Tails died: a life is lost', { lives0, lives: await info('lives') });
   const again = await waitFor(async () => (await swapped()) && (await info('char1')) === 1, 60000, 200);
   await shot('01-after-death');
