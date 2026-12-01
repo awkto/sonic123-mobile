@@ -72,19 +72,30 @@ receivers with `RECEIVER_EXPORTED` (34+), legacy `BLUETOOTH` permission only up 
 off (the game handles Back), no notification permission needed. Edge-to-edge (35): the game runs immersive
 and the portrait layout offsets the game band by the top inset / display cutout.
 
-### Portrait layout (#5)
+### Portrait layout and controls (#5, #23, #24)
 
-`GameActivity` follows the device rotation by default (`SCREEN_ORIENTATION_SENSOR`). In portrait the SDL
-surface is a 16:9 band at the top and `Sonic123TouchControls` (a plain Android `View`) fills the area below:
-d-pad left, A / B right, pause (Start) top right, SCREEN (orientation setting) top left, dark background,
-round translucent buttons, haptic feedback. The buttons send the keys A.I.R. maps by default (arrows, A, S,
-Enter) via `SDLActivity.onNativeKeyDown/Up`. While portrait controls are shown, `setExternalTouchControls`
-(JNI) makes A.I.R. ignore touches on the game band and hide its own overlay. In landscape the game fills the
-screen with A.I.R.'s overlay, as before. The orientation setting (rotate / portrait / landscape,
-`Sonic123Settings`, SharedPreferences) is on the SCREEN button and in the "S3&K Quick start" launcher entry
-(which shows only this setting while the game is running). Portrait lock uses `USER_PORTRAIT` because
-SDLSurface treats a wide surface under `PORTRAIT` as not ready. On Android the engine re-syncs its render
-size with the SDL window every frame (a resize during startup was lost otherwise).
+`GameActivity` follows the device rotation by default (`SCREEN_ORIENTATION_SENSOR`); `Sonic123Controls` places
+the game and the controls whenever the window changes shape:
+
+- Portrait: the SDL surface is a 4:3 band at the top (below the camera cut-out) and the engine renders a 4:3
+  picture (`Sonic123Native.setScreenShape(1)`, see "Zoom levels" below): 298 x 224 in levels, 320 x 224 (the
+  Mega Drive's size, slightly letterboxed) in menus, special and bonus stages. The control panel fills the rest.
+- Landscape: the game fills the screen with A.I.R.'s wide 400 x 224 picture and the same controls as an overlay;
+  touches that hit no control fall through to the game.
+
+The controls are the shared `GamePadView` (`android/common`, also used by the Sonic 1 / 2 app; the look of our
+Sonic CD and Sonic Mania apps): d-pad in a round well, A (jump) and B as tinted rings, a START pill, and a toolbar
+with the settings gear, zoom out (dots show the level) and fast-forward (held = fast while held, a tap toggles it,
+a gold ring and "3x ON" while toggled). Haptic tick on every press. The buttons send the keys A.I.R. maps by default
+(arrows, A, S, Enter) via `SDLActivity.onNativeKeyDown/Up`; `setExternalTouchControls(true)` (JNI) makes A.I.R.
+ignore touches on the picture and hide its own overlay in both orientations.
+
+The gear opens the in-game settings (`SettingsPanel`) over the paused game (`pauseNativeThread`): fast-forward
+speed, zoom, skip level end waits (stored by the engine in `settings.json`), orientation (rotate / portrait /
+landscape) and the controls' size, landscape opacity and vibration (SharedPreferences `sonic123`). Back or
+"Back to game" closes it. Portrait lock uses `USER_PORTRAIT` because SDLSurface treats a wide surface under
+`PORTRAIT` as not ready. On Android the engine re-syncs its render size with the SDL window every frame (a resize
+during startup was lost otherwise).
 
 ### Web
 
@@ -164,7 +175,7 @@ What upstream A.I.R. already had, and what we reuse:
 | `Simulation::setSpeed` (dev-mode numpad speed keys 1x/2x/3x/5x/10x, Y-button cutscene skip at 4x) | fast-forward sets the same simulation speed |
 | real-time audio (`AudioOut::realtimeUpdate`): music and sounds play at wall-clock speed, independent of the simulation | nothing to do: under fast-forward the music keeps its pitch and tempo, sound effects just come more often |
 | "Game Speed" secret setting (50..144 Hz simulation frequency) | not used (it is a permanent speed change, locked behind a secret) |
-| widescreen: game screen 400x224 (`GameScreen` in config), scripts use `getScreenWidth()` everywhere; dev mode lets numpad `*` / `/` change the width 320..496 in 16 px steps | zoom levels set the screen width the same way (`VideoOut::setScreenSize`) |
+| widescreen: game screen 400x224 (`GameScreen` in config), scripts use `getScreenWidth()` everywhere; dev mode lets numpad `*` / `/` change the width 320..496 in 16 px steps | zoom levels and the 4:3 shape set the screen size the same way (`VideoOut::setScreenSize`) |
 | "Score Tally Speed-Up" option (Tweaks): faster counting, holding A/B/C/Start counts in steps of 200 | kept; our skip ends the waits completely and works on any button press or automatically |
 | dev-mode Act Select / level select, our quick start (#19) | used by the tests to get into a level |
 
@@ -196,33 +207,37 @@ Counting stays correct: the remaining bonus is added at once but in chunks of at
 inside the special stage, not in the results, so the skip cannot lose them. The signpost fall itself is not
 skipped (hitting it for items is part of the game).
 
-### Zoom levels (#7)
+### Zoom levels (#7, #23)
 
-Zoom out in three stages: level 0 = 400x224 (A.I.R. default widescreen), 1 = 448x224, 2 = 496x224, i.e.
-1.0x / 1.12x / 1.24x the visible area. V cycles 0 -> 1 -> 2 -> 0; setting in Options and in the web corner menu.
+Zoom out keeps the picture's shape: width and height grow by the same factor. Two levels:
+
+| Shape | Level 0 | Level 1 |
+|---|---|---|
+| wide (desktop, web, Android landscape) | 400 x 224 | 428 x 240 (1.07x) |
+| 4:3 (Android portrait) | 298 x 224 | 320 x 240 (1.07x) |
+
+V cycles 0 -> 1 -> 0; setting in Options ("Zoom Out: Off / On") and in the web corner menu. The shape is set by the
+platform layer (`sonic123_setScreenShape`, Android: `Sonic123Native.setScreenShape`); the web stays wide.
 
 - Applies in normal levels only. Special stages, bonus stages, Competition Mode, the final boss, the ending, menus and the
-  title screen keep 400x224 (`Sonic123.onGameModeStart` / `Sonic123.onLevelInit`). The HUD is drawn at the
-  same pixel size and stays at the screen edges, so it scales with the picture.
-- Why not 1.5x / 2x: A.I.R. draws the levels with the Mega Drive VDP planes, 512x256 pixels each, which the
-  level code fills incrementally as the camera moves (only the newly visible row or column). A visible area
-  wider than 512 - 16 = 496 pixels or taller than 224 + 16 would show the wrapped-around plane, i.e. garbage
-  at the edges. That is also why upstream's dev mode stops at 496x224. Going further means drawing levels
-  outside the VDP model (or bigger planes in a bigger VRAM) and rewriting the per-zone background code; out
-  of scope here. Height cannot change for the same reason, so in the web page (16:9 canvas) zoom levels 1/2
-  are letterboxed; on 19.5:9 / 20:9 phones in landscape level 2 (2.21:1) fills the screen.
+  title screen keep 400 x 224, or 320 x 224 in the 4:3 shape (`Sonic123.onGameModeStart` / `Sonic123.onLevelInit`).
+  The HUD is drawn at the same pixel size and stays at the screen edges.
+- Why only 1.07x: A.I.R. draws the levels with the Mega Drive VDP planes, 512 x 256 pixels each, which the level code
+  fills incrementally as the camera moves (only the newly visible 16 pixel row or column). The plane height allows
+  256 - 16 = 240 visible lines, and a zoom that keeps the shape cannot grow the width more than the height. The first
+  version (#7) only widened the picture (400 / 448 / 496 x 224, up to 1.24x), which changed its shape (the user saw
+  the portrait band turn "ultra wide"). More zoom needs taller planes (64 x 64 cells, 8 KB each, which do not fit the
+  Mega Drive VRAM layout S3K uses) and every zone's background drawing code rewritten for them; not done.
 - Live switching: the level drawing code (`level/level_display.lemon` and the HCZ/LBZ/SSZ/DDZ variants) keeps
-  the planes filled for the next zoom level too (`Sonic123.getPlaneDrawWidth`), so zooming out during play
-  shows no stale columns; the camera re-centres over a few frames.
+  the planes filled for the next zoom level too (`Sonic123.getPlaneDrawWidth`), and the vertical row update already
+  draws 240 lines ahead (`oldOffset + 0xf0`), so zooming out during play shows no stale rows or columns.
 - Objects: the object manager spawns objects up to 0x280 = 640 px right of the camera's left edge and 0x80 to
-  the left, so there is no pop-in at 496 px; vertical ranges are unchanged.
+  the left, so there is no pop-in at 428 px.
 
 ### Android on-screen buttons
 
-`Sonic123FeatureButtons.java`: FF fast-forwards while held; holding it for 0.6 s latches it on ("FF ON",
-long haptic tick), a tap turns it off. ZOOM cycles 0 -> 1 -> 2 -> 0. Portrait: two pills in the pad's top
-bar (same look as SCREEN / pause, `Sonic123TouchControls`). Landscape: two small translucent pills at the
-top centre of the game (`GameActivity.sonic123ApplyLayout`), over A.I.R.'s own touch overlay.
+See "Portrait layout and controls" above: the fast-forward and zoom buttons are in the toolbar of `GamePadView`
+(portrait panel and landscape overlay), the settings behind the gear.
 
 ### Entry points (Android buttons, web page)
 
@@ -234,7 +249,8 @@ JNI in `Features.cpp`):
 | `setFastForwardHeld(boolean)` | `sonic123_setFastForwardHeld(int)` | FF button press / release |
 | `toggleFastForward()` | `sonic123_toggleFastForward()` | |
 | `setFastForwardSpeed(int)` | `sonic123_setFastForwardSpeed(int)` | 2..4, saved |
-| `cycleZoom()` / `setZoomLevel(int)` | `sonic123_cycleZoom()` / `sonic123_setZoomLevel(int)` | saved |
+| `cycleZoom()` / `setZoomLevel(int)` | `sonic123_cycleZoom()` / `sonic123_setZoomLevel(int)` | 0..1, saved |
+| `setScreenShape(int)` | `sonic123_setScreenShape(int)` | 0 wide, 1 4:3 (#23), not saved |
 | `setSkipWaiting(int)` | `sonic123_setSkipWaiting(int)` | 0..2, saved |
 | `getState()` | `sonic123_getState()` | bit 0 FF active, bit 1 FF toggled, bits 8-15 zoom, 16-23 speed, 24-31 skip |
 
