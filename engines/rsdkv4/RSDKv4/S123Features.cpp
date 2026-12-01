@@ -1,0 +1,667 @@
+// sonic123: gameplay features of the web and Android builds (#6 fast-forward, #8 skip the act end, #7 zoom out).
+// Engine code stays under the decompilation's licence; this file is part of the sonic123 changes (marked "sonic123").
+//
+// Fast-forward (#6)
+//   Runs several whole engine steps (input, game logic, drawing) per shown frame and shows the last one, so the game
+//   logic is the same as at normal speed. Held (Tab, gamepad R1, an on-screen button) or toggled (F, gamepad R3).
+//   Speed 2x..4x (setting, default 3x). Music keeps its normal speed and pitch: the stream is clocked by the audio device,
+//   not by the game steps (as in our Sonic CD and Sonic Mania builds). Sound effects play as the steps ask for them, at
+//   most one start per sound per shown frame.
+//
+// Skip the act end (#8)
+//   The sign post spin, the capsule, the score tally ("Act Finish") and the special stage results ("Special Finish") are
+//   run by the game's own scripts at 32 steps per shown frame until the next stage loads. Score, time / ring bonuses,
+//   extra lives, continues, emeralds and the save are therefore counted exactly as without the skip (the scripts do it),
+//   only faster. Data.rsdk (the game's bytecode) is not changed; the engine finds these objects by their type names.
+//   Modes: off, on press (Start or jump), automatic. While Sonic 1's sign post spins the player can still reach a giant
+//   ring: then only Start skips and the automatic mode waits until the player has no control. During an act end Start
+//   skips instead of pausing.
+//
+// Zoom out (#7)
+//   Zone stages can render a 1.25x or 1.5x bigger screen (300 / 360 lines, the width grows by the same factor) that is
+//   shown in the same place, so more of the level is visible. Everything that sizes itself from the screen follows: the
+//   camera, object activation (OBJECT_BORDER_*), tile layers, parallax, water, the scripts' screen.xsize / xcenter.
+//   Screen-space overlays laid out for 240 lines are re-anchored while zoomed: the title card, act results and game over
+//   text are scaled to the taller screen (positions and rectangles; sprites keep their pixel size), the HUD's lower half
+//   (lives) moves to the bottom. Touch input stays in the unzoomed layout. Special stages, menus, the title and the pause
+//   menu (drawn by the engine, not the software screen) are not zoomed. A change applies at once in a running zone (the
+//   camera keeps its centre) and waits while the game is paused.
+
+#include "RetroEngine.hpp"
+
+#define printf(...) (printf(__VA_ARGS__), fflush(stdout)) // logs reach a pipe / file at once
+
+#if !RETRO_USE_ORIGINAL_CODE
+
+#include <atomic>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
+#if RETRO_PLATFORM == RETRO_ANDROID
+#include <jni.h>
+#endif
+
+#if RETRO_USING_SDL2
+bool getControllerButton(byte buttonID); // Input.cpp
+#endif
+
+// ---------------------------------------------------------------- settings
+static int ffSpeed  = 3;
+static int skipMode = S123_SKIP_PRESS;
+static int zoomCfg  = 0;
+// keyboard (SDL scancodes) and gamepad (SDL game controller buttons, see Input.hpp for ZL / ZR) bindings; -1 = none
+static int keyFF       = 43; // SDL_SCANCODE_TAB, hold
+static int keyFFToggle = 9;  // SDL_SCANCODE_F
+static int keyZoom     = 25; // SDL_SCANCODE_V (Shift+V goes back)
+static int padFF       = 10; // SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, hold
+static int padFFToggle = 8;  // SDL_CONTROLLER_BUTTON_RIGHTSTICK
+static int padZoom     = 9;  // SDL_CONTROLLER_BUTTON_LEFTSHOULDER
+
+static int Clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+void S123_ReadSettings(IniParser *ini)
+{
+    int v;
+    if (ini->GetInteger("sonic123", "FastForwardSpeed", &v))
+        ffSpeed = Clamp(v, S123_FF_SPEED_MIN, S123_FF_SPEED_MAX);
+    if (ini->GetInteger("sonic123", "SkipActEnd", &v))
+        skipMode = Clamp(v, S123_SKIP_OFF, S123_SKIP_AUTO);
+    if (ini->GetInteger("sonic123", "Zoom", &v))
+        zoomCfg = Clamp(v, 0, S123_ZOOM_COUNT - 1);
+    ini->GetInteger("sonic123", "KeyFastForward", &keyFF);
+    ini->GetInteger("sonic123", "KeyFastForwardToggle", &keyFFToggle);
+    ini->GetInteger("sonic123", "KeyZoom", &keyZoom);
+    ini->GetInteger("sonic123", "PadFastForward", &padFF);
+    ini->GetInteger("sonic123", "PadFastForwardToggle", &padFFToggle);
+    ini->GetInteger("sonic123", "PadZoom", &padZoom);
+}
+
+void S123_WriteSettings(IniParser *ini)
+{
+    ini->SetComment("sonic123", "FFComment", "Fast-forward speed 2-8 (hold Tab / gamepad R1, toggle F / R3)");
+    ini->SetInteger("sonic123", "FastForwardSpeed", ffSpeed);
+    ini->SetComment("sonic123", "SkipComment", "Skip the act end (sign post, capsule, score tally, special stage results): 0 off, 1 on press, 2 automatic");
+    ini->SetInteger("sonic123", "SkipActEnd", skipMode);
+    ini->SetComment("sonic123", "ZoomComment", "Zoom out in zone stages: 0 default, 1 = 1.25x, 2 = 1.5x (V / gamepad L1 cycles)");
+    ini->SetInteger("sonic123", "Zoom", zoomCfg);
+    ini->SetComment("sonic123", "BindComment", "Bindings: SDL scancodes (keys) and SDL game controller buttons (pads), -1 = none");
+    ini->SetInteger("sonic123", "KeyFastForward", keyFF);
+    ini->SetInteger("sonic123", "KeyFastForwardToggle", keyFFToggle);
+    ini->SetInteger("sonic123", "KeyZoom", keyZoom);
+    ini->SetInteger("sonic123", "PadFastForward", padFF);
+    ini->SetInteger("sonic123", "PadFastForwardToggle", padFFToggle);
+    ini->SetInteger("sonic123", "PadZoom", padZoom);
+}
+
+// ---------------------------------------------------------------- requests (any thread)
+static std::atomic<int> reqFFHeld(0);    // on-screen hold button
+static std::atomic<int> reqFFToggle(-2); // -2 none, -1 flip, 0 / 1
+static std::atomic<int> reqFFSpeed(0);
+static std::atomic<int> reqSkipMode(-1);
+static std::atomic<int> reqSkip(0);
+static std::atomic<int> reqZoom(-1);
+static std::atomic<int> reqZoomCycle(0);
+static std::atomic<int> stateBits(0);
+
+void S123_SetFastForwardHeld(bool held) { reqFFHeld.store(held ? 1 : 0); }
+void S123_SetFastForwardToggle(int on) { reqFFToggle.store(on < 0 ? -1 : (on ? 1 : 0)); }
+void S123_SetFastForwardSpeed(int speed) { reqFFSpeed.store(Clamp(speed, S123_FF_SPEED_MIN, S123_FF_SPEED_MAX)); }
+void S123_SetSkipMode(int mode) { reqSkipMode.store(Clamp(mode, S123_SKIP_OFF, S123_SKIP_AUTO)); }
+void S123_RequestSkip() { reqSkip.store(1); }
+void S123_SetZoom(int level) { reqZoom.store(Clamp(level, 0, S123_ZOOM_COUNT - 1)); }
+void S123_CycleZoom(int dir) { reqZoomCycle.fetch_add(dir < 0 ? -1 : 1); }
+int S123_GetState() { return stateBits.load(); }
+
+// ---------------------------------------------------------------- test aids (engine arguments)
+// s123ff=0|1 (toggle at start), s123ffspeed=N, s123skip=0|1|2, s123zoom=0|1|2: this run only, override settings.ini.
+// s123list=<stage list> with s123stage=: quick start into another list (1 regular, 2 special, 3 bonus).
+// s123warp=<TypeName>[:dx[:dy]]: 30 steps after a stage starts, put player 0 dx, dy pixels from the first object of that
+//   type (names without spaces, e.g. SignPost:-120:0, AnimalPrison:0:-64, GoalBlock:-40:0) and keep it there for a few
+//   frames (so a test reaches an act end in seconds).
+static int argFFToggle = -1, argFFSpeed = 0, argSkip = -1, argZoom = -1;
+static char warpType[0x40];
+static int warpDX = 0, warpDY = 0, warpCountdown = -1;
+int s123QuickList = -1; // Object.cpp
+
+bool S123_ParseArgument(const char *a)
+{
+    if (!strncmp(a, "s123ff=", 7))
+        argFFToggle = atoi(a + 7) ? 1 : 0;
+    else if (!strncmp(a, "s123ffspeed=", 12))
+        argFFSpeed = Clamp(atoi(a + 12), S123_FF_SPEED_MIN, S123_FF_SPEED_MAX);
+    else if (!strncmp(a, "s123skip=", 9))
+        argSkip = Clamp(atoi(a + 9), S123_SKIP_OFF, S123_SKIP_AUTO);
+    else if (!strncmp(a, "s123zoom=", 9))
+        argZoom = Clamp(atoi(a + 9), 0, S123_ZOOM_COUNT - 1);
+    else if (!strncmp(a, "s123list=", 9))
+        s123QuickList = atoi(a + 9);
+    else if (!strncmp(a, "s123warp=", 9)) {
+        StrCopy(warpType, a + 9);
+        char *c = strchr(warpType, ':');
+        if (c) {
+            *c = 0;
+            warpDX   = atoi(c + 1);
+            char *d = strchr(c + 1, ':');
+            if (d)
+                warpDY = atoi(d + 1);
+        }
+    }
+    else
+        return false;
+    return true;
+}
+
+// ---------------------------------------------------------------- per-frame state
+static bool started     = false;
+static bool ffToggle    = false;
+static bool ffActive    = false;
+static bool skipping    = false;
+static int frameSteps   = 1;
+static bool lastStep    = true;
+static int zoomLevel    = 0; // wanted level (setting / keys)
+static int zoomApplied  = 0; // level of the current screen size
+static int zoomBaseW    = 0; // unzoomed width while zoomed
+static bool zoomSuspend = false;
+static byte sfxPlayed[SFX_COUNT];
+static long long stepCount = 0, shownCount = 0;
+
+static const int zoomH[S123_ZOOM_COUNT] = { SCREEN_YSIZE_BASE, 300, 360 };
+
+static bool KeyHeld(int scancode)
+{
+#if RETRO_USING_SDL2
+    int length       = 0;
+    const byte *keys = SDL_GetKeyboardState(&length);
+    return scancode > 0 && scancode < length && keys[scancode];
+#else
+    return false;
+#endif
+}
+
+static bool PadHeld(int button)
+{
+#if RETRO_USING_SDL2
+    return button >= 0 && getControllerButton(button);
+#else
+    return false;
+#endif
+}
+
+static bool ShiftHeld()
+{
+#if RETRO_USING_SDL2
+    return (SDL_GetModState() & KMOD_SHIFT) != 0;
+#else
+    return false;
+#endif
+}
+
+static void PublishState()
+{
+    int s = (ffActive ? S123_STATE_FF_ACTIVE : 0) | (ffToggle ? S123_STATE_FF_TOGGLED : 0) | (skipping ? S123_STATE_SKIPPING : 0)
+            | (zoomApplied ? S123_STATE_ZOOMED : 0) | (zoomLevel << 8) | (ffSpeed << 12);
+    stateBits.store(s);
+}
+
+#ifdef __EMSCRIPTEN__
+static void WebNotify()
+{
+    // the page's buttons follow keys and gamepad buttons (Module.s123State(state) if the page defines it)
+    static int last = -1;
+    int s           = stateBits.load();
+    if (s != last) {
+        last = s;
+        EM_ASM({ if (Module.s123State) Module.s123State($0); }, s);
+    }
+}
+#endif
+
+// ---------------------------------------------------------------- zoom (#7)
+static int ZoomWanted()
+{
+    bool inZone = activeStageList == STAGELIST_REGULAR
+                  && (Engine.gameMode == ENGINE_MAINGAME || Engine.gameMode == ENGINE_INITPAUSE || Engine.gameMode == ENGINE_EXITPAUSE);
+    return inZone ? zoomLevel : 0;
+}
+
+static void ZoomResize(int level)
+{
+    int baseW = zoomApplied ? zoomBaseW : SCREEN_XSIZE;
+    int h     = zoomH[level];
+    int w     = level ? ((baseW * h + SCREEN_YSIZE_BASE / 2) / SCREEN_YSIZE_BASE) & ~1 : baseW;
+    if (w > SCREEN_XSIZE_MAX)
+        w = SCREEN_XSIZE_MAX & ~1;
+    if (w != SCREEN_XSIZE || h != SCREEN_YSIZE) {
+        S123_SetSoftwareScreen(w, h);
+        printf("sonic123: zoom %d: screen %dx%d (unzoomed width %d)\n", level, SCREEN_XSIZE, SCREEN_YSIZE, baseW);
+    }
+    zoomBaseW   = level ? baseW : 0;
+    zoomApplied = level;
+}
+
+static void ZoomFrame()
+{
+    int want = ZoomWanted();
+    if (want == zoomApplied || zoomSuspend)
+        return;
+    if (activeStageList == STAGELIST_REGULAR && Engine.gameMode != ENGINE_MAINGAME)
+        return; // paused in a zone: the paused picture stays as it is
+    if (Engine.gameMode == ENGINE_MAINGAME && activeStageList == STAGELIST_REGULAR && stageMode != STAGEMODE_NORMAL)
+        return; // a live change only between normal frames of a running zone (a load picks the size itself)
+    ZoomResize(want);
+}
+
+bool S123_ZoomApplied() { return zoomApplied != 0; }
+int S123_BaseScreenWidth() { return zoomApplied ? zoomBaseW : SCREEN_XSIZE; }
+
+// SetupViewport / SetScreenDimensions recompute the screen from the display: they run on the unzoomed size, then the
+// zoom is made again from the (maybe new) unzoomed width.
+static int suspendedLevel = 0;
+void S123_ZoomSuspend()
+{
+    if (zoomSuspend)
+        return;
+    suspendedLevel = zoomApplied;
+    if (zoomApplied) {
+        int baseW        = zoomBaseW;
+        zoomApplied      = 0;
+        zoomBaseW        = 0;
+        SCREEN_YSIZE     = SCREEN_YSIZE_BASE;
+        OBJECT_BORDER_Y2 = SCREEN_YSIZE_BASE + 0x100;
+        OBJECT_BORDER_Y4 = SCREEN_YSIZE_BASE + 0x80;
+        SetScreenSize(baseW, (baseW + 9) & -0x8);
+    }
+    zoomSuspend = true;
+}
+
+void S123_ZoomResume()
+{
+    if (!zoomSuspend)
+        return;
+    zoomSuspend = false;
+    if (suspendedLevel)
+        ZoomResize(suspendedLevel);
+}
+
+// screen-space layout of overlay objects (by type name, cached per stage)
+static signed char anchorCache[OBJECT_COUNT];
+static bool anchorCacheValid = false;
+
+static int AnchorOf(int type)
+{
+    if (!anchorCacheValid) {
+        memset(anchorCache, -1, sizeof(anchorCache));
+        anchorCacheValid = true;
+    }
+    if (type <= 0 || type >= OBJECT_COUNT)
+        return S123_ANCHOR_NONE;
+    if (anchorCache[type] < 0) {
+        const char *n = typeNames[type];
+        int a         = S123_ANCHOR_NONE;
+        if (!strcmp(n, "TitleCard") || !strcmp(n, "ActFinish") || !strcmp(n, "DeathEvent"))
+            a = S123_ANCHOR_SCALE;
+        else if (!strcmp(n, "HUD"))
+            a = S123_ANCHOR_HUD;
+        anchorCache[type] = (signed char)a;
+    }
+    return anchorCache[type];
+}
+
+static inline int CurAnchor()
+{
+    if (!zoomApplied || objectEntityPos < 0 || objectEntityPos >= ENTITY_COUNT * 2)
+        return S123_ANCHOR_NONE;
+    return AnchorOf(objectEntityList[objectEntityPos].type);
+}
+
+int S123_ZoomScreenY(int y)
+{
+    switch (CurAnchor()) {
+        default: return y;
+        case S123_ANCHOR_SCALE: return y * SCREEN_YSIZE / SCREEN_YSIZE_BASE;
+        case S123_ANCHOR_HUD: return y >= SCREEN_YSIZE_BASE / 2 ? y + SCREEN_YSIZE - SCREEN_YSIZE_BASE : y;
+    }
+}
+
+void S123_ZoomScreenRect(int &y, int &h)
+{
+    switch (CurAnchor()) {
+        default: return;
+        case S123_ANCHOR_SCALE: {
+            int y2 = (y + h) * SCREEN_YSIZE / SCREEN_YSIZE_BASE;
+            y      = y * SCREEN_YSIZE / SCREEN_YSIZE_BASE;
+            h      = y2 - y;
+            return;
+        }
+        case S123_ANCHOR_HUD: y = S123_ZoomScreenY(y); return;
+    }
+}
+
+// the scaled overlays lay themselves out for 240 lines
+int S123_ScriptScreenYSize() { return CurAnchor() == S123_ANCHOR_SCALE ? SCREEN_YSIZE_BASE : SCREEN_YSIZE; }
+int S123_ScriptScreenYCenter() { return CurAnchor() == S123_ANCHOR_SCALE ? SCREEN_YSIZE_BASE / 2 : SCREEN_CENTERY; }
+
+void S123_ZoomTouchRect(int *r)
+{
+    // touches are mapped to the unzoomed screen (RetroEngine.cpp); rectangles the scripts build from screen.* follow
+    if (!zoomApplied)
+        return;
+    for (int i = 0; i < 4; i += 2) {
+        if (r[i] == SCREEN_XSIZE)
+            r[i] = zoomBaseW;
+        else if (r[i] == SCREEN_CENTERX)
+            r[i] = zoomBaseW / 2;
+        if (r[i + 1] == SCREEN_YSIZE)
+            r[i + 1] = SCREEN_YSIZE_BASE;
+        else if (r[i + 1] == SCREEN_CENTERY)
+            r[i + 1] = SCREEN_YSIZE_BASE / 2;
+    }
+}
+
+int S123_ZoomPaletteEnd(int endLine)
+{
+    // scripts and the engine write palette banks "to the bottom" as 240 or 256 lines
+    if (SCREEN_YSIZE > SCREEN_YSIZE_BASE && (endLine == SCREEN_YSIZE_BASE || endLine == 256))
+        return SCREEN_YSIZE;
+    return endLine;
+}
+
+void S123_ZoomDrawBegin()
+{
+    if (!zoomApplied)
+        return;
+    // deformation tables are periodic (256); scripts fill them up to 576 entries, a zoomed screen reads further
+    const int from = DEFORM_STORE + 320;
+    int *tables[4] = { bgDeformationData0, bgDeformationData1, bgDeformationData2, bgDeformationData3 };
+    for (int t = 0; t < 4; ++t)
+        for (int i = from; i < DEFORM_COUNT; ++i) tables[t][i] = tables[t][i - DEFORM_STORE];
+}
+
+// ---------------------------------------------------------------- act end (#8)
+// ACTEND_OPEN: only Start skips (Sonic 1's sign post spin while the player can still reach a giant ring); ACTEND_LOCKED:
+// nothing left to play, jump skips too and the automatic mode skips
+enum ActEndStates { ACTEND_NONE, ACTEND_OPEN, ACTEND_LOCKED };
+static int typeActFinish = -1, typeSpecialFinish = -1, typeSignPost = -1, typeAnimalPrison = -1;
+static bool typesValid = false;
+
+static int TypeID(const char *name)
+{
+    for (int t = 1; t < OBJECT_COUNT; ++t)
+        if (!strcmp(typeNames[t], name))
+            return t;
+    return -1;
+}
+
+static int ActEndState()
+{
+    if (Engine.gameMode != ENGINE_MAINGAME || stageMode != STAGEMODE_NORMAL)
+        return ACTEND_NONE;
+    if (!typesValid) {
+        typeActFinish     = TypeID("ActFinish");
+        typeSpecialFinish = TypeID("SpecialFinish");
+        typeSignPost      = TypeID("SignPost");
+        typeAnimalPrison  = TypeID("AnimalPrison");
+        typesValid        = true;
+    }
+    bool found = false, open = false;
+    for (int e = 0; e < ENTITY_COUNT; ++e) {
+        Entity *ent = &objectEntityList[e];
+        int t       = ent->type;
+        if (!t)
+            continue;
+        if (t == typeActFinish || t == typeSpecialFinish)
+            return ACTEND_LOCKED; // results on screen
+        if (timeEnabled)
+            continue; // the sign post and the capsule stop the timer
+        if (t == typeSignPost) {
+            int s = ent->state;
+            // Sonic 1: 1 spinning (the player still has control: a giant ring can still be reached), 2-4 handing over to the
+            //          results, 5 = SBZ2 transition
+            // Sonic 2: 1 spinning, 2 player leaves, 6 finished (3 / 4 are the 2P versus states)
+            if (Engine.gameType == GAME_SONIC1 ? (s >= 1 && s <= 4) : (s == 1 || s == 2 || s == 6)) {
+                found = true;
+                open |= Engine.gameType == GAME_SONIC1 && s == 1;
+            }
+        }
+        else if (t == typeAnimalPrison && ent->state >= 1) {
+            found = true;
+        }
+    }
+    if (!found)
+        return ACTEND_NONE;
+    bool control = objectEntityList[0].controlMode != CONTROLMODE_NONE && objectEntityList[0].type != OBJ_TYPE_BLANKOBJECT;
+    return open && control ? ACTEND_OPEN : ACTEND_LOCKED;
+}
+
+static void BeginSkip(const char *why)
+{
+    skipping = true;
+    printf("sonic123: skipping the act end (%s), stage %d:%d\n", why, activeStageList, stageListPosition);
+}
+
+// ---------------------------------------------------------------- engine hooks
+static void ApplyRequests()
+{
+    int v;
+    if ((v = reqFFSpeed.exchange(0)) > 0 && v != ffSpeed) {
+        ffSpeed = v;
+        printf("sonic123: fast-forward speed %dx\n", ffSpeed);
+    }
+    if ((v = reqFFToggle.exchange(-2)) != -2)
+        ffToggle = v < 0 ? !ffToggle : v != 0;
+    if ((v = reqSkipMode.exchange(-1)) >= 0 && v != skipMode) {
+        skipMode = v;
+        printf("sonic123: skip act end mode %d\n", skipMode);
+    }
+    if ((v = reqZoom.exchange(-1)) >= 0) {
+        zoomLevel = zoomCfg = v;
+        printf("sonic123: zoom level %d\n", zoomLevel);
+    }
+    if ((v = reqZoomCycle.exchange(0)) != 0) {
+        zoomLevel = zoomCfg = ((zoomLevel + v) % S123_ZOOM_COUNT + S123_ZOOM_COUNT) % S123_ZOOM_COUNT;
+        printf("sonic123: zoom level %d\n", zoomLevel);
+    }
+}
+
+int S123_FrameBegin()
+{
+    if (!started) {
+        started = true;
+        if (argFFSpeed)
+            ffSpeed = argFFSpeed;
+        if (argSkip >= 0)
+            skipMode = argSkip;
+        if (argZoom >= 0)
+            zoomCfg = argZoom;
+        if (argFFToggle >= 0)
+            ffToggle = argFFToggle;
+        zoomLevel = zoomCfg;
+        printf("sonic123: fast-forward %dx, skip act end %d, zoom %d\n", ffSpeed, skipMode, zoomLevel);
+    }
+    ApplyRequests();
+
+    // keys and gamepad buttons (edges for the toggles)
+    static bool prevToggle = false, prevZoom = false;
+    bool toggle = KeyHeld(keyFFToggle) || PadHeld(padFFToggle);
+    bool zoom   = KeyHeld(keyZoom) || PadHeld(padZoom);
+    if (toggle && !prevToggle)
+        ffToggle = !ffToggle;
+    if (zoom && !prevZoom) {
+        int dir   = ShiftHeld() ? -1 : 1;
+        zoomLevel = zoomCfg = ((zoomLevel + dir) % S123_ZOOM_COUNT + S123_ZOOM_COUNT) % S123_ZOOM_COUNT;
+        printf("sonic123: zoom level %d\n", zoomLevel);
+    }
+    prevToggle = toggle;
+    prevZoom   = zoom;
+    bool held  = KeyHeld(keyFF) || PadHeld(padFF) || reqFFHeld.load();
+
+    ZoomFrame();
+
+    bool inGame = Engine.gameMode == ENGINE_MAINGAME && !Engine.masterPaused && !(Engine.focusState & 1);
+    if (skipping && (!inGame || ActEndState() == ACTEND_NONE)) {
+        skipping = false;
+        printf("sonic123: act end skip over\n");
+    }
+    bool ff = inGame && (held || ffToggle);
+    if (ff != ffActive)
+        printf("sonic123: fast-forward %s\n", ff ? "on" : "off");
+    ffActive = ff;
+
+    frameSteps = skipping ? 32 : ffActive ? ffSpeed : 1;
+    if (frameSteps > 1)
+        memset(sfxPlayed, 0, sizeof(sfxPlayed));
+    lastStep = true;
+    ++shownCount;
+    PublishState();
+#ifdef __EMSCRIPTEN__
+    WebNotify();
+#endif
+    return frameSteps;
+}
+
+void S123_StepBegin(int s, int n)
+{
+    ++stepCount;
+    lastStep = s >= n - 1;
+    // a stage load or leaving the game ends the extra steps: this step is shown
+    if (n > 1 && (Engine.gameMode != ENGINE_MAINGAME || stageMode != STAGEMODE_NORMAL))
+        lastStep = true;
+
+    // (waits for the timer to run in a zone, i.e. until the title card is over, then pins the player for 8 steps)
+    if (warpCountdown > 0 && Engine.gameMode == ENGINE_MAINGAME && stageMode == STAGEMODE_NORMAL
+        && (warpCountdown < 30 || timeEnabled || activeStageList != STAGELIST_REGULAR) && --warpCountdown <= 8) {
+        int t = TypeID(warpType);
+        for (int e = 0; t > 0 && e < ENTITY_COUNT; ++e) {
+            if (objectEntityList[e].type == t) {
+                objectEntityList[0].xpos = objectEntityList[e].xpos + (warpDX << 16);
+                objectEntityList[0].ypos = objectEntityList[e].ypos + (warpDY << 16);
+                objectEntityList[0].xvel = objectEntityList[0].yvel = objectEntityList[0].speed = 0;
+                // the camera and its bounds jump there too (falling below the old bottom bound would kill the player)
+                cameraXPos    = objectEntityList[0].xpos >> 16;
+                cameraYPos    = objectEntityList[0].ypos >> 16;
+                // (the stage moves its bounds with objects along the way: open them to the whole stage)
+                curXBoundary1 = newXBoundary1 = 0;
+                curXBoundary2 = newXBoundary2 = stageLayouts[0].xsize << 7;
+                curYBoundary1 = newYBoundary1 = 0;
+                curYBoundary2 = newYBoundary2 = stageLayouts[0].ysize << 7;
+                if (!warpCountdown)
+                    printf("sonic123: warp: player to %s (%d, %d)\n", warpType, objectEntityList[0].xpos >> 16, objectEntityList[0].ypos >> 16);
+                break;
+            }
+        }
+        if (t <= 0 && !warpCountdown)
+            printf("sonic123: warp: no object type %s\n", warpType);
+        if (!warpCountdown)
+            warpType[0] = 0; // once
+    }
+
+    if (skipMode == S123_SKIP_OFF || skipping)
+        return;
+    int st = ActEndState();
+    if (st == ACTEND_NONE) {
+        reqSkip.store(0);
+        return;
+    }
+    bool start = inputDevice[INPUT_START].press || reqSkip.exchange(0);
+    bool jump  = inputDevice[INPUT_BUTTONA].press || inputDevice[INPUT_BUTTONB].press || inputDevice[INPUT_BUTTONC].press;
+    if (start)
+        inputDevice[INPUT_START].press = false; // Start skips here, it does not pause
+    if (skipMode == S123_SKIP_AUTO && st == ACTEND_LOCKED)
+        BeginSkip("automatic");
+    else if (start)
+        BeginSkip("start");
+    else if (jump && st == ACTEND_LOCKED)
+        BeginSkip("jump");
+}
+
+bool S123_StepIsLast() { return lastStep; }
+
+bool S123_SfxAllowed(int sfx)
+{
+    if (frameSteps <= 1 || sfx < 0 || sfx >= SFX_COUNT)
+        return true;
+    if (sfxPlayed[sfx])
+        return false;
+    sfxPlayed[sfx] = 1;
+    return true;
+}
+
+void S123_StageLoad()
+{
+    typesValid       = false;
+    anchorCacheValid = false;
+    if (skipping) {
+        skipping = false;
+        printf("sonic123: act end skip over (stage load)\n");
+    }
+    if (zoomSuspend)
+        return;
+    int want = ZoomWanted();
+    if (want != zoomApplied)
+        ZoomResize(want);
+}
+
+void S123_StageStarted()
+{
+    if (warpType[0] && activeStageList != STAGELIST_PRESENTATION) {
+        warpCountdown = 30;
+    }
+}
+
+// ---------------------------------------------------------------- web (exported to the page as Module._s123_*)
+#ifdef __EMSCRIPTEN__
+extern "C" {
+EMSCRIPTEN_KEEPALIVE void s123_set_ff_held(int held) { S123_SetFastForwardHeld(held != 0); }
+EMSCRIPTEN_KEEPALIVE void s123_set_ff_toggle(int on) { S123_SetFastForwardToggle(on); }
+EMSCRIPTEN_KEEPALIVE void s123_set_ff_speed(int speed) { S123_SetFastForwardSpeed(speed); }
+EMSCRIPTEN_KEEPALIVE void s123_set_skip_mode(int mode) { S123_SetSkipMode(mode); }
+EMSCRIPTEN_KEEPALIVE void s123_request_skip() { S123_RequestSkip(); }
+EMSCRIPTEN_KEEPALIVE void s123_set_zoom(int level) { S123_SetZoom(level); }
+EMSCRIPTEN_KEEPALIVE void s123_cycle_zoom(int dir) { S123_CycleZoom(dir); }
+EMSCRIPTEN_KEEPALIVE int s123_state() { return S123_GetState(); }
+// test probe: 0 engine steps, 1 shown frames, 2 score, 3 lives, 4 stage list, 5 stage position, 6 skipping, 7 zoom applied,
+// 8 screen width, 9 screen height, 10 continues, 11 stage mode, 12 player x, 13 player y, 14 active objects, 15 game mode
+EMSCRIPTEN_KEEPALIVE int s123_info(int what)
+{
+    switch (what) {
+        case 0: return (int)stepCount;
+        case 1: return (int)shownCount;
+        case 2: return GetGlobalVariableByName("player.score");
+        case 3: return GetGlobalVariableByName("player.lives");
+        case 4: return activeStageList;
+        case 5: return stageListPosition;
+        case 6: return skipping;
+        case 7: return zoomApplied;
+        case 8: return SCREEN_XSIZE;
+        case 9: return SCREEN_YSIZE;
+        case 10: return GetGlobalVariableByName("player.continues");
+        case 11: return stageMode;
+        case 12: return objectEntityList[0].xpos >> 16;
+        case 13: return objectEntityList[0].ypos >> 16;
+        case 14: {
+            int n = 0;
+            for (int e = 0; e < ENTITY_COUNT; ++e) n += objectEntityList[e].type && processObjectFlag[e];
+            return n;
+        }
+        case 15: return Engine.gameMode;
+        default: return 0;
+    }
+}
+}
+#endif
+
+// ---------------------------------------------------------------- Android (dev.awkto.sonic123.RsdkActivity natives)
+#if RETRO_PLATFORM == RETRO_ANDROID
+extern "C" {
+JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetFastForwardHeld(JNIEnv *, jclass, jboolean held) { S123_SetFastForwardHeld(held); }
+JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetFastForwardToggle(JNIEnv *, jclass, jint on) { S123_SetFastForwardToggle(on); }
+JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetFastForwardSpeed(JNIEnv *, jclass, jint speed) { S123_SetFastForwardSpeed(speed); }
+JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetSkipMode(JNIEnv *, jclass, jint mode) { S123_SetSkipMode(mode); }
+JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeRequestSkip(JNIEnv *, jclass) { S123_RequestSkip(); }
+JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetZoom(JNIEnv *, jclass, jint level) { S123_SetZoom(level); }
+JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeCycleZoom(JNIEnv *, jclass, jint dir) { S123_CycleZoom(dir); }
+JNIEXPORT jint JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeGetState(JNIEnv *, jclass) { return S123_GetState(); }
+}
+#endif
+
+#endif

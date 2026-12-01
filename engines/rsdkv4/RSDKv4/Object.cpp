@@ -31,9 +31,9 @@ int OBJECT_BORDER_X3 = 0x20;
 int OBJECT_BORDER_X4 = SCREEN_XSIZE + 0x20;
 
 const int OBJECT_BORDER_Y1 = 0x100;
-const int OBJECT_BORDER_Y2 = SCREEN_YSIZE + 0x100;
+int OBJECT_BORDER_Y2       = SCREEN_YSIZE_BASE + 0x100; // sonic123 (#7): follows the screen height (zoom)
 const int OBJECT_BORDER_Y3 = 0x80;
-const int OBJECT_BORDER_Y4 = SCREEN_YSIZE + 0x80;
+int OBJECT_BORDER_Y4       = SCREEN_YSIZE_BASE + 0x80; // sonic123 (#7)
 
 int playerListPos = 0;
 
@@ -449,7 +449,8 @@ int s123QuickPlayer = 0;
 
 void S123_QuickStart()
 {
-    if (s123QuickStage >= stageListCount[STAGELIST_REGULAR])
+    int list = s123QuickList >= 0 && s123QuickList < STAGELIST_MAX ? s123QuickList : STAGELIST_REGULAR; // test aid s123list=
+    if (s123QuickStage >= stageListCount[list])
         s123QuickStage = 0;
     if (s123QuickPlayer < 0 || s123QuickPlayer > 3)
         s123QuickPlayer = 0;
@@ -472,7 +473,7 @@ void S123_QuickStart()
     SetGlobalVariableByName("lampPostID", 0);
     SetGlobalVariableByName("starPostID", 0);
     debugMode = false;
-    InitStartingStage(STAGELIST_REGULAR, s123QuickStage, s123QuickPlayer);
+    InitStartingStage(list, s123QuickStage, s123QuickPlayer);
 
     CREATE_ENTITY(RetroGameLoop);
     if (Engine.gameDeviceType == RETRO_MOBILE)
@@ -568,7 +569,10 @@ void ProcessNativeObjects()
         NativeEntity *entity = &objectEntityBank[activeEntityList[nativeEntityPos]];
         entity->eventMain(entity);
     }
-    RenderScene();
+#if !RETRO_USE_ORIGINAL_CODE
+    if (S123_StepIsLast()) // sonic123 (#6 #8): only the shown step of a fast frame is rendered
+#endif
+        RenderScene();
 }
 
 void RestoreNativeObjects()

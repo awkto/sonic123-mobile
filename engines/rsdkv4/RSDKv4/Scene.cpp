@@ -131,6 +131,9 @@ void ProcessStage(void)
 
     switch (stageMode) {
         case STAGEMODE_LOAD: // Startup
+#if !RETRO_USE_ORIGINAL_CODE
+            S123_StageLoad(); // sonic123 (#7 #8): screen size of the new stage, an act end skip is over
+#endif
             SetActivePalette(0, 0, 256);
             gameMenu[0].visibleRowOffset = 0;
             gameMenu[1].alignment        = 0;
@@ -171,6 +174,9 @@ void ProcessStage(void)
 #endif
             ResetBackgroundSettings();
             LoadStageFiles();
+#if !RETRO_USE_ORIGINAL_CODE
+            S123_StageStarted(); // sonic123: test aids
+#endif
 
 #if RETRO_HARDWARE_RENDER
             texBufferMode = 0;

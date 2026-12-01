@@ -3979,9 +3979,9 @@ void ProcessScript(int scriptCodeStart, int jumpTableStart, byte scriptEvent)
                     case VAR_SCREENCAMERAY: scriptEng.operands[i] = cameraYPos; break;
                     case VAR_SCREENDRAWLISTSIZE: scriptEng.operands[i] = drawListEntries[arrayVal].listSize; break;
                     case VAR_SCREENXCENTER: scriptEng.operands[i] = SCREEN_CENTERX; break;
-                    case VAR_SCREENYCENTER: scriptEng.operands[i] = SCREEN_CENTERY; break;
+                    case VAR_SCREENYCENTER: scriptEng.operands[i] = S123_ScriptScreenYCenter(); break; // sonic123 (#7)
                     case VAR_SCREENXSIZE: scriptEng.operands[i] = SCREEN_XSIZE; break;
-                    case VAR_SCREENYSIZE: scriptEng.operands[i] = SCREEN_YSIZE; break;
+                    case VAR_SCREENYSIZE: scriptEng.operands[i] = S123_ScriptScreenYSize(); break; // sonic123 (#7)
                     case VAR_SCREENXOFFSET: scriptEng.operands[i] = xScrollOffset; break;
                     case VAR_SCREENYOFFSET: scriptEng.operands[i] = yScrollOffset; break;
                     case VAR_SCREENSHAKEX: scriptEng.operands[i] = cameraShakeX; break;
@@ -4463,16 +4463,28 @@ void ProcessScript(int scriptCodeStart, int jumpTableStart, byte scriptEvent)
                 break;
             case FUNC_DRAWSPRITESCREENXY:
                 opcodeSize  = 0;
+#if !RETRO_USE_ORIGINAL_CODE
+                if (S123_ZoomApplied())
+                    scriptEng.operands[2] = S123_ZoomScreenY(scriptEng.operands[2]); // sonic123 (#7)
+#endif
                 spriteFrame = &scriptFrames[scriptInfo->frameListOffset + scriptEng.operands[0]];
                 DrawSprite(scriptEng.operands[1] + spriteFrame->pivotX, scriptEng.operands[2] + spriteFrame->pivotY, spriteFrame->width,
                            spriteFrame->height, spriteFrame->sprX, spriteFrame->sprY, scriptInfo->spriteSheetID);
                 break;
             case FUNC_DRAWTINTRECT:
                 opcodeSize = 0;
+#if !RETRO_USE_ORIGINAL_CODE
+                if (S123_ZoomApplied())
+                    S123_ZoomScreenRect(scriptEng.operands[1], scriptEng.operands[3]); // sonic123 (#7)
+#endif
                 DrawTintRectangle(scriptEng.operands[0], scriptEng.operands[1], scriptEng.operands[2], scriptEng.operands[3]);
                 break;
             case FUNC_DRAWNUMBERS: {
                 opcodeSize = 0;
+#if !RETRO_USE_ORIGINAL_CODE
+                if (S123_ZoomApplied())
+                    scriptEng.operands[2] = S123_ZoomScreenY(scriptEng.operands[2]); // sonic123 (#7)
+#endif
                 int i      = 10;
                 if (scriptEng.operands[6]) {
                     while (scriptEng.operands[4] > 0) {
@@ -4505,6 +4517,10 @@ void ProcessScript(int scriptCodeStart, int jumpTableStart, byte scriptEvent)
             }
             case FUNC_DRAWACTNAME: {
                 opcodeSize = 0;
+#if !RETRO_USE_ORIGINAL_CODE
+                if (S123_ZoomApplied())
+                    scriptEng.operands[2] = S123_ZoomScreenY(scriptEng.operands[2]); // sonic123 (#7)
+#endif
                 int charID = 0;
                 switch (scriptEng.operands[3]) { // Draw Mode
                     case 0:                      // Draw Word 1 (but aligned from the right instead of left)
@@ -4658,6 +4674,10 @@ void ProcessScript(int scriptCodeStart, int jumpTableStart, byte scriptEvent)
             }
             case FUNC_DRAWMENU:
                 opcodeSize        = 0;
+#if !RETRO_USE_ORIGINAL_CODE
+                if (S123_ZoomApplied())
+                    scriptEng.operands[2] = S123_ZoomScreenY(scriptEng.operands[2]); // sonic123 (#7)
+#endif
                 textMenuSurfaceNo = scriptInfo->spriteSheetID;
                 DrawTextMenu(&gameMenu[scriptEng.operands[0]], scriptEng.operands[1], scriptEng.operands[2]);
                 break;
@@ -4819,6 +4839,10 @@ void ProcessScript(int scriptCodeStart, int jumpTableStart, byte scriptEvent)
                 break;
             case FUNC_DRAWSPRITESCREENFX:
                 opcodeSize  = 0;
+#if !RETRO_USE_ORIGINAL_CODE
+                if (S123_ZoomApplied())
+                    scriptEng.operands[3] = S123_ZoomScreenY(scriptEng.operands[3]); // sonic123 (#7)
+#endif
                 spriteFrame = &scriptFrames[scriptInfo->frameListOffset + scriptEng.operands[0]];
                 switch (scriptEng.operands[1]) {
                     default: break;
@@ -4936,6 +4960,10 @@ void ProcessScript(int scriptCodeStart, int jumpTableStart, byte scriptEvent)
                 break;
             case FUNC_DRAWRECT:
                 opcodeSize = 0;
+#if !RETRO_USE_ORIGINAL_CODE
+                if (S123_ZoomApplied())
+                    S123_ZoomScreenRect(scriptEng.operands[1], scriptEng.operands[3]); // sonic123 (#7)
+#endif
                 DrawRectangle(scriptEng.operands[0], scriptEng.operands[1], scriptEng.operands[2], scriptEng.operands[3], scriptEng.operands[4],
                               scriptEng.operands[5], scriptEng.operands[6], scriptEng.operands[7]);
                 break;
@@ -5231,6 +5259,9 @@ void ProcessScript(int scriptCodeStart, int jumpTableStart, byte scriptEvent)
                                     scriptEng.operands[5]);
                 break;
             case FUNC_CHECKTOUCHRECT: opcodeSize = 0; scriptEng.checkResult = -1;
+#if !RETRO_USE_ORIGINAL_CODE
+                S123_ZoomTouchRect(scriptEng.operands); // sonic123 (#7): touches are in the unzoomed layout
+#endif
 #if !RETRO_USE_ORIGINAL_CODE
                 AddDebugHitbox(H_TYPE_FINGER, NULL, scriptEng.operands[0], scriptEng.operands[1], scriptEng.operands[2], scriptEng.operands[3]);
 #endif

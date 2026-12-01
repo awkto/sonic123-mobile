@@ -136,9 +136,9 @@ extern int OBJECT_BORDER_X2;
 extern int OBJECT_BORDER_X3;
 extern int OBJECT_BORDER_X4;
 extern const int OBJECT_BORDER_Y1;
-extern const int OBJECT_BORDER_Y2;
+extern int OBJECT_BORDER_Y2; // sonic123 (#7): variable (zoom)
 extern const int OBJECT_BORDER_Y3;
-extern const int OBJECT_BORDER_Y4;
+extern int OBJECT_BORDER_Y4;
 
 void ProcessStartupObjects();
 void ProcessObjects();

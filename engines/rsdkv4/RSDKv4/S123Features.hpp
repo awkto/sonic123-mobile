@@ -1,0 +1,77 @@
+#ifndef S123FEATURES_H
+#define S123FEATURES_H
+// sonic123: gameplay features shared by the web and Android builds (S123Features.cpp):
+//   #6 fast-forward (hold / toggle, speed 2x..4x), #8 skip the end-of-act waiting, #7 zoom out (zone stages only).
+//
+// API for the platform layers (the Android activity through JNI, the web page through exported functions, keys and
+// gamepad buttons inside the engine). Every setter may be called from any thread: requests are queued and applied by the
+// engine at the start of its next frame.
+
+#if !RETRO_USE_ORIGINAL_CODE
+
+enum S123SkipModes {
+    S123_SKIP_OFF   = 0, // the act end runs as in the original
+    S123_SKIP_PRESS = 1, // Start or jump skips it (only Start while Sonic 1's sign post spins)
+    S123_SKIP_AUTO  = 2, // skipped as soon as the player has no control
+};
+
+#define S123_ZOOM_COUNT  (3)  // 0 = the game's own view, 1 = 1.25x, 2 = 1.5x (width and height; 1.56x / 2.25x the area)
+#define S123_FF_SPEED_MIN (2)
+#define S123_FF_SPEED_MAX (8)
+
+// state bits of S123_GetState() (for on-screen buttons)
+enum S123StateBits {
+    S123_STATE_FF_ACTIVE  = 1 << 0, // the game runs fast now (held or toggled, and in a stage)
+    S123_STATE_FF_TOGGLED = 1 << 1, // the toggle is on
+    S123_STATE_SKIPPING   = 1 << 2, // an act end is being skipped now
+    S123_STATE_SKIPPABLE  = 1 << 3, // an act end is running and can be skipped (S123_SKIP_PRESS)
+    S123_STATE_ZOOMED     = 1 << 4, // the screen is zoomed now (the level is in bits 8..11)
+};
+
+// ---- public API ----
+void S123_SetFastForwardHeld(bool held);  // an on-screen "hold" button (ORed with the keys / pad buttons)
+void S123_SetFastForwardToggle(int on);   // 1 on, 0 off, -1 flip
+void S123_SetFastForwardSpeed(int speed); // 2..8 (the settings offer 2, 3, 4)
+void S123_SetSkipMode(int mode);          // S123SkipModes
+void S123_RequestSkip();                  // as pressing Start during an act end (on-screen button)
+void S123_SetZoom(int level);             // 0..S123_ZOOM_COUNT-1, used in zone stages
+void S123_CycleZoom(int dir);             // 0 -> 1 -> 2 -> 0 (dir -1 goes back)
+int S123_GetState();                      // S123StateBits | zoom level << 8 | fast-forward speed << 12
+
+// ---- settings.ini [sonic123] ----
+class IniParser;
+void S123_ReadSettings(IniParser *ini);
+void S123_WriteSettings(IniParser *ini);
+bool S123_ParseArgument(const char *arg); // engine arguments: s123ff=, s123skip=, s123zoom=, test aids (see .cpp)
+
+// ---- engine hooks ----
+int S123_FrameBegin();             // RetroEngine::Run, before the engine steps of a shown frame: how many steps to run
+void S123_StepBegin(int s, int n); // before step s of n (after ProcessInput): skip trigger, the Start press it takes
+bool S123_StepIsLast();            // this step is shown: render it (RenderScene, TransferRetroBuffer)
+bool S123_SfxAllowed(int sfx);     // PlaySfx: one start per sound per shown frame while steps run fast
+void S123_StageLoad();             // ProcessStage, start of a stage load (the new stage's list / position are set)
+void S123_StageStarted();          // ProcessStage, after a stage load (test aids)
+extern int s123QuickList;          // quick start stage list (test aid s123list=), Object.cpp
+
+// zoom (#7)
+// screen-space layout of the object whose script runs (objectEntityPos), by type name: title card / results / game over
+// are scaled to the zoomed height, the HUD's lower half is anchored to the bottom
+enum S123ZoomAnchors { S123_ANCHOR_NONE, S123_ANCHOR_SCALE, S123_ANCHOR_HUD };
+int S123_ZoomScreenY(int y);                 // a screen y of the 240-line layout for the current object
+void S123_ZoomScreenRect(int &y, int &h);
+int S123_ScriptScreenYSize();                // screen.ysize / screen.ycenter as the current object sees them
+int S123_ScriptScreenYCenter();
+void S123_ZoomTouchRect(int *r);             // CheckTouchRect: x1 y1 x2 y2 in the unzoomed layout
+int S123_ZoomPaletteEnd(int endLine);        // SetActivePalette: "to the bottom" of the zoomed screen
+void S123_ZoomDrawBegin();                   // DrawStageGFX: deformation tables long enough for a zoomed screen
+bool S123_ZoomApplied();
+void S123_ZoomSuspend();                     // SetupViewport / SetScreenDimensions: base size while they run
+void S123_ZoomResume();
+int S123_BaseScreenWidth();                  // the unzoomed width (touch mapping)
+
+// Drawing.cpp: software screen w x h shown in the same place on the display (GL retro buffer texture and coords)
+void S123_SetSoftwareScreen(int w, int h);
+
+#endif
+
+#endif

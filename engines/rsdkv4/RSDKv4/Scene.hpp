@@ -3,7 +3,7 @@
 
 #define LAYER_COUNT    (9)
 #define DEFORM_STORE   (256)
-#define DEFORM_SIZE    (320)
+#define DEFORM_SIZE    (1024) // sonic123 (#7): 320 in RSDKv4; room for a zoomed screen (480 lines / 1024 columns after a 255 start)
 #define DEFORM_COUNT   (DEFORM_STORE + DEFORM_SIZE)
 #define PARALLAX_COUNT (0x100)
 
