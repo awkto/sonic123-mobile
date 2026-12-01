@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: MIT
+package dev.awkto.sonic123;
+
+import android.app.Activity;
+import android.app.ActivityManager;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Process;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+/**
+ * Picks the game: one row per game with Play and "Import Data.rsdk" (Storage Access Framework picker, copied into the
+ * game's own folder in app storage). Each game runs in RsdkActivity on the same engine library.
+ */
+public class LauncherActivity extends Activity {
+    private static final String PREFS = "launcher";
+    private final TextView[] status = new TextView[Games.IDS.length];
+    private final Button[] play = new Button[Games.IDS.length];
+    private final Button[] pick = new Button[Games.IDS.length];
+    private final ProgressBar[] progress = new ProgressBar[Games.IDS.length];
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(24), dp(24), dp(24), dp(24));
+
+        TextView title = text(getString(R.string.app_name), 26, true);
+        page.addView(title);
+        TextView hint = text("Import the Data.rsdk of your own copy of each game (Sonic 1 / Sonic 2, 2013 mobile versions). "
+                + "No game data comes with this app.", 14, false);
+        hint.setAlpha(0.75f);
+        page.addView(hint, lp(dp(6)));
+
+        for (int i = 0; i < Games.IDS.length; i++) page.addView(gameRow(i), lp(dp(18)));
+
+        ScrollView sv = new ScrollView(this);
+        sv.addView(page);
+        setContentView(sv);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        for (int i = 0; i < Games.IDS.length; i++) refresh(i);
+    }
+
+    private View gameRow(int i) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(16), dp(14), dp(16), dp(14));
+        card.setBackgroundColor(0xFF1D2B45);
+        card.addView(text(Games.TITLES[i], 20, true));
+        status[i] = text("", 14, false);
+        card.addView(status[i], lp(dp(4)));
+        progress[i] = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress[i].setMax(100);
+        progress[i].setVisibility(View.GONE);
+        card.addView(progress[i], lp(dp(6)));
+
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        play[i] = new Button(this);
+        play[i].setText("Play");
+        play[i].setOnClickListener(v -> startGame(Games.IDS[i]));
+        pick[i] = new Button(this);
+        pick[i].setText("Import Data.rsdk");
+        pick[i].setOnClickListener(v -> {
+            Intent pi = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            pi.addCategory(Intent.CATEGORY_OPENABLE);
+            pi.setType("*/*");
+            startActivityForResult(pi, i);
+        });
+        buttons.addView(play[i], new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        buttons.addView(pick[i], new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        card.addView(buttons, lp(dp(8)));
+        return card;
+    }
+
+    private void refresh(int i) {
+        boolean has = Games.hasData(this, Games.IDS[i]);
+        long mb = has ? Games.dataFile(this, Games.IDS[i]).length() / (1024 * 1024) : 0;
+        status[i].setText(has ? "Data.rsdk imported (" + mb + " MB)" : "No Data.rsdk yet");
+        play[i].setEnabled(has);
+        pick[i].setText(has ? "Replace Data.rsdk" : "Import Data.rsdk");
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req < 0 || req >= Games.IDS.length || res != RESULT_OK || data == null || data.getData() == null) return;
+        final int i = req;
+        Uri uri = data.getData();
+        pick[i].setEnabled(false);
+        play[i].setEnabled(false);
+        progress[i].setVisibility(View.VISIBLE);
+        progress[i].setProgress(0);
+        status[i].setText("Copying Data.rsdk…");
+        DataImporter.importAsync(this, Games.IDS[i], uri, new DataImporter.Listener() {
+            @Override
+            public void onProgress(int percent) {
+                progress[i].setProgress(percent);
+            }
+
+            @Override
+            public void onDone(String error) {
+                progress[i].setVisibility(View.GONE);
+                pick[i].setEnabled(true);
+                refresh(i);
+                if (error != null) status[i].setText("Import failed: " + error);
+            }
+        });
+    }
+
+    private void startGame(String id) {
+        // one engine per process: a different game than the one still running in ":rsdk" needs a fresh process
+        String running = getSharedPreferences(PREFS, MODE_PRIVATE).getString("running", "");
+        if (!id.equals(running)) {
+            killGameProcess();
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("running", id).commit();
+        }
+        startActivity(new Intent(this, RsdkActivity.class).putExtra(RsdkActivity.EXTRA_GAME, id));
+    }
+
+    private void killGameProcess() {
+        ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+        if (am == null || am.getRunningAppProcesses() == null) return;
+        for (ActivityManager.RunningAppProcessInfo p : am.getRunningAppProcesses()) {
+            if (p.processName.equals(getPackageName() + ":rsdk")) {
+                Process.killProcess(p.pid);
+                try { Thread.sleep(300); } catch (InterruptedException ignored) {}
+            }
+        }
+    }
+
+    private TextView text(String s, int sp, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setGravity(Gravity.START);
+        return t;
+    }
+
+    private LinearLayout.LayoutParams lp(int top) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.topMargin = top;
+        return p;
+    }
+
+    private int dp(int v) {
+        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
+    }
+}
