@@ -5,7 +5,7 @@
 //   S123Sidekick.cpp: s123warp=, s123swap=, s123sidekick=).
 //   basic   T swaps (slot 0 = the controlled character, the camera follows it), Tails runs and Sonic follows (AI), a swap
 //           in mid-air, the page's Swap button and its state, swap back to Sonic
-//   still   (?sidekick=1, s123swap=) "stands still": Sonic gets no input and stays, flies back in when left far behind,
+//   still   (?sidekick=1, s123swap=, s123rings=) "stands still": Sonic gets no input and stays, flies back in when left far behind,
 //           stands still again; the setting changed while swapped
 //   water   (warped under water) swap under water, both keep moving, air / physics, swap back
 //   boss    (warped before a boss) swap in the boss arena, camera, run around, swap back and forth
@@ -166,7 +166,7 @@ const INFO = { steps: 0, shown: 1, score: 2, lives: 3, list: 4, pos: 5, stageMod
     await hold(process.env.DIR || 'ArrowRight', 1500);
     await sleep(1500);
     p = await pos();
-    check((await info('input')) >= 2 && dist(p) < 160, 'switched to AI while swapped: Sonic follows', p);
+    check((await info('input')) >= 2 && p.sx - sx1 > 100, 'switched to AI while swapped: Sonic follows', { sx1, p });
     await shot('03-sonic-follows-again');
   }
 
@@ -229,6 +229,9 @@ const INFO = { steps: 0, shown: 1, score: 2, lives: 3, list: 4, pos: 5, stageMod
     await shot('01-actend');
     const next = await waitFor(async () => (await info('pos')) !== pos0, 60000, 250);
     check(next >= 0, 'Tails ended the act: the next stage loads', { ms: next, pos: await info('pos') });
+    // the new act: Sonic is created as player 1, then the switch gives you Tails again once the title card is over
+    const loaded = await waitFor(async () => !(await swapped()) && (await info('char0')) === 0, 20000, 100);
+    check(loaded >= 0, 'the new act starts with Sonic as player 1 (as the game creates it)', await pos());
     const again = await waitFor(async () => (await swapped()) && (await info('char0')) === 1, 30000, 200);
     await sleep(500);
     await shot('02-next-act');
