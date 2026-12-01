@@ -26,6 +26,9 @@ bool S123_MenuParseArgument(const char *a)
         menuNoSave = Clamp(atoi(a + 11), 0, 3);
     else if (!strncmp(a, "s123intro=", 10))
         menuIntro = atoi(a + 10) != 0;
+    else if (!strncmp(a, "s123menu=", 9)) {
+        // the app's pause sheet only (quick start into an act from the app's extras, s123stage=)
+    }
     else
         return false;
     menuActive       = true;
@@ -41,6 +44,7 @@ bool S123_MenuStartPending() { return menuStartPending; }
 void S123_MenuStart()
 {
     menuStartPending = false;
+    printf("sonic123: menu start slot %d new %d nosave %d\n", menuSlot, menuNew, menuNoSave);
     CREATE_ENTITY(SegaSplash); // its create loads the menu fonts
     ClearNativeObjects();
     CREATE_ENTITY(MenuControl);
@@ -121,6 +125,11 @@ void S123_MenuFrame()
     menuState.store(st);
 
     int req = menuRequest.exchange(0);
+    if (req == 4) { // pause now (Back), as the pause button does in a running stage
+        if (!(st & S123_MENU_PAUSED) && Engine.gameMode == ENGINE_MAINGAME && stageMode != STAGEMODE_LOAD && activeStageList != STAGELIST_PRESENTATION)
+            Engine.gameMode = ENGINE_INITPAUSE;
+        return;
+    }
     if (!req || !(st & S123_MENU_PAUSED))
         return;
     if (req == 2) {

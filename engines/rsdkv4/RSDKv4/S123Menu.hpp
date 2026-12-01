@@ -9,6 +9,7 @@
 //   s123new=<0..3>       new game in that slot with this player (0 Sonic, 1 Tails, 2 Knuckles, 3 Sonic & Tails)
 //   s123nosave=<0..3>    no save, from the first act with this player
 //   s123intro=1          the original logos and title screen only; ends when the main menu would open
+//   s123menu=1           only the app's pause sheet (with the quick start s123stage= of #19)
 // Any of them turns on the menu mode: pause opens the app's sheet, a game over / the end of the game ends the engine run.
 
 #if !RETRO_USE_ORIGINAL_CODE
@@ -30,7 +31,7 @@ void S123_MenuMainMenu();      // MenuControl_Create: the main menu opens (intro
 
 // API for the app (any thread)
 int S123_MenuState();
-void S123_MenuRequest(int request); // 1 resume, 2 restart the act, 3 leave the pause to open the level map
+void S123_MenuRequest(int request); // 1 resume, 2 restart the act, 3 leave the pause to open the level map, 4 pause
 int S123_MenuInfo(int what);        // 0 stage list position, 1 player, 2 lives, 3 emeralds, 4 score, 5 stage list, 6 save slot
 
 #endif
