@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: MIT
+name: Android SDK packages
+description: >
+  JDK 17 plus the given Android SDK packages. Packages the runner image already has are used as they are;
+  a missing NDK is installed once and then restored from the Actions cache.
+inputs:
+  ndk:
+    description: NDK version (ndk;<version>)
+    required: true
+  packages:
+    description: Other sdkmanager packages, space separated (platforms;android-34 build-tools;34.0.0 cmake;3.22.1)
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '17'
+    - id: check
+      shell: bash
+      run: |
+        echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+        if [ -d "$ANDROID_HOME/ndk/${{ inputs.ndk }}" ]; then echo "ndk=present" >> "$GITHUB_OUTPUT"; else echo "ndk=missing" >> "$GITHUB_OUTPUT"; fi
+        echo "ndkdir=$ANDROID_HOME/ndk/${{ inputs.ndk }}" >> "$GITHUB_OUTPUT"
+    - id: restore
+      if: steps.check.outputs.ndk == 'missing'
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ steps.check.outputs.ndkdir }}
+        key: android-ndk-${{ inputs.ndk }}
+    - shell: bash
+      run: |
+        set -eu
+        SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+        need=""
+        for p in "ndk;${{ inputs.ndk }}" ${{ inputs.packages }}; do
+          [ -d "$ANDROID_HOME/${p//;//}" ] || need="$need $p"
+        done
+        if [ -n "$need" ]; then
+          echo "installing:$need"
+          yes | "$SM" --licenses > /dev/null || true
+          # shellcheck disable=SC2086
+          "$SM" $need > /dev/null
+        else
+          echo "all SDK packages present"
+        fi
+    - if: steps.check.outputs.ndk == 'missing' && steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ steps.check.outputs.ndkdir }}
+        key: android-ndk-${{ inputs.ndk }}
