@@ -8,6 +8,14 @@ UData.bin
 *.aab
 *.jks
 build/
+# sonic123: upstream A.I.R. keeps its build projects in build/ dirs; keep those, ignore their outputs
+!engines/air/**/build/
+engines/air/**/build/_cmake/build/
+engines/air/**/build/_android/**/build/
+engines/air/**/build/_android/app/.cxx/
+engines/air/**/build/_android/app/src/main/assets/
+# A.I.R. audio is fetched by tools/fetch-air-audio.sh, not committed
+engines/air/Oxygen/sonic3air/data/audio/
 dist/
 .gradle/
 local.properties
