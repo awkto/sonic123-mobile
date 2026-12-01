@@ -35,10 +35,11 @@ public final class MenuPrefs {
     public static final Row SECOND_JUMP = new Row("secondJump", "Second jump button", 0, true, "Off", "On");
     public static final Row FF = new Row("ffSpeed", "Fast-forward speed", 1, true, "2×", "3×", "4×");
     public static final Row SKIP = new Row("skipActEnd", "Skip end of act", 1, true, "Off", "On press", "Automatic");
+    public static final Row SIDEKICK = new Row("sidekickMode", "Sidekick when you switch", 0, true, "AI controlled", "Stands still");
     public static final Row CLASSIC = new Row("classic", "Original title and menus", 0, false, "Off", "On");
 
     public static final String[] GROUPS = { "Screen", "Controls", "Gameplay" };
-    public static final Row[][] ROWS = { { HOME, ORIENTATION, ZOOM }, { SIZE, OPACITY, HAPTICS, SECOND_JUMP }, { FF, SKIP, CLASSIC } };
+    public static final Row[][] ROWS = { { HOME, ORIENTATION, ZOOM }, { SIZE, OPACITY, HAPTICS, SECOND_JUMP }, { FF, SKIP, SIDEKICK, CLASSIC } };
 
     private MenuPrefs() {}
 
@@ -77,13 +78,14 @@ public final class MenuPrefs {
     }
 
     /** after A.I.R.'s in-game settings: back into the shared settings (zoom / speed / skip: the engine's values) */
-    public static void fromAir(Context c, int ffSpeed, int zoom, int skip) {
+    public static void fromAir(Context c, int ffSpeed, int zoom, int skip, int sidekick) {
         SharedPreferences.Editor e = sp(c).edit();
         for (String k : AIR_KEYS)
             if (airPrefs(c).contains(k)) e.putInt(k, airPrefs(c).getInt(k, 0));
         if (ffSpeed >= 2 && ffSpeed <= 4) e.putInt(FF.key, ffSpeed - 2);
         if (zoom >= 0 && zoom <= 2) e.putInt(ZOOM.key, zoom);
         if (skip >= 0 && skip <= 2) e.putInt(SKIP.key, skip);
+        if (sidekick >= 0 && sidekick <= 1) e.putInt(SIDEKICK.key, sidekick);
         e.commit();
     }
 

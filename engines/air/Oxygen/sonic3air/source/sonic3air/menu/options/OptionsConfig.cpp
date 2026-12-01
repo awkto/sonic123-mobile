@@ -461,6 +461,11 @@ void OptionsConfig::buildGameplay()
 		configBuilder.addSetting("Zoom Out:", option::S123_ZOOM_LEVEL)
 			.addOption("Off", 0)
 			.addOption("On", 1);
+
+		// #12: Sonic & Tails, T / left stick button / the swap button switch who you control
+		configBuilder.addSetting("Sonic When You Play Tails:", option::S123_SIDEKICK_MODE)
+			.addOption("Follows You", 0)
+			.addOption("Stands Still", 1);
 	}
 
 	CATEGORY("Levels")

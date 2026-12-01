@@ -375,6 +375,57 @@ still view; no standalone "all acts" viewer like the Mania / CD web map page (th
 giant ring shows no objects. On the web the engine's main loop keeps running (paused game) while the map is open:
 pausing Emscripten's main loop and resuming it did not restart A.I.R.'s loop.
 
+## Sidekick switch (#12): play Tails, Sonic follows or stands still
+
+With Sonic & Tails, a swap gives you Tails and makes Sonic the CPU sidekick; swap again for Sonic.
+
+| | Swap | Setting "Sonic when you play Tails" |
+|---|---|---|
+| Desktop / web | **T**, gamepad **left stick button**; web: the **⇄** button next to "Menu" (shown only while available, dimmed while not possible) | Options > Gameplay > Speed & View; web corner menu; `?sidekick=0\|1` |
+| Android | the swap button in the controls' top row (shown while `Sonic123Native.isSwapAvailable()`) | in-game settings (gear) |
+
+- **How** (`scripts/sonic123/sidekick.lemon`): the two character objects change places, player 1's slot (0xffffb000) and
+  the sidekick's (0xffffb04a), so **the controlled character is always player 1**: camera, rings and ring loss, a death that
+  costs a life, monitors, signposts, capsules, bosses and level events follow it with the game's own code for a Tails player 1
+  (`getMainCharacter()` reports Tails while swapped: his flight, his camera offsets, Tails-specific object handling, the life
+  icon and "TAILS GOT THROUGH"). Sonic in the sidekick's slot runs his own character code, with input from the game's own
+  sidekick AI routines (the ones Tails uses: follow player 1's recorded path, jump after him, spindash up slopes, respawn
+  when off screen 5 s) or, with "stands still", no input. He comes back next to player 1 curled up instead of flying.
+- **Death**: player 1's death costs a life (as Sonic's does in the original), the sidekick's death brings it back
+  (`Character.CheckDiedStateEnd`). A lost life or a new zone restarts the level with Sonic as player 1 (the game creates him),
+  and the switch gives you Tails again once the level gives control. Back to the main menu resets the choice.
+- **What stays with the player**: shield, invincibility and speed shoes (flags and timers stay in player 1's slot, the shield
+  objects follow their slot), rings. Speed caps are recomputed for both. Objects the two stand on get their player 1 / 2
+  standing bits exchanged, Tails' tails and the dust effects their new parent, player 1's recorded path is restarted at the
+  new player 1, the AI's "standing on" tracker learns the new sidekick's object. The CPU Sonic gets no double jump moves
+  (insta-shield, shield moves, drop dash) and no Super form.
+- **When** (the scripts report why not, `getSidekickState` bits 8..15): in a normal zone (AIZ .. DDZ, HPZ; not bonus or
+  special stages, Competition Mode, the ending) while the timer runs, both characters are in a normal state (not hurt, dying,
+  attached to an object, in a cutscene, carried, flying in, transforming, Super), the sidekick AI is in its normal routine,
+  the sidekick is on screen, and player 1's drowning countdown has not started (its music would stay). Mid-air and under
+  water are fine. Seamless act transitions move both slots, so the swap survives them.
+- **Engine** (`source/sonic3air/sonic123/Features.*`): the setting (`settings.json` "Sonic123" `SidekickMode`), key / pad,
+  requests and the state the scripts publish. C: `sonic123_swapCharacter()`, `sonic123_setSidekickMode(0|1)`,
+  `sonic123_getSidekickState()` (bit 0 available, 1 possible now, 2 you play Tails, 3 the wish, 4 setting stands still,
+  8..15 why not). Java: `Sonic123Native.swapCharacter()`, `setSidekickMode(int)`, `getSidekickState()`,
+  `isSwapAvailable()`, `isSwapReady()`, `isPlayingTails()`. Test hooks: `sonic123_debugInfo(14..31)`,
+  `sonic123_debugWarp(x, y)` (restart the level at a checkpoint there).
+- **Tests**: `AIR_TEST=$PWD/tests/air-sidekick-test.mjs SCENARIO=<basic|still|water|warp|death> tools/air/web-serve-test.sh
+  "?stage=hcz1&char=sonictails"` (see the test's header). Verified in headless Chrome: Angel Island (swap, camera, Tails
+  runs, Sonic follows with the AI, mid-air swap, the page button, swap back; stands still, comes back after 5 s off screen,
+  stands again, switching the setting while swapped), Hydrocity 1 under water (swap, swim, Sonic follows, swap back), Tails
+  drowning (a life lost, the level restarts and you are Tails again), the Hydrocity 1 boss arena (swaps), and the act end
+  in that arena with Tails as player 1 ("TAILS GOT THROUGH"), then the **seamless transition into Hydrocity 2** with Tails
+  still player 1. No console errors. Screenshots `shots/issue12/`. (After that transition the test's act end hook
+  `sonic123_debugAction(1)` leaves the camera off the player in Hydrocity 2, the same as Sonic in a run without any swap:
+  the hook's known act 1 → 2 problem, see #8, not the switch.) The Android build (new controls) shows the swap button in the
+  top row while `isSwapAvailable()` and has the setting in the in-game settings; built, not run on an emulator.
+- **Known gaps**: the Angel Island 1 → 2 transition (after the burning jungle miniboss) was not reached by the automated
+  test; it moves both slots the same way as Hydrocity's. In Angel Island 1 with the intro, Tails is not in the level until
+  act 2 (as in the original), so there is nothing to swap. Level events written for the sidekick Tails (e.g. MGZ 2 boss
+  direct control, CNZ 1 start) only start when Tails is the sidekick (the swap needs the normal AI routine), but if one starts
+  while you play Tails, Sonic just waits. Tails as player 1 does not carry Sonic.
+
 ## Merging into the one app (phase 1c, #3)
 
 Done: A.I.R. runs as `org.eukaryot.sonic3air.GameActivity` (process `:air`) in the Sonic Classics app, started from its menu

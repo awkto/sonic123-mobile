@@ -14,6 +14,11 @@
 
 function u8 getMainCharacter()
 {
+#if STANDALONE
+	// sonic123 (#12): after a swap, Tails is player 1 and Sonic the second character
+	if (Sonic123.swapped && global.characters == CHARS_SONIC_AND_TAILS)
+		return CHARACTER_TAILS
+#endif
 	if (global.characters == CHARS_SONIC_AND_TAILS || global.characters == CHARS_SONIC_ALONE)
 	{
 		return CHARACTER_SONIC
@@ -35,6 +40,10 @@ function u8 getMainCharacter()
 
 function u8 getSecondCharacter()
 {
+#if STANDALONE
+	if (Sonic123.swapped && global.characters == CHARS_SONIC_AND_TAILS)
+		return CHARACTER_SONIC		// sonic123 (#12)
+#endif
 	if (global.characters == CHARS_SONIC_AND_TAILS)
 	{
 		return CHARACTER_TAILS
