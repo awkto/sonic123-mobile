@@ -8,6 +8,10 @@ bool engineDebugMode = false;
 #if RETRO_PLATFORM == RETRO_ANDROID
 #include <unistd.h>
 #endif
+#ifdef __EMSCRIPTEN__ // sonic123: the browser drives the main loop
+#include <emscripten.h>
+#include <functional>
+#endif
 
 RetroEngine Engine = RetroEngine();
 
@@ -526,17 +530,29 @@ void RetroEngine::Run()
 {
     Engine.deltaTime = 0.0f;
 
-    unsigned long long targetFreq = SDL_GetPerformanceFrequency() / Engine.refreshRate;
-    unsigned long long curTicks   = 0;
-    unsigned long long prevTicks  = 0;
+    // sonic123: static, the web main loop outlives this stack frame
+    static unsigned long long targetFreq = SDL_GetPerformanceFrequency() / Engine.refreshRate;
+    static unsigned long long curTicks   = 0;
+    static unsigned long long prevTicks  = 0;
 
-    while (running) {
+    // sonic123: one frame of the original while (running) loop, so the browser can drive it
+    auto runFrame = [this]() {
 #if !RETRO_USE_ORIGINAL_CODE
         if (!vsync) {
             curTicks = SDL_GetPerformanceCounter();
+#ifdef __EMSCRIPTEN__
+            // sonic123: requestAnimationFrame calls us; let a frame through up to 2ms early and keep the schedule,
+            // so a 60Hz display is not rounded down to 30fps (as the Sonic CD web build)
+            if (curTicks + SDL_GetPerformanceFrequency() / 500 < prevTicks + targetFreq)
+                return;
+            prevTicks += targetFreq;
+            if (curTicks > prevTicks + targetFreq * 4)
+                prevTicks = curTicks;
+#else
             if (curTicks < prevTicks + targetFreq)
-                continue;
+                return;
             prevTicks = curTicks;
+#endif
         }
 
         Engine.deltaTime = 1.0 / 60;
@@ -598,7 +614,17 @@ void RetroEngine::Run()
             }
 #endif
         }
-    }
+        };
+
+#ifdef __EMSCRIPTEN__
+    // sonic123: one frame per requestAnimationFrame; never returns (the shutdown code below is not reached on the web)
+    static std::function<void()> webFrame;
+    webFrame = runFrame;
+    emscripten_set_main_loop_arg([](void *arg) { (*(std::function<void()> *)arg)(); }, &webFrame, 0, 1);
+#else
+    while (running)
+        runFrame();
+#endif
 
     ReleaseAudioDevice();
     ReleaseRenderDevice();
