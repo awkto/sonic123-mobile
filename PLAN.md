@@ -70,6 +70,8 @@ game/             local game data (gitignored)
   Decided 2026-12-01: make mockups of both options first; the user decides from those. Not now.
 - **2f** Dynamic map view: full-act map with live player position + map viewer (port from timeflash
   RSDKv3 map / mania MapViewer.cpp + MapOverlayView.java; A.I.R. needs its own plane/sprite capture).
+  S1/S2: done (#10, docs/rsdkv4.md "Level map"): like the reference apps the map pauses the game; the player's position is
+  the live one when it opens.
 
 ### Phase 3 — new features
 - **3a** Speedrun mode: on-screen IGT/RTA timer, splits per act with personal bests, quick reset to act start,

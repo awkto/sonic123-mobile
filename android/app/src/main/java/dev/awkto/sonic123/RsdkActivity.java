@@ -8,11 +8,12 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
 import android.view.DisplayCutout;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowManager;
-import android.view.KeyEvent;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
@@ -57,6 +58,7 @@ public class RsdkActivity extends SDLActivity {
     private SettingsPanel settings; // #24: the gear's in-game settings, while open
     private boolean portraitLayout, layoutKnown;
     private int savedZoom = -1;
+    private MapOverlayView mapOverlay; // #10: the level map while it is open
 
     /** what the on-screen controls do: the engine's natives (S123Android.cpp, S123Features.cpp) */
     private final GamePadView.Host padHost = new GamePadView.Host() {
@@ -192,8 +194,39 @@ public class RsdkActivity extends SDLActivity {
         root.addView(padPortrait);
         padLandscape = new GamePadView(this, padHost, true);
         root.addView(padLandscape);
+        padPortrait.setOpenMap(this::openMap); // #10
+        padLandscape.setOpenMap(this::openMap);
         applyFeaturePrefs();
         if (mSurface != null) mSurface.requestFocus();
+    }
+
+    /**
+     * #10: the level map over everything (game and controls); the engine loop parks while it is open. Does nothing outside a
+     * zone (menus, special stages, a stage load).
+     */
+    void openMap() {
+        if (mapOverlay != null || settings != null) return;
+        try {
+            if (!MapNative.nativeInStage()) return;
+        } catch (UnsatisfiedLinkError e) {
+            return;
+        }
+        if (padPortrait != null) padPortrait.release();
+        if (padLandscape != null) padLandscape.release();
+        mapOverlay = new MapOverlayView(this, () -> {
+            mapOverlay = null;
+            if (mSurface != null) mSurface.requestFocus();
+        });
+        ((ViewGroup) getWindow().getDecorView()).addView(mapOverlay,
+                new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        mapOverlay.requestFocus();
+        mapOverlay.requestApplyInsets();
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if (mapOverlay != null) return mapOverlay.handleMotion(e);
+        return super.dispatchGenericMotionEvent(e);
     }
 
     /** #6 #7 #8: the settings to the engine (applied at its next frame), #24 the controls' look */
@@ -287,6 +320,12 @@ public class RsdkActivity extends SDLActivity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        // #10: while the map is open keys and gamepad buttons go to it, never to the game; a gamepad's Select opens it
+        if (mapOverlay != null) return mapOverlay.handleKey(e);
+        if (settings == null && e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_SELECT) {
+            if (e.getAction() == KeyEvent.ACTION_UP) openMap();
+            return true;
+        }
         if (settings != null && e.getKeyCode() == KeyEvent.KEYCODE_BACK) {
             if (e.getAction() == KeyEvent.ACTION_UP) settings.close();
             return true;
