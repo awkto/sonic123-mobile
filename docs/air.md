@@ -78,9 +78,8 @@ and the portrait layout offsets the game band by the top inset / display cutout.
 the game and the controls whenever the window changes shape:
 
 - Portrait: the SDL surface is a 4:3 band at the top (below the camera cut-out) and the engine renders a 4:3
-  picture (`Sonic123Native.setScreenShape(1)`, see "Zoom levels" below): 298 x 224 in levels; menus, special and
-  bonus stages stay 400 x 224, letterboxed in the band (a narrower screen from the start garbled AIZ 1's animated
-  plant tiles on Android). The control panel fills the rest.
+  picture (`Sonic123Native.setScreenShape(1)`, see "Zoom levels" below): 304 x 224 in levels (1.36:1, widths are multiples of 16, see below); menus, special and
+  bonus stages stay 400 x 224, letterboxed in the band. The control panel fills the rest.
 - Landscape: the game fills the screen with A.I.R.'s wide 400 x 224 picture and the same controls as an overlay;
   touches that hit no control fall through to the game.
 
@@ -214,11 +213,14 @@ Zoom out keeps the picture's shape: width and height grow by the same factor. Tw
 
 | Shape | Level 0 | Level 1 |
 |---|---|---|
-| wide (desktop, web, Android landscape) | 400 x 224 | 428 x 240 (1.07x) |
-| 4:3 (Android portrait) | 298 x 224 | 320 x 240 (1.07x) |
+| wide (desktop, web, Android landscape) | 400 x 224 | 432 x 240 (1.07x) |
+| 4:3 (Android portrait) | 304 x 224 | 320 x 240 (1.07x) |
 
 V cycles 0 -> 1 -> 0; setting in Options ("Zoom Out: Off / On") and in the web corner menu. The shape is set by the
 platform layer (`sonic123_setScreenShape`, Android: `Sonic123Native.setScreenShape`); the web stays wide.
+Widths are multiples of 16 (as upstream's dev-mode widths), so the shapes are kept within 2 %: 304 x 224 is 1.36:1,
+432 x 240 is 1.80:1. A level loads with the default 400 x 224 and gets its zoom / 4:3 size 60 frames later, behind
+the title card: loading AIZ 1 with a narrower screen left its animated plant tiles with wrong patterns.
 
 - Applies in normal levels only. Special stages, bonus stages, Competition Mode, the final boss, the ending, menus and the
   title screen keep 400 x 224 in both shapes (`Sonic123.onGameModeStart` / `Sonic123.onLevelInit`).
@@ -233,7 +235,7 @@ platform layer (`sonic123_setScreenShape`, Android: `Sonic123Native.setScreenSha
   the planes filled for the next zoom level too (`Sonic123.getPlaneDrawWidth`), and the vertical row update already
   draws 240 lines ahead (`oldOffset + 0xf0`), so zooming out during play shows no stale rows or columns.
 - Objects: the object manager spawns objects up to 0x280 = 640 px right of the camera's left edge and 0x80 to
-  the left, so there is no pop-in at 428 px.
+  the left, so there is no pop-in at 432 px.
 
 ### Android on-screen buttons
 

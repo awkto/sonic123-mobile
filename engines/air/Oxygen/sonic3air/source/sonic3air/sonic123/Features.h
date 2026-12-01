@@ -12,7 +12,7 @@
 //    ratio: width and height grow by the same factor. The VDP planes (512 x 256) limit the height to 240,
 //    so level 1 is 240 lines (1.07x); see docs/air.md.
 //  - Picture shape (#23): wide (400 x 224, the A.I.R. default; desktop, web, Android landscape) or 4:3
-//    (298 x 224 in levels; elsewhere 400 x 224 letterboxed; Android portrait), set by the platform layer.
+//    (304 x 224 in levels; elsewhere 400 x 224 letterboxed; Android portrait), set by the platform layer.
 //
 // Inputs (desktop / web): F or Tab held = fast-forward, Shift+F = toggle fast-forward, V = next zoom level.
 // Gamepad: right shoulder (R) held = fast-forward, left shoulder (L) = toggle fast-forward (only while no
@@ -54,11 +54,13 @@ namespace sonic123
 		std::atomic<int> mRequestedZoomLevel { -1 };
 		std::atomic<int> mRequestedSpeed { -1 };
 		std::atomic<int> mRequestedSkipWaiting { -1 };
-		std::atomic<int> mRequestedShape { -1 };	// SHAPE_WIDE / SHAPE_4_3 (not saved: the platform layer sets it)
+		std::atomic<int> mRequestedShape { -1 };
+		std::atomic<int> mSkipRequest { 0 };		// On-screen Skip button pressed (#24), taken by the scripts
+		int mSkippableFrames = 0;					// > 0 while a skippable wait runs (set by the scripts each frame)	// SHAPE_WIDE / SHAPE_4_3 (not saved: the platform layer sets it)
 		std::atomic<int> mDebugAction { 0 };		// Test hook, see sonic123_debugAction
 
 		// State published for other threads
-		std::atomic<int> mPublishedState { 0 };		// Bit 0: fast-forward active, bit 1: toggled on, bits 8..15: zoom level, bits 16..23: speed
+		std::atomic<int> mPublishedState { 0 };		// Bit 0: fast-forward active, bit 1: toggled on, bit 2: a skippable wait runs, bits 8..15: zoom level, bits 16..23: speed
 
 	public:
 		void update(float timeElapsed);		// Called once per application frame (game thread)
@@ -84,6 +86,7 @@ namespace sonic123
 		bool mFastForwardActive = false;
 		float mAppliedSpeed = 1.0f;
 		bool mZoomContext = false;		// True while a normal level is running (set by the scripts)
+		int mLevelSettleFrames = 0;		// Frames left before a new level gets its zoom / 4:3 size
 		int mShape = SHAPE_WIDE;
 		int mAppliedScreenWidth = 0;
 		int mAppliedScreenHeight = 0;
@@ -107,7 +110,8 @@ extern "C"
 	void sonic123_setFastForwardSpeed(int speed);		// 2..4
 	void sonic123_cycleZoom();							// 0 -> 1 -> 0
 	void sonic123_setZoomLevel(int level);				// 0..1
-	void sonic123_setScreenShape(int shape);			// 0 wide (default), 1 4:3 (Android portrait)
+	void sonic123_setScreenShape(int shape);
+	void sonic123_requestSkip();						// As pressing a button during a skippable wait (on-screen Skip, #24)			// 0 wide (default), 1 4:3 (Android portrait)
 	void sonic123_setSkipWaiting(int mode);			// 0 off, 1 on press, 2 automatic
 	int  sonic123_getState();							// See Features::mPublishedState
 	int  sonic123_getSkipWaiting();
