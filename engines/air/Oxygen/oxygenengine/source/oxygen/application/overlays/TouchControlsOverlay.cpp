@@ -150,7 +150,8 @@ void TouchControlsOverlay::update(float timeElapsed)
 		// sonic123: the web build also runs on desktop with keyboard / gamepad, so only show the controls after a real touch
 		const bool shouldBeVisible = !mForceHidden && (lastInputType == InputManager::InputType::TOUCH) && (mAutoHideTimer < 4.0f);
 	#else
-		const bool shouldBeVisible = !mForceHidden && (lastInputType == InputManager::InputType::TOUCH || lastInputType == InputManager::InputType::NONE) && (mAutoHideTimer < 4.0f);
+		// sonic123: also hidden while the app shows its own touch controls (Android portrait)
+		const bool shouldBeVisible = !mForceHidden && !InputManager::mSonic123ExternalTouchControls && (lastInputType == InputManager::InputType::TOUCH || lastInputType == InputManager::InputType::NONE) && (mAutoHideTimer < 4.0f);
 	#endif
 		if (shouldBeVisible)
 		{
