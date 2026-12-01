@@ -192,15 +192,6 @@ static bool PadHeld(int button)
 #endif
 }
 
-static bool ShiftHeld()
-{
-#if RETRO_USING_SDL2
-    return (SDL_GetModState() & KMOD_SHIFT) != 0;
-#else
-    return false;
-#endif
-}
-
 static void PublishState()
 {
     int s = (ffActive ? S123_STATE_FF_ACTIVE : 0) | (ffToggle ? S123_STATE_FF_TOGGLED : 0) | (skipping ? S123_STATE_SKIPPING : 0)
@@ -468,10 +459,35 @@ static void ApplyRequests()
     }
 }
 
+#if RETRO_USING_SDL2
+// key / gamepad button presses for the toggles; SDL may call this on another thread (Android: the UI thread)
+static int S123_EventWatch(void *, SDL_Event *e)
+{
+    if (e->type == SDL_KEYDOWN && !e->key.repeat) {
+        int sc = e->key.keysym.scancode;
+        if (keyFFToggle > 0 && sc == keyFFToggle)
+            S123_SetFastForwardToggle(-1);
+        else if (keyZoom > 0 && sc == keyZoom)
+            S123_CycleZoom((e->key.keysym.mod & KMOD_SHIFT) ? -1 : 1);
+    }
+    else if (e->type == SDL_CONTROLLERBUTTONDOWN) {
+        int b = e->cbutton.button;
+        if (padFFToggle >= 0 && b == padFFToggle)
+            S123_SetFastForwardToggle(-1);
+        else if (padZoom >= 0 && b == padZoom)
+            S123_CycleZoom(1);
+    }
+    return 1;
+}
+#endif
+
 int S123_FrameBegin()
 {
     if (!started) {
         started = true;
+#if RETRO_USING_SDL2
+        SDL_AddEventWatch(S123_EventWatch, NULL);
+#endif
         if (argFFSpeed)
             ffSpeed = argFFSpeed;
         if (argSkip >= 0)
@@ -485,20 +501,8 @@ int S123_FrameBegin()
     }
     ApplyRequests();
 
-    // keys and gamepad buttons (edges for the toggles)
-    static bool prevToggle = false, prevZoom = false;
-    bool toggle = KeyHeld(keyFFToggle) || PadHeld(padFFToggle);
-    bool zoom   = KeyHeld(keyZoom) || PadHeld(padZoom);
-    if (toggle && !prevToggle)
-        ffToggle = !ffToggle;
-    if (zoom && !prevZoom) {
-        int dir   = ShiftHeld() ? -1 : 1;
-        zoomLevel = zoomCfg = ((zoomLevel + dir) % S123_ZOOM_COUNT + S123_ZOOM_COUNT) % S123_ZOOM_COUNT;
-        printf("sonic123: zoom level %d\n", zoomLevel);
-    }
-    prevToggle = toggle;
-    prevZoom   = zoom;
-    bool held  = KeyHeld(keyFF) || PadHeld(padFF) || reqFFHeld.load();
+    // the toggles come from SDL events (S123_EventWatch): a tap shorter than a frame still counts
+    bool held = KeyHeld(keyFF) || PadHeld(padFF) || reqFFHeld.load();
 
     ZoomFrame();
 
