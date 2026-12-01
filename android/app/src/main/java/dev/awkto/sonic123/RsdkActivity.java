@@ -2,6 +2,7 @@
 package dev.awkto.sonic123;
 
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
 import android.view.WindowManager;
@@ -33,6 +34,13 @@ public class RsdkActivity extends SDLActivity {
             startActivity(new Intent(this, LauncherActivity.class));
             finish();
             return;
+        }
+        if (Build.VERSION.SDK_INT >= 28) {
+            // the engine sizes its screen from the whole display (SDL_GetDesktopDisplayMode), so the window must cover
+            // the camera cut-out too, or the right edge of the picture is cut off
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(lp);
         }
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

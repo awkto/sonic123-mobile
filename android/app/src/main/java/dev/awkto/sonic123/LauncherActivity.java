@@ -127,12 +127,17 @@ public class LauncherActivity extends Activity {
 
     private void startGame(String id) {
         // one engine per process: a different game than the one still running in ":rsdk" needs a fresh process
+        // The game has its own task (taskAffinity), so the app icon always opens this launcher; Play on the same game
+        // brings it back, another game clears that task and starts over in a new process.
+        Intent i = new Intent(this, RsdkActivity.class).putExtra(RsdkActivity.EXTRA_GAME, id)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         String running = getSharedPreferences(PREFS, MODE_PRIVATE).getString("running", "");
         if (!id.equals(running)) {
             killGameProcess();
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("running", id).commit();
+            i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
         }
-        startActivity(new Intent(this, RsdkActivity.class).putExtra(RsdkActivity.EXTRA_GAME, id));
+        startActivity(i);
     }
 
     private void killGameProcess() {
