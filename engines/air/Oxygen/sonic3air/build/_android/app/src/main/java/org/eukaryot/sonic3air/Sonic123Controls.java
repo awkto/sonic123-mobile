@@ -18,7 +18,7 @@ import dev.awkto.sonic123.ui.SettingsPanel;
 import dev.awkto.sonic123.ui.Ui;
 
 /**
- * Portrait: the game in a 4:3 band at the top (the engine renders a 4:3 picture then, Features.cpp "screen shape"), the
+ * Portrait: the game in a band at the top (the engine renders the Mega Drive's 320 x 224 then, Features.cpp "screen shape"), the
  * control panel below it. Landscape: the game full screen (A.I.R.'s wide 400 x 224) with the controls as an overlay.
  * The controls are the shared GamePadView (same look as the Sonic 1 / 2 app); they send the keys A.I.R. maps by default
  * (arrows, A, S, Enter) and A.I.R.'s own touch overlay is off (setExternalTouchControls). The gear opens the in-game
@@ -119,8 +119,9 @@ final class Sonic123Controls implements GamePadView.Host
 			RelativeLayout.LayoutParams sp, cp;
 			if (portrait)
 			{
-				// 4:3 band (#23); the engine renders 304 x 224 in levels (400 x 224 in menus, letterboxed)
-				final int band = Math.min(Math.round(w * 3f / 4f), (h - top - bottom) * 55 / 100);
+				// Game band (#23): the engine renders the Mega Drive's 320 x 224 in levels (336 x 240 zoomed out, never narrower
+				// than 320, #26), 400 x 224 in menus (letterboxed); the band has the 320 x 224 shape
+				final int band = Math.min(Math.round(w * 224f / 320f), (h - top - bottom) * 55 / 100);
 				sp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, band);
 				sp.topMargin = top;
 				cp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, Math.max(0, h - top - band - bottom));
