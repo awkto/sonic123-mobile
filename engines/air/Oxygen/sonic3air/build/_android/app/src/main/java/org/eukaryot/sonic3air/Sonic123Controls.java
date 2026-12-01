@@ -57,6 +57,8 @@ final class Sonic123Controls implements GamePadView.Host
 		padLandscape.setVisibility(View.GONE);
 		layout.addView(padLandscape, new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
 		applyStyle();
+		padPortrait.setOpenMap(activity::sonic123OpenMap);	// #10: the map opens in a level only (Sonic123MapView.isAvailable)
+		padLandscape.setOpenMap(activity::sonic123OpenMap);
 		// the app's controls in both orientations: A.I.R.'s overlay stays off and touches on the picture are ignored
 		GameActivity.setExternalTouchControls(true);
 	}
@@ -175,7 +177,7 @@ final class Sonic123Controls implements GamePadView.Host
 	{
 		// Sonic123Native.getState: bit 0 active, bit 1 toggled, zoom in bits 8..15, speed in 16..23
 		final int s = Sonic123Native.getState();
-		return (s & 7) | (((s >> 8) & 15) << 8) | (((s >> 16) & 15) << 12);	// bit 2: a skippable wait runs
+		return (s & 3) | ((s & 0x10) != 0 ? GamePadView.STATE_SKIPPABLE : 0) | (((s >> 8) & 15) << 8) | (((s >> 16) & 15) << 12);	// bit 4: a skippable wait runs
 	}
 
 	// ---- in-game settings
