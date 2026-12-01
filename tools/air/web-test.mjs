@@ -72,7 +72,7 @@ const shot = async (name) => { await page.screenshot({ path: `${shots}/${name}.p
 const key = async (k) => { await page.focus('#canvas'); await page.keyboard.down(k); await sleep(150); await page.keyboard.up(k); };
 
 // sonic123: engine diagnostics (sonic123_debugInfo) and entry points
-const INFO = ['timer', 'score', 'lives', 'width', 'speed', 'zoneact', 'mode', 'continues', 'emeralds', 'frame', 'rings', 'apparent', 'results', 'height'];
+const INFO = ['timer', 'score', 'lives', 'width', 'speed', 'zoneact', 'mode', 'continues', 'emeralds', 'frame', 'rings', 'apparent', 'results', 'height', 'sidekick', 'p1x', 'p1y', 'p2x', 'p2y', 'camx', 'camy', 'p1base', 'p2base', 'aiRoutine', 'swaps', 'p1routine'];
 const engine = (fn, args = []) => page.evaluate((fn, args) => {
   const f = window.Module && Module['_sonic123_' + fn];
   return (typeof f === 'function') ? f(...args) : null;

@@ -11,8 +11,9 @@
 //    (special stages, bonus stages, menus and Competition Mode keep the default size), keeping its aspect
 //    ratio: width and height grow by the same factor. The VDP planes (512 x 256) limit the height to 240,
 //    so level 1 is 240 lines (1.07x); see docs/air.md.
-//  - Picture shape (#23): wide (400 x 224, the A.I.R. default; desktop, web, Android landscape) or 4:3
-//    (304 x 224 in levels; elsewhere 400 x 224 letterboxed; Android portrait), set by the platform layer.
+//  - Picture shape (#23): wide (400 x 224, the A.I.R. default; desktop, web, Android landscape) or portrait
+//    (the Mega Drive's 320 x 224 in levels, never narrower (#26); elsewhere 400 x 224 letterboxed; Android
+//    portrait), set by the platform layer.
 //  - Sidekick switch (#12): with Sonic & Tails, swap which character you control; Sonic then follows you with the
 //    game's sidekick AI or stands still (setting). The swap itself is done by the scripts
 //    (scripts/sonic123/sidekick.lemon); this class takes the requests (key T, gamepad left stick button, the C / JNI
@@ -39,6 +40,7 @@ namespace sonic123
 	{
 	public:
 		static const constexpr int NUM_ZOOM_LEVELS = 2;
+		static const constexpr int MIN_SCREEN_WIDTH = 320;	// The Mega Drive's width: the scripts' getScreenExtend() is unsigned (#26)
 		static const constexpr int MAX_SCREEN_WIDTH = 496;	// 512 pixel wide VDP plane minus one 16 pixel tile column
 		static const constexpr int MAX_SCREEN_HEIGHT = 240;	// 256 pixel high VDP plane minus one 16 pixel tile row
 		static const constexpr int SHAPE_WIDE = 0;
@@ -99,6 +101,7 @@ namespace sonic123
 		float mAppliedSpeed = 1.0f;
 		bool mZoomContext = false;		// True while a normal level is running (set by the scripts)
 		int mLevelSettleFrames = 0;		// Frames left before a new level gets its zoom / 4:3 size
+		uint32 mLastLogFrame = 0;			// Android test log (Features.cpp)
 		int mShape = SHAPE_WIDE;
 		int mAppliedScreenWidth = 0;
 		int mAppliedScreenHeight = 0;

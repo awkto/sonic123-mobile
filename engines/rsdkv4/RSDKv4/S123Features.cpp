@@ -671,7 +671,9 @@ EMSCRIPTEN_KEEPALIVE void s123_cycle_zoom(int dir) { S123_CycleZoom(dir); }
 EMSCRIPTEN_KEEPALIVE int s123_state() { return S123_GetState(); }
 // test probe: 0 engine steps, 1 shown frames, 2 score, 3 lives, 4 stage list, 5 stage position, 6 skipping, 7 zoom applied,
 // 8 screen width, 9 screen height, 10 continues, 11 stage mode, 12 player x, 13 player y, 14 active objects, 15 game mode,
-// 16 active objects outside the unzoomed activation range, 20.. the sidekick switch (S123_SidekickInfo(n - 20))
+// 16 active objects outside the unzoomed activation range, 17 objects (active or not) in the band between the unzoomed and
+// the current activation range, 18 / 19 the activation borders OBJECT_BORDER_X2 / Y2, 20.. the sidekick switch
+// (S123_SidekickInfo(n - 20))
 EMSCRIPTEN_KEEPALIVE int s123_info(int what)
 {
     switch (what) {
@@ -695,19 +697,29 @@ EMSCRIPTEN_KEEPALIVE int s123_info(int what)
             return n;
         }
         case 15: return Engine.gameMode;
-        case 16: { // active objects beyond the unzoomed screen's activation range (only a zoomed screen has them)
+        case 16:   // active objects beyond the unzoomed screen's activation range (only a zoomed screen has them)
+        case 17: { // all objects there that the current (zoomed) range covers: 16 should equal 17 (#25: GHZ 1's start has none)
             int baseW = S123_BaseScreenWidth(), cx = xScrollOffset + SCREEN_XSIZE / 2, cy = yScrollOffset + SCREEN_YSIZE / 2, n = 0;
             for (int e = 0; e < ENTITY_COUNT; ++e) {
                 Entity *ent = &objectEntityList[e];
                 bool bounded = ent->priority == PRIORITY_BOUNDS || ent->priority == PRIORITY_XBOUNDS
                                || ent->priority == PRIORITY_XBOUNDS_DESTROY || ent->priority == PRIORITY_BOUNDS_SMALL;
-                if (!ent->type || !processObjectFlag[e] || !bounded)
+                if (!ent->type || !bounded || (what == 16 && !processObjectFlag[e]))
                     continue;
-                int dx = abs((ent->xpos >> 16) - cx), dy = abs((ent->ypos >> 16) - cy);
+                int x = ent->xpos >> 16, y = ent->ypos >> 16, dx = abs(x - cx), dy = abs(y - cy);
+                if (what == 17) { // inside the current range of its kind
+                    bool small = ent->priority == PRIORITY_BOUNDS_SMALL, xonly = ent->priority != PRIORITY_BOUNDS && !small;
+                    int x1 = small ? OBJECT_BORDER_X3 : OBJECT_BORDER_X1, x2 = small ? OBJECT_BORDER_X4 : OBJECT_BORDER_X2;
+                    int y1 = small ? OBJECT_BORDER_Y3 : OBJECT_BORDER_Y1, y2 = small ? OBJECT_BORDER_Y4 : OBJECT_BORDER_Y2;
+                    if (!(x > xScrollOffset - x1 && x < xScrollOffset + x2 && (xonly || (y > yScrollOffset - y1 && y < yScrollOffset + y2))))
+                        continue;
+                }
                 n += dx > baseW / 2 + 0x80 || dy > SCREEN_YSIZE_BASE / 2 + 0x100;
             }
             return n;
         }
+        case 18: return OBJECT_BORDER_X2;
+        case 19: return OBJECT_BORDER_Y2;
         default: return what >= 20 ? S123_SidekickInfo(what - 20) : 0;
     }
 }

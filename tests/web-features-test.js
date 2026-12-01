@@ -3,7 +3,9 @@
 // usage: FEATURE=ff|zoom|skip|actend node tests/web-features-test.js <url> <outdir>
 //   (tools/web-test.sh runs it with WEB_TEST=web-features-test.js and serves dist-web/ with the game data)
 //   ff      quick-started stage: engine steps per shown frame at normal speed, Tab held, F toggle, the page's buttons, 4x
-//   zoom    screen size, active objects and screenshots at zoom 0 / 1 / 2 (V key and the page's select), pause while zoomed
+//   zoom    screen size, object activation range and screenshots at zoom 0 / 1 / 2 (V key and the page's select), pause while
+//           zoomed. Objects beyond the unzoomed range are only checked where the zoomed range reaches some: start it in a
+//           stage that has objects there (stage=GHZ2 for S1, CPZ1 for S2; GHZ 1's start has none, #25)
 //   skip    the URL warps the player to an act end (arg=s123warp=...); presses Start (SKIP_KEY) once it is reached (or
 //           waits for the automatic skip); reports how long the act end took and score / lives / continues before / after
 //   actend  same as skip without pressing anything (baseline with skip=0: the score must match the skipped run)
@@ -18,7 +20,7 @@ const errors = [], log = [], results = {};
 setTimeout(() => { console.log('WATCHDOG: timed out'); fs.writeFileSync(`${out}/console.txt`, log.join('\n') + '\n'); process.exit(3); }, 240 * 1000);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const INFO = { steps: 0, shown: 1, score: 2, lives: 3, list: 4, pos: 5, skipping: 6, zoom: 7, w: 8, h: 9, continues: 10,
-               stageMode: 11, x: 12, y: 13, active: 14, gameMode: 15, beyond: 16 };
+               stageMode: 11, x: 12, y: 13, active: 14, gameMode: 15, beyond: 16, inBand: 17, borderX2: 18, borderY2: 19 };
 
 (async () => {
   const browser = await puppeteer.launch({
@@ -95,14 +97,23 @@ const INFO = { steps: 0, shown: 1, score: 2, lives: 3, list: 4, pos: 5, skipping
     for (let lvl = 0; lvl < 3; lvl++) {
       if (lvl) { await tap('v'); await sleep(600); }
       const i = await infos();
-      z[lvl] = { zoom: i.zoom, w: i.w, h: i.h, active: i.active, beyond: i.beyond, select: await page.$eval('#zoom', (s) => s.value) };
+      z[lvl] = { zoom: i.zoom, w: i.w, h: i.h, active: i.active, beyond: i.beyond, inBand: i.inBand, borderX2: i.borderX2,
+                 borderY2: i.borderY2, select: await page.$eval('#zoom', (s) => s.value) };
       await shot(`zoom-${lvl}`);
       console.log(`zoom ${lvl}: ` + JSON.stringify(z[lvl]));
     }
     check(z[0].h === 240 && z[1].h === 300 && z[2].h === 360, 'V cycles the screen height 240 -> 300 -> 360');
     check(z[2].w === Math.round(z[0].w * 1.5 / 2) * 2, 'the width grows by the same factor');
     check(z[1].select === '1' && z[2].select === '2', 'the page select follows the V key');
-    check(z[2].beyond > z[0].beyond, 'zoomed out, objects beyond the normal activation range are active (' + z[0].beyond + ' -> ' + z[2].beyond + ')');
+    check([0, 1, 2].every((l) => z[l].borderX2 === z[l].w + 0x80 && z[l].borderY2 === z[l].h + 0x100),
+          'the object activation range follows the screen (' + [0, 1, 2].map((l) => z[l].borderX2 + 'x' + z[l].borderY2).join(' -> ') + ')');
+    // inBand: objects (active or not) between the unzoomed and the zoomed range; they must all be active. The two values
+    // are read one after the other, an object may cross the edge in between: allow one.
+    if (z[2].inBand > 0)
+      check(z[2].beyond > z[0].beyond && z[2].beyond >= z[2].inBand - 1,
+            'zoomed out, objects beyond the normal activation range are active (' + z[0].beyond + ' -> ' + z[2].beyond + ' of ' + z[2].inBand + ')');
+    else
+      console.log('SKIP zoomed out, objects beyond the normal activation range are active: no objects in that band here (S1: stage=GHZ2, S2: stage=CPZ1)');
     await tap('Enter');
     await sleep(1500);
     await shot('zoom-2-paused');
