@@ -59,6 +59,10 @@ launcher write them and can change them live.
 - Test aids (engine arguments; web `?arg=...`): `s123warp=SignPost:16:0` (put the player at an object once the title card
   is over), `s123list=3` with `s123stage=` (quick start into a special stage), `s123ff=1`, `s123skip=`, `s123zoom=`.
   `WEB_TEST=web-features-test.js FEATURE=ff|zoom|skip|actend tools/web-test.sh ...` (see the test's header).
+  The zoom check reads the activation borders (`s123_info` 18 / 19 = `OBJECT_BORDER_X2` / `Y2`, must be screen + 0x80 / + 0x100)
+  and compares the active objects between the unzoomed and the zoomed range (16) with all objects there (17). That needs
+  objects in the band, so run it in S1 GHZ 2 or S2 CPZ 1 (`... 30 stage=GHZ2`): at the start of GHZ 1 and EHZ 1 the band is
+  empty and the check is skipped (#25: it read 0 -> 0 there, the same on the #7 build; not a regression).
 
 ## Level map (#10)
 
