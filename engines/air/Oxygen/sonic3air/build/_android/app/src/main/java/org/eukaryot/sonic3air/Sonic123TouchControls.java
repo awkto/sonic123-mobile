@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // sonic123: touch controls for the portrait layout, drawn in the area below the game (not on top of it).
 // D-pad on the left, A / B on the right, pause (Start) at the top right, screen orientation setting at the
-// top left. Presses are sent to the game as key events (arrows, A, S, Enter), which A.I.R. maps by default.
+// top left, fast-forward and zoom (Sonic123FeatureButtons) between them. Presses are sent to the game as key events (arrows, A, S, Enter), which A.I.R. maps by default.
 package org.eukaryot.sonic3air;
 
 import android.content.Context;
@@ -35,7 +35,7 @@ public class Sonic123TouchControls extends View
 	private static final int STROKE = 0x59FFFFFF;
 	private static final int TEXT = 0xB3FFFFFF;
 
-	private enum Control { NONE, DPAD, A, B, PAUSE, SETTINGS }
+	private enum Control { NONE, DPAD, A, B, PAUSE, SETTINGS, FF, ZOOM }
 
 	private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final Paint mStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -47,6 +47,9 @@ public class Sonic123TouchControls extends View
 	private float mAX, mAY, mBX, mBY, mBtnR;
 	private float mPauseX, mPauseY, mPauseR;
 	private final RectF mSettingsRect = new RectF();
+	private final RectF mFfRect = new RectF();		// sonic123 #6: fast-forward (hold; long-press latches)
+	private final RectF mZoomRect = new RectF();	// sonic123 #7: next zoom level
+	private final Sonic123FeatureButtons.FastForward mFastForward = new Sonic123FeatureButtons.FastForward(this);
 
 	// Per pointer: which control it started on, and for the d-pad its current direction keys
 	private final Map<Integer, Control> mPointerControl = new HashMap<>();
@@ -91,6 +94,14 @@ public class Sonic123TouchControls extends View
 		mPauseY = margin + pillH / 2;
 		mSettingsRect.set(margin, margin, margin + pillW, margin + pillH);
 
+		// FF and ZOOM centred in the space between SCREEN and pause
+		final float gap = 10 * density;
+		final float spaceL = mSettingsRect.right + gap, spaceR = mPauseX - mPauseR - gap;
+		final float featW = Math.min(pillW, (spaceR - spaceL - gap) / 2);
+		final float featL = (spaceL + spaceR) / 2 - featW - gap / 2;
+		mFfRect.set(featL, margin, featL + featW, margin + pillH);
+		mZoomRect.set(featL + featW + gap, margin, featL + 2 * featW + gap, margin + pillH);
+
 		mStroke.setStrokeWidth(Math.max(2f, 1.5f * density));
 	}
 
@@ -114,6 +125,8 @@ public class Sonic123TouchControls extends View
 
 		drawButton(canvas, mPauseX, mPauseY, mPauseR, "II", mPressedKeys.contains(KeyEvent.KEYCODE_ENTER));
 		drawPill(canvas, mSettingsRect, "SCREEN", mPointerControl.containsValue(Control.SETTINGS));
+		drawPill(canvas, mFfRect, mFastForward.label(), mFastForward.isLit());
+		drawPill(canvas, mZoomRect, Sonic123FeatureButtons.zoomLabel(), mPointerControl.containsValue(Control.ZOOM));
 	}
 
 	private void drawDpadArrow(Canvas canvas, int dx, int dy, boolean pressed)
@@ -161,6 +174,8 @@ public class Sonic123TouchControls extends View
 	{
 		if (dist(x, y, mPauseX, mPauseY) < mPauseR * 1.6f) return Control.PAUSE;
 		if (mSettingsRect.contains(x, y)) return Control.SETTINGS;
+		if (mFfRect.contains(x, y)) return Control.FF;
+		if (mZoomRect.contains(x, y)) return Control.ZOOM;
 		if (dist(x, y, mDpadX, mDpadY) < mDpadR * 1.25f) return Control.DPAD;
 		final float dA = dist(x, y, mAX, mAY), dB = dist(x, y, mBX, mBY);
 		if (Math.min(dA, dB) < mBtnR * 1.4f) return (dA <= dB) ? Control.A : Control.B;
@@ -183,7 +198,10 @@ public class Sonic123TouchControls extends View
 			case MotionEvent.ACTION_POINTER_DOWN:
 			{
 				final int id = ev.getPointerId(index);
-				mPointerControl.put(id, hitTest(ev.getX(index), ev.getY(index)));
+				final Control c = hitTest(ev.getX(index), ev.getY(index));
+				mPointerControl.put(id, c);
+				if (c == Control.FF) mFastForward.down();
+				else if (c == Control.ZOOM) Sonic123FeatureButtons.cycleZoom(this);
 				mPointerPos.put(id, new float[] { ev.getX(index), ev.getY(index) });
 				break;
 			}
@@ -208,11 +226,15 @@ public class Sonic123TouchControls extends View
 				final int id = ev.getPointerId(index);
 				if (mPointerControl.get(id) == Control.SETTINGS && mSettingsRect.contains(ev.getX(index), ev.getY(index)) && mListener != null)
 					mListener.onSettingsPressed();
+				if (mPointerControl.get(id) == Control.FF)
+					mFastForward.up();
 				mPointerControl.remove(id);
 				mPointerPos.remove(id);
 				break;
 			}
 			case MotionEvent.ACTION_CANCEL:
+				if (mPointerControl.containsValue(Control.FF))
+					mFastForward.cancel();
 				mPointerControl.clear();
 				mPointerPos.clear();
 				break;
@@ -280,6 +302,8 @@ public class Sonic123TouchControls extends View
 	// Release everything, e.g. when the controls get hidden
 	public void releaseAll()
 	{
+		if (mPointerControl.containsValue(Control.FF))
+			mFastForward.cancel();
 		mPointerControl.clear();
 		mPointerPos.clear();
 		updateKeys();

@@ -19,8 +19,8 @@ android {
         // sonic123: was 29 for requestLegacyExternalStorage, which A.I.R. does not need (all its files are in
         // app-specific storage, file import/export uses SAF). Play Protect blocks apps targeting old SDKs.
         targetSdkVersion 35
-        versionCode 2           // sonic123: was 1
-        versionName "26.03.28.1"
+        versionCode 3           // sonic123: was 1; 2 = portrait layout, 3 = fast-forward / zoom / skip (#6 #7 #8)
+        versionName "26.03.28.2"
         externalNativeBuild {
             cmake {
                 arguments "-DANDROID_APP_PLATFORM=android-23", "-DANDROID_STL=c++_static"

@@ -87,6 +87,7 @@ public class GameActivity extends SDLActivity
 	// the area below it (A.I.R.'s built-in overlay is switched off then); in landscape the game fills the screen
 	// with A.I.R.'s overlay as before. The orientation follows the device by default (Sonic123Settings).
 	private Sonic123TouchControls mSonic123Controls = null;
+	private Sonic123FeatureButtons mSonic123Landscape = null;	// sonic123 #6 #7: FF / ZOOM pills in landscape
 	private String mSonic123LastLayout = "";
 	private int mSonic123ExternalControls = -1;
 
@@ -100,6 +101,9 @@ public class GameActivity extends SDLActivity
 			() -> setRequestedOrientation(Sonic123Settings.requestedOrientation(this))));
 		mSonic123Controls.setVisibility(View.GONE);
 		mLayout.addView(mSonic123Controls, new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, 0));
+		mSonic123Landscape = new Sonic123FeatureButtons(this);
+		mSonic123Landscape.setVisibility(View.GONE);
+		mLayout.addView(mSonic123Landscape, new RelativeLayout.LayoutParams(0, 0));
 		mLayout.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> mLayout.post(this::sonic123ApplyLayout));
 	}
 
@@ -138,6 +142,8 @@ public class GameActivity extends SDLActivity
 				cp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, Math.max(0, h - top - band - bottom));
 				cp.topMargin = top + band;
 				mSonic123Controls.setVisibility(View.VISIBLE);
+				mSonic123Landscape.releaseAll();
+				mSonic123Landscape.setVisibility(View.GONE);
 			}
 			else
 			{
@@ -145,6 +151,15 @@ public class GameActivity extends SDLActivity
 				cp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, 0);
 				mSonic123Controls.releaseAll();
 				mSonic123Controls.setVisibility(View.GONE);
+
+				// Small FF / ZOOM pills at the top centre of the game
+				RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(
+					Sonic123FeatureButtons.preferredWidth(this), Sonic123FeatureButtons.preferredHeight(this));
+				lp.addRule(RelativeLayout.CENTER_HORIZONTAL);
+				lp.topMargin = top;
+				mSonic123Landscape.setLayoutParams(lp);
+				mSonic123Landscape.setVisibility(View.VISIBLE);
+				mSonic123Landscape.bringToFront();
 			}
 			mSurface.setLayoutParams(sp);
 			mSonic123Controls.setLayoutParams(cp);
