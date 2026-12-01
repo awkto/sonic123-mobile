@@ -222,7 +222,10 @@ function void Sonic123.doSwap()
 		u8[0xffffe400 + i + 3] = u8[0xffffb000 + 0x0a]
 	}
 
-	// The sidekick AI starts fresh (it now drives Sonic, or Tails again)
+	// The sidekick AI starts fresh (it now drives Sonic, or Tails again); it respawns the sidekick when the object it
+	// stands on changes, so it learns the new sidekick's one
+	if (u8[0xffffb04a + 0x2a] & char.flag.ON_OBJECT)
+		u16[0xfffff700] = u16[0xffff0000 + u16[0xffffb04a + 0x42]]
 	tails.ai_routine = 0x06
 	tails.control_counter = 0
 	tails.respawn_counter = 0
