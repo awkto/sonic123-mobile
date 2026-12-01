@@ -458,7 +458,9 @@ void RenderScene()
             if (!prevNormals) {
 #if RETRO_USING_OPENGL
                 glEnableClientState(GL_NORMAL_ARRAY);
+#ifndef __EMSCRIPTEN__ // sonic123: Emscripten's GL emulation lights these meshes black; with ambient 2.0 (InitRenderDevice) lit = unlit anyway
                 glEnable(GL_LIGHTING);
+#endif
 #endif
             }
 #if RETRO_USING_OPENGL
