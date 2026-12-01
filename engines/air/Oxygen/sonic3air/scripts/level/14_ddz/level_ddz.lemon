@@ -156,7 +156,7 @@ function void fn05961e()
 	A6 = 0xffffee98
 	A5 = 0xffffeea0
 	D1.u16 = u16[0xffffee9c]
-	D6 = 0x0f
+	D6 = Sonic123.getPlaneDrawRows()		// sonic123: was 0x0f, see sonic123/sonic123.lemon
 	LoadTileContentInDirX()
 
 	A6 = 0xffffee9c

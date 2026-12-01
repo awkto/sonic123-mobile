@@ -1,0 +1,94 @@
+{
+ "tag": "aiz2-knuckles",
+ "url": "http://127.0.0.1:8611/?stage=aiz2&char=knuckles",
+ "rateBefore": 60,
+ "openMs": 3,
+ "info": {
+  "name": "Angel Island Zone 2",
+  "zone": 0,
+  "act": 1,
+  "w": 19584,
+  "h": 2688,
+  "key": "0001-295ffcb436c91454",
+  "player": {
+   "ok": 1,
+   "x": 4725,
+   "y": 1274,
+   "dir": 0,
+   "char": 2,
+   "sprite": 86,
+   "stamp": 0
+  },
+  "water": -1,
+  "rings": 306,
+  "ringsTotal": 306,
+  "ringsTaken": 0,
+  "objects": 751,
+  "objectsLoaded": 3,
+  "objectsWithStamp": 65,
+  "stamps": 12,
+  "groups": {
+   "logic": 444,
+   "gimmicks": 148,
+   "giantrings": 3,
+   "springs": 33,
+   "checkpoints": 5,
+   "hazards": 48,
+   "monitors": 30,
+   "enemies": 35,
+   "bosses": 2
+  },
+  "status": "Angel Island Zone 2 · rings 306 of 306 left · 30 item boxes · 3 giant rings · 35 enemies · 5 starposts",
+  "perf": {
+   "open": 45,
+   "info": 45.900000005960464,
+   "ready": 52.400000005960464,
+   "chunks": {
+    "0": {
+     "n": 6,
+     "ms": 1.7000000029802322
+    }
+   }
+  }
+ },
+ "mapFps": 14,
+ "chunkMs": {
+  "0": {
+   "n": 28,
+   "avgMs": 0.2
+  },
+  "1": {
+   "n": 18,
+   "avgMs": 0.43
+  },
+  "3": {
+   "n": 20,
+   "avgMs": 0.74
+  }
+ },
+ "rateAfter": 60,
+ "player": [
+  {
+   "ok": 1,
+   "x": 4725,
+   "y": 1274,
+   "dir": 0,
+   "char": 2,
+   "sprite": 86,
+   "stamp": 0
+  },
+  {
+   "ok": 1,
+   "x": 4725,
+   "y": 1274,
+   "dir": 0,
+   "char": 2,
+   "sprite": 86,
+   "stamp": 0
+  }
+ ],
+ "errors": [],
+ "failures": [
+  "player marker moved"
+ ]
+}
