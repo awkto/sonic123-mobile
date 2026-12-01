@@ -1,0 +1,40 @@
+{
+  "_comment": "Level map (#10): object type names of Sonic 1 and Sonic 2 (RSDKv4) by map group; names only. Types not listed fall into springs / hazards / breakables / enemies by name, else gimmicks. 'hidden' never shows (effects, projectiles, the HUD, players); 'logic' is off by default. The names come from S123_MAP_TYPES=1 tests/map-selftest.sh.",
+  "rings": ["Ring"],
+  "monitors": ["Monitor", "BrokenMonitor"],
+  "checkpoints": ["LampPost", "StarPost"],
+  "goals": ["SpecialRing", "SignPost", "AnimalPrison"],
+  "springs": ["RedSpring", "YellowSpring", "Springboard", "HPushSpring", "VPushSpring", "TubeSpring", "DPlunger", "VPlunger", "Bumper", "HexBumper", "TriBumper", "TargetBumper", "WallBumper"],
+  "enemies": [
+    "BallHog", "Batbrain", "Bomb", "Burrobot", "BuzzBomber", "Caterkiller", "Chopper", "Crabmeat", "Jaws", "Motobug", "NewtronFly",
+    "NewtronShoot", "Orbinaut", "Roller", "Splats", "Yadrin", "Eggman", "Eggmobile", "FZEggman",
+    "Aquis", "Asteron", "Balkiry", "Batbot", "Bee", "BigTurtloid", "Buzzer", "ChopChop", "Clucker", "CluckerBase", "Coconuts", "Crawl",
+    "Crawlton", "Flasher", "Grabber", "Grounder", "Grounder2", "Jellygnite", "Masher", "Nebula", "Octus", "Redz", "Rexon", "Shellcracker",
+    "Slicer", "Snail", "Sol", "Spiker", "SpinyFloor", "SpinyWall", "Stegway", "Whisp", "SmallTurtloid", "Turret", "DeathEggRobot",
+    "MechaSonic", "B08Eggman"
+  ],
+  "hazards": [
+    "Spikes", "MovingSpikes", "SwingSpikes", "RotatingSpike", "SwingingSpike", "HVSpikeBall", "RSpikeChain", "SpikeLogs", "SpikedLedge",
+    "Buzzsaw", "FlameThrower", "LavaGeyser", "LavaFlow", "GroundFlame", "BurningLog", "Laser", "LargeLaser", "Spear", "SpearBlock",
+    "ArrowLauncher", "HarpoonH", "HarpoonV", "ElectricOrb", "Gargoyle", "ChainedCrusher", "HorizCrusher", "WreckingBall",
+    "PlasmaEmitter", "LavaBubble", "LavaJump"
+  ],
+  "breakable": ["BreakBlock", "BreakableWall", "BreakGem", "BreakRock", "BreakablePillar", "BreakoffPillar", "GasBreakBlock"],
+  "logic": [
+    "ObjectActivator", "PlaneSwH", "PlaneSwL", "PlaneSwV", "YBoundAdjust", "InvisibleBlock", "WFZInvBlock", "ShortcutCheck", "VerticalWrap",
+    "EdgeStabilizer", "BossBarrier", "HPZTrigger", "MusicEvent", "BeltActivation", "CorkActivation", "SpikesActivator", "WaterfallSound",
+    "CurrentTunnel", "TubePath", "SpiralPath", "WindCurrent", "SBZ3Exit", "SBZ3Fall", "HPZFall", "Earthquake"
+  ],
+  "hidden": [
+    "PlayerObject", "Player2Object", "TailsObject", "TailsStuck", "HUD", "TitleCard", "ActFinish", "DeathEvent", "DebugMode", "StageSetup",
+    "GHZSetup", "MZSetup", "SYZSetup", "LZSetup", "SLZSetup", "SBZSetup", "EHZSetup", "CPZSetup", "ARZSetup", "CNZSetup", "HTZSetup",
+    "MCZSetup", "OOZSetup", "MPZSetup", "SCZSetup", "WFZSetup", "DEZSetup", "HPZSetup", "FZIntro", "2PVsDeleter", "VSGame",
+    "BuzzBomberShot", "CrabmeatShot", "NewtronShot", "BallHogBomb", "BombShrapnel", "GargoyleShot", "MotobugExhaust", "BuzzerShot",
+    "AquisShot", "AsteronSpike", "BeeShot", "CluckerShot", "GrabberShot", "OctusShot", "RedzFire", "RexonShot", "SpinyShot",
+    "TurtloidShot", "TurretBullet", "NebulaBomb", "MechaSonicSpike", "Explosion", "TExplosion", "DustPuff", "SmokePuff", "ExhaustPuff",
+    "EggmanSmokePuff", "RingSparkle", "LoseRing", "ObjectScore", "BonusPoints", "Flicky", "Pocky", "Cucky", "Pecky", "Rocky", "Picky",
+    "Ricky", "Becky", "Locky", "Mocky", "Tocky", "Wocky", "WaterSplash", "ChemicalSplash", "LavaSplash", "AirBubble", "CountdownBubble",
+    "SuperSpark", "LightningSpark", "InstaShield", "BlueShield", "BlueShield2", "BubbleShield", "FireShield", "LightningShield",
+    "Invincibility", "Invincibility2", "Goggles", "TransSprite", "Water", "HPZForeground", "ShipFG", "CockpitBackground", "FallingLava"
+  ]
+}
