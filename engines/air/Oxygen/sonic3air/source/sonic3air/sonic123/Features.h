@@ -74,6 +74,7 @@ namespace sonic123
 		// Called from the game scripts
 		void setZoomContext(bool zoomable);
 		uint16_t getPlaneDrawWidth() const;
+		uint16_t getPlaneDrawRows() const;
 
 	private:
 		void updateInput();
