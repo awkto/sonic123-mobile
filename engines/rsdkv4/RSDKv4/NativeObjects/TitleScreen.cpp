@@ -1,5 +1,28 @@
 #include "RetroEngine.hpp"
 
+#if !RETRO_USE_ORIGINAL_CODE
+// sonic123 (#19): any key, button or tap skips the Sega / CW logos, the intro and the title straight to the main menu.
+// Armed by a press, it fires once everything is released, so the same press does not also select in the menu.
+static bool s123SkipArmed = false;
+bool S123_IntroSkip()
+{
+    InputData down, press;
+    CheckKeyDown(&down);
+    CheckKeyPress(&press);
+    bool pressed = press.up || press.down || press.left || press.right || press.A || press.B || press.C || press.X || press.Y || press.Z
+                   || press.L || press.R || press.start || press.select || touches > 0;
+    bool held = down.up || down.down || down.left || down.right || down.A || down.B || down.C || down.X || down.Y || down.Z || down.L
+                || down.R || down.start || down.select || touches > 0;
+    if (pressed)
+        s123SkipArmed = true;
+    if (s123SkipArmed && !held) {
+        s123SkipArmed = false;
+        return true;
+    }
+    return false;
+}
+#endif
+
 void TitleScreen_Create(void *objPtr)
 {
     RSDK_THIS(TitleScreen);
@@ -162,6 +185,14 @@ void TitleScreen_Create(void *objPtr)
 void TitleScreen_Main(void *objPtr)
 {
     RSDK_THIS(TitleScreen);
+
+#if !RETRO_USE_ORIGINAL_CODE
+    if (self->state < TITLESCREEN_STATE_EXIT && S123_IntroSkip()) { // sonic123 (#19)
+        RemoveNativeObject(self->labelPtr);
+        ResetNativeObject(self, MenuControl_Create, MenuControl_Main);
+        return;
+    }
+#endif
 
     switch (self->state) {
         case TITLESCREEN_STATE_SETUP: {
