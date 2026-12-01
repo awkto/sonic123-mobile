@@ -55,7 +55,7 @@
 static int sidekickMode = S123_SIDEKICK_AI;
 static int keySwap      = 23; // SDL_SCANCODE_T
 static int padSwap      = 3;  // SDL_CONTROLLER_BUTTON_Y (not used by the 2013 games in a zone)
-static int argMode = -1, argSwapAt = -1;
+static int argMode = -1, argSwapAt = -1, argRings = -1;
 static std::atomic<int> reqSwap(0);
 static std::atomic<int> reqMode(-1);
 
@@ -85,6 +85,8 @@ bool S123_SidekickParseArgument(const char *a)
         argMode = atoi(a + 13) == S123_SIDEKICK_STILL ? S123_SIDEKICK_STILL : S123_SIDEKICK_AI;
     else if (!strncmp(a, "s123swap=", 9))
         argSwapAt = atoi(a + 9);
+    else if (!strncmp(a, "s123rings=", 10))
+        argRings = atoi(a + 10);
     else
         return false;
     return true;
@@ -476,8 +478,12 @@ void S123_SidekickStep()
     available = Available();
     ready     = available && Ready();
     int req   = reqSwap.exchange(0);
-    if (argSwapAt >= 0 && timeSteps == argSwapAt) // test aid: swap that many steps after the timer starts
-        req = 1;
+    if (argSwapAt >= 0 && timeSteps == argSwapAt) { // test aid: swap that many steps after the timer starts (first stage)
+        req       = 1;
+        argSwapAt = -1;
+    }
+    if (argRings >= 0 && timeSteps == 1 && ids.valid) // test aid: rings at every stage start (tests survive a badnik)
+        objectEntityList[0].values[0] = argRings;
     if (req && ready) {
         wantSwapped = !swapped;
         DoSwap();

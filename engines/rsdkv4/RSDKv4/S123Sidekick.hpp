@@ -26,7 +26,7 @@ bool S123_SidekickSwapped();   // the player controls Tails
 class IniParser;
 void S123_SidekickReadSettings(IniParser *ini);
 void S123_SidekickWriteSettings(IniParser *ini);
-bool S123_SidekickParseArgument(const char *arg); // s123sidekick=0|1, s123swap=<frames after the title card> (test aid)
+bool S123_SidekickParseArgument(const char *arg); // test aids: s123sidekick=0|1, s123swap=<steps after the title card>, s123rings=N
 bool S123_SidekickKey(int scancode);              // S123_EventWatch: the swap key / pad button (true if it was one)
 bool S123_SidekickPad(int button);
 
