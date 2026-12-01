@@ -31,6 +31,7 @@ public class LauncherActivity extends Activity {
     private final Button[] play = new Button[Games.IDS.length];
     private final Button[] pick = new Button[Games.IDS.length];
     private final Button[] quick = new Button[Games.IDS.length];
+    private Button settingsButton;
     private final ProgressBar[] progress = new ProgressBar[Games.IDS.length];
 
     @Override
@@ -48,6 +49,12 @@ public class LauncherActivity extends Activity {
         page.addView(hint, lp(dp(6)));
 
         for (int i = 0; i < Games.IDS.length; i++) page.addView(gameRow(i), lp(dp(18)));
+
+        // #5: screen orientation and the portrait controls (shared by both games)
+        settingsButton = new Button(this);
+        settingsButton.setOnClickListener(v -> openSettings());
+        page.addView(settingsButton, lp(dp(22)));
+        refreshSettings();
 
         ScrollView sv = new ScrollView(this);
         sv.addView(page);
@@ -131,6 +138,28 @@ public class LauncherActivity extends Activity {
                 if (error != null) status[i].setText("Import failed: " + error);
             }
         });
+    }
+
+    private void refreshSettings() {
+        settingsButton.setText("Settings: " + Prefs.ORIENTATION_TITLES[Prefs.orientation(this)] + ", controls "
+                + Prefs.SIZE_TITLES[Prefs.controlSize(this)].toLowerCase() + " / " + Prefs.OPACITY_TITLES[Prefs.controlOpacity(this)].toLowerCase());
+    }
+
+    private void openSettings() {
+        String[] items = { "Screen orientation: " + Prefs.ORIENTATION_TITLES[Prefs.orientation(this)],
+                "Portrait controls size: " + Prefs.SIZE_TITLES[Prefs.controlSize(this)],
+                "Portrait controls opacity: " + Prefs.OPACITY_TITLES[Prefs.controlOpacity(this)] };
+        new AlertDialog.Builder(this).setTitle("Settings").setItems(items, (d, which) -> {
+            String[] titles = which == 0 ? Prefs.ORIENTATION_TITLES : which == 1 ? Prefs.SIZE_TITLES : Prefs.OPACITY_TITLES;
+            String key = which == 0 ? "orientation" : which == 1 ? "controlSize" : "controlOpacity";
+            int cur = which == 0 ? Prefs.orientation(this) : which == 1 ? Prefs.controlSize(this) : Prefs.controlOpacity(this);
+            new AlertDialog.Builder(this).setTitle(items[which].substring(0, items[which].indexOf(':')))
+                    .setSingleChoiceItems(titles, cur, (d2, v) -> {
+                        Prefs.set(this, key, v);
+                        refreshSettings();
+                        d2.dismiss();
+                    }).show();
+        }).show();
     }
 
     /** quick start (#19): pick a zone / act, then a character; the game starts there (pause > Exit leads to its menu) */
