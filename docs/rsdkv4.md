@@ -166,13 +166,16 @@ tools/build-apk.sh                         # dist/sonic123-<ver>-debug.apk and -
   game surface; the engine follows it every frame (`S123Android.cpp`: engine width = 240 x the surface aspect, then the
   stock Android viewport sequence). `S123_TEST_WIDTH=320 tools/run-linux.sh ...` exercises the runtime width change on Linux.
 - Controls (#24): the shared `GamePadView` (`android/common`, also used by the Sonic 3 A.I.R. app, in the look of our
-  Sonic CD and Sonic Mania apps): d-pad in a round well, A and B (both jump; B is back in menus) as tinted rings, a START
-  pill, and a toolbar with the settings gear, the level map (#10, `MapOverlayView`; a gamepad's Select opens it too), zoom out
-  (dots show the level), and fast-forward (held = fast while held,
-  a tap toggles it; a gold ring and "3x ON" while toggled). Held buttons go to the engine as a bitmask
-  (`nativeSetTouchPad`). Haptic tick on every press.
+  Sonic CD and Sonic Mania apps): an 8-way d-pad in a round well and one big JUMP button (every face button jumps in
+  S1/S2; B is back in menus); an optional second jump button (B, setting, off by default). A utility row: the settings
+  gear, the level map (#10, `MapOverlayView`; a gamepad's Select opens it too), zoom out (dots show the level), a
+  reserved slot for the character swap (#12), START, and fast-forward (fast while held; a long press or a double tap
+  keeps it on, a gold ring and "3x ON"; a tap turns it off). A SKIP pill appears while the act end can be skipped
+  (`S123_STATE_SKIPPABLE`, `nativeRequestSkip`). Held buttons go to the engine as a bitmask (`nativeSetTouchPad`).
+  Haptic tick on every press.
 - In-game settings (#24): the gear opens `SettingsPanel` over the paused game (`pauseNativeThread`): fast-forward speed,
-  zoom, skip the act end, orientation, the controls' size, landscape opacity and vibration, and "Quit to the game list".
+  zoom, skip the act end, orientation, the controls' size, landscape opacity, second jump button and vibration, and
+  "Quit to the game list".
   Back or "Back to game" closes it. The launcher's Settings hold the same values (`Prefs`, shared by both games).
 - Release signing: `S123_KEYSTORE`, `S123_KEYSTORE_PASS` (+ `S123_KEY_ALIAS`, `S123_KEY_PASS`); otherwise the debug key.
 - Emulator helpers: `tools/emu.sh tap-text '<regex>'`, `wait-text`, `tap x y`, `shot out.png`
