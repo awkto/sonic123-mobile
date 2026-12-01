@@ -1,0 +1,99 @@
+/*
+	sonic123: script side of our gameplay features (SPDX-License-Identifier: MIT)
+
+	The settings live in the engine (sonic3air/source/sonic3air/sonic123/Features.*, saved in settings.json
+	and shown in Options > Gameplay > "Speed & View"); the native functions "Sonic123Native.*" expose them.
+	Everything here is guarded, so the scripts still compile without those natives (non-GAMEAPP builds).
+
+	Skip end-of-level waiting (#8), mode 0 = off, 1 = on button press, 2 = automatic. Hooked into:
+	  - maingame/hud/levelresults.lemon   act results: wait before counting, score tally, wait afterwards
+	  - objects/basics/signpost.lemon     signpost spinning on the ground
+	  - objects/basics/capsule.lemon      wait after opening the capsule
+	  - bosses/bosses_shared.lemon        wait between boss defeat and the signpost falling down
+	  - level/special/bs_results.lemon    special stage results (waits and score tally)
+	Score, extra lives, continues and emeralds are counted as without skipping: the tally adds the remaining
+	bonus at once (in chunks, so every extra life threshold is passed separately), continues and emeralds
+	are granted inside the special stage itself, not in the results.
+
+	Zoom levels (#7): the engine widens the game screen in normal levels; "Sonic123.onLevelInit" tells it
+	when a level is running, "Sonic123.getPlaneDrawWidth" makes the level drawing code keep the planes filled
+	for the next zoom level too, so zooming out during the game shows no stale columns.
+*/
+
+
+global bool Sonic123.skipLatched = false
+
+
+// Returns true while the current end-of-level wait should be skipped
+function bool Sonic123.skipWaiting()
+{
+#if GAMEAPP
+	u8 mode = Sonic123Native.getSkipWaitingMode()
+	if (mode == 0)
+		return false
+	if (mode >= 2)
+		return true
+
+	// On button press: one press of A/B/C/Start skips the rest of this sequence
+	if (control.pad1.pressed & (CONTROL_ABC | CONTROL_START))
+		Sonic123.skipLatched = true
+	return Sonic123.skipLatched
+#else
+	return false
+#endif
+}
+
+function void Sonic123.resetSkip()
+{
+	Sonic123.skipLatched = false
+}
+
+
+// Called at the start of each game mode (title, data select, special stage, main game, ...)
+function void Sonic123.onGameModeStart()
+{
+#if GAMEAPP
+	Sonic123Native.setZoomContext(0)
+#endif
+	Sonic123.skipLatched = false
+}
+
+// Called when the main game starts a level (normal zones, bonus stages, Competition Mode)
+function void Sonic123.onLevelInit()
+{
+#if GAMEAPP
+	// Zoom only in normal levels (AIZ .. DDZ, LRZ boss act / Hidden Palace): not in the ending (0x0d),
+	// Competition Mode (0x0e..0x12), the bonus stages (0x13..0x15) or the final boss (0x17)
+	bool zoomable = (competition_mode.active == 0) && (global.zone <= 0x0c || global.zone == 0x16)
+	Sonic123Native.setZoomContext(zoomable ? 1 : 0)
+#endif
+	Sonic123.skipLatched = false
+}
+
+// Width in pixels that level plane drawing should cover (instead of "getScreenWidth()")
+function u16 Sonic123.getPlaneDrawWidth()
+{
+#if GAMEAPP
+	return Sonic123Native.getPlaneDrawWidth()
+#else
+	return getScreenWidth()
+#endif
+}
+
+
+// Test hook, run by the engine for sonic123_debugAction(1): end the act the way a defeated boss does it
+// (signpost spawner: wait, signpost falls and spins, level results), so the skip can be tested anywhere
+function void Sonic123.debugActEnd()
+{
+	u32 backupA0 = A0
+	u32 backupA1 = A1
+	if (allocDynamicObjectStd())
+	{
+		A0 = A1
+		objA0.position.x.u16 = camera.position.x.u16 + getScreenWidth() / 2 + 0x40
+		objA0.position.y.u16 = camera.position.y.u16 + 0x40
+		SetupAsSignpostSpawner()
+	}
+	A0 = backupA0
+	A1 = backupA1
+}
