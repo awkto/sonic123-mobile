@@ -143,6 +143,10 @@ input[type="file"] {display: none;}
 #qs .s123opts label{display:block;margin:2px 0;}
 #qs .s123opts button.on{background:#2a6;color:#fff;}
 #qs .s123hint{font-size:11px;color:#999;margin-top:4px;}
+/* sonic123 (#12): swap button next to "Menu", only while playing Sonic & Tails in a level */
+#qs > button.s123swap{margin-left:4px;opacity:0.7;}
+#qs > button.s123swap.on{background:rgba(34,170,102,0.7);color:#fff;}
+#qs > button.s123swap.wait{opacity:0.3;}
 </style>
 <script>
     //This wrapper around the wasm build of the game is intentionally not obfuscated.
@@ -309,6 +313,25 @@ function sonic123SetupOptions(form){
 	zoom.onchange = function(){ sonic123Call('sonic123_setZoomLevel', [+zoom.value]); };
 	skip.onchange = function(){ sonic123Call('sonic123_setSkipWaiting', [+skip.value]); };
 	setInterval(function(){ if(document.getElementById('qs').classList.contains('open')) refresh(); }, 500);
+
+	// #12 sidekick switch (Sonic & Tails): T or the gamepad's left stick button in the game, or this button.
+	// sonic123_getSidekickState: bit 0 available, bit 1 possible now, bit 2 you play Tails, bit 4 setting "stands still"
+	var swap = document.querySelector('#qs > button.s123swap'), sidekick = form.elements['sidekick'];
+	swap.onclick = function(){ sonic123Call('sonic123_swapCharacter'); document.getElementById('canvas').focus(); };
+	sidekick.onchange = function(){ sonic123Call('sonic123_setSidekickMode', [+sidekick.value]); };
+	if(sonic123Params.get('sidekick') !== null){
+		var mode = +sonic123Params.get('sidekick');
+		var applyMode = setInterval(function(){ if(sonic123Call('sonic123_setSidekickMode', [mode]) !== null) clearInterval(applyMode); }, 500);
+	}
+	setInterval(function(){
+		var st = sonic123Call('sonic123_getSidekickState');
+		if(st === null) return;
+		swap.hidden = (st & 1) == 0;
+		swap.classList.toggle('on', (st & 4) != 0);
+		swap.classList.toggle('wait', (st & 2) == 0);
+		swap.innerHTML = (st & 4) ? '&#8644; Sonic' : '&#8644; Tails';
+		if(document.activeElement !== sidekick) sidekick.value = (st & 16) ? '1' : '0';
+	}, 250);
 }
 function sonic123RomUrl(){
 	return sonic123Params.get('rom') || window.S3AIR_ROM_URL || 'data/s3/Sonic_Knuckles_wSonic3.bin';
@@ -593,7 +616,7 @@ function fileManagerExportFile(filePath){
 </head>
 <body>
 <!-- sonic123: quick start selector -->
-<div id="qs"><button type="button" title="Quick start, fast-forward, zoom, skip options">Menu</button>
+<div id="qs"><button type="button" title="Quick start, fast-forward, zoom, skip options">Menu</button><button type="button" class="s123swap" hidden title="Sonic &amp; Tails: swap who you control (T, gamepad left stick button)">&#8644; Tails</button>
 	<form><select name="stage"></select> <select name="char"></select>
 	<button type="submit">Start</button> <button type="button" name="normal">Normal start</button>
 	<div class="s123opts">
@@ -601,7 +624,8 @@ function fileManagerExportFile(filePath){
 			speed <select name="ffspeed"><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option></select></label>
 		<label>Zoom out <select name="zoom"><option value="0">Off</option><option value="1">Level 1</option><option value="2">Level 2</option></select></label>
 		<label>Skip level end waits <select name="skip"><option value="0">Off</option><option value="1">On button press</option><option value="2">Automatic</option></select></label>
-		<div class="s123hint">Keys: F / Tab hold = fast-forward, Shift+F toggle, V zoom.<br>Gamepad: R hold = fast-forward, L toggle.</div>
+		<label>Sonic when you play Tails <select name="sidekick"><option value="0">Follows you</option><option value="1">Stands still</option></select></label>
+		<div class="s123hint">Keys: F / Tab hold = fast-forward, Shift+F toggle, V zoom, T swap Sonic / Tails.<br>Gamepad: R hold = fast-forward, L toggle, left stick button swap.</div>
 	</div></form>
 </div>
 <script>sonic123SetupQuickStart();</script>

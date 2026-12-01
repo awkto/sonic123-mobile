@@ -61,6 +61,7 @@ function void Sonic123.onGameModeStart()
 // Called when the main game starts a level (normal zones, bonus stages, Competition Mode)
 function void Sonic123.onLevelInit()
 {
+	Sonic123.resetSidekickSwitch()		// #12: the level creates Sonic as player 1 (sonic123/sidekick.lemon)
 #if GAMEAPP
 	// Zoom only in normal levels (AIZ .. DDZ, LRZ boss act / Hidden Palace): not in the ending (0x0d),
 	// Competition Mode (0x0e..0x12), the bonus stages (0x13..0x15) or the final boss (0x17)
