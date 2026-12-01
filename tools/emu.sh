@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: MIT
 # Small adb helpers for emulator tests (run on the host with the emulator). ANDROID_SERIAL picks the device
-# (default emulator-5554). The emulator is slow (software GL), so taps are long presses: input swipe x y x y 150.
+# (default emulator-5554). The emulator is slow (software GL, a few fps in the engine), so taps are long presses: input swipe x y x y $TAP_MS (400).
 #   tools/emu.sh tap-text '<regex on text or content-desc>'   tap the centre of the first matching view (uiautomator)
 #   tools/emu.sh wait-text '<regex>' [secs=30]                 wait until such a view is on screen
 #   tools/emu.sh tap x y                                       tap screen coordinates
@@ -23,10 +23,10 @@ for m in re.finditer(r"<node [^>]*>", sys.stdin.read()):
 ' "$1"
 }
 case "$1" in
-  tap) adb shell input swipe "$2" "$3" "$2" "$3" 150 ;;
+  tap) adb shell input swipe "$2" "$3" "$2" "$3" "${TAP_MS:-400}" ;;
   tap-text)
     xy=$(find_bounds "$2"); [ -n "$xy" ] || { echo "no view matching '$2'" >&2; exit 1; }
-    adb shell input swipe $xy $xy 150 ;;
+    adb shell input swipe $xy $xy "${TAP_MS:-400}" ;;
   wait-text)
     for _ in $(seq 1 "${3:-30}"); do [ -n "$(find_bounds "$2")" ] && exit 0; sleep 1; done
     echo "timeout waiting for '$2'" >&2; exit 1 ;;
