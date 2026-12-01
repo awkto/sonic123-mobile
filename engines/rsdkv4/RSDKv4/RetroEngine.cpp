@@ -117,6 +117,12 @@ bool ProcessEvents()
             case SDL_FINGERUP: {
                 int count = SDL_GetNumTouchFingers(Engine.sdlEvents.tfinger.touchId);
                 touches   = 0;
+#if !RETRO_USE_ORIGINAL_CODE
+                // sonic123 (#5): in portrait the game is played with the app's pad below it; touches on the picture count
+                // only in the menus (the presentation stages and the native menus), not as the scripts' on-screen pad
+                if (S123_Portrait() && Engine.gameMode == ENGINE_MAINGAME && activeStageList != STAGELIST_PRESENTATION)
+                    break;
+#endif
                 for (int i = 0; i < count; i++) {
                     SDL_Finger *finger = SDL_GetTouchFinger(Engine.sdlEvents.tfinger.touchId, i);
                     if (finger) {
@@ -560,6 +566,9 @@ void RetroEngine::Run()
 #endif
 #ifdef __EMSCRIPTEN__
         S123_WebFitCanvas(); // sonic123 (#20): follow the canvas size and devicePixelRatio
+#endif
+#if !RETRO_USE_ORIGINAL_CODE
+        S123_AndroidFrame(); // sonic123 (#5): surface size, portrait (no-op elsewhere)
 #endif
         running = ProcessEvents();
 

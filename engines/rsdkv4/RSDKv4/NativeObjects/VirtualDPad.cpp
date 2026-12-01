@@ -31,6 +31,18 @@ void VirtualDPad_Main(void *objPtr)
     RSDK_THIS(VirtualDPad);
     SaveGame *saveGame = (SaveGame *)saveRAM;
 
+#if !RETRO_USE_ORIGINAL_CODE
+    // sonic123 (#5): the screen width can change while the game runs (rotation on Android), keep the pad on the edges
+    self->moveX    = saveGame->vDPadX_Move - SCREEN_CENTERX;
+    self->jumpX    = saveGame->vDPadX_Jump + SCREEN_CENTERX;
+    self->pauseX   = SCREEN_CENTERX - 76.0f;
+    self->pauseX_S = SCREEN_CENTERX - 52.0f;
+    if (S123_Portrait()) { // the Android app draws its own pad below the game in portrait
+        self->alpha = 0;
+        return;
+    }
+#endif
+
     if (globalVariables[self->useTouchControls] && (!globalVariables[self->usePhysicalControls] || self->editMode)) {
         if (self->alpha < saveGame->vDPadOpacity) {
             self->alpha += 4;
