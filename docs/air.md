@@ -1,0 +1,143 @@
+# Sonic 3 & Knuckles: Sonic 3 A.I.R. (Oxygen engine)
+
+`engines/air` is upstream [Eukaryot/sonic3air](https://github.com/Eukaryot/sonic3air) at tag
+`v26.03.28.0-stable` (commit `29cf83c`), GPL-3.0, vendored without `Oxygen/sonic3air/data/audio`
+(129 MB). Our changes to engine files are marked `sonic123`.
+
+## Game data
+
+You need the Sonic 3 & Knuckles combined ROM, `Sonic_Knuckles_wSonic3.bin` (4 MB, e.g. from the Steam
+release; md5 `cfcc692427348e58682230a27d9e365d`). It is never committed. Put it in
+`game/s3/Sonic_Knuckles_wSonic3.bin` (gitignored) or point `AIR_ROM` at it.
+
+- **Linux**: the ROM sits next to the executable (the scripts copy it there), A.I.R. then keeps a copy in
+  `~/.local/share/Sonic3AIR/`.
+- **Android**: upstream's flow, unchanged. On first start the game opens the system file picker (SAF
+  `ACTION_OPEN_DOCUMENT`), reads the ROM and saves a copy into the app's external files dir
+  (`Android/data/<app id>/files/`). Opening a `.bin` with the app also works (`IntentReceiverActivity`).
+- **Web**: the page fetches the ROM from `?rom=<url>`, `window.S3AIR_ROM_URL`, or by default
+  `data/s3/Sonic_Knuckles_wSonic3.bin` next to the page. If that fails it shows upstream's "Select File"
+  picker. Either way the ROM is stored in IndexedDB (IDBFS), so it is loaded once per browser.
+
+## Audio
+
+- `tools/fetch-air-audio.sh` fetches `data/audio` (emulated-audio definitions + remastered soundtrack) from
+  the pinned tag with a sparse, blob-filtered git checkout. All build scripts call it.
+- `tools/air/pack-data.sh` packs it like upstream's mastering: `audiodata.bin` (emulated sound definitions;
+  music and SFX are otherwise emulated from the ROM) and `audioremaster.bin` (remastered soundtrack, 126 MB).
+- Linux and Android ship `audioremaster.bin` (Android: `AIR_REMASTER=0` leaves it out, then the game offers
+  its own download from sonic3air.org like upstream). Web: `audioremaster.bin` is served next to the page
+  and installed into IDBFS on the first visit (`?remaster=0` skips it).
+- The Options menu (soundtrack setting) switches between remastered and emulated (`ActiveSoundtrack` in `settings.json`).
+
+## Building
+
+All builds run on a Linux build host (Ubuntu 24.04 tested), never on the developer machine.
+`tools/air/remote.sh '<cmd>'` rsyncs the checkout to the host named in the gitignored `tools/.remote-host`
+(`user@host`, or `AIR_HOST`), runs the command in the synced root (`AIR_DIR`, default `w1b`) and pulls
+back `shots/` and `out/*.apk`. On the host, `game/` should hold (or link to) the ROM.
+
+| Script | Output |
+|---|---|
+| `tools/air/build-linux.sh` | `engines/air/Oxygen/sonic3air/sonic3air_linux` (upstream `build/_cmake`, Discord off) |
+| `tools/air/pack-data.sh` | `_master_image_template/data/*.bin` + `scripts.bin` (needs the Linux build and the ROM) |
+| `tools/air/build-apk.sh` | `out/sonic3air-<version>.apk` |
+| `tools/air/build-web.sh` | `dist-web/` |
+| `tools/air/linux-session.sh` | headless Linux test run: Xvfb, recorded PulseAudio null sink, xdotool, screenshots |
+| `tools/air/web-serve-test.sh` | serves `dist-web/` + the ROM on localhost, runs `web-test.mjs` (headless Chrome via puppeteer-core) |
+
+Linux packages: `g++ cmake libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev libxcomposite-dev
+libxxf86vm-dev libcurl4-openssl-dev`, for tests also `xvfb xdotool imagemagick pulseaudio pulseaudio-utils sox`.
+
+`pack-data.sh` compiles the game scripts by starting the engine once (it exits after script loading),
+and the engine loads the ROM before the scripts, so packing needs the ROM. `scripts.bin` contains no ROM
+data, but a CI build (phase 1d) needs a ROM secret or a committed/cached `scripts.bin`.
+
+### Android
+
+Upstream project `engines/air/Oxygen/sonic3air/build/_android` (AGP 8.13, Gradle 8.14, compileSdk 36,
+NDK `29.0.14206865`, minSdk 23, targetSdk 29, JDK 17). Our changes: `applicationId dev.awkto.sonic3air`,
+`-PairAbis=...` (default in `build-apk.sh`: `arm64-v8a,x86_64`; upstream builds all four), release build
+signed with the debug key, label "Sonic 3 A.I.R. (sonic123)". `build-apk.sh` copies the packed data and
+`_master_image_template/config.json` into `app/src/main/assets` (gitignored). The APK (arm64-v8a + x86_64) is about 156 MB with
+the remastered soundtrack.
+
+targetSdk stays 29 as upstream (needed for `requestLegacyExternalStorage`). Google Play would require 34+.
+
+### Web
+
+Upstream project `build/_emscripten`, emsdk `4.0.23` (pinned by upstream's Dockerfile), `EMSDK` default
+`/opt/emsdk`. `dist-web/` holds `index.html` (= `sonic3air_web.html`), `sonic3air_web.{js,wasm}`,
+`loader.js` + `sonic3air.data` (preloaded data, cached in IndexedDB), `audioremaster.bin`, and an empty
+`data/s3/` for the ROM. Serve it statically (`.wasm` as `application/wasm`). Keyboard and gamepad work as
+on desktop; the page plays in landscape 16:9.
+
+## Testing (phase 1b, how it was verified)
+
+- Linux: `linux-session.sh start`, then `key Return` x3 (title, Normal Game, slot 1) reaches AIZ1. The
+  recorded null-sink audio was non-silent with both soundtracks (`ActiveSoundtrack` 1 = remastered, 0 =
+  emulated). After a restart the data select shows slot 1 at Angel Island.
+- Android (x86_64 emulator, API 34, `-gpu swiftshader_indirect`): first start shows upstream's "ROM required"
+  box, OK opens the system picker, picking `Download/Sonic_Knuckles_wSonic3.bin` copies it into the app
+  dir and boots. Enter key events (`adb shell input keyevent --longpress KEYCODE_ENTER`) go through title,
+  menu and slot 1 to AIZ1. `dumpsys audio` shows the app's OpenSL ES player `started`, the log shows
+  `audioremaster.bin` loaded. After `am force-stop` and a restart, slot 1 shows Angel Island.
+- Web: `web-serve-test.sh` serves `dist-web/` with the ROM at the default URL and drives headless Chrome
+  (SwiftShader WebGL): page loads with 0 console errors, ROM fetched from `data/s3/...`, remastered
+  soundtrack installed, `AudioContext` running, Enter through intro/title/menu/slot to AIZ1, then a page
+  reload shows slot 1 at Angel Island (IDBFS save).
+
+Screenshots: `shots/issue2/`.
+
+### Known problems
+
+- Android, upstream behaviour: if the activity is relaunched while A.I.R. shows a native message box (e.g.
+  the first-start "ROM required" box), `SDLActivity.onDestroy` joins the SDL thread that is blocked in that
+  box and the app hangs (ANR). Seen on a freshly booted emulator, where the system sends an
+  assets-paths config change (`0x80000000`, cannot be listed in `configChanges`) right after launch.
+  Restarting the app gets past it. A fix belongs in `GameActivity`/SDL (dismiss the box or skip the join).
+- The web build uses `ScriptProcessorNode` audio (Chrome logs a deprecation warning) and keeps the
+  remastered soundtrack (126 MB) in memory, as upstream's web port does.
+
+## Merging into the one app (phase 1c, #3)
+
+The A.I.R. part is self-contained enough to become one more activity in `dev.awkto.sonic123`:
+
+- Java: `org.eukaryot.sonic3air.GameActivity` (+ `IntentReceiverActivity`) and SDL's `org.libsdl.app.*`.
+  The JNI exports are `Java_org_eukaryot_sonic3air_GameActivity_*`, so keep that Java package and class
+  name; the app id is not used anywhere in native code (`IntentReceiverActivity` looks the activity up by
+  class name only).
+- Native libs: `libSDL2.so`, `libmain.so`, `librmxbase.so`, `librmxmedia.so`, `liboggvorbis.so`,
+  `libminizip.so` (names from `app/jni/CMakeLists.txt`). `libSDL2.so`/`libmain.so` will clash with any other
+  SDL-based engine in the same APK: rename A.I.R.'s main library (e.g. `libair.so`, and override
+  `getLibraries()` in `GameActivity`) and either share one SDL2 build (same SDL version) or rename one.
+- SDL keeps static state per process: run `GameActivity` in its own process (`android:process=":air"`),
+  as the plan already says.
+- Data: the assets go to `assets/data/*.bin` + `assets/config.json`, which collides with nothing in RSDK but
+  should move under an `air/` prefix if another engine also uses `data/`; that needs a path change where
+  the engine opens assets (`librmx/source/rmxmedia/file/FileProviderSDL.cpp`).
+- Saves, settings and the ROM copy live in `getExternalFilesDir(null)` root; give A.I.R. a subfolder there
+  if the other engine uses the same dir (`EngineMain.cpp`, `SDL_AndroidGetExternalStoragePath`).
+- Manifest: `GameActivity` (landscape, `configChanges`, singleInstance), the `IntentReceiverActivity`
+  filter for `application/octet-stream`, permissions `VIBRATE`, `INTERNET`, `WRITE_EXTERNAL_STORAGE`
+  (`requestLegacyExternalStorage` needs targetSdk 29; with a higher targetSdk the ROM import still works
+  through SAF, only upstream's legacy storage paths are affected).
+
+## GPL-3.0 obligations (distributing the app or the web build)
+
+A.I.R. is GPL-3.0, so anything we distribute that contains it (the APK, the merged app, the web build)
+must be offered under GPL-3.0 terms as a whole for that part:
+
+- Ship or offer the complete corresponding source of the exact version distributed, including our
+  modifications and the build scripts needed to rebuild it (this repo at the release tag; the
+  `fetch-air-audio.sh` data comes from upstream's public tag). A link to the public repo tag in the app's
+  about screen / store listing / web page footer is the usual way.
+- Keep upstream's copyright and license notices (`engines/air/LICENSE`, file headers), include the GPL-3.0
+  text with the app, and mark modified files (we do, `sonic123`) with a note that we changed them.
+- Our new files are MIT, which is GPL-compatible; combined with A.I.R. in one APK, the A.I.R. part and
+  everything linked into the same native library must be GPL-3.0 when distributed. The RSDKv4 part in a
+  separate process and library is a separate work, but check the RSDKv4 decomp licence terms before
+  releasing one combined app.
+- No extra restrictions on recipients (no DRM / anti-modification clauses in the A.I.R. part).
+- Game data (ROM) is never distributed; users supply their own.
+- We use our own app id and label so the build is not mistaken for the official Sonic 3 A.I.R. app.
