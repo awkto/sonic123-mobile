@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# Sync this checkout to the build droplet, run a command there in the synced
+# Sync this checkout to the build host, run a command there in the synced
 # repo root, then pull back shots/ and the APKs in out/.
 #
 #   tools/air/remote.sh 'tools/air/build-linux.sh'
