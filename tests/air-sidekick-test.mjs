@@ -167,13 +167,14 @@ if (SCENARIO === 'water') {
 }
 
 if (SCENARIO === 'warp') {
-  await swapKey();
-  check(await swapped(), 'Tails is player 1', await pos());
+  const noSwap = !!process.env.NOSWAP;		// baseline: the same run as Sonic
+  if (!noSwap) await swapKey();
+  check(noSwap || await swapped(), 'Tails is player 1', await pos());
   await hold('ArrowRight', +(process.env.WALK || 2000));
   await sleep(2000);
   let p = await pos();
   await shot('01-warp-tails');
-  check(p.char1 === 1, 'still Tails after walking on', p);
+  check(noSwap || p.char1 === 1, 'still Tails after walking on', p);
   if (!process.env.ACTEND) {
     for (let i = 0; i < 4; i++) {
       await tap('s'); await hold(i % 2 ? 'ArrowLeft' : 'ArrowRight', 400);
@@ -186,7 +187,7 @@ if (SCENARIO === 'warp') {
   }
   else {
     const za = await info('zoneact');
-    if (!(await swapped())) await swapKey();
+    if (!noSwap && !(await swapped())) await swapKey();
     await engine('debugAction', [1]);
     // signpost, results; then walk right into the next act
     let moved = -1;
@@ -199,7 +200,7 @@ if (SCENARIO === 'warp') {
     p = await pos();
     await shot('03-next-act');
     check(moved >= 0, 'the next act loads', { za, now: await info('zoneact') });
-    const again = await waitFor(async () => (await swapped()) && (await info('char1')) === 1, 30000, 200);
+    const again = await waitFor(async () => noSwap || ((await swapped()) && (await info('char1')) === 1), 30000, 200);
     check(again >= 0, 'Tails is player 1 in the next act', await pos());
     // the results run in the new act; then play on
     await waitFor(async () => ((await bits()) & 2) !== 0, 60000, 250);
@@ -207,7 +208,7 @@ if (SCENARIO === 'warp') {
     await hold('ArrowRight', 2500);
     check((await info('x')) !== x1, 'Tails runs in the next act', { x1, x: await info('x') });
     p = await pos();
-    check(await camOn(p) && p.char1 === 1, 'Tails plays on, the camera follows', p);
+    check(await camOn(p) && (noSwap || p.char1 === 1), 'Tails plays on, the camera follows', p);
     await shot('04-next-act-running');
   }
 }

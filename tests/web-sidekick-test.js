@@ -77,6 +77,7 @@ const INFO = { steps: 0, shown: 1, score: 2, lives: 3, list: 4, pos: 5, stageMod
   await page.focus('#canvas');
   // in the stage, title card over
   const t0 = await waitFor(async () => ((await bits()) & 1) && (await readyNow()), 30000, 200);
+  if (/s123swap=/.test(url)) await waitFor(swapped, 5000, 100); // the test aid swaps a few steps after the title card
   check(t0 >= 0, 'Sonic & Tails stage: the swap is available', await infos(['sk', 'list', 'pos', 'char0', 'char1']));
   const st0 = await page.evaluate(() => Module._s123_state());
   check((st0 & 32) && !(await page.$eval('#swapbtn', (b) => b.hidden)), 'state bit 5 (available) and the page shows the Swap button', st0);
@@ -123,6 +124,8 @@ const INFO = { steps: 0, shown: 1, score: 2, lives: 3, list: 4, pos: 5, stageMod
     await page.click('#swapbtn');
     await sleep(400);
     check(!(await swapped()), 'the Swap button swaps back', await bits());
+    await swapKey();
+    check(await swapped(), 'T swaps again', await pos());
     await swapKey();
     check(!(await swapped()) && (await info('char0')) === 0, 'swap back: Sonic is player 1 again', await pos());
     await hold('ArrowRight', 1500);
