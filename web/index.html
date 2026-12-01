@@ -33,6 +33,12 @@
   kbd { background:var(--bg); border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 6px; font:12px monospace; }
   table { border-collapse:collapse; width:100%; } td { padding:2px 0; } td:first-child { white-space:nowrap; padding-right:12px; }
   small { color:var(--mute); }
+  /* #6 #7 #8 gameplay options */
+  #opts { display:flex; gap:8px 14px; align-items:center; flex-wrap:wrap; margin: 10px 0 0; color:var(--mute); font-size:14px; }
+  #opts select { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:5px 8px; font:inherit; }
+  #opts button { padding:6px 14px; font-weight:600; background:var(--panel); color:var(--ink); border:1px solid var(--line); user-select:none; touch-action:none; }
+  #opts button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  #opts label { display:flex; gap:6px; align-items:center; }
 </style>
 </head>
 <body>
@@ -66,16 +72,27 @@
       <div id="err"></div>
     </div>
   </div>
+  <div id="opts">
+    <button id="ff-hold" title="Fast-forward while held (Tab, gamepad R1)">&#9193; Hold</button>
+    <button id="ff-toggle" title="Fast-forward on / off (F, gamepad R3)">&#9193; Toggle</button>
+    <label>Speed <select id="ff-speed"><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option></select></label>
+    <label>Zoom <select id="zoom" title="Zoom out in zones (V, gamepad L1)"><option value="0">Default</option><option value="1">1.25x</option><option value="2">1.5x</option></select></label>
+    <label>Skip act end <select id="skip" title="Sign post, capsule, score tally, special stage results">
+      <option value="0">Off</option><option value="1">On press (Start / jump)</option><option value="2">Automatic</option></select></label>
+  </div>
 
   <div class="legend">
     <section><h2>Keyboard</h2>
       <table>
         <tr><td><kbd>&larr;</kbd> <kbd>&rarr;</kbd> <kbd>&uarr;</kbd> <kbd>&darr;</kbd></td><td>Move / menus</td></tr>
         <tr><td><kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd></td><td>Jump / confirm (<kbd>X</kbd> back in menus)</td></tr>
-        <tr><td><kbd>Enter</kbd></td><td>Start / pause</td></tr>
+        <tr><td><kbd>Enter</kbd></td><td>Start / pause; skips the act end</td></tr>
+        <tr><td><kbd>Tab</kbd> / <kbd>F</kbd></td><td>Fast-forward: hold / toggle</td></tr>
+        <tr><td><kbd>V</kbd></td><td>Zoom out (<kbd>Shift</kbd>+<kbd>V</kbd> back)</td></tr>
       </table></section>
     <section><h2>Gamepad</h2>
-      <small>Plug in a controller and press a button; the browser then shows it to the game (d-pad, A/B/X, Start).</small></section>
+      <small>Plug in a controller and press a button; the browser then shows it to the game (d-pad, A/B/X, Start).
+      R1 holds fast-forward, R3 toggles it, L1 zooms out.</small></section>
     <section><h2>Notes</h2>
       <small>Progress is saved in this browser, per game. Click the game once if the keys do nothing.
       Switch game with the buttons above (the page reloads). Quick start link: <code>?game=s2&amp;stage=CPZ2&amp;player=tails</code>
@@ -152,9 +169,9 @@
   };
 
   // keep arrows / space / enter from scrolling the page while playing
-  var grab = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, " ": 1, Enter: 1 };
+  var grab = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, " ": 1, Enter: 1, Tab: 1 }; // Tab: fast-forward (#6)
   window.addEventListener("keydown", function (e) {
-    if (grab[e.key] && e.target.tagName !== "INPUT" && e.target.tagName !== "BUTTON") e.preventDefault();
+    if (grab[e.key] && e.target.tagName !== "INPUT" && e.target.tagName !== "BUTTON" && e.target.tagName !== "SELECT") e.preventDefault();
   }, true);
 
   // ---- IndexedDB key/value store: picked Data.rsdk and save files, keyed "<game>/<file>" ----
@@ -226,6 +243,32 @@
   }
   $("forget").onclick = function () { kvDel("Data.rsdk").then(function () { location.reload(); }); };
 
+  // ---- gameplay options (#6 fast-forward, #7 zoom, #8 skip the act end): this browser's choice, ?ffspeed= ?zoom= ?skip= ----
+  function optGet(k, def, max) {
+    var v = qs.has(k) ? qs.get(k) : (function () { try { return localStorage.getItem("s123." + k); } catch (e) { return null; } })();
+    v = parseInt(v, 10);
+    return isNaN(v) || v < (k === "ffspeed" ? 2 : 0) || v > max ? def : v;
+  }
+  function optSet(k, v) { try { localStorage.setItem("s123." + k, String(v)); } catch (e) {} }
+  var OPT = { speed: optGet("ffspeed", 3, 4), zoom: optGet("zoom", 0, 2), skip: optGet("skip", 1, 2) };
+  $("ff-speed").value = String(OPT.speed); $("zoom").value = String(OPT.zoom); $("skip").value = String(OPT.skip);
+  function engineCall(fn, a) { if (window.__s123Started && Module["_" + fn]) Module["_" + fn](a); }
+  $("ff-speed").onchange = function () { OPT.speed = +this.value; optSet("ffspeed", OPT.speed); engineCall("s123_set_ff_speed", OPT.speed); $("canvas").focus(); };
+  $("zoom").onchange = function () { OPT.zoom = +this.value; optSet("zoom", OPT.zoom); engineCall("s123_set_zoom", OPT.zoom); $("canvas").focus(); };
+  $("skip").onchange = function () { OPT.skip = +this.value; optSet("skip", OPT.skip); engineCall("s123_set_skip_mode", OPT.skip); $("canvas").focus(); };
+  var hold = $("ff-hold");
+  function holdOn(e) { e.preventDefault(); hold.className = "on"; engineCall("s123_set_ff_held", 1); }
+  function holdOff() { if (hold.className) { hold.className = ""; engineCall("s123_set_ff_held", 0); $("canvas").focus(); } }
+  hold.addEventListener("pointerdown", holdOn);
+  ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) { hold.addEventListener(t, holdOff); });
+  $("ff-toggle").onclick = function () { engineCall("s123_set_ff_toggle", -1); $("canvas").focus(); };
+  // the engine reports its state when it changes (keys and gamepad buttons change it too)
+  function s123State(s) {
+    $("ff-toggle").className = s & 2 ? "on" : "";
+    var z = (s >> 8) & 15;
+    if (+$("zoom").value !== z) { $("zoom").value = String(z); OPT.zoom = z; optSet("zoom", z); }
+  }
+
   // ---- the engine ----
   var runtimeReady = false, dataBuf = null;
   var Module = window.Module = {
@@ -233,7 +276,8 @@
     print: function (t) { console.log(t); },
     printErr: function (t) { console.warn(t); },
     onAbort: function (w) { fail("Engine aborted: " + w); },
-    onRuntimeInitialized: function () { runtimeReady = true; boot(); }
+    onRuntimeInitialized: function () { runtimeReady = true; boot(); },
+    s123State: s123State // sonic123 (#6 #7): S123Features.cpp calls it when the state changes
   };
   function loadEngine() {
     var s = document.createElement("script"); s.src = "RSDKv4.js?v=__BUILD__";
@@ -256,7 +300,8 @@
         "[Dev]", "DevMenu=false", "EngineDebugMode=false",
         "StartingCategory=" + list, "StartingScene=" + pos, "DataFile=Data.rsdk",
         "[Game]", "Language=0", "GameType=0",
-        "[Window]", "FullScreen=false", "VSync=false", "WindowScale=2", "ScreenWidth=424", "RefreshRate=60", ""
+        "[Window]", "FullScreen=false", "VSync=false", "WindowScale=2", "ScreenWidth=424", "RefreshRate=60",
+        "[sonic123]", "FastForwardSpeed=" + OPT.speed, "SkipActEnd=" + OPT.skip, "Zoom=" + OPT.zoom, ""
       ].join("\n"));
       setStatus("Ready", 100);
       bar.hidden = true;
@@ -270,7 +315,8 @@
     $("overlay").hidden = true; $("canvas").focus();
     window.__s123Started = true;
     saveLoop();
-    Module.callMain(qStage >= 0 ? ["s123stage=" + qStage, "s123player=" + qPlayer] : []);
+    // ?arg=... adds engine arguments (test aids, e.g. arg=s123warp=SignPost:16:0, see S123Features.cpp)
+    Module.callMain((qStage >= 0 ? ["s123stage=" + qStage, "s123player=" + qPlayer] : []).concat(qs.getAll("arg")));
   }
 
   // copy save files to IndexedDB whenever the game writes them
