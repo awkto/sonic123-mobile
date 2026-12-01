@@ -3,6 +3,7 @@
 
 #include "sonic3air/pch.h"
 #include "sonic3air/sonic123/Features.h"
+#include "sonic3air/sonic123/Map.h"
 #include "sonic3air/Game.h"
 
 #include "oxygen/application/Application.h"
@@ -50,6 +51,9 @@ namespace sonic123
 
 	void Features::update(float timeElapsed)
 	{
+		// Level map (#10): opens / closes between two frames, pauses the game while open
+		Map::instance().update(mZoomContext && Game::hasInstance() && !Game::instance().isInMainMenuMode());
+
 		// Apply requests from other threads
 		{
 			const int speed = mRequestedSpeed.exchange(-1);
@@ -85,7 +89,8 @@ namespace sonic123
 			Application::instance().getSimulation().getCodeExec().executeScriptFunction("Sonic123.debugActEnd", false);
 		}
 
-		updateInput();
+		if (!Map::instance().isOpen())		// Keys pressed while the map is open belong to the map
+			updateInput();
 		updateFastForward();
 		applyZoom(false);		// Also catches changes made in the Options menu
 
@@ -218,7 +223,8 @@ namespace sonic123
 
 	void Features::publishState()
 	{
-		const int state = (mFastForwardActive ? 0x01 : 0) | (mFastForwardToggled ? 0x02 : 0) | (mZoomLevel << 8) | (mFastForwardSpeed << 16) | (mSkipWaiting << 24);
+		const int state = (mFastForwardActive ? 0x01 : 0) | (mFastForwardToggled ? 0x02 : 0) | (mZoomLevel << 8) | (mFastForwardSpeed << 16) | (mSkipWaiting << 24)
+						| ((mZoomContext && Map::isLevelReady()) ? 0x04 : 0) | (Map::instance().isOpen() ? 0x08 : 0);		// Bit 2: in a normal level (map available), bit 3: map open
 		mPublishedState.store(state);
 	}
 
