@@ -106,6 +106,12 @@ landscape) and the controls' size, landscape opacity, second jump button and vib
 `PORTRAIT` as not ready. On Android the engine re-syncs its render size with the SDL window every frame (a resize
 during startup was lost otherwise).
 
+Test (#26): `tests/air-start-android.sh <apk> <out>` quick-starts AIZ 1 and MHZ 1 as Tails, Sonic, Knuckles and Sonic &
+Tails in portrait on the emulator and fails if the player loses a life while standing at the start (logcat
+`sonic123: level ...` lines). Before the fix Tails in AIZ 1 lost all three lives; after it all eight starts keep 3 lives
+at 320 x 224 (screenshots `shots/issue26/`). Web, switching to the portrait shape mid-act (`call:setScreenShape:1`): the
+same death at 304 x 224, none at 320 x 224.
+
 ### Web
 
 Upstream project `build/_emscripten`, emsdk `4.0.23` (pinned by upstream's Dockerfile), `EMSDK` default
