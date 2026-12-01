@@ -327,9 +327,14 @@ void ProcessInput()
     int length           = 0;
     const byte *keyState = SDL_GetKeyboardState(&length);
 
+#if !RETRO_USE_ORIGINAL_CODE
+    S123_TouchStep(); // sonic123 (#5): the Android app's on-screen pad, held like keyboard keys
+    if (S123_TouchMask())
+        inputType = 0;
+#endif
     if (inputType == 0) {
         for (int i = 0; i < INPUT_ANY; i++) {
-            if (keyState[inputDevice[i].keyMappings]) {
+            if (keyState[inputDevice[i].keyMappings] || S123_TouchHeld(i)) {
                 inputDevice[i].setHeld();
                 if (!inputDevice[INPUT_ANY].hold)
                     inputDevice[INPUT_ANY].setHeld();
@@ -350,7 +355,7 @@ void ProcessInput()
         }
     }
 
-    bool isPressed = false;
+    bool isPressed = S123_TouchMask() != 0; // sonic123 (#5)
     for (int i = 0; i < INPUT_BUTTONCOUNT; i++) {
         if (keyState[inputDevice[i].keyMappings]) {
             isPressed = true;

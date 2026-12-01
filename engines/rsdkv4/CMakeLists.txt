@@ -45,6 +45,7 @@ set(RETRO_FILES
     RSDKv4/Scene.cpp
     RSDKv4/Scene3D.cpp
     RSDKv4/Script.cpp
+    RSDKv4/S123Android.cpp
     RSDKv4/Sprite.cpp
     RSDKv4/String.cpp
     RSDKv4/Text.cpp
