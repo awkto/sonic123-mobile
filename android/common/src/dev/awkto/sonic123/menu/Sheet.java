@@ -43,6 +43,13 @@ public final class Sheet {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         scrim.addView(sv, lp);
+        // #29: over a game the sheet is in the decor view, which is edge to edge: keep it clear of shown system bars and the
+        // cut-out (in the menu the parent has taken the insets already, so this pads nothing there)
+        scrim.setOnApplyWindowInsetsListener((v, in) -> {
+            android.graphics.Rect s = dev.awkto.sonic123.ui.FullScreen.safe(in, dev.awkto.sonic123.ui.FullScreen.active(v.getContext()));
+            v.setPadding(s.left, s.top, s.right, s.bottom);
+            return in;
+        });
         // keep the sheet a readable width in landscape / on tablets
         final int maxW = ui.dp(560);
         scrim.addOnLayoutChangeListener((v, l, t, rr, b, ol, ot, or, ob) -> {
@@ -66,6 +73,7 @@ public final class Sheet {
 
     public Sheet show() {
         parent.addView(scrim, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        scrim.requestApplyInsets();
         scrim.setAlpha(0f);
         scrim.animate().alpha(1f).setDuration(120).start();
         return this;

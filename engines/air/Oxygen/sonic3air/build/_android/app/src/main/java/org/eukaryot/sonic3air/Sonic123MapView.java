@@ -165,10 +165,9 @@ public class Sonic123MapView extends FrameLayout
 		burger.setOnClickListener(v -> menu.setVisibility(menu.getVisibility() == VISIBLE ? GONE : VISIBLE));
 
 		setOnApplyWindowInsetsListener((v, insets) -> {
-			int top = insets.getSystemWindowInsetTop(), bottom = insets.getSystemWindowInsetBottom();
-			if (android.os.Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null)
-				top = Math.max(top, insets.getDisplayCutout().getSafeInsetTop());
-			topBar.setPadding(dp(4), top, dp(4), 0);
+			android.graphics.Rect safe = dev.awkto.sonic123.ui.FullScreen.panel(insets, getContext());	// #29: the shown bars, cut-out
+			int top = safe.top, bottom = safe.bottom;
+			topBar.setPadding(safe.left + dp(4), top, safe.right + dp(4), 0);
 			((LayoutParams) status.getLayoutParams()).bottomMargin = bottom + dp(8);
 			status.requestLayout();
 			topBar.post(() -> { ((LayoutParams) menu.getLayoutParams()).topMargin = topBar.getHeight() + dp(4); menu.requestLayout(); });

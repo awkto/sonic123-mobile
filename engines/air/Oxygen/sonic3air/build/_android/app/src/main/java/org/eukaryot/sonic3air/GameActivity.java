@@ -50,6 +50,7 @@ public class GameActivity extends SDLActivity
 	@Override
 	protected void onCreate(Bundle savedInstanceState)
 	{
+		SDLActivity.sonic123SetFullscreenAllowed(dev.awkto.sonic123.ui.FullScreen.on(this));	// sonic123 (#29), before SDL sets the window style
 		super.onCreate(savedInstanceState);
 
 		// Set as instance, so that it can be queried by IntentReceiverActivity
@@ -100,6 +101,22 @@ public class GameActivity extends SDLActivity
 			if (mSonic123Controls != null)
 				mSonic123Controls.applyLayout();
 		}));
+		// #29: the system bars come and go with the "Full screen" setting without the window changing size
+		mLayout.setOnApplyWindowInsetsListener((v, in) -> {
+			mLayout.post(() -> {
+				if (mSonic123Controls != null)
+					mSonic123Controls.applyLayout();
+			});
+			return v.onApplyWindowInsets(in);
+		});
+	}
+
+	// sonic123 (#29): the "Full screen" setting to the window and the layout (it may have changed in the menu or a settings sheet)
+	void sonic123ApplyFullScreen()
+	{
+		dev.awkto.sonic123.ui.FullScreen.apply(this);
+		if (mSonic123Controls != null)
+			mLayout.post(mSonic123Controls::applyLayout);
 	}
 
 	// sonic123: the in-game settings pause the game while they are open
@@ -189,7 +206,10 @@ public class GameActivity extends SDLActivity
 		if (mSonic123MenuHost != null)
 			mSonic123MenuHost.onResume();	// sonic123 (#9)
 		if (mSonic123Controls != null)
+		{
 			setRequestedOrientation(Sonic123Settings.requestedOrientation(this));	// sonic123: setting may have changed
+			sonic123ApplyFullScreen();	// #29
+		}
 		if (mSonic123Paused)
 			pauseNativeThread();	// sonic123: the settings are still open over the paused game
 	}

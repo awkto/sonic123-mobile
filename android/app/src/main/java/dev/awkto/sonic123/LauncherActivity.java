@@ -23,6 +23,7 @@ import org.eukaryot.sonic3air.GameActivity;
 import java.util.ArrayList;
 import java.util.List;
 
+import dev.awkto.sonic123.ui.FullScreen;
 import dev.awkto.sonic123.menu.Art;
 import dev.awkto.sonic123.menu.ArtView;
 import dev.awkto.sonic123.menu.BmText;
@@ -64,7 +65,9 @@ public class LauncherActivity extends Activity {
         screen = new FrameLayout(this);
         root.addView(screen, new FrameLayout.LayoutParams(MenuUi.MATCH, MenuUi.MATCH));
         root.setOnApplyWindowInsetsListener((v, in) -> {
-            int t = in.getSystemWindowInsetTop(), b = in.getSystemWindowInsetBottom();
+            // #29: full screen keeps clear of the cut-out only, else of the shown status and navigation bars too
+            android.graphics.Rect safe = FullScreen.safe(in, FullScreen.on(this));
+            int t = safe.top, b = safe.bottom;
             if (t != insetTop || b != insetBottom) {
                 insetTop = t;
                 insetBottom = b;
@@ -73,7 +76,7 @@ public class LauncherActivity extends Activity {
             return in.consumeSystemWindowInsets();
         });
         getWindow().setStatusBarColor(0x00000000);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+        FullScreen.apply(this); // #29: the bars hidden or shown, edge to edge either way
         setContentView(root);
         handleIntent(getIntent());
         extractMissingArt();
@@ -108,7 +111,14 @@ public class LauncherActivity extends Activity {
     protected void onResume() {
         super.onResume();
         art.forget(); // a game may have captured new pictures
+        FullScreen.apply(this); // #29: the setting may have changed in a game
         render();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) FullScreen.apply(this); // #29: again after a dialog or the file picker
     }
 
     @Override
