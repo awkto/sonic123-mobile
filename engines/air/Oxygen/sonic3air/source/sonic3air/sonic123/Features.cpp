@@ -4,6 +4,7 @@
 #include "sonic3air/pch.h"
 #include "sonic3air/sonic123/Features.h"
 #include "sonic3air/sonic123/Map.h"
+#include "sonic3air/sonic123/MenuBridge.h"	// #28: sonic123_menuGetState for debugInfo
 #include "sonic3air/Game.h"
 
 #include "oxygen/application/Application.h"
@@ -128,6 +129,11 @@ namespace sonic123
 		{
 			// #12 test hook: restart the level at a checkpoint at (mDebugValues[0], mDebugValues[1])
 			Application::instance().getSimulation().getCodeExec().executeScriptFunction("Sonic123.debugWarp", false);
+		}
+		else if (debugAction == 3 && mZoomContext)
+		{
+			// #28 test hook: Launch Base 2 finished as after its final boss (scripts/sonic123/sonic123.lemon)
+			Application::instance().getSimulation().getCodeExec().executeScriptFunction("Sonic123.debugFinishLaunchBase", false);
 		}
 
 		if (mLevelSettleFrames > 0 && --mLevelSettleFrames == 0)
@@ -423,6 +429,18 @@ extern "C"
 		f.mDebugAction.store(2);
 	}
 
+	// #28 test hook: write game RAM 0xffff0000 + (address & 0xffff) (rings, positions) between two frames of the web build (single-threaded there)
+	SONIC123_EXPORT void sonic123_debugPoke(int address, int bytes, int value)
+	{
+		if (!EmulatorInterface::hasInstance())
+			return;
+		EmulatorInterface& emu = EmulatorInterface::instance();
+		const uint32 a = 0xffff0000 | (uint32)(address & 0xffff);
+		if (bytes == 1)			emu.writeMemory8(a, (uint8)value);
+		else if (bytes == 2)	emu.writeMemory16(a, (uint16)value);
+		else if (bytes == 4)	emu.writeMemory32(a, (uint32)value);
+	}
+
 	SONIC123_EXPORT void sonic123_swapCharacter()				{ ++sonic123::Features::instance().mSwapRequests; }
 	SONIC123_EXPORT void sonic123_setSidekickMode(int mode)	{ sonic123::Features::instance().mRequestedSidekickMode.store(mode == 1 ? 1 : 0); }
 	SONIC123_EXPORT int  sonic123_getSidekickState()			{ return sonic123::Features::instance().mSidekickState.load(); }
@@ -474,6 +492,14 @@ extern "C"
 			case 29: return emu.readMemory8(0xffffb000 + 0x2a);	// Player 1 flags (0x40 under water, 0x02 in the air)
 			case 30: return emu.readMemory8(0xffffb04a + 0x2a);
 			case 31: return emu.readMemory16(0xfffff602);			// control.player1 (player 1's input this frame)
+			// #28 game rules
+			case 32: return emu.readMemory16(0xffffffae);			// global.lock_on_state (S&K alone if not 0)
+			case 33: return emu.readMemory8(0xffffffb0);			// Chaos Emeralds
+			case 34: return emu.readMemory8(0xffffffb1);			// Super Emeralds
+			case 35: return emu.readMemory16(0xffffff0a);			// levelselect.characters
+			case 36: return emu.readMemory8(0xfffffa88);			// outro.ending_type (in the outro)
+			case 37: return emu.readMemory8(0xffffffbb);			// global.sk_bluespheres
+			case 38: return sonic123_menuGetState();				// The app bridge's state (MenuBridge.h)
 			default: return -1;
 		}
 	}

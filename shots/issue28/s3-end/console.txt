@@ -1,0 +1,85 @@
+[log] --- STARTUP ---
+[log] Logging started
+[log] Application version: 26.03.28.0
+[log] Executable path:     ./this.program
+[log] App data path:       /sonic3air/savedata/
+[log] Initializing configuration
+[log] Loading configuration
+[log] Loading settings
+[warn] warning: 2 FS.syncfs operations in flight at once, probably just doing extra work
+[log] Using opengl-soft renderer
+[log] File system setup
+[log] Loaded file package 'data/enginedata.bin' with 48 entries
+[log] Loaded file package 'data/gamedata.bin' with 186 entries
+[log] Loaded file package 'data/audiodata.bin' with 21 entries
+[log] Loaded file package 'data/audioremaster.bin' with 108 entries
+[log] System initialization...
+[log] Video initialization...
+[log] Setup of OpenGL attributes...
+[log] Using OpenGL ES 2.0
+[log] Creating window...
+[log] Retrieving actual window size...
+[log] Creating OpenGL context...
+[log] Vsync setup...
+[log] OpenGL drawer resources startup
+[log] Loaded shader 'data/shader/simple_rect_colored.shader'
+[log] Loaded shader 'data/shader/simple_rect_vertexcolor.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured_uv.shader'
+[log] Loaded shader 'data/shader/simple_rect_indexed.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured_uv.shader'
+[log] Loaded shader 'data/shader/simple_rect_indexed.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured_uv.shader'
+[log] Loaded shader 'data/shader/simple_rect_indexed.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured_uv.shader'
+[log] Loaded shader 'data/shader/simple_rect_indexed.shader'
+[log] Loaded shader 'data/shader/upscaler_soft.shader'
+[log] Loaded shader 'data/shader/upscaler_soft.shader'
+[log] Loaded shader 'data/shader/upscaler_xbrz-freescale-pass0.shader'
+[log] Loaded shader 'data/shader/upscaler_xbrz-freescale-pass1.shader'
+[log] Loaded shader 'data/shader/upscaler_hqx.shader'
+[log] Loaded shader 'data/shader/upscaler_hqx.shader'
+[log] Loaded shader 'data/shader/upscaler_hqx.shader'
+[log] Setting OpenGL defaults...
+[log] Startup of VideoOut
+[log] VideoOut: Setup of game screen
+[log] VideoOut: Creating render parts
+[log] VideoOut: Creating software renderer
+[log] VideoOut: Renderer initialization
+[log] Input initialization...
+[log] Audio initialization...
+[warn] The ScriptProcessorNode is deprecated. Use AudioWorkletNode instead. (https://bit.ly/audio-worklet)
+[log] Startup of AudioOut
+[log] Networking initialization...
+[log] Engine startup successful
+[log] 
+[log] --- MAIN LOOP ---
+[log] Starting main application loop
+[log] Adding game view
+[log] Creating game screen texture
+[log] Application initialization complete
+[log] Start of first application update call
+[log] Loading ROM...
+[warn] warning: 3 FS.syncfs operations in flight at once, probably just doing extra work
+[warn] warning: 4 FS.syncfs operations in flight at once, probably just doing extra work
+[log] ROM found at: /sonic3air/savedata/Sonic_Knuckles_wSonic3.bin
+[log] Mod manager initialization...
+[log] Loading sprites
+[log] Resource cache loading...
+[log] Font loading...
+[log] Persistent data loading...
+[log] Simulation startup
+[log] Setup of EmulatorInterface
+[log] Loading scripts
+[log] Runtime environment ready
+[log] Adding game app instance
+[warn] warning: 5 FS.syncfs operations in flight at once, probably just doing extra work
+[log] End of first application render call
+[log] Start of first application render call
+[log] First present screen call
+[log] End of first application render call
+[log] Ready to go
+[warn] warning: 2 FS.syncfs operations in flight at once, probably just doing extra work

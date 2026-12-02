@@ -294,7 +294,7 @@ public final class GameMenuHost {
         sheet.body.addView(ui.kicker(game.title, MenuUi.MUTE));
         sheet.body.addView(ui.bm("Sonic 3 complete!", "label", 30));
         android.widget.TextView t = ui.text("You made it through Launch Base. Sonic 3 ends here; play Sonic 3 & Knuckles to go on to "
-                + "Mushroom Hill. The slot keeps your emeralds.", 15, MenuUi.MUTE, false);
+                + "Mushroom Hill. The slot keeps your emeralds and lets you replay any zone.", 15, MenuUi.MUTE, false);
         t.setPadding(0, ui.dp(10), 0, ui.dp(4));
         sheet.body.addView(t);
         LinearLayout b = ui.row();

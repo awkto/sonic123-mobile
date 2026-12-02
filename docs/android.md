@@ -95,9 +95,13 @@ picture exists yet the menu shows a neutral placeholder (a dashed box with a lab
   slot is picked (new game or continue: zone, characters, emeralds, lives, continues, score) and `general/saveslots.lemon` reads
   and writes the game's slot file instead of A.I.R.'s persistent data. The game saves as it always does (at the end of each zone),
   so a slot resumes at the start of the zone it was saved at, as in the original.
-- **Sonic 3 alone** ends after Launch Base: the slot is marked complete when Launch Base is finished and the engine stops at the
-  transition to Mushroom Hill; the app shows "Sonic 3 complete!" and returns to the slots.
-- **Sonic & Knuckles** starts new games at Mushroom Hill 1.
+- **Sonic 3 alone** (#28) plays by Sonic 3's rules (star post stars from 50 rings, Gumball Machine only, Sonic 3 music versions;
+  Sonic & Tails, Sonic or Tails) and ends after Launch Base: the slot is marked complete when Launch Base 2 is finished, the game
+  goes on to the ending and credits instead of Mushroom Hill, then the app shows "Sonic 3 complete!" and returns to the slots.
+- **Sonic & Knuckles alone** (#28) starts new games at Mushroom Hill 1 with the S&K cartridge's rules (A.I.R.'s "S&K alone" paths:
+  Knuckles' own intro, Chaos Emerald special stages from 0 emeralds, Slot Machine / Glowing Spheres bonus stages, S&K title
+  cards and credits; Sonic or Knuckles). Its slots keep S&K's own emeralds. See docs/air.md, "Sonic 3 alone and Sonic & Knuckles
+  alone".
 - The menu's own record per slot (time played, last played, act, character) is `files/meta/<game>-<slot>.json`, the thumbnail
   `files/art/thumb/<game>-<slot>.png`; Continue starts the slot played last (`files/meta/last.txt`), or returns to it while its
   game is still running in the background.

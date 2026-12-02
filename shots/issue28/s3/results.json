@@ -1,0 +1,66 @@
+{
+ "scenario": "s3",
+ "checks": [
+  {
+   "ok": true,
+   "what": "level started",
+   "data": {
+    "zoneact": 256,
+    "chars": 1,
+    "lockon": 0
+   }
+  },
+  {
+   "ok": true,
+   "what": "no S&K alone flag",
+   "data": 0
+  },
+  {
+   "ok": true,
+   "what": "Sonic 3: 25 rings at a star post -> no stars, still in the level",
+   "data": "0x0100"
+  },
+  {
+   "ok": true,
+   "what": "Sonic 3: 65 rings -> Gumball Machine (0x1300; S3&K would give the Slot Machine)",
+   "data": "0x1300"
+  },
+  {
+   "ok": true,
+   "what": "the act has a giant ring",
+   "data": {
+    "x": 5184,
+    "y": 1472,
+    "name": "Giant Ring",
+    "group": "giantrings",
+    "state": 0,
+    "type": 133,
+    "subtype": 1
+   }
+  },
+  {
+   "ok": true,
+   "what": "giant ring -> special stage",
+   "data": {
+    "mode": 52,
+    "skbs": 0,
+    "chaos": 0
+   }
+  },
+  {
+   "ok": true,
+   "what": "a Chaos Emerald is awarded",
+   "data": {
+    "chaos": 1,
+    "superem": 0,
+    "zoneact": 256
+   }
+  },
+  {
+   "ok": true,
+   "what": "no console errors",
+   "data": []
+  }
+ ],
+ "errors": []
+}
