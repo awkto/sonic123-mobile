@@ -247,9 +247,21 @@ var sonic123Params = new URLSearchParams(location.search);
 // sonic123: quick start into a level: ?stage=<zone><act> (aiz1, hcz2, ... or 0x0601) and ?char=<sonic|tails|knuckles|sonictails|knucklestails>
 var SONIC123_ZONES = [['aiz','Angel Island'],['hcz','Hydrocity'],['mgz','Marble Garden'],['cnz','Carnival Night'],['fbz','Flying Battery'],['icz','IceCap'],['lbz','Launch Base'],['mhz','Mushroom Hill'],['soz','Sandopolis'],['lrz','Lava Reef'],['ssz','Sky Sanctuary'],['dez','Death Egg'],['ddz','The Doomsday']];
 var SONIC123_CHARS = [['sonictails','Sonic & Tails'],['sonic','Sonic'],['tails','Tails'],['knuckles','Knuckles'],['knucklestails','Knuckles & Tails']];
+// sonic123 (#28): ?game=s3 (Sonic 3 alone: ends after Launch Base, Gumball bonus stages) or ?game=sk (Sonic & Knuckles alone:
+// own Chaos Emerald special stages, Knuckles' intro in Mushroom Hill); needs a quick start (default: the game's first act)
+var SONIC123_GAMES = [['s3k','Sonic 3 & Knuckles'],['s3','Sonic 3'],['sk','Sonic & Knuckles']];
 function sonic123QuickStartArgs(){
 	var args = [];
-	var stage = sonic123Params.get('stage'), chr = sonic123Params.get('char');
+	var stage = sonic123Params.get('stage'), chr = sonic123Params.get('char'), game = sonic123Params.get('game');
+	// Test aid: ?args=-s123game=sk,-s123slot=0,... passes the app's engine arguments (sonic3air/sonic123/MenuBridge.h)
+	var extra = (sonic123Params.get('args') || '').split(',').filter(function(a){ return /^-s123[a-z]+=[-0-9a-z]+$/i.test(a); });
+	args = args.concat(extra);
+	if(extra.length) return args;
+	if(game == 's3' || game == 'sk'){
+		args.push('-s123rules=' + game);
+		if(!stage) stage = (game == 'sk') ? 'mhz1' : 'aiz1';
+		if(!chr) chr = 'sonic';
+	}
 	if(stage && /^[a-z0-9]+$/i.test(stage)){
 		args.push('-stage=' + stage);
 		if(chr && /^[a-z&]+$/i.test(chr)) args.push('-char=' + chr);
@@ -258,7 +270,9 @@ function sonic123QuickStartArgs(){
 }
 function sonic123SetupQuickStart(){
 	var form = document.querySelector('#qs form');
-	var stageSel = form.elements['stage'], charSel = form.elements['char'];
+	var stageSel = form.elements['stage'], charSel = form.elements['char'], gameSel = form.elements['game'];
+	SONIC123_GAMES.forEach(function(g){ var o = document.createElement('option'); o.value = g[0]; o.text = g[1]; gameSel.add(o); });
+	if(sonic123Params.get('game')) gameSel.value = sonic123Params.get('game').toLowerCase();
 	SONIC123_ZONES.forEach(function(z){
 		[1,2].forEach(function(act){
 			if((z[0] == 'ssz' || z[0] == 'ddz') && act == 2) return;
@@ -273,11 +287,12 @@ function sonic123SetupQuickStart(){
 		e.preventDefault();
 		var p = new URLSearchParams(location.search);
 		p.set('stage', stageSel.value); p.set('char', charSel.value);
+		if(gameSel.value == 's3k') p.delete('game'); else p.set('game', gameSel.value);
 		location.search = p.toString();
 	};
 	form.elements['normal'].onclick = function(){
 		var p = new URLSearchParams(location.search);
-		p.delete('stage'); p.delete('char');
+		p.delete('stage'); p.delete('char'); p.delete('game');
 		location.search = p.toString();
 	};
 	// Keep keyboard input for the game after using the selector
@@ -661,7 +676,7 @@ function fileManagerExportFile(filePath){
 <body>
 <!-- sonic123: quick start selector -->
 <div id="qs"><button type="button" title="Quick start, fast-forward, zoom, skip options">Menu</button><button type="button" id="s123map" title="Level map (M, gamepad Select)" disabled>Map</button><button type="button" class="s123swap" hidden title="Sonic &amp; Tails: swap who you control (T, gamepad left stick button)">&#8644; Tails</button>
-	<form><select name="stage"></select> <select name="char"></select>
+	<form><select name="game" title="Which game's rules"></select> <select name="stage"></select> <select name="char"></select>
 	<button type="submit">Start</button> <button type="button" name="normal">Normal start</button>
 	<div class="s123opts">
 		<label><button type="button" name="ff">Fast-forward: off</button>

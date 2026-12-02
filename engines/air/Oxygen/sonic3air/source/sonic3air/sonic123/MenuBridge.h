@@ -12,6 +12,14 @@
 //   -s123zone=<index>     start zone (data select zone index, 0 = Angel Island .. 13 = Doomsday): for a cleared slot,
 //                         and Sonic & Knuckles' new games (6 = Mushroom Hill)
 //   -s123intro=1          play the original intro and title screen only; ends when it would open the main menu
+//   -s123rules=s3|sk      only the rules of Sonic 3 alone / Sonic & Knuckles alone, without the app's slots and menu (web
+//                         page's ?game=; -s123game= sets them too)
+//   -s123testfinish=N     test aid (#28): N frames into the first level, finish Launch Base 2 as its final boss does
+//
+// Rules (#28): Sonic & Knuckles alone sets the original's "S&K alone" flag (scripts/sonic123/menu.lemon, applyGameRules), so the
+// scripts translated from the original take their S&K-alone paths. Sonic 3 alone has no such flag in the S&K code: the scripts
+// ask Sonic123Menu.isSonic3Alone() where Sonic 3 differs, and the Launch Base 2 ending goes on to A.I.R.'s Sonic / Tails ending
+// and credits (zone 0x0d01) instead of Mushroom Hill. Both use the music versions of their own cartridge (overrideSetting).
 //
 // Save slots: the 8 x 10 byte data select slots (+ 8 x 0x20 bytes of extra data, A.I.R.'s "SRAM_SaveslotsExt") of each game
 // live in <app data>/sonic123/slots-<game>.bin (0x50 + 0x100 bytes, raw 68k memory order), which the app reads for its
@@ -53,6 +61,7 @@ namespace sonic123
 		bool onGamePaused();									// GameApp::onGamePaused
 		bool onOpenMainMenu();									// GameApp::openMainMenu
 		uint16_t onTriggerNextZone(uint16_t zoneAndAct);		// Game::onTriggerNextZone
+		bool overrideSetting(uint32_t settingId, uint32_t& value) const;	// Game::useSetting (#28)
 
 		// Called from other threads (JNI)
 		std::atomic<int> mState { 0 };
@@ -89,6 +98,8 @@ namespace sonic123
 		bool mEnded = false;
 		bool mScriptPaused = false;
 		int mScriptRequest = 0;
+		bool mSonic3Ending = false;		// #28: Sonic 3 alone is in its ending (after Launch Base 2)
+		int mTestFinishFrames = 0;		// #28: -s123testfinish=
 	};
 }
 
