@@ -71,6 +71,8 @@ jobs:
           S123_KEYSTORE_PASS: ${{ secrets.S123_KEYSTORE_PASS }}
           S123_KEY_ALIAS: ${{ vars.S123_KEY_ALIAS }}
           S123_KEY_PASS: ${{ secrets.S123_KEY_PASS }}
+          # #37: the soundtrack's extra download sources (kept out of the repository; empty: sonic3air.org only)
+          S123_SOUNDTRACK_MIRRORS: ${{ secrets.S123_SOUNDTRACK_MIRRORS }}
         run: |
           set -eu
           if [ -n "$KS_B64" ]; then
