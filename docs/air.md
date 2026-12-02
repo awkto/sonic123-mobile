@@ -25,10 +25,12 @@ release; md5 `cfcc692427348e58682230a27d9e365d`). It is never committed. Put it 
   the pinned tag with a sparse, blob-filtered git checkout. All build scripts call it.
 - `tools/air/pack-data.sh` packs it like upstream's mastering: `audiodata.bin` (emulated sound definitions;
   music and SFX are otherwise emulated from the ROM) and `audioremaster.bin` (remastered soundtrack, 126 MB).
-- Linux and Android ship `audioremaster.bin` (Android: `AIR_REMASTER=0` leaves it out, then the game offers
-  its own download from sonic3air.org like upstream). Web: `audioremaster.bin` is served next to the page
+- Linux ships `audioremaster.bin`; the Android APK leaves it out by default since 1.0.0-beta6 (`AIR_REMASTER=1` puts it
+  back): the app's Settings and a one-time prompt download it (#37, docs/android.md), as does the game's own Options. Web: `audioremaster.bin` is served next to the page
   and installed into IDBFS on the first visit (`?remaster=0` skips it).
 - The Options menu (soundtrack setting) switches between remastered and emulated (`ActiveSoundtrack` in `settings.json`).
+  sonic123 (#37): when the package is missing at startup A.I.R. switches to emulated; `Sonic123SoundtrackAuto` remembers that
+  this was not the player's choice, so the soundtrack is remastered again once the package is there (`audio/AudioOut.cpp`).
 
 ## Building
 
