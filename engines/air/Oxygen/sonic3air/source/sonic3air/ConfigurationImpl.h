@@ -46,6 +46,7 @@ private:
 public:
 	// Audio
 	int mActiveSoundtrack = 1;		// 0 = emulated, 1 = remastered
+	bool mSonic123SoundtrackAuto = true;	// sonic123 (#37): emulated only because the remastered package was missing (not the player's choice): remastered once it is there
 
 	// Input
 #if !defined(PLATFORM_VITA)
