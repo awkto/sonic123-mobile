@@ -12,6 +12,9 @@
 //   actend  (s123swap=, warped to the sign post / capsule) Tails ends the act; the next act starts with Tails again
 //   death   (s123swap=, warp @x:-8) Tails falls out of the level: a life is lost, the act restarts with Tails again
 //   sidedeath (s123swap=, warp @x:-8:1) Sonic (sidekick) falls out: no life lost, he comes back
+//   special (#35; s123rings=50, warped onto a starpost (S2, RUN=0) or left of the giant ring (S1)) Tails is player 1, then runs right and
+//           jumps into the starpost's stars / the giant ring: the special stage has Sonic first; it is played to its end
+//           (fast-forward held, KEYS_SPECIAL=key:ms,... at its start), then the act goes on with Tails as player 1 again
 // Probe: Module._s123_info(20 + n) = S123_SidekickInfo(n): 0 bits (1 available, 2 ready, 4 swapped, 8 wanted, 16 ids found),
 // 1 swaps, 2 slot 0 character (0 Sonic, 1 Tails), 3/4 sidekick x/y, 5 sidekick character, 6/7 camera centre, 8 rings,
 // 9 mode, 10 sidekick flying in, 11 slot 0 type (0 Player Object, 1 Tails Object), 12 sidekick input function (1 none,
@@ -28,7 +31,7 @@ const finish = (code) => {
   fs.writeFileSync(`${out}/results.json`, JSON.stringify(results, null, 1) + '\n');
   process.exit(code);
 };
-setTimeout(() => { console.log('WATCHDOG: timed out'); errors.push('watchdog'); finish(3); }, 300 * 1000);
+setTimeout(() => { console.log('WATCHDOG: timed out'); errors.push('watchdog'); finish(3); }, (+process.env.WATCHDOG_S || 300) * 1000);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const INFO = { steps: 0, shown: 1, score: 2, lives: 3, list: 4, pos: 5, stageMode: 11, x: 12, y: 13, gameMode: 15,
                sk: 20, swaps: 21, char0: 22, sx: 23, sy: 24, char1: 25, camx: 26, camy: 27, rings: 28, mode: 29, flyin: 30, type0: 31, input: 32, inbits: 33, why: 34 };
@@ -239,6 +242,45 @@ const INFO = { steps: 0, shown: 1, score: 2, lives: 3, list: 4, pos: 5, stageMod
     await sleep(500);
     await shot('02-next-act');
     check(again >= 0, 'the next act starts with Tails again', await pos());
+  }
+
+  if (SCENARIO === 'special') {
+    const pos0 = await info('pos');
+    const noSwap = !!process.env.NOSWAP; // baseline: the same run as Sonic
+    await sidekickHere();
+    if (!noSwap && !(await swapped())) await swapKey();
+    const tails = await waitFor(async () => noSwap || ((await swapped()) && (await info('char0')) === 1), 10000, 100);
+    check(tails >= 0, 'Tails is player 1 before the special stage', await pos());
+    await shot('01-tails-before');
+    // run right into the giant ring / up to the starpost, jumping (the starpost's stars float above it)
+    const inSpecial = async () => (await info('list')) === 3;
+    const run = process.env.RUN !== '0'; // RUN=0: warped onto the starpost, jump in place
+    for (let i = 0; i < 40 && !(await inSpecial()); i++) {
+      if (run) {
+        await page.keyboard.down('ArrowRight');
+        await sleep(i < 3 ? 400 : 150);
+        await page.keyboard.up('ArrowRight');
+      }
+      if (i >= 3) await tap('z', 250);
+      await sleep(250);
+    }
+    const entered = await waitFor(inSpecial, 20000, 100);
+    check(entered >= 0, 'the special stage loads', await infos(['list', 'pos', 'stageMode']));
+    await sleep(5000);
+    await shot('02-special');
+    check(!(await swapped()), 'no swap in the special stage', await bits());
+    if (process.env.KEYS_SPECIAL) for (const k of process.env.KEYS_SPECIAL.split(',')) { const [key, ms] = k.split(':'); await hold(key, +ms); }
+    await sleep(3000);
+    await shot('03-special-later');
+    // play it to its end, fast
+    await page.keyboard.down('Tab');
+    const left = await waitFor(async () => (await info('list')) === 1, +(process.env.SPECIAL_MS || 240000), 500);
+    await page.keyboard.up('Tab');
+    check(left >= 0, 'the special stage ends: back to the zone', await infos(['list', 'pos']));
+    const again = await waitFor(async () => noSwap || ((await swapped()) && (await info('char0')) === 1), 60000, 200);
+    await sleep(800);
+    await shot('04-back-tails');
+    check(again >= 0, 'the act goes on with Tails as player 1 again', { ...(await pos()), pos0, posNow: await info('pos') });
   }
 
   if (SCENARIO === 'death' || SCENARIO === 'sidedeath') {

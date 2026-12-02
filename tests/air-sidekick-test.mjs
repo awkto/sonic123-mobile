@@ -9,6 +9,10 @@
 //           few times (boss arenas); ACTEND=1: end the act like a beaten boss (sonic123_debugAction(1)) while Tails is
 //           player 1, then walk right until the next act (seamless act transitions) and check Tails is still player 1
 //   death   Tails dies (stay under water: DIE_MS=60000, or PIT=x,y): a life is lost, the level restarts with Tails again
+//   bonus   (#35) BONUS=slots|spheres|gumball|blue: Tails is player 1, then a bonus stage through a starpost (rings poked to
+//           20 / 35 / 50, the stars touched) or a Blue Sphere special stage through a giant ring (positions from the level
+//           map's object list): Sonic is player 1 in there; back in the act (bonus: sonic123_debugAction(4) leaves the
+//           stage as its end does; Blue Sphere: played until a red sphere) Tails is player 1 again
 // Probe: Module._sonic123_debugInfo(n), see sonic3air/sonic123/Features.h (14.. sidekick switch).
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
@@ -40,7 +44,7 @@ await page.waitForFunction(() => { const c = document.getElementById('canvas'); 
 
 const engine = (fn, args = []) => page.evaluate((fn, args) => { const f = window.Module && Module['_sonic123_' + fn]; return typeof f === 'function' ? f(...args) : null; }, fn, args);
 const INFO = { lives: 2, zoneact: 5, width: 28, sk: 14, x: 15, y: 16, sx: 17, sy: 18, camx: 19, camy: 20, char1: 21, char2: 22, ai: 23, swaps: 24,
-               base1: 25, base2: 26, ctrl2: 27, flags1: 29, flags2: 30 };
+               base1: 25, base2: 26, ctrl2: 27, flags1: 29, flags2: 30, gamemode: 6 };
 const info = (k) => engine('debugInfo', [INFO[k]]);
 const infos = async (keys) => { const o = {}; for (const k of keys || Object.keys(INFO)) o[k] = await info(k); return o; };
 const pos = () => infos(['x', 'y', 'sx', 'sy', 'camx', 'camy', 'char1', 'char2', 'ai', 'sk']);
@@ -224,6 +228,76 @@ if (SCENARIO === 'death') {
   const again = await waitFor(async () => (await swapped()) && (await info('char1')) === 1, 60000, 200);
   await shot('01-after-death');
   check(again >= 0, 'the level restarts with Tails again', await pos());
+}
+
+if (SCENARIO === 'bonus') {
+  const KIND = process.env.BONUS || 'gumball';
+  const poke = (addr, bytes, v) => engine('debugPoke', [addr, bytes, v]);
+  const gameMode = async () => (await info('gamemode')) & 0x7f;
+  const zone = async () => (await info('zoneact')) >> 8;
+  // the act's starposts and giant rings, from the level map's snapshot
+  const objs = await page.evaluate(async () => {
+    const M = window.Module, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    M._sonic123_mapOpen();
+    let st = 1;
+    for (let i = 0; i < 300 && st === 1; i++) { await sleep(20); st = M._sonic123_mapState(); }
+    if (st !== 2) return { st };
+    const inf = JSON.parse((M.UTF8ToString || window.UTF8ToString)(M._sonic123_mapInfo()));
+    M._sonic123_mapClose();
+    return { objects: inf.objects.filter((o) => o[3] === 3 || o[3] === 4).map((o) => ({ x: o[0], y: o[1], group: o[3], subtype: o[7] })) };
+  });
+  await sleep(1000);
+  const p0 = await pos();
+  const list = (objs.objects || []).filter((o) => KIND === 'blue' ? o.group === 3 : (o.group === 4 && (o.subtype & 0x7f) >= 2))
+    .sort((a, b) => Math.abs(a.x - p0.x) - Math.abs(b.x - p0.x));
+  check(list.length > 0, KIND === 'blue' ? 'the act has a giant ring' : 'the act has a starpost (number 2 or later)', { found: list.length, st: objs.st });
+  const t = list[0];
+  const zaLevel = await info('zoneact');
+  // restart the level just left of it (the swap wish is kept: Tails is player 1 again once the level gives control)
+  await engine('debugWarp', [t.x - 0x60, t.y - 0x20]);
+  await sleep(3000);
+  await levelReady();
+  if (!(await swapped())) await swapKey();
+  const tails = await waitFor(async () => (await swapped()) && (await info('char1')) === 1, 20000, 200);
+  check(tails >= 0, 'Tails is player 1 next to the ' + (KIND === 'blue' ? 'giant ring' : 'starpost'), { t, p: await pos() });
+  await shot('01-tails-before');
+  const inStage = KIND === 'blue' ? async () => (await gameMode()) === 0x34 : async () => { const z = await zone(); return z >= 0x13 && z <= 0x15; };
+  if (KIND === 'blue') {
+    for (let i = 0; i < 40 && !(await inStage()); i++) { await poke(0xb010, 2, t.x); await poke(0xb014, 2, t.y); await sleep(40); }
+  }
+  else {
+    await poke(0xfe20, 2, { slots: 20, spheres: 35, gumball: 50 }[KIND]);
+    for (let i = 0; i < 10; i++) { await poke(0xb010, 2, t.x); await poke(0xb014, 2, t.y); await sleep(40); }	// the starpost turns
+    await sleep(800);
+    for (let i = 0; i < 150 && !(await inStage()); i++) { await poke(0xb010, 2, t.x + ((i % 8) - 4) * 6); await poke(0xb014, 2, t.y - 0x30); await sleep(40); }	// into the stars
+  }
+  const entered = await waitFor(inStage, 20000, 100);
+  check(entered >= 0, 'entered the ' + KIND + ' stage', { zoneact: (await info('zoneact')).toString(16), mode: (await gameMode()).toString(16) });
+  await sleep(KIND === 'blue' ? 6000 : 4000);
+  await shot('02-in-stage');
+  const c1 = await info('char1'), c2 = await info('char2');
+  if (KIND === 'blue')
+    check((await gameMode()) === 0x34, 'in the Blue Sphere stage (screenshot: Sonic in front, Tails behind)', { c1, c2 });
+  else
+    check(c1 === 0, 'Sonic is player 1 in the bonus stage', { c1, c2, sk: await bits() });
+  await sleep(2000);
+  await shot('03-in-stage-later');
+  // leave: the bonus stage as its end does; the Blue Sphere stage is played until a red sphere (turning now and then)
+  if (KIND === 'blue') {
+    for (let i = 0; i < 90 && (await gameMode()) === 0x34; i++) { if (i % 3 === 2) await tap(i % 6 === 2 ? 'ArrowLeft' : 'ArrowRight', 100); await sleep(1000); }
+    await waitFor(async () => (await gameMode()) === 0x48, 10000, 200);
+    await sleep(1500);
+    await shot('04-results');
+    await tap('Enter');
+  }
+  else
+    await engine('debugAction', [4]);
+  const back = await waitFor(async () => (await gameMode()) === 0x0c && (await info('zoneact')) === zaLevel, 120000, 250);
+  check(back >= 0, 'back in the act', { zoneact: (await info('zoneact')).toString(16) });
+  const again = await waitFor(async () => (await swapped()) && (await info('char1')) === 1, 60000, 200);
+  await sleep(1500);
+  await shot('05-back-tails');
+  check(again >= 0, 'Tails is player 1 again in the act', await pos());
 }
 
 check(errors.length === 0, 'no console errors', errors.slice(0, 5));
