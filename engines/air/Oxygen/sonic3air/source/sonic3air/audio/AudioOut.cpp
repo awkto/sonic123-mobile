@@ -39,9 +39,20 @@ void AudioOut::startup()
 	AudioOutBase::startup();
 
 	// Switch soundtrack selection if remastered soundtrack is not available
+	ConfigurationImpl& config = ConfigurationImpl::instance();
 	if (!mLoadedRemasteredSoundtrack)
 	{
-		ConfigurationImpl::instance().mActiveSoundtrack = 0;
+		// sonic123 (#37): remember that this was not the player's choice (the app downloads the soundtrack later)
+		if (config.mActiveSoundtrack == 1)
+			config.mSonic123SoundtrackAuto = true;
+		config.mActiveSoundtrack = 0;
+	}
+	else
+	{
+		// sonic123 (#37): the soundtrack is there now: remastered, unless the player picked the original one in the options
+		if (config.mSonic123SoundtrackAuto)
+			config.mActiveSoundtrack = 1;
+		config.mSonic123SoundtrackAuto = false;
 	}
 
 	// Replace the ingame master audio mixer

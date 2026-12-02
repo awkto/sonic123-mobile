@@ -1068,6 +1068,7 @@ public class LauncherActivity extends Activity {
             group.addView(r);
         }
         list.addView(group);
+        list.addView(soundtrackRow());
         TextView about = ui.text("Sonic Classics " + versionName() + ". Sonic 1 and 2 run on the RSDKv4 decompilation, Sonic 3 & Knuckles on "
                 + "Sonic 3 A.I.R. (GPL-3.0, source: github.com/awkto/sonic123-mobile). No game data comes with this app: everything "
                 + "you see from the games is read from your own files.", 12, MenuUi.DIM, false);
@@ -1076,6 +1077,104 @@ public class LauncherActivity extends Activity {
         list.addView(about);
         col.addView(list);
         return scroll(col);
+    }
+
+    // ---------------------------------------------------------------- remastered soundtrack (#37)
+    private TextView soundtrackVal;
+    private final Runnable soundtrackPoll = new Runnable() {
+        @Override
+        public void run() {
+            if (soundtrackVal == null || !soundtrackVal.isAttachedToWindow()) return;
+            Soundtrack.Status st = Soundtrack.status(LauncherActivity.this);
+            soundtrackVal.setText(soundtrackValue(st));
+            if (st.state == Soundtrack.RUNNING) soundtrackVal.postDelayed(this, 700);
+        }
+    };
+
+    private static String soundtrackValue(Soundtrack.Status st) {
+        switch (st.state) {
+            case Soundtrack.RUNNING: return Soundtrack.label(st) + " · Stop";
+            case Soundtrack.DONE: return Soundtrack.label(st) + " · Delete…";
+            case Soundtrack.FAILED: return "Failed · Download again";
+            default: return "Not downloaded · Download";
+        }
+    }
+
+    /** Settings: Sonic 3 A.I.R.'s remastered soundtrack, download / progress / delete (Soundtrack) */
+    private View soundtrackRow() {
+        LinearLayout box = ui.column();
+        TextView k = ui.kicker("Soundtrack", MenuUi.MUTE);
+        k.setPadding(ui.dp(2), ui.dp(14), 0, ui.dp(8));
+        box.addView(k);
+        LinearLayout group = ui.column();
+        group.setBackground(ui.roundDp(MenuUi.PANEL2, 14));
+        ui.clipRound(group, 14);
+        LinearLayout r = ui.row();
+        r.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
+        r.setMinimumHeight(ui.dp(50));
+        r.addView(ui.text("Remastered soundtrack (Sonic 3 & Knuckles)", 15, 0xFFFFFFFF, false), new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
+        Soundtrack.Status st = Soundtrack.status(this);
+        soundtrackVal = ui.text(soundtrackValue(st), 15, MenuUi.GOLD, true);
+        soundtrackVal.setPadding(ui.dp(10), 0, 0, 0);
+        r.addView(soundtrackVal);
+        r.setContentDescription("Remastered soundtrack");
+        MenuUi.pressable(r, v -> {
+            Soundtrack.Status now = Soundtrack.status(this);
+            if (now.state == Soundtrack.DONE) {
+                Sheet sh = newSheet(true);
+                sh.body.addView(ui.kicker("Soundtrack", MenuUi.MUTE));
+                sh.body.addView(ui.bm("Delete the soundtrack?", "label", 26));
+                TextView t = ui.text("Sonic 3 & Knuckles then plays its original music. You can download the remastered soundtrack ("
+                        + Soundtrack.SIZE_TEXT + ") again here.", 15, MenuUi.MUTE, false);
+                t.setPadding(0, ui.dp(10), 0, ui.dp(6));
+                sh.body.addView(t);
+                sh.body.addView(goldButton("Delete", b -> {
+                    closeSheet();
+                    Soundtrack.delete(this);
+                    soundtrackPoll.run();
+                }), gap(10));
+                sh.body.addView(menuButton("Keep it", b -> closeSheet()), gap(8));
+                sh.show();
+                return;
+            }
+            if (now.state == Soundtrack.RUNNING) Soundtrack.delete(this);
+            else Soundtrack.start(this);
+            soundtrackVal.removeCallbacks(soundtrackPoll);
+            soundtrackVal.postDelayed(soundtrackPoll, 300);
+        });
+        group.addView(r);
+        box.addView(group);
+        TextView note = ui.text("Sonic 3 A.I.R.'s remastered music, from sonic3air.org (" + Soundtrack.SIZE_TEXT + "). The games play it from "
+                + "their next start; without it they play the original music.", 12, MenuUi.DIM, false);
+        note.setPadding(ui.dp(2), ui.dp(8), ui.dp(2), 0);
+        box.addView(note);
+        if (st.state == Soundtrack.RUNNING) soundtrackVal.postDelayed(soundtrackPoll, 700);
+        return box;
+    }
+
+    /** before the first S3&K / Sonic 3 / S&K start without the soundtrack: ask once (#37) */
+    private boolean askSoundtrack(GameDef g, Runnable go) {
+        if (!g.isAir() || !Soundtrack.shouldAsk(this)) return false;
+        Sheet sh = newSheet(false);
+        sh.body.addView(ui.kicker("Sonic 3 & Knuckles", MenuUi.MUTE));
+        sh.body.addView(ui.bm("Remastered soundtrack", "label", 26));
+        TextView t = ui.text("Download the remastered soundtrack (" + Soundtrack.SIZE_TEXT + ")? It downloads in the background and plays "
+                + "from the game's next start. You can also download or delete it later in Settings.", 15, MenuUi.MUTE, false);
+        t.setPadding(0, ui.dp(10), 0, ui.dp(6));
+        sh.body.addView(t);
+        sh.body.addView(goldButton("Download", b -> {
+            Soundtrack.setAsked(this);
+            Soundtrack.start(this);
+            closeSheet();
+            go.run();
+        }), gap(10));
+        sh.body.addView(menuButton("Use original music", b -> {
+            Soundtrack.setAsked(this);
+            closeSheet();
+            go.run();
+        }), gap(8));
+        sh.show();
+        return true;
     }
 
     private String versionName() {
@@ -1217,6 +1316,7 @@ public class LauncherActivity extends Activity {
     }
 
     private void launchClassic(GameDef g) {
+        if (askSoundtrack(g, () -> launchClassic(g))) return; // #37
         killGames();
         Intent i = new Intent(this, g.isAir() ? GameActivity.class : RsdkActivity.class).putExtra(RsdkActivity.EXTRA_GAME, g.data)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
@@ -1229,6 +1329,8 @@ public class LauncherActivity extends Activity {
     }
 
     private void launch(GameDef g, int slot, String[] args, String who, Intent extras) {
+        if (askSoundtrack(g, () -> launch(g, slot, args, who, extras))) return; // #37
+        if (g.isAir()) Soundtrack.status(this); // a finished download goes in place before the game starts
         killGames();
         Intent i = new Intent(this, g.isAir() ? GameActivity.class : RsdkActivity.class)
                 .putExtra(RsdkActivity.EXTRA_GAME, g.data)

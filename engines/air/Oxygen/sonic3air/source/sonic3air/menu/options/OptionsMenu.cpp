@@ -549,6 +549,7 @@ void OptionsMenu::update(float timeElapsed)
 							{
 								// Change soundtrack and restart music
 								config.mActiveSoundtrack = selectedEntry.selected().mValue;
+								config.mSonic123SoundtrackAuto = false;		// sonic123 (#37): the player's choice from now on
 								if (AudioOut::instance().hasLoadedRemasteredSoundtrack())
 								{
 									AudioOut::instance().stopSoundContext(AudioOut::CONTEXT_MENU + AudioOut::CONTEXT_MUSIC);
