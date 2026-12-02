@@ -52,6 +52,18 @@ both engines are skipped.
   Soundtrack Type in A.I.R.'s options clears it, so the player's choice stays. (Installs whose settings.json predates the
   flag count as "not chosen".)
 - Updating from 1.0.0-beta5, whose APK carried the soundtrack in its assets, loses it: download it once.
+- Verified (#37, x86_64 API 35 emulator, release-signed 1.0.0-beta7, fresh install): the first S3&K start asked; Download
+  started the download manager job and the game started with the original music (`ActiveSoundtrack` 0,
+  `Sonic123SoundtrackAuto` true); Settings showed "Downloading n%"; once the job was complete the row showed "Downloaded
+  (132 MB)" and the `.part` file was renamed; after a restart A.I.R. loaded `.../files//data/audioremaster.bin` and its
+  Options > Audio showed Soundtrack Type Remastered; Settings > Delete removed the file and the next start loaded only
+  the three base packages (original music). sonic3air.org served the file at only ~7 KB/s to the test host, so the
+  transfer itself was completed by hand for the test (network off, the same 131,677,405-byte package written to the
+  `.part` file, the download manager's row set to successful); everything after that is the app's and the game's own
+  path. Screenshots `shots/issue37-android/`.
+- Note on A.I.R.'s own download (Options): the download manager pre-allocates the target file at full size, and A.I.R.'s
+  own download writes straight to `data/audioremaster.bin`, so a game restarted before it completes finds a full-size
+  file that is mostly empty. The app's download avoids that with the `.part` file.
 - The standalone A.I.R. project (`engines/air/.../build/_android`, `dev.awkto.sonic3air`) still builds (`tools/air/build-apk.sh`);
   the merged app supersedes it.
 
