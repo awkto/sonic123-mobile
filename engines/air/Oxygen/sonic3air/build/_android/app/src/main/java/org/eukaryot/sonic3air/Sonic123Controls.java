@@ -13,6 +13,8 @@ import android.widget.RelativeLayout;
 
 import org.libsdl.app.SDLActivity;
 
+import dev.awkto.sonic123.menu.MenuPrefs;
+import dev.awkto.sonic123.ui.FullScreen;
 import dev.awkto.sonic123.ui.GamePadView;
 import dev.awkto.sonic123.ui.SettingsPanel;
 import dev.awkto.sonic123.ui.Ui;
@@ -102,35 +104,48 @@ final class Sonic123Controls implements GamePadView.Host
 			return;
 		final boolean portrait = (h > w);
 
-		int top = 0, bottom = 0;
-		WindowInsets insets = layout.getRootWindowInsets();
-		if (insets != null)
+		// the edges to keep clear (#29): full screen (as before) the system bars' stable space above / below the portrait band and
+		// the cut-out above it, nothing in landscape; full screen off: the shown system bars and the cut-out on every side
+		final boolean full = SDLActivity.sonic123IsFullscreenAllowed();
+		final WindowInsets insets = layout.getRootWindowInsets();
+		final android.graphics.Rect safe = new android.graphics.Rect();
+		if (!full)
+			safe.set(FullScreen.safe(insets, false));
+		else if (portrait && insets != null)
 		{
-			top = insets.getSystemWindowInsetTop();
-			bottom = insets.getSystemWindowInsetBottom();
+			safe.top = insets.getSystemWindowInsetTop();
+			safe.bottom = insets.getSystemWindowInsetBottom();
 			if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null)
-				top = Math.max(top, insets.getDisplayCutout().getSafeInsetTop());
+				safe.top = Math.max(safe.top, insets.getDisplayCutout().getSafeInsetTop());
 		}
+		final int top = safe.top, bottom = safe.bottom;
+		final int iw = Math.max(1, w - safe.left - safe.right);
 
-		final String key = w + "x" + h + ":" + top + ":" + bottom;
+		final String key = w + "x" + h + ":" + safe.toShortString();
 		if (!key.equals(lastLayout))
 		{
 			lastLayout = key;
-			RelativeLayout.LayoutParams sp, cp;
+			RelativeLayout.LayoutParams sp, cp, op;
 			if (portrait)
 			{
 				// Game band (#23): the engine renders the Mega Drive's 320 x 224 in levels (336 x 240 zoomed out, never narrower
 				// than 320, #26), 400 x 224 in menus (letterboxed); the band has the 320 x 224 shape
-				final int band = Math.min(Math.round(w * 224f / 320f), (h - top - bottom) * 55 / 100);
+				final int band = Math.min(Math.round(iw * 224f / 320f), (h - top - bottom) * 55 / 100);
 				sp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, band);
 				sp.topMargin = top;
 				cp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, Math.max(0, h - top - band - bottom));
 				cp.topMargin = top + band;
+				cp.leftMargin = sp.leftMargin = safe.left;
+				cp.rightMargin = sp.rightMargin = safe.right;
+				op = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT);
 			}
 			else
 			{
 				sp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT);
+				sp.setMargins(safe.left, safe.top, safe.right, safe.bottom);
 				cp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, 0);
+				op = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT);
+				op.setMargins(safe.left, safe.top, safe.right, safe.bottom);
 			}
 			padPortrait.release();
 			padLandscape.release();
@@ -138,6 +153,7 @@ final class Sonic123Controls implements GamePadView.Host
 			padLandscape.setVisibility(portrait ? View.GONE : View.VISIBLE);
 			surface.setLayoutParams(sp);
 			padPortrait.setLayoutParams(cp);
+			padLandscape.setLayoutParams(op);
 			padLandscape.bringToFront();
 			if (settings != null)
 				settings.bringToFront();
@@ -244,6 +260,10 @@ final class Sonic123Controls implements GamePadView.Host
 		LinearLayout screen = ui.section(body, "Screen");
 		ui.addRow(screen, ui.segmentRow("Orientation", "Portrait: 4:3 picture with the controls below. Landscape: full screen",
 			ORIENTATION_TITLES, Sonic123Settings.getOrientation(activity), i -> Sonic123Settings.setOrientation(activity, i)));
+		ui.addRow(screen, ui.switchRow("Full screen", "Off: the status bar and the navigation buttons stay visible", FullScreen.on(activity), on -> {
+			MenuPrefs.set(activity, MenuPrefs.FULLSCREEN, on ? 1 : 0);
+			activity.sonic123ApplyFullScreen();	// #29: at once
+		}));
 
 		LinearLayout pad = ui.section(body, "Controls");
 		ui.addRow(pad, ui.segmentRow("Size", null, SIZE_TITLES, pref(activity, "controlSize", 1, SIZES.length), i -> {

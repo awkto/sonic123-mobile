@@ -28,6 +28,8 @@ public final class MenuPrefs {
 
     public static final Row HOME = new Row("home", "Home screen", 0, false, "Card list", "Big carousel");
     public static final Row ORIENTATION = new Row("orientation", "Orientation", 0, true, "Rotate with device", "Portrait", "Landscape");
+    /** #29: on hides the status and navigation bars (immersive), off keeps them visible (dev.awkto.sonic123.ui.FullScreen) */
+    public static final Row FULLSCREEN = new Row("fullscreen", "Full screen", 1, true, "Off", "On");
     public static final Row ZOOM = new Row("zoom", "Zoom", 0, true, "Normal", "Out 1", "Out 2");
     public static final Row SIZE = new Row("controlSize", "Button size", 1, true, "Small", "Normal", "Large");
     public static final Row OPACITY = new Row("controlOpacity", "Opacity (landscape)", 1, true, "Faint", "Normal", "Solid");
@@ -39,7 +41,7 @@ public final class MenuPrefs {
     public static final Row CLASSIC = new Row("classic", "Original title and menus", 0, false, "Off", "On");
 
     public static final String[] GROUPS = { "Screen", "Controls", "Gameplay" };
-    public static final Row[][] ROWS = { { HOME, ORIENTATION, ZOOM }, { SIZE, OPACITY, HAPTICS, SECOND_JUMP }, { FF, SKIP, SIDEKICK, CLASSIC } };
+    public static final Row[][] ROWS = { { HOME, ORIENTATION, FULLSCREEN, ZOOM }, { SIZE, OPACITY, HAPTICS, SECOND_JUMP }, { FF, SKIP, SIDEKICK, CLASSIC } };
 
     private MenuPrefs() {}
 

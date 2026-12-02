@@ -170,7 +170,8 @@ public final class Ui {
         texts.addView(text(title, 15, TEXT, true));
         if (hint != null) texts.addView(text(hint, 13, DIM, false));
         r.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Switch s = new Switch(a);
+        // the Material switch (track and thumb): the games' activities use an old theme, whose switch is only a tiny ON / OFF text
+        Switch s = new Switch(new android.view.ContextThemeWrapper(a, android.R.style.Theme_Material));
         s.setChecked(checked);
         int[][] states = { { android.R.attr.state_checked }, {} };
         s.setThumbTintList(new ColorStateList(states, new int[] { ACCENT, Color.rgb(200, 202, 220) }));
