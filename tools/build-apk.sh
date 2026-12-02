@@ -2,19 +2,21 @@
 # SPDX-License-Identifier: MIT
 # Build the Sonic Classics APK (menu + RSDKv4 for Sonic 1 / 2 + Sonic 3 A.I.R. for Sonic 3 & Knuckles, no game data) into dist/.
 # Needs JDK 17 and an Android SDK with NDK 29.0.14206865, cmake 3.22.1, platform 36, build-tools 36.
-# Env: ANDROID_HOME (default /opt/android-sdk), ABIS (default "arm64-v8a;x86_64"), VARIANTS (default "debug release"),
+# Env: ANDROID_HOME (default /opt/android-sdk), ABIS (default "arm64-v8a", phones; ABIS=x86_64 for an emulator build, or
+#        "arm64-v8a;x86_64" for both), VARIANTS (default "debug release"),
 #      S123_KEYSTORE / S123_KEYSTORE_PASS / S123_KEY_ALIAS / S123_KEY_PASS for a release key (else the debug key signs),
 #      AIR_PACKED=<dir> packed A.I.R. data to use (enginedata.bin gamedata.bin audiodata.bin metadata.json scripts.bin
 #        [audioremaster.bin]); default: build A.I.R. for Linux and pack it (tools/air/pack-data.sh; compiles the
 #        scripts with the ROM from AIR_ROM / game/s3/ if there is one, else without, which gives the same scripts.bin),
-#      AIR_REMASTER=1 (default) ship A.I.R.'s remastered soundtrack (~126 MB), 0 = leave it out (the game offers a download).
+#      AIR_REMASTER=0 (default) leaves A.I.R.'s remastered soundtrack out (the game offers its own download, else the original
+#        music plays), 1 = ship it inside the APK (~126 MB more).
 # Fetched (not committed) on the first run: libogg 1.3.5 and libvorbis 1.3.7 into engines/rsdkv4/dependencies/android/
 # (SDL2 is A.I.R.'s vendored 2.32.10, shared by both engines), and A.I.R.'s audio data (tools/fetch-air-audio.sh).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export ANDROID_HOME="${ANDROID_HOME:-/opt/android-sdk}"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
-ABIS="${ABIS:-arm64-v8a;x86_64}"
+ABIS="${ABIS:-arm64-v8a}"
 VARIANTS="${VARIANTS:-debug release}"
 
 DEPS="$ROOT/engines/rsdkv4/dependencies/android"
@@ -56,7 +58,7 @@ fi
 ASSETS="$APP/air-assets"
 rm -rf "$ASSETS"; mkdir -p "$ASSETS/data"
 cp "$M/enginedata.bin" "$M/gamedata.bin" "$M/audiodata.bin" "$M/metadata.json" "$M/scripts.bin" "$ASSETS/data/"
-[ "${AIR_REMASTER:-1}" = 1 ] && cp "$M/audioremaster.bin" "$ASSETS/data/"
+if [ "${AIR_REMASTER:-0}" = 1 ]; then cp "$M/audioremaster.bin" "$ASSETS/data/"; fi
 cp "$S/_master_image_template/config.json" "$ASSETS/"
 
 if find "$APP/src" "$ASSETS" -iname '*.rsdk' -o -iname 'SData.bin' -o -iname 'Sonic_Knuckles_wSonic3.bin' | grep -q .; then

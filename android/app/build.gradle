@@ -24,8 +24,8 @@ android {
         minSdk 26
         targetSdk 35
         // above everything shipped before the merge (Sonic 1 & 2 app 0.5.0 = 6, Sonic 3 A.I.R. app = 4)
-        versionCode 104
-        versionName '1.0.0-beta5'
+        versionCode 105
+        versionName '1.0.0-beta6'
         externalNativeBuild {
             cmake {
                 // RETRO_DISABLE_PLUS=ON as for every shared RSDKv4 build (engines/rsdkv4 README)

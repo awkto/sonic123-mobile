@@ -56,10 +56,18 @@ static int skipMode = S123_SKIP_PRESS;
 static int zoomCfg  = 0;
 // keyboard (SDL scancodes) and gamepad (SDL game controller buttons, see Input.hpp for ZL / ZR) bindings; -1 = none
 static int keyFF       = 43; // SDL_SCANCODE_TAB, hold
-static int keyFFToggle = 9;  // SDL_SCANCODE_F
+#if RETRO_PLATFORM == RETRO_ANDROID
+static int keyFFToggle = -1; // #34: no toggle on Android (fast-forward only while held)
+#else
+static int keyFFToggle = 9; // SDL_SCANCODE_F
+#endif
 static int keyZoom     = 25; // SDL_SCANCODE_V (Shift+V goes back)
 static int padFF       = 10; // SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, hold
-static int padFFToggle = 8;  // SDL_CONTROLLER_BUTTON_RIGHTSTICK
+#if RETRO_PLATFORM == RETRO_ANDROID
+static int padFFToggle = -1; // #34
+#else
+static int padFFToggle = 8; // SDL_CONTROLLER_BUTTON_RIGHTSTICK
+#endif
 static int padZoom     = 9;  // SDL_CONTROLLER_BUTTON_LEFTSHOULDER
 static int padMap      = 4;  // SDL_CONTROLLER_BUTTON_BACK: level map (#10, web; the Android app reads Select itself)
 
@@ -81,6 +89,10 @@ void S123_ReadSettings(IniParser *ini)
     ini->GetInteger("sonic123", "PadFastForwardToggle", &padFFToggle);
     ini->GetInteger("sonic123", "PadZoom", &padZoom);
     ini->GetInteger("sonic123", "PadMap", &padMap);
+#if RETRO_PLATFORM == RETRO_ANDROID
+    // #34: on Android fast-forward runs only while held (the on-screen button, the gamepad's R1, Tab): no toggle key / button
+    keyFFToggle = padFFToggle = -1;
+#endif
     S123_SidekickReadSettings(ini); // #12
 }
 

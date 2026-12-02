@@ -8,7 +8,6 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
-import android.os.SystemClock;
 import android.util.SparseArray;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
@@ -24,8 +23,8 @@ import android.view.View;
  *
  * Utility row (small, the same in both apps): settings gear, level map, zoom out (dots show the level; only when the host has
  * zoom levels: S1/S2, not S3&K, #22), a reserved slot for
- * the character swap (#12, shown only when the host provides it), START (pause) and fast-forward. Fast-forward: fast while
- * held; a long press (0.6 s) or a double tap keeps it on; a tap while it is on turns it off.
+ * the character swap (#12, shown only when the host provides it), START (pause) and fast-forward. Fast-forward: fast only
+ * while held (#34: no long press / double tap that keeps it on).
  *
  * Contextual: a SKIP pill while the end-of-act sequence can be skipped (host state bit).
  *
@@ -45,11 +44,11 @@ public class GamePadView extends View {
     private static final int GEAR = 1 << 30, MAP = 1 << 29, ZOOM = 1 << 28, FF = 1 << 27, SWAP = 1 << 26, SKIP = 1 << 25;
     private static final int UTILITY = GEAR | MAP | ZOOM | FF | SWAP | SKIP;
     private static final int CTRL_NONE = 0, CTRL_DPAD = 1, CTRL_FACE = 2;
-    private static final long FF_TAP_MS = 250, FF_DOUBLE_TAP_MS = 400, FF_LATCH_MS = 600;
 
     public interface Host {
         void setButtons(int mask);
         void setFastForwardHeld(boolean held);
+        /** flips the engine's fast-forward toggle; only used to turn off a toggle left on (e.g. by a test argument), #34 */
         void toggleFastForward();
         /** next zoom level (only called when zoomLevels() > 1) */
         default void cycleZoom() {}
@@ -82,8 +81,6 @@ public class GamePadView extends View {
 
     private final SparseArray<int[]> pointers = new SparseArray<>(); // pointer id -> {control, mask}
     private int mask;
-    private long ffDownAt, ffLastTapAt;
-    private boolean ffLatchedThisPress;
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -110,18 +107,6 @@ public class GamePadView extends View {
                 invalidate();
             }
             postDelayed(this, 150);
-        }
-    };
-
-    /** a long press on fast-forward keeps it on */
-    private final Runnable ffLatch = new Runnable() {
-        @Override
-        public void run() {
-            if (!anyHeld(FF) || ffLatchedThisPress) return;
-            ffLatchedThisPress = true;
-            if ((state & STATE_FF_TOGGLED) == 0) host.toggleFastForward();
-            if (haptics) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
-            postDelayed(poll, 60);
         }
     };
 
@@ -175,7 +160,6 @@ public class GamePadView extends View {
     @Override
     protected void onDetachedFromWindow() {
         removeCallbacks(poll);
-        removeCallbacks(ffLatch);
         super.onDetachedFromWindow();
     }
 
@@ -321,11 +305,9 @@ public class GamePadView extends View {
                     return false; // landscape: a touch that hits nothing goes to the game
                 pointers.put(e.getPointerId(idx), p);
                 if (p[1] == FF) {
-                    ffDownAt = SystemClock.uptimeMillis();
-                    ffLatchedThisPress = false;
+                    // #34: fast only while held; a toggle left on (nothing on Android sets one now) goes off
+                    if ((state & STATE_FF_TOGGLED) != 0) host.toggleFastForward();
                     host.setFastForwardHeld(true);
-                    removeCallbacks(ffLatch);
-                    postDelayed(ffLatch, FF_LATCH_MS);
                 }
                 break;
             }
@@ -345,16 +327,13 @@ public class GamePadView extends View {
                     else if (p[1] == ZOOM && hasZoom()) host.cycleZoom();
                     else if (p[1] == SWAP && swap != null) swap.run();
                     else if (p[1] == SKIP) host.requestSkip();
-                    else if (p[1] == FF) ffReleased();
+                    else if (p[1] == FF && !anyHeld(FF)) host.setFastForwardHeld(false);
                     if ((p[1] & UTILITY) != 0) postDelayed(poll, 60); // show the new state soon
                 }
                 break;
             }
             case MotionEvent.ACTION_CANCEL:
-                if (anyHeld(FF)) {
-                    removeCallbacks(ffLatch);
-                    host.setFastForwardHeld(false);
-                }
+                if (anyHeld(FF)) host.setFastForwardHeld(false);
                 pointers.clear();
                 break;
         }
@@ -369,24 +348,6 @@ public class GamePadView extends View {
             invalidate();
         }
         return true;
-    }
-
-    /** fast-forward released: a double tap toggles it, a single tap while it is on turns it off */
-    private void ffReleased() {
-        removeCallbacks(ffLatch);
-        host.setFastForwardHeld(false);
-        long now = SystemClock.uptimeMillis();
-        if (ffLatchedThisPress || now - ffDownAt >= FF_TAP_MS) return; // a hold (or the long press that kept it on)
-        boolean on = (state & STATE_FF_TOGGLED) != 0;
-        if (on) {
-            host.toggleFastForward();
-            ffLastTapAt = 0;
-        } else if (now - ffLastTapAt < FF_DOUBLE_TAP_MS) {
-            host.toggleFastForward();
-            ffLastTapAt = 0;
-        } else {
-            ffLastTapAt = now;
-        }
     }
 
     private boolean anyHeld(int bit) {
@@ -404,7 +365,6 @@ public class GamePadView extends View {
     /** let go of everything (layout change, pause, settings opened) */
     public void release() {
         boolean ff = anyHeld(FF);
-        removeCallbacks(ffLatch);
         pointers.clear();
         mask = 0;
         try {
@@ -598,7 +558,7 @@ public class GamePadView extends View {
         }
     }
 
-    /** two triangles; lit while running, with the speed under it; a gold ring and "ON" while kept on */
+    /** two triangles; lit while running, with the speed under it (a gold ring and "ON" if a toggle is on) */
     private void drawFF(Canvas c, boolean on) {
         boolean active = on || (state & STATE_FF_ACTIVE) != 0, toggled = (state & STATE_FF_TOGGLED) != 0;
         fill.setColor(col(active ? LIT : BASE, 1f));

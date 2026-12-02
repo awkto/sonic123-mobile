@@ -122,7 +122,7 @@ extern "C"
 	void sonic123_setSkipWaiting(int mode);			// 0 off, 1 on press, 2 automatic
 	int  sonic123_getState();							// See Features::mPublishedState (bit 2: map available, bit 3: map open)
 	int  sonic123_getSkipWaiting();
-	void sonic123_debugAction(int action);				// For tests: 1 act end like after a boss, 3 Launch Base 2 finished (#28)
+	void sonic123_debugAction(int action);				// For tests: 1 act end like after a boss, 3 Launch Base 2 finished (#28), 4 leave a bonus stage (#35)
 	void sonic123_debugPoke(int address, int bytes, int value);	// For tests (#28): write 1/2/4 bytes of game RAM (0xffffXXXX, pass XXXX)
 	void sonic123_debugWarp(int x, int y);				// For tests (#12): restart the level at a checkpoint at x, y				// For tests: 1 = act end like after a boss (signpost spawner)
 	int  sonic123_debugInfo(int what);					// For tests: 0 game timer (frames), 1 score/10, 2 lives, 3 screen width,

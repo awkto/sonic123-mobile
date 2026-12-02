@@ -4,7 +4,8 @@
 #  - push / PR to main, by hand (workflow_dispatch): compile check. The APK and the zipped web builds are kept as
 #    workflow artifacts for 7 days; to keep them small they leave out A.I.R.'s remastered soundtrack (the game then
 #    offers its own download, the web page skips it).
-#  - tag v*: the same builds with the soundtrack, signed with the release key, attached to a GitHub Release.
+#  - tag v*: the same builds, signed with the release key, attached to a GitHub Release. The APK is arm64-v8a only and
+#    never has the soundtrack (the game downloads it on request); the S3&K web zip has it.
 # No game data is used or published: the S3&K scripts are compiled without a ROM (tools/air/pack-data.sh),
 # and tools/ci/guard-no-game-data.sh checks every output.
 name: build
@@ -81,8 +82,8 @@ jobs:
           else
             echo "::warning::no signing secrets: signed with the debug key"
           fi
-          remaster=0; [ "$GITHUB_REF_TYPE" = tag ] && remaster=1
-          VARIANTS=release AIR_PACKED="$RUNNER_TEMP/air-data" AIR_REMASTER=$remaster tools/build-apk.sh
+          # arm64-v8a (phones), no remastered soundtrack: the defaults of tools/build-apk.sh, for tags too
+          VARIANTS=release AIR_PACKED="$RUNNER_TEMP/air-data" AIR_REMASTER=0 ABIS=arm64-v8a tools/build-apk.sh
       - name: Name, verify, guard
         run: |
           set -eu
@@ -233,7 +234,7 @@ jobs:
           ls -l out
           pre=; case "$GITHUB_REF_NAME" in *-*) pre=--prerelease;; esac
           cat > notes.md <<'NOTES'
-          **Android**: `sonic-classics-*.apk`, the Sonic Classics app (`dev.awkto.sonic123`) with Sonic 1, Sonic 2 and Sonic 3 & Knuckles. Import your own game data in Settings > Game data: the `Data.rsdk` of Sonic 1 / Sonic 2 and the `Sonic_Knuckles_wSonic3.bin` ROM.
+          **Android**: `sonic-classics-*.apk`, the Sonic Classics app (`dev.awkto.sonic123`) with Sonic 1, Sonic 2 and Sonic 3 & Knuckles. Import your own game data in Settings > Game data: the `Data.rsdk` of Sonic 1 / Sonic 2 and the `Sonic_Knuckles_wSonic3.bin` ROM. The APK is for 64-bit ARM phones (arm64-v8a); Sonic 3 A.I.R.'s remastered soundtrack is not inside it: the game offers its own download, else the original music plays.
 
           **Web** (`*-web-*.zip`): Sonic 1 / 2 and Sonic 3 & Knuckles as static files; serve them from any web server (`.wasm` as `application/wasm`). The pages ask for your game data.
 
