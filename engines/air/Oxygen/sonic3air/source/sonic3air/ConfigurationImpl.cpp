@@ -117,6 +117,7 @@ void ConfigurationImpl::serializeSettingsInternal(JsonSerializer& serializer)
 	if (serializer.beginObject("Audio"))
 	{
 		serializer.serialize("ActiveSoundtrack", mActiveSoundtrack);
+		serializer.serialize("Sonic123SoundtrackAuto", mSonic123SoundtrackAuto);	// sonic123 (#37)
 		serializer.endObject();
 	}
 	else if (serializer.isReading())
