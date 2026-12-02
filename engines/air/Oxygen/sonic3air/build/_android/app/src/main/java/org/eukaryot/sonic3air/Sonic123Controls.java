@@ -24,7 +24,7 @@ import dev.awkto.sonic123.ui.Ui;
  * control panel below it. Landscape: the game full screen (A.I.R.'s wide 400 x 224) with the controls as an overlay.
  * The controls are the shared GamePadView (same look as the Sonic 1 / 2 app); they send the keys A.I.R. maps by default
  * (arrows, A, S, Enter) and A.I.R.'s own touch overlay is off (setExternalTouchControls). The gear opens the in-game
- * settings over the paused game: fast-forward speed, zoom, skip, orientation, the controls' size, opacity and vibration.
+ * settings over the paused game: fast-forward speed, skip, orientation, the controls' size, opacity and vibration.
  */
 final class Sonic123Controls implements GamePadView.Host
 {
@@ -35,7 +35,6 @@ final class Sonic123Controls implements GamePadView.Host
 	static final float[] OPACITIES = { 0.35f, 0.6f, 0.9f };
 	private static final String[] ORIENTATION_TITLES = { "Rotate", "Portrait", "Landscape" };
 	private static final String[] SPEED_TITLES = { "2x", "3x", "4x" };
-	private static final String[] ZOOM_TITLES = { "Default", "1.07x" };
 	private static final String[] SKIP_TITLES = { "Off", "On press", "Automatic" };
 
 	private final GameActivity activity;
@@ -128,8 +127,8 @@ final class Sonic123Controls implements GamePadView.Host
 			RelativeLayout.LayoutParams sp, cp, op;
 			if (portrait)
 			{
-				// Game band (#23): the engine renders the Mega Drive's 320 x 224 in levels (336 x 240 zoomed out, never narrower
-				// than 320, #26), 400 x 224 in menus (letterboxed); the band has the 320 x 224 shape
+				// Game band (#23): the engine renders the Mega Drive's 320 x 224 in levels (never narrower than 320, #26; no zoom
+				// out, #22), 400 x 224 in menus (letterboxed); the band has the 320 x 224 shape
 				final int band = Math.min(Math.round(iw * 224f / 320f), (h - top - bottom) * 55 / 100);
 				sp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, band);
 				sp.topMargin = top;
@@ -197,8 +196,6 @@ final class Sonic123Controls implements GamePadView.Host
 
 	@Override public void setFastForwardHeld(boolean held)	{ Sonic123Native.setFastForwardHeld(held); }
 	@Override public void toggleFastForward()				{ Sonic123Native.toggleFastForward(); }
-	@Override public void cycleZoom()						{ Sonic123Native.cycleZoom(); }
-	@Override public int zoomLevels()						{ return ZOOM_TITLES.length; }
 	@Override public void openSettings()					{ open(); }
 	@Override public void requestSkip()					{ Sonic123Native.requestSkip(); }
 	@Override public boolean hasSuper()						{ return true; }	// Y: Super transform in mid-air / cancel
@@ -206,10 +203,10 @@ final class Sonic123Controls implements GamePadView.Host
 	@Override
 	public int state()
 	{
-		// Sonic123Native.getState: bit 0 active, bit 1 toggled, zoom in bits 8..15, speed in 16..23
+		// Sonic123Native.getState: bit 0 active, bit 1 toggled, speed in 16..23 (no zoom: the pad hides its button)
 		final int s = Sonic123Native.getState();
 		showSwap(Sonic123Native.isSwapAvailable());	// #12
-		return (s & 3) | ((s & 0x10) != 0 ? GamePadView.STATE_SKIPPABLE : 0) | (((s >> 8) & 15) << 8) | (((s >> 16) & 15) << 12);	// bit 4: a skippable wait runs
+		return (s & 3) | ((s & 0x10) != 0 ? GamePadView.STATE_SKIPPABLE : 0) | (((s >> 16) & 15) << 12);	// bit 4: a skippable wait runs
 	}
 
 	// ---- in-game settings
@@ -245,13 +242,11 @@ final class Sonic123Controls implements GamePadView.Host
 	private void build(SettingsPanel panel, LinearLayout body, Ui ui)
 	{
 		final int s = Sonic123Native.getState();
-		final int speed = (s >> 16) & 0xff, zoom = (s >> 8) & 0xff, skip = (s >> 24) & 0xff;
+		final int speed = (s >> 16) & 0xff, skip = (s >> 24) & 0xff;
 
 		LinearLayout play = ui.section(body, "Gameplay");
 		ui.addRow(play, ui.segmentRow("Fast-forward speed", "The >> button: fast while held; a long press or a double tap keeps it on", SPEED_TITLES,
 			Math.max(0, Math.min(2, speed - 2)), i -> Sonic123Native.setFastForwardSpeed(i + 2)));
-		ui.addRow(play, ui.segmentRow("Zoom out", "In levels: a little more of the level, same picture shape (the Mega Drive's planes limit it to 240 lines)",
-			ZOOM_TITLES, Math.max(0, Math.min(ZOOM_TITLES.length - 1, zoom)), Sonic123Native::setZoomLevel));
 		ui.addRow(play, ui.segmentRow("Skip level end waits", "Signpost, capsule and score tally; score and bonuses count as usual. On press: the SKIP button or any button",
 			SKIP_TITLES, Math.max(0, Math.min(2, skip)), Sonic123Native::setSkipWaiting));
 		ui.addRow(play, ui.segmentRow("Sonic when you play Tails", "Sonic & Tails: the swap button gives you Tails; Sonic follows you or stands still (he comes back when left far behind)",
@@ -286,7 +281,7 @@ final class Sonic123Controls implements GamePadView.Host
 
 		LinearLayout more = ui.section(body, "More");
 		ui.addRow(more, ui.infoRow("Soundtrack, display, game tweaks and the controls of a gamepad are in the game's own Options menu "
-			+ "(pause, Options); fast-forward, skip and zoom are also under Options > Gameplay > Speed & View."));
+			+ "(pause, Options); fast-forward and skip are also under Options > Gameplay > Speed & Sidekick."));
 	}
 
 	/** Back closes the settings; true when the key was used */

@@ -22,7 +22,7 @@ function void GameMode.MainGame()
 		Standalone.onLevelStart()
 	}
 
-	Sonic123.onLevelInit()		// sonic123: zoom levels apply in normal levels only
+	Sonic123.onLevelInit()		// sonic123: portrait screen and level map in normal levels only
 #endif
 
 	initializeMainGame()

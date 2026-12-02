@@ -66,7 +66,7 @@ public final class Sonic123Menu implements GameMenuHost.Engine
 		try
 		{
 			int st = Sonic123Native.getState();
-			MenuPrefs.fromAir(mActivity, (st >> 16) & 0xff, (st >> 8) & 0xff, (st >> 24) & 0xff,
+			MenuPrefs.fromAir(mActivity, (st >> 16) & 0xff, -1, (st >> 24) & 0xff,	// zoom: -1 keeps the shared value (Sonic 1 / 2; none here, #22)
 				(Sonic123Native.getSidekickState() & 0x10) != 0 ? 1 : 0);
 		}
 		catch (UnsatisfiedLinkError ignored)
@@ -79,7 +79,6 @@ public final class Sonic123Menu implements GameMenuHost.Engine
 		try
 		{
 			Sonic123Native.setFastForwardSpeed(MenuPrefs.ffSpeed(mActivity));
-			Sonic123Native.setZoomLevel(MenuPrefs.get(mActivity, MenuPrefs.ZOOM));
 			Sonic123Native.setSkipWaiting(MenuPrefs.get(mActivity, MenuPrefs.SKIP));
 			Sonic123Native.setSidekickMode(MenuPrefs.get(mActivity, MenuPrefs.SIDEKICK));	// #12
 		}

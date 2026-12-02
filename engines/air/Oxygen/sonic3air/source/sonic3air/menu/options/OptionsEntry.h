@@ -142,10 +142,9 @@ namespace option
 		FBZ_ENTERCYLINDER,
 		PLAYER2_OFFSCREEN,
 
-		// sonic123: fast-forward, skip end-of-level waiting, zoom levels (Gameplay tab)
+		// sonic123: fast-forward, skip end-of-level waiting, sidekick (Gameplay tab)
 		S123_FAST_FORWARD_SPEED,
 		S123_SKIP_WAITING,
-		S123_ZOOM_LEVEL,
 		S123_SIDEKICK_MODE,
 		//HCZ_WATERPIPE,		// Left out of options as it's just too minor
 		//LBZ_CUPELEVATOR,		// Left out of options as it's just too minor

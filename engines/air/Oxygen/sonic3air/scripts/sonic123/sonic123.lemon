@@ -2,7 +2,7 @@
 	sonic123: script side of our gameplay features (SPDX-License-Identifier: MIT)
 
 	The settings live in the engine (sonic3air/source/sonic3air/sonic123/Features.*, saved in settings.json
-	and shown in Options > Gameplay > "Speed & View"); the native functions "Sonic123Native.*" expose them.
+	and shown in Options > Gameplay > "Speed & Sidekick"); the native functions "Sonic123Native.*" expose them.
 	Everything here is guarded, so the scripts still compile without those natives (non-GAMEAPP builds).
 
 	Skip end-of-level waiting (#8), mode 0 = off, 1 = on button press, 2 = automatic. Hooked into:
@@ -15,9 +15,8 @@
 	bonus at once (in chunks, so every extra life threshold is passed separately), continues and emeralds
 	are granted inside the special stage itself, not in the results.
 
-	Zoom levels (#7): the engine widens the game screen in normal levels; "Sonic123.onLevelInit" tells it
-	when a level is running, "Sonic123.getPlaneDrawWidth" makes the level drawing code keep the planes filled
-	for the next zoom level too, so zooming out during the game shows no stale columns.
+	Picture shape (#23): in normal levels the engine sets the portrait screen (320 x 224); "Sonic123.onLevelInit"
+	tells it when a level is running. There is no zoom out (#22, see docs/air.md "Zoom").
 */
 
 
@@ -54,7 +53,7 @@ function void Sonic123.resetSkip()
 function void Sonic123.onGameModeStart()
 {
 #if GAMEAPP
-	Sonic123Native.setZoomContext(0)
+	Sonic123Native.setLevelContext(0)
 #endif
 	Sonic123.skipLatched = false
 }
@@ -64,36 +63,13 @@ function void Sonic123.onLevelInit()
 {
 	Sonic123.resetSidekickSwitch()		// #12: the level creates Sonic as player 1 (sonic123/sidekick.lemon)
 #if GAMEAPP
-	// Zoom only in normal levels (AIZ .. DDZ, LRZ boss act / Hidden Palace): not in the ending (0x0d),
+	// Normal levels (AIZ .. DDZ, LRZ boss act / Hidden Palace) get the portrait screen and the level map: not the ending (0x0d),
 	// Competition Mode (0x0e..0x12), the bonus stages (0x13..0x15) or the final boss (0x17)
-	bool zoomable = (competition_mode.active == 0) && (global.zone <= 0x0c || global.zone == 0x16)
-	Sonic123Native.setZoomContext(zoomable ? 1 : 0)
+	bool normalLevel = (competition_mode.active == 0) && (global.zone <= 0x0c || global.zone == 0x16)
+	Sonic123Native.setLevelContext(normalLevel ? 1 : 0)
 #endif
 	Sonic123.skipLatched = false
 }
-
-// Width in pixels that level plane drawing should cover (instead of "getScreenWidth()")
-function u16 Sonic123.getPlaneDrawWidth()
-{
-#if GAMEAPP
-	return Sonic123Native.getPlaneDrawWidth()
-#else
-	return getScreenWidth()
-#endif
-}
-
-
-// Number of 16 pixel tile rows that a newly drawn plane column covers (instead of 0x0f): a zoomed-out screen is 240
-// lines tall, which needs 16 rows when the camera is not on a tile boundary (#23)
-function u16 Sonic123.getPlaneDrawRows()
-{
-#if GAMEAPP
-	return Sonic123Native.getPlaneDrawRows()
-#else
-	return 0x0f
-#endif
-}
-
 
 // Test hook, run by the engine for sonic123_debugAction(1): end the act the way a defeated boss does it
 // (signpost spawner: wait, signpost falls and spins, level results), so the skip can be tested anywhere
