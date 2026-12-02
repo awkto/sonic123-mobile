@@ -16,7 +16,15 @@ function void fn063446()
 	bool showKnucklesIntro = (isMainCharacter(CHARACTER_KNUCKLES) && checkpoint.number == 0)
 #if STANDALONE
 	// Show in AIZ instead of MHZ
-	showKnucklesIntro &= (global.zone_act == 0x0000 && Game.getSetting(SETTING_AIZ_INTRO_KNUCKLES) != 0 && !Game.isTimeAttack())
+	//  -> sonic123 (#28): Sonic & Knuckles alone keeps it in MHZ 1, where the original shows it
+	if (global.lock_on_state != 0)
+	{
+		showKnucklesIntro &= (global.zone_act == 0x0700 && !Game.isTimeAttack())
+	}
+	else
+	{
+		showKnucklesIntro &= (global.zone_act == 0x0000 && Game.getSetting(SETTING_AIZ_INTRO_KNUCKLES) != 0 && !Game.isTimeAttack())
+	}
 #else
 	// Show only in S&K alone
 	showKnucklesIntro &= (global.lock_on_state != 0)

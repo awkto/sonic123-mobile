@@ -98,4 +98,7 @@ function void EntryFunctions.sharedInit()
 	// Disabled the muffled underwater sound effect in any case
 	Game.setUnderwaterAudioEffect(0)
 #endif
+
+	// sonic123 (#28): Sonic 3 alone / Sonic & Knuckles alone rules for the app's entries
+	Sonic123Menu.applyGameRules()
 }

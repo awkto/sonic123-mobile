@@ -601,7 +601,8 @@ function void fn05f20a()
 	copyMemory(0xfffffca0, 0x060ada, 0x20)
 
 	// Attach "& Knuckles"
-	if (allocDynamicObjectStd())
+	//  -> sonic123 (#28): not for Sonic 3 alone, its ending shows "Sonic the Hedgehog 3"
+	if (!Sonic123Menu.isSonic3Alone() && allocDynamicObjectStd())
 	{
 		objA1.update_address = 0x05f526
 		u16[A1 + 0x46] = A0.u16

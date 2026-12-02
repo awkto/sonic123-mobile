@@ -17,7 +17,8 @@
 function void InitSaveSlots()
 {
 	// Without Sonic 3 locked-on, don't do anything here
-	if (global.lock_on_state != 0)
+	//  -> sonic123 (#28): except for the app's Sonic & Knuckles slots
+	if (!Sonic123Menu.canSaveGame())
 		return
 
 	sram.block_interrupts.u16 = 0
@@ -428,7 +429,7 @@ function void SaveGameSlot()
 function void SaveGameOnLevelFinished()
 {
 	// Save game slot
-	if (global.lock_on_state == 0 && global.active_saveslot != 0)
+	if (Sonic123Menu.canSaveGame() && global.active_saveslot != 0)		// sonic123 (#28): was "global.lock_on_state == 0"
 	{
 		A1 = global.active_saveslot
 
@@ -503,7 +504,7 @@ function void SaveGameOnLevelFinished()
 //# alias(fn00c532) deprecated
 function void UpdateLivesContinuesInSaveGame()
 {
-	if (global.lock_on_state == 0 && global.active_saveslot != 0)
+	if (Sonic123Menu.canSaveGame() && global.active_saveslot != 0)		// sonic123 (#28): was "global.lock_on_state == 0"
 	{
 		lives_counter = min(lives_counter, 99)
 		continues_counter = min(continues_counter, 99)

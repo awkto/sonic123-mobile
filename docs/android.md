@@ -95,9 +95,13 @@ picture exists yet the menu shows a neutral placeholder (a dashed box with a lab
   slot is picked (new game or continue: zone, characters, emeralds, lives, continues, score) and `general/saveslots.lemon` reads
   and writes the game's slot file instead of A.I.R.'s persistent data. The game saves as it always does (at the end of each zone),
   so a slot resumes at the start of the zone it was saved at, as in the original.
-- **Sonic 3 alone** ends after Launch Base: the slot is marked complete when Launch Base is finished and the engine stops at the
-  transition to Mushroom Hill; the app shows "Sonic 3 complete!" and returns to the slots.
-- **Sonic & Knuckles** starts new games at Mushroom Hill 1.
+- **Sonic 3 alone** (#28) plays by Sonic 3's rules (star post stars from 50 rings, Gumball Machine only, Sonic 3 music versions;
+  Sonic & Tails, Sonic or Tails) and ends after Launch Base: the slot is marked complete when Launch Base 2 is finished, the game
+  goes on to the ending and credits instead of Mushroom Hill, then the app shows "Sonic 3 complete!" and returns to the slots.
+- **Sonic & Knuckles alone** (#28) starts new games at Mushroom Hill 1 with the S&K cartridge's rules (A.I.R.'s "S&K alone" paths:
+  Knuckles' own intro, Chaos Emerald special stages from 0 emeralds, Slot Machine / Glowing Spheres bonus stages, S&K title
+  cards and credits; Sonic or Knuckles). Its slots keep S&K's own emeralds. See docs/air.md, "Sonic 3 alone and Sonic & Knuckles
+  alone".
 - The menu's own record per slot (time played, last played, act, character) is `files/meta/<game>-<slot>.json`, the thumbnail
   `files/art/thumb/<game>-<slot>.png`; Continue starts the slot played last (`files/meta/last.txt`), or returns to it while its
   game is still running in the background.
@@ -131,5 +135,13 @@ a crash after the audio lock fix. On Linux: RSDKv4 slot new game, act end save (
 Hill 2; A.I.R. slot new game, continue at Hydrocity with score, lives and emeralds from the slot file, S&K at Mushroom Hill,
 the app pause instead of the game's pause menu. Screenshots: `shots/issue9/`.
 
-Not verified end to end: the end of Sonic 3 after Launch Base (no quick way to finish Launch Base 2 in a test; the slot is marked
-complete in `SaveGameOnLevelFinished` and the engine stops on Mushroom Hill either way), a cleared slot's zone choice.
+Not verified end to end: a cleared slot's zone choice.
+
+#28 (same emulator, 1.0.0-beta3 release build): Sonic & Knuckles new games through the menu as Sonic (Mushroom Hill 1, S&K
+title card, no Tails) and as Knuckles (his intro: Egg Robo's bomb, Egg Robo flying off); the "Who's playing?" lists (S&K: Sonic,
+Knuckles; Sonic 3: Sonic & Tails, Sonic, Tails); the slot files after Save and quit (`slots-sk.bin` slots 1 and 2 at Mushroom Hill
+with their characters, `slots-s3.bin` slot 1, no `slots-s3k.bin`); the Sonic 3 ending: a Sonic 3 slot started with the test aid
+`-s123testfinish=120` (`adb shell am start -n dev.awkto.sonic123/org.eukaryot.sonic3air.GameActivity --es s123game s3 --ei s123slot 1
+--esa s123menuArgs -s123game=s3,-s123slot=1,-s123chars=0,-s123testfinish=120`) plays the ending and credits, then the app shows
+"Sonic 3 complete!" and the slot is complete. Special stages, emeralds, bonus stages and the slot contents were checked headless
+in the web build (`tests/air-modes-test.mjs`, docs/air.md). Screenshots: `shots/issue28/`.

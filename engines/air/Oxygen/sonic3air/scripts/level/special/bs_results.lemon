@@ -536,7 +536,7 @@ function void fn02e802()
 //# address-hook(0x00c4d2) end(0x00c530)
 function void CheckSaveGameSlotAfterBlueSpheres()
 {
-	if (global.active_saveslot != 0 && global.lock_on_state == 0)
+	if (global.active_saveslot != 0 && Sonic123Menu.canSaveGame())		// sonic123 (#28): was "global.lock_on_state == 0"
 	{
 		A1 = global.active_saveslot
 		if (!global.sk_bluespheres)

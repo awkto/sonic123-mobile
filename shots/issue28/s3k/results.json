@@ -1,0 +1,30 @@
+{
+ "scenario": "s3k",
+ "checks": [
+  {
+   "ok": true,
+   "what": "level started",
+   "data": {
+    "zoneact": 256,
+    "chars": 1,
+    "lockon": 0
+   }
+  },
+  {
+   "ok": true,
+   "what": "no S&K alone flag",
+   "data": 0
+  },
+  {
+   "ok": true,
+   "what": "S3&K: 65 rings at a star post -> Slot Machine (0x1500)",
+   "data": "0x1500"
+  },
+  {
+   "ok": true,
+   "what": "no console errors",
+   "data": []
+  }
+ ],
+ "errors": []
+}

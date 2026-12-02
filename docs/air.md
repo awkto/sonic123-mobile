@@ -438,6 +438,65 @@ With Sonic & Tails, a swap gives you Tails and makes Sonic the CPU sidekick; swa
   direct control, CNZ 1 start) only start when Tails is the sidekick (the swap needs the normal AI routine), but if one starts
   while you play Tails, Sonic just waits. Tails as player 1 does not carry Sonic.
 
+## Sonic 3 alone and Sonic & Knuckles alone (#28)
+
+The app's "Sonic 3" and "Sonic & Knuckles" entries run the same ROM (S&K with Sonic 3 locked on) under the rules of the two
+cartridges on their own. The engine argument `-s123game=s3|sk` (the app) or `-s123rules=s3|sk` (rules only, the web page's
+`?game=s3|sk`) picks them; `Sonic123Menu.isSonic3Alone()` / `isSKAlone()` (`scripts/sonic123/menu.lemon`) ask for them.
+
+**Sonic & Knuckles alone: A.I.R.'s own S&K-alone paths.** The original S&K code checks `SK_alone_flag` (Sonic 3 not locked on)
+in about 50 places, and A.I.R.'s scripts, translated from it, kept those checks as `global.lock_on_state` (`0xffffffae`). A.I.R.
+never sets it (it always plays the locked-on game), so `Sonic123Menu.applyGameRules()` (from `EntryFunctions.sharedInit`) sets it
+to `0xffff` for the S&K entry, as the original does at power-on. That alone gives, from A.I.R.'s scripts:
+
+- Giant rings lead to Chaos Emerald special stages with the S&K stage layouts and their own emerald order, from 0 emeralds
+  (`BlueSpheres`, `bs_results`); with all 7, giant rings give 50 rings (no Super Emeralds); the first rings in Mushroom Hill 1
+  with a negative subtype lead to Hidden Palace, as in the original.
+- Star post stars lead to the Slot Machine and the Glowing Spheres only (`Checkpoint.selectBonusStage`).
+- Mushroom Hill 1: Sonic starts at the S&K spot without Tails and without the combined game's Knuckles cutscene; Knuckles'
+  intro (Knuckles resting, Egg Robo's bomb, Egg Robo flying off; `level/07_mhz/intro_knuckles.lemon`) with Knuckles' S&K theme.
+- S&K's continue screen, credits and Knuckles' ending, the S&K level select rules (no Sonic 3 zones).
+
+Changed (`// sonic123 (#28)`), where A.I.R.'s standalone rewrites had dropped the check:
+
+- `GiantRing.isSuperEmeraldStage`: no Super Emerald stage when the flag is set (A.I.R.'s rewrite only looked at the zone).
+- Knuckles' intro: A.I.R. moved it to Angel Island 1 (setting "AIZ intro for Knuckles"); with the flag it stays in Mushroom Hill 1
+  (`fn063446`, the level start music in `maingame.lemon`).
+- Title cards: the original "Sonic & Knuckles" red bar (loaded from the ROM) instead of A.I.R.'s "Sonic 3 A.I.R." bar.
+- Saving: the S&K cartridge had no save game, so the flag also switches off saving (`InitSaveSlots`, `SaveGameOnLevelFinished`,
+  `UpdateLivesContinuesInSaveGame`, `CheckSaveGameSlotAfterBlueSpheres`). `Sonic123Menu.canSaveGame()` keeps it on for the app's
+  slots (`slots-sk.bin`), so the S&K slots keep zone, character, lives and S&K's own emeralds; the web page's `?game=sk` saves
+  nothing, as the cartridge.
+
+**Sonic 3 alone.** The S&K code has no "Sonic 3 alone" flag (that is a different cartridge), so the differences are added where
+the Sonic 3 disassembly (`s3.asm` of the public skdisasm) differs for the zones Angel Island to Launch Base:
+
+- Star posts show the stars from 50 rings on (S&K: 20), and they always lead to the Gumball Machine (Sonic 3's only bonus stage).
+- Special stages, giant rings and emeralds are the combined game's in the Sonic 3 zones already (Sonic 3 layouts, Chaos Emeralds,
+  50 rings once all 7 are collected).
+- The end: after Launch Base 2 (`TriggerNextZone(0x0700)` at the end of the post-boss cutscene), `MenuBridge::onTriggerNextZone`
+  goes on to A.I.R.'s Sonic / Tails ending (zone `0x0d01`: the Tornado, Angel Island, the credits) instead of Mushroom Hill; its
+  final logo is "Sonic the Hedgehog 3" without "& Knuckles". The slot is saved as complete (`SaveGameOnLevelFinished`). When the
+  ending is over (the game leaves the level mode), the app shows "Sonic 3 complete!". A Knuckles slot (from before #28; Knuckles
+  is not offered for Sonic 3 any more) stops at that point with the same message.
+- Music: each cartridge's own versions of the tracks that differ (extra life, invincibility, mini-boss, Knuckles' theme,
+  continue): Sonic 3 versions for Sonic 3, S&K versions for S&K (`MenuBridge::overrideSetting`, A.I.R.'s soundtrack settings).
+
+**Not reproduced** (not part of the S&K code A.I.R. is made from):
+
+- Sonic 3's own ending: on the cartridge, the boss is followed by a short scene of the character in Launch Base and a credits text
+  screen ("S3Credits"); A.I.R.'s Sonic / Tails ending of the combined game stands in for it (it starts with the character falling
+  from the sky, which in the combined game comes after the Death Egg).
+- Sonic 3's title cards (A.I.R.'s "Sonic 3 A.I.R." bar stays), Sonic 3's data select with 6 slots, its title screen.
+- The first giant rings of Mushroom Hill 1 (behind the S&K start) lead to the Hidden Palace emerald shrine in S&K alone, as on
+  the cartridge, where nothing happens without all 7 emeralds.
+
+**Test aids**: `sonic123_debugPoke(address, bytes, value)` (game RAM `0xffff0000 + address`), `sonic123_debugAction(3)` and
+`-s123testfinish=N` (N frames into the level: Launch Base 2 finished as after its final boss), `sonic123_debugInfo(32..38)`
+(S&K-alone flag, Chaos / Super Emeralds, characters, ending type, `sk_bluespheres`, the bridge state), and the web page's
+`?args=-s123game=sk,-s123slot=0,...` (the app's engine arguments, for testing its slots in the browser).
+`tests/air-modes-test.mjs` (`SCENARIO=sk-knuckles|sk-slot|s3|s3k|s3-end`, see its header) checks all of the above headless.
+
 ## Merging into the one app (phase 1c, #3)
 
 Done: A.I.R. runs as `org.eukaryot.sonic3air.GameActivity` (process `:air`) in the Sonic Classics app, started from its menu

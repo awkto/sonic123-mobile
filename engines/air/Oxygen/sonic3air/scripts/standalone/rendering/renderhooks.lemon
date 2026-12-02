@@ -695,7 +695,8 @@ function bool Standalone.onWriteToSpriteTable(s16 px, s16 py, u16 renderQueue)
 	}
 
 	// Title card red bar
-	if (objA0.update_address == addressof(TitleCard.RedBarElement.Update))
+	//  -> sonic123 (#28): Sonic & Knuckles alone keeps the original's "Sonic & Knuckles" bar (TitleCard.Init loads it from the ROM)
+	if (objA0.update_address == addressof(TitleCard.RedBarElement.Update) && global.lock_on_state == 0)
 	{
 		Renderer.drawCustomSprite("titlecard_redbar", px - 0x20, py - 0x40, 0x00, SPRITE_FLAG_PRIO | SPRITE_FLAG_NO_GLOBAL_TINT, renderQueue)
 		return true
