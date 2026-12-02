@@ -255,7 +255,7 @@ final class Sonic123Controls implements GamePadView.Host
 		final int speed = (s >> 16) & 0xff, skip = (s >> 24) & 0xff;
 
 		LinearLayout play = ui.section(body, "Gameplay");
-		ui.addRow(play, ui.segmentRow("Fast-forward speed", "The >> button: fast while held; a long press or a double tap keeps it on", SPEED_TITLES,
+		ui.addRow(play, ui.segmentRow("Fast-forward speed", "The >> button: fast while you hold it", SPEED_TITLES,
 			Math.max(0, Math.min(2, speed - 2)), i -> Sonic123Native.setFastForwardSpeed(i + 2)));
 		ui.addRow(play, ui.segmentRow("Skip level end waits", "Signpost, capsule and score tally; score and bonuses count as usual. On press: the SKIP button or any button",
 			SKIP_TITLES, Math.max(0, Math.min(2, skip)), Sonic123Native::setSkipWaiting));

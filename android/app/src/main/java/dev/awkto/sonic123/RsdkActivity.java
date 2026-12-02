@@ -375,7 +375,7 @@ public class RsdkActivity extends SDLActivity {
 
     private void buildSettings(SettingsPanel panel, LinearLayout body, Ui ui) {
         LinearLayout play = ui.section(body, "Gameplay");
-        ui.addRow(play, ui.segmentRow("Fast-forward speed", "The >> button: fast while held; a long press or a double tap keeps it on", Prefs.FF_SPEED_TITLES,
+        ui.addRow(play, ui.segmentRow("Fast-forward speed", "The >> button: fast while you hold it", Prefs.FF_SPEED_TITLES,
                 Prefs.ffSpeed(this), i -> Prefs.set(this, "ffSpeed", i)));
         ui.addRow(play, ui.segmentRow("Zoom out", "In zones: see more of the level, same picture shape", Prefs.ZOOM_TITLES,
                 Prefs.zoom(this), i -> Prefs.set(this, "zoom", i)));
