@@ -250,6 +250,21 @@ object. With a 240-line screen two things went wrong:
 
 With 224 lines, both problems are gone. Test hook `sonic123_debugInfo(39)` returns the size word.
 
+Tests (#22):
+- **Before**, on the old build (web, HCZ 1, zoom on, run right): wasm trap "unreachable", the game stopped. ICZ 1 ran at
+  31 frames/s with Sonic gone. Screenshots: `shots/issue22-before/`.
+- **After**, `tests/air-screen-test.sh` (web build, headless Chrome, 8 vCPU build host): one act of every zone, wide (400 x 224)
+  and portrait (320 x 224).
+  - In every act: V changes nothing, the height stays 224, and the collision list size is even and below 0x80 at
+    every sample while running.
+  - 57-59 frames/s everywhere; 17 of 17 pass. Screenshots: `shots/issue22/`.
+- **Android** (x86_64 emulator, 1.0.0-beta4 release build):
+  - HCZ 1, ICZ 1, AIZ 1 and MGZ 1 run at 320 x 224 in portrait and 400 x 224 after rotating to landscape, for 4400+
+    frames each, with no crash.
+  - The pad shows gear, map, START and fast-forward: no zoom button.
+  - The emulator's System UI kept showing "not responding" under the host's load, so touch input was only partly
+    driven. Screenshots: `shots/issue22-android/` (beta3 with its zoom button, beta4 without).
+
 **What a real 4:3 zoom would need** (1.25x = 400 x 300 and 1.5x = 480 x 360 in portrait, and about 500 x 280 and
 600 x 336 wide). We investigated this for #22 and stopped there. A.I.R. runs the original game logic on an emulated
 Mega Drive memory layout, and the picture comes from the VDP state that this logic builds. Every one of these limits
