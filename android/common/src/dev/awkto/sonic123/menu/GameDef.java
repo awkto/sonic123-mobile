@@ -116,15 +116,16 @@ public final class GameDef {
             new Char("Tails", "Alone", 1, "s2/char-tails"), new Char("Knuckles", "Glides, climbs", 2, "s2/char-knuckles")),
         new GameDef("s3k", AIR, "s3", "Sonic 3 & Knuckles", "Sonic 3 & K", "Sonic 3 A.I.R. · from Angel Island", 0xFFE5484D, 7,
             S3K_ACTS[0], S3K_ACTS[1], -1,
-            new Char("Sonic & Tails", "Tails follows", 0), new Char("Sonic", "Alone", 1), new Char("Tails", "Alone", 2),
-            new Char("Knuckles", "Own route", 3)),
+            new Char("Sonic & Tails", "Tails follows", 0, "air/char-sonic_tails"), new Char("Sonic", "Alone", 1, "air/char-sonic"),
+            new Char("Tails", "Alone", 2, "air/char-tails"), new Char("Knuckles", "Own route", 3, "air/char-knuckles")),
         // #28: the two cartridges on their own, with their own rules (the engine's -s123game=s3 / sk) and their own characters:
         // Sonic 3 has no Knuckles to play, Sonic & Knuckles no Tails
         new GameDef("s3", AIR, "s3", "Sonic 3", "Sonic 3", "Sonic 3 A.I.R. · ends after Launch Base", 0xFF2E9BD6, 7, S3_ACTS[0], S3_ACTS[1], -1,
-            new Char("Sonic & Tails", "Tails follows", 0), new Char("Sonic", "Alone", 1), new Char("Tails", "Alone", 2)),
+            new Char("Sonic & Tails", "Tails follows", 0, "air/char-sonic_tails"), new Char("Sonic", "Alone", 1, "air/char-sonic"),
+            new Char("Tails", "Alone", 2, "air/char-tails")),
         new GameDef("sk", AIR, "s3", "Sonic & Knuckles", "Sonic & Knuckles", "Sonic 3 A.I.R. · from Mushroom Hill", 0xFF19A974, 7,
             SK_ACTS[0], SK_ACTS[1], 6,
-            new Char("Sonic", "Alone", 1), new Char("Knuckles", "Own story", 3)),
+            new Char("Sonic", "Alone", 1, "air/char-sonic"), new Char("Knuckles", "Own story", 3, "air/char-knuckles")),
     };
 
     public static GameDef byId(String id) {
@@ -148,6 +149,12 @@ public final class GameDef {
         String lead = charName(engineId).split(" & ")[0].toLowerCase();
         return lead;
     }
+
+    /** #33: the A.I.R. games' card and header art: the title logo read from the ROM (S3&K: both logos as one), the zone a new
+     *  game starts in, the character shown when there is no save yet (A.I.R. engine id) */
+    public String airLogo() { return "air/logo-" + id; }
+    public int airStartZone() { return id.equals("sk") ? 0x0700 : 0x0000; }
+    public int airDefaultChar() { return id.equals("sk") ? 3 : id.equals("s3") ? 1 : 0; }
 
     /** a zone picture for an act of this game: the act select screenshot (S1 / S2) or a captured frame (S3&K) */
     public String zoneArt(int key) {
