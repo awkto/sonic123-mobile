@@ -8,14 +8,14 @@ web builds with the same `tools/` scripts the build host uses. No game data is u
 | Trigger | What it does |
 |---|---|
 | push to `main`, pull request to `main` | compile check: the APK and both web builds, kept as workflow artifacts for 7 days |
-| tag `v*` | the same builds, release-signed and with the S3&K remastered soundtrack, attached to a GitHub Release (a tag with a `-`, e.g. `v0.4.0-rc1`, makes a pre-release) |
+| tag `v*` | the same builds, release-signed, attached to a GitHub Release (the S3&K web zip with the remastered soundtrack, the APK without it) (a tag with a `-`, e.g. `v0.4.0-rc1`, makes a pre-release) |
 | `workflow_dispatch` | as a push (the button appears once the workflow is on `main`) |
 
 Jobs (they run in parallel where they can):
 
 - `air-data`: `tools/air/build-linux.sh` + `tools/air/pack-data.sh` -> A.I.R.'s packed data packages and `scripts.bin`,
   handed to the APK and A.I.R. web jobs as a 1-day artifact
-- `apk`: `AIR_PACKED=<that data> tools/build-apk.sh` (release variant, arm64-v8a + x86_64) -> `sonic-classics-<versionName>.apk`
+- `apk`: `AIR_PACKED=<that data> tools/build-apk.sh` (release variant, arm64-v8a only, no remastered soundtrack) -> `sonic-classics-<versionName>.apk`
 - `rsdkv4-web`: `tools/build-web.sh` -> `sonic-classics-s1s2-web-<versionName>.zip`
 - `air-web`: `AIR_PACKED=<that data> tools/air/build-web.sh` -> `sonic-classics-s3k-web-<versionName>.zip`
 - `release` (tags only): creates the GitHub Release with the three files.
@@ -24,8 +24,9 @@ File names carry the app's `versionName` (`android/app/build.gradle`); builds th
 `versionName` / `versionCode` before tagging a release. The standalone A.I.R. app (`tools/air/build-apk.sh`,
 `dev.awkto.sonic3air`) is superseded by Sonic Classics and not built in CI.
 
-To keep artifacts small, non-tag builds leave A.I.R.'s remastered soundtrack out (`AIR_REMASTER=0`: the app offers
-upstream's download, the web zip has no `audioremaster.bin`).
+The APK never has A.I.R.'s remastered soundtrack (`AIR_REMASTER=0`, from 1.0.0-beta6, tags too): S3&K offers upstream's
+download in its options, else the original music plays. To keep artifacts small, non-tag web zips leave it out as well
+(no `audioremaster.bin`); the tag's S3&K web zip has it.
 
 Caches: the Android NDK when the runner image lacks it (29.0.14206865), Gradle, emsdk (with
 emscripten's built ports, one cache per web job), ccache for every CMake build (Linux, emscripten, NDK), the
