@@ -36,34 +36,48 @@ both engines are skipped.
   and without A.I.R.'s remastered soundtrack. `ABIS=x86_64` builds for the emulator (`ABIS="arm64-v8a;x86_64"` both);
   `AIR_REMASTER=1` puts the soundtrack (126 MB) into the APK.
 - Size: about 20 MB (1.0.0-beta6, arm64-v8a, no soundtrack; ~21 MB for x86_64). With the soundtrack it was ~158 MB.
-- Soundtrack (#37): without it S3&K plays the original (emulated) music. Settings > Soundtrack > "Remastered soundtrack
-  (Sonic 3 & Knuckles)" shows Not downloaded / Downloading n% / Downloaded (132 MB) and downloads, stops or deletes it; the
-  first start of S3&K, Sonic 3 or S&K without it asks once ("Download the remastered soundtrack (132 MB)?" / "Use original
-  music"). `Soundtrack.java` downloads it the way A.I.R.'s own download does (Android's download manager, upstream's URL,
-  `GameActivity.startFileDownload`) to where A.I.R. loads it from: the app's external files dir,
-  `Android/data/dev.awkto.sonic123/files/data/audioremaster.bin` (one file; app updates keep it, an uninstall deletes it).
-  The download runs into `audioremaster.bin.part`, renamed once complete (checked in Settings and before an A.I.R. game
-  starts), so a game started meanwhile never loads half a package; the game plays it from its next start. A.I.R.'s own
-  Options > Audio > Soundtrack Type > Remastered > Start download (reachable with Settings > Original title and menus) still
-  works and writes the same file.
+- Soundtrack (#37): without it S3&K plays the original (emulated) music. The Extras tab's "Remastered soundtrack" card (section
+  Sound) shows Not downloaded / Downloading n% (x of 132 MB) / Downloaded (132 MB) with Download / Stop / Delete (Delete
+  asks first). While a download runs, the Games tab shows "Soundtrack downloading n%" on the S3&K, Sonic 3 and S&K cards
+  (card list and carousel) and a notification shows the progress; when it ends with the app open a toast says "Soundtrack
+  ready – plays from the next start" (the menu polls once a second while in front), else a notification. No question at
+  a game's start (1.0.0-beta8; beta7 asked once and had the row in Settings).
+- Download (`SoundtrackService`, a foreground service of type dataSync): sources are upstream (sonic3air.org, A.I.R.'s own
+  URL) and the build's mirrors. The mirrors are not in the repository: `tools/build-apk.sh` reads `S123_SOUNDTRACK_MIRRORS`
+  ("url1 url2") from the environment or the gitignored `tools/deploy.env` into `BuildConfig.SOUNDTRACK_MIRRORS`; CI uses
+  the repository secret of that name; without it the app uses sonic3air.org only. The UI never names a source and the log
+  says "upstream" / "mirror n/N". Before downloading, all sources are probed at once (first 512 KB, 3 s); those reporting
+  the expected size (131,677,405 bytes) are tried fastest first, an unreachable one is skipped. A failure or a stall (15 s
+  without data) moves to the next source, which resumes with an HTTP range. The finished file must have the SHA-256
+  `5763d6c9…0648be3f`; a file from upstream alone may instead just have the expected size (upstream may update its
+  file). Otherwise it is deleted and the next round starts (3 rounds). It downloads into `audioremaster.bin.part` and is
+  renamed once verified to where A.I.R. loads it: the app's external files dir,
+  `Android/data/dev.awkto.sonic123/files/data/audioremaster.bin` (one file; app updates keep it, an uninstall deletes
+  it), so a game started meanwhile never loads half a package; the game plays it from its next start. A.I.R.'s own
+  Options > Audio > Soundtrack Type > Remastered > Start download (reachable with Settings > Original title and menus)
+  still works and writes the same file (straight, from sonic3air.org).
 - Remastered by default once downloaded: A.I.R. sets `ActiveSoundtrack` to emulated at startup while the package is
   missing and saves that. `ConfigurationImpl::mSonic123SoundtrackAuto` (settings.json `Audio` > `Sonic123SoundtrackAuto`)
   remembers that this was not the player's choice, and the next start with the package switches to remastered. Changing
   Soundtrack Type in A.I.R.'s options clears it, so the player's choice stays. (Installs whose settings.json predates the
   flag count as "not chosen".)
 - Updating from 1.0.0-beta5, whose APK carried the soundtrack in its assets, loses it: download it once.
-- Verified (#37, x86_64 API 35 emulator, release-signed 1.0.0-beta7, fresh install): the first S3&K start asked; Download
-  started the download manager job and the game started with the original music (`ActiveSoundtrack` 0,
-  `Sonic123SoundtrackAuto` true); Settings showed "Downloading n%"; once the job was complete the row showed "Downloaded
-  (132 MB)" and the `.part` file was renamed; after a restart A.I.R. loaded `.../files//data/audioremaster.bin` and its
-  Options > Audio showed Soundtrack Type Remastered; Settings > Delete removed the file and the next start loaded only
-  the three base packages (original music). sonic3air.org served the file at only ~7 KB/s to the test host, so the
-  transfer itself was completed by hand for the test (network off, the same 131,677,405-byte package written to the
-  `.part` file, the download manager's row set to successful); everything after that is the app's and the game's own
-  path. Screenshots `shots/issue37-android/`.
+- Verified (#37, x86_64 API 35 emulator, release-signed 1.0.0-beta8 built with two mirrors, fresh install): the first S3&K
+  start goes straight into the game (no question); Extras shows "Not downloaded" / Download. Download: the probe found
+  upstream at ~65-195 KB/s, mirror 1 unreachable from the test network (skipped, log "probe mirror 1/2: no"), mirror 2 at
+  ~600-980 KB/s and used it; the card showed "Downloading n% (x of 132 MB)" / Stop, the S3&K, Sonic 3 and S&K cards
+  "Soundtrack downloading n%", the notification the progress; the whole file came from the mirror, "verified (sha-256)",
+  the toast "Soundtrack ready – plays from the next start" and "Downloaded (132 MB)" / Delete; after a restart A.I.R. loaded
+  `.../files//data/audioremaster.bin`. Delete (asks first) removed it. With both mirrors blocked on the test host the probe
+  answered only for upstream, which delivered the whole file (it was fast that day: 17 s), "verified (size, upstream)",
+  and A.I.R. loaded it after a restart. Note: upstream's file and the mirrors' file have the same size but different
+  SHA-256 (`55f460dd…` upstream, `5763d6c9…` the mirrors: a pack of the same soundtrack); both load. Remastered by default
+  after the download was checked on beta7 (Options > Audio showed Remastered; same engine code). Screenshots
+  `shots/issue37-android/` (beta7) and `shots/issue37-beta8-android/` (02, 03, 06, 07 from the first beta8 build, before the card got
+  its picture and the note lost the server name).
 - Note on A.I.R.'s own download (Options): the download manager pre-allocates the target file at full size, and A.I.R.'s
   own download writes straight to `data/audioremaster.bin`, so a game restarted before it completes finds a full-size
-  file that is mostly empty. The app's download avoids that with the `.part` file.
+  file that is mostly empty. The app's own download writes the `.part` file and renames it only after the check.
 - The standalone A.I.R. project (`engines/air/.../build/_android`, `dev.awkto.sonic3air`) still builds (`tools/air/build-apk.sh`);
   the merged app supersedes it.
 
