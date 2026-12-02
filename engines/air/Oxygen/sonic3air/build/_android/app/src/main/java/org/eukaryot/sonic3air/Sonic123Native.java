@@ -21,6 +21,9 @@ public final class Sonic123Native
 	/** Picture shape (#23): 0 = wide (A.I.R.'s 400 x 224, landscape), 1 = portrait (320 x 224, never narrower: #26). No zoom out (#22). */
 	public static native void setScreenShape(int shape);
 
+	/** #30: leave A.I.R.'s "Tap to continue" pause (after our settings panel paused the native thread). */
+	public static native void resumeFromFocusLoss();
+
 	/** On-screen Skip button (#24): skips the running end-of-level wait, as a button press does (mode "on press"). */
 	public static native void requestSkip();
 

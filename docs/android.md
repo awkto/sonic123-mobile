@@ -68,8 +68,25 @@ The approved game-styled mockup, built natively (`LauncherActivity` + `android/c
   game's own pause menu: Resume, Restart act, Map (the level map of #10), Settings, Save and quit to slots.
 - **Extras**: the intro of each game on demand (the original logos and title screen; it ends where the main menu would open,
   or with Back), Start at any act (game, act, character; no save), placeholders for Speedrun mode, Ghost races and Act maps.
-- **Settings**, shared by all games: home screen, orientation, zoom, button size and opacity, fast-forward speed, skip end of
+- **Settings**, shared by all games: home screen, orientation, full screen, zoom, button size and opacity, fast-forward speed, skip end of
   act, "Original title and menus" (On starts the games the old way, with their own menus), and Game data.
+
+### Full screen (#29)
+
+Settings > Screen > Full screen (also in the pause sheet's Settings and the gear's in-game settings of both engines; applied at
+once). On (the default) is immersive: the status bar and the navigation bar are hidden in the menu and in the games, a swipe from
+the edge shows them for a moment over the picture. Off keeps both bars (three buttons or the gesture bar) visible, and the menu,
+the game picture and the controls lay out between them: in portrait the game band starts below the status bar / cut-out and the
+control panel ends above the navigation bar, in landscape picture and controls stay clear of the bars and the cut-out on every
+side (the engines follow the smaller surface: RSDKv4 picks its width from the surface's shape, A.I.R. letterboxes).
+
+- `dev.awkto.sonic123.ui.FullScreen` (android/common): the setting (`MenuPrefs.FULLSCREEN`, key `fullscreen`), the window flags
+  for the menu, and the edges to keep clear (`safe`: cut-out always, system bars when they are shown).
+- Both engines ask SDL for full screen themselves (`SDL_SetWindowFullscreen` -> `SDLActivity.setWindowStyle`), and SDL drops it
+  for a moment when the window loses focus. A.I.R.'s SDL Java glue (used by both) applies the setting instead of those requests
+  (`SDLActivity.sonic123SetFullscreenAllowed`): on = immersive, off = the edge-to-edge flags with the bars shown.
+- Layout: `RsdkActivity.GameRoot` and `Sonic123Controls.applyLayout` place the game and the controls inside the safe edges; the
+  pause sheet, the settings panel and the A.I.R. map pad themselves the same way.
 
 ### Art from the player's own data
 
@@ -145,3 +162,12 @@ with their characters, `slots-s3.bin` slot 1, no `slots-s3k.bin`); the Sonic 3 e
 --esa s123menuArgs -s123game=s3,-s123slot=1,-s123chars=0,-s123testfinish=120`) plays the ending and credits, then the app shows
 "Sonic 3 complete!" and the slot is complete. Special stages, emeralds, bonus stages and the slot contents were checked headless
 in the web build (`tests/air-modes-test.mjs`, docs/air.md). Screenshots: `shots/issue28/`.
+
+#29 full screen (same emulator, debug build, three-button and gesture navigation): the setting in the menu's Settings (the
+menu shows or hides both bars at once), in the gear's in-game settings of both engines (applied at once while the game is
+paused) and through the pause sheet's Settings; with full screen off the status bar and the navigation buttons / gesture bar stay
+visible and nothing lies under them: Sonic 1 and Sonic 2 (portrait band below the status bar and control panel above the
+navigation bar; landscape picture and overlay between the status bar and the navigation buttons on the side or the gesture bar),
+S3&K the same (A.I.R. pillarboxes its picture in the smaller surface), the pause sheet over both, a device rotation in a game
+(Sonic 2, portrait -> landscape -> portrait), back from the background (Home, then Continue). Full screen on as before (immersive
+in the menu and the games). Screenshots: `shots/issue29/`.
