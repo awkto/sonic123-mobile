@@ -1,0 +1,244 @@
+# SPDX-License-Identifier: MIT
+# Build Sonic Classics (one Android app: Sonic 1 / 2 on RSDKv4, Sonic 3 & Knuckles on Sonic 3 A.I.R.) and the two web
+# builds, with the tools/ scripts the build host uses as well.
+#  - push / PR to main, by hand (workflow_dispatch): compile check. The APK and the zipped web builds are kept as
+#    workflow artifacts for 7 days; to keep them small they leave out A.I.R.'s remastered soundtrack (the game then
+#    offers its own download, the web page skips it).
+#  - tag v*: the same builds with the soundtrack, signed with the release key, attached to a GitHub Release.
+# No game data is used or published: the S3&K scripts are compiled without a ROM (tools/air/pack-data.sh),
+# and tools/ci/guard-no-game-data.sh checks every output.
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+env:
+  EMSDK_VERSION: 4.0.23
+  # SHA-256 of the release signing certificate (public); tag builds must be signed with it
+  RELEASE_CERT_SHA256: 65044503210f0ba61be1f793710f1dea0fb886b92e98ce303c6832416ea2c474
+  # ccache for every CMake build (Linux, emscripten, and the NDK builds under Gradle)
+  CMAKE_C_COMPILER_LAUNCHER: ccache
+  CMAKE_CXX_COMPILER_LAUNCHER: ccache
+
+jobs:
+  # ---------------------------------------------------------------- Sonic Classics APK (both engines)
+  apk:
+    needs: air-data
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/android-sdk
+        with:
+          ndk: 29.0.14206865
+          packages: platforms;android-36 build-tools;36.0.0 cmake;3.22.1
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-
+      - uses: actions/cache@v6
+        with:
+          path: engines/rsdkv4/dependencies/android
+          key: rsdkv4-android-deps-${{ hashFiles('tools/build-apk.sh') }}
+          restore-keys: rsdkv4-android-deps-
+      - uses: hendrikmuhs/ccache-action@v1.2.26
+        with:
+          key: apk
+          max-size: 800M
+      - uses: actions/download-artifact@v8
+        with:
+          name: air-data
+          path: ${{ runner.temp }}/air-data
+      - name: Build APK
+        env:
+          KS_B64: ${{ secrets.S123_KEYSTORE_B64 }}
+          S123_KEYSTORE_PASS: ${{ secrets.S123_KEYSTORE_PASS }}
+          S123_KEY_ALIAS: ${{ vars.S123_KEY_ALIAS }}
+          S123_KEY_PASS: ${{ secrets.S123_KEY_PASS }}
+        run: |
+          set -eu
+          if [ -n "$KS_B64" ]; then
+            export S123_KEYSTORE="$RUNNER_TEMP/release.jks"
+            printf '%s' "$KS_B64" | base64 -d > "$S123_KEYSTORE"
+            trap 'rm -f "$S123_KEYSTORE"' EXIT
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "::error::release signing secrets missing"; exit 1
+          else
+            echo "::warning::no signing secrets: signed with the debug key"
+          fi
+          remaster=0; [ "$GITHUB_REF_TYPE" = tag ] && remaster=1
+          VARIANTS=release AIR_PACKED="$RUNNER_TEMP/air-data" AIR_REMASTER=$remaster tools/build-apk.sh
+      - name: Name, verify, guard
+        run: |
+          set -eu
+          ver=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" android/app/build.gradle)
+          sfx=; [ "$GITHUB_REF_TYPE" = tag ] || sfx=-${GITHUB_SHA::8}
+          mkdir -p out
+          apk=out/sonic-classics-$ver$sfx.apk
+          mv "dist/sonic-classics-$ver-release.apk" "$apk"
+          tools/ci/check-apk.sh "$apk"
+          tools/ci/guard-no-game-data.sh "$apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apk
+          path: out/*.apk
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  # ---------------------------------------------------------------- web builds
+  rsdkv4-web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/emsdk
+        with:
+          version: ${{ env.EMSDK_VERSION }}
+          cache-key: rsdkv4
+      - uses: hendrikmuhs/ccache-action@v1.2.26
+        with:
+          key: rsdkv4-web
+          max-size: 200M
+      - name: Build web
+        run: tools/build-web.sh
+      - name: Zip, guard
+        run: |
+          set -eu
+          ver=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" android/app/build.gradle)
+          sfx=; [ "$GITHUB_REF_TYPE" = tag ] || sfx=-${GITHUB_SHA::8}
+          name=sonic-classics-s1s2-web-$ver$sfx
+          tools/ci/guard-no-game-data.sh dist-web
+          mkdir -p out && mv dist-web "$name" && zip -qr "out/$name.zip" "$name"
+          ls -l out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rsdkv4-web
+          path: out/*.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  # Sonic 3 & Knuckles: Linux build -> packed data (data packages + compiled scripts), for the APK and the web build
+  air-data:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri \
+            libasound2-dev libpulse-dev libxcomposite-dev libxxf86vm-dev libcurl4-openssl-dev xvfb xauth > /dev/null
+      - uses: actions/cache@v6
+        with:
+          path: engines/air/Oxygen/sonic3air/data/audio
+          key: air-audio-${{ hashFiles('tools/fetch-air-audio.sh') }}
+      - uses: hendrikmuhs/ccache-action@v1.2.26
+        with:
+          key: air-linux
+          max-size: 300M
+      - name: Linux build, pack data, compile scripts (no ROM)
+        run: |
+          set -eu
+          tools/air/build-linux.sh
+          AIR_ROM=/nonexistent tools/air/pack-data.sh
+          # the remastered soundtrack only goes into release builds
+          [ "$GITHUB_REF_TYPE" = tag ] || rm engines/air/Oxygen/sonic3air/_master_image_template/data/audioremaster.bin
+          tools/ci/guard-no-game-data.sh engines/air/Oxygen/sonic3air/_master_image_template/data
+      - uses: actions/upload-artifact@v7
+        with:
+          name: air-data
+          path: engines/air/Oxygen/sonic3air/_master_image_template/data
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
+
+  air-web:
+    needs: air-data
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/emsdk
+        with:
+          version: ${{ env.EMSDK_VERSION }}
+          cache-key: air
+      - uses: hendrikmuhs/ccache-action@v1.2.26
+        with:
+          key: air-web
+          max-size: 300M
+      - uses: actions/download-artifact@v8
+        with:
+          name: air-data
+          path: ${{ runner.temp }}/air-data
+      - name: Build web
+        run: |
+          remaster=0; [ "$GITHUB_REF_TYPE" = tag ] && remaster=1
+          AIR_PACKED="$RUNNER_TEMP/air-data" AIR_REMASTER=$remaster tools/air/build-web.sh
+      - name: Zip, guard
+        run: |
+          set -eu
+          ver=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" android/app/build.gradle)
+          sfx=; [ "$GITHUB_REF_TYPE" = tag ] || sfx=-${GITHUB_SHA::8}
+          name=sonic-classics-s3k-web-$ver$sfx
+          tools/ci/guard-no-game-data.sh dist-web
+          mkdir -p out && mv dist-web "$name" && zip -qr "out/$name.zip" "$name"
+          ls -l out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: air-web
+          path: out/*.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  # ---------------------------------------------------------------- GitHub Release (tags only)
+  release:
+    needs: [apk, rsdkv4-web, air-web]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          name: apk
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          pattern: '*-web'
+          merge-multiple: true
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          ls -l out
+          pre=; case "$GITHUB_REF_NAME" in *-*) pre=--prerelease;; esac
+          cat > notes.md <<'NOTES'
+          **Android**: `sonic-classics-*.apk`, the Sonic Classics app (`dev.awkto.sonic123`) with Sonic 1, Sonic 2 and Sonic 3 & Knuckles. Import your own game data in Settings > Game data: the `Data.rsdk` of Sonic 1 / Sonic 2 and the `Sonic_Knuckles_wSonic3.bin` ROM.
+
+          **Web** (`*-web-*.zip`): Sonic 1 / 2 and Sonic 3 & Knuckles as static files; serve them from any web server (`.wasm` as `application/wasm`). The pages ask for your game data.
+
+          This project contains no game data: you need your own copies of the games.
+          Sonic 3 A.I.R. is GPL-3.0; its source, with our changes, is this repository at this tag.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" out/* -R "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" \
+            --notes-file notes.md --generate-notes $pre

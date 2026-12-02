@@ -5,8 +5,8 @@
 # Env: ANDROID_HOME (default /opt/android-sdk), ABIS (default "arm64-v8a;x86_64"), VARIANTS (default "debug release"),
 #      S123_KEYSTORE / S123_KEYSTORE_PASS / S123_KEY_ALIAS / S123_KEY_PASS for a release key (else the debug key signs),
 #      AIR_PACKED=<dir> packed A.I.R. data to use (enginedata.bin gamedata.bin audiodata.bin metadata.json scripts.bin
-#        [audioremaster.bin]); default: build A.I.R. for Linux and pack it (tools/air/pack-data.sh, needs AIR_ROM or
-#        game/s3/Sonic_Knuckles_wSonic3.bin to compile the scripts),
+#        [audioremaster.bin]); default: build A.I.R. for Linux and pack it (tools/air/pack-data.sh; compiles the
+#        scripts with the ROM from AIR_ROM / game/s3/ if there is one, else without, which gives the same scripts.bin),
 #      AIR_REMASTER=1 (default) ship A.I.R.'s remastered soundtrack (~126 MB), 0 = leave it out (the game offers a download).
 # Fetched (not committed) on the first run: libogg 1.3.5 and libvorbis 1.3.7 into engines/rsdkv4/dependencies/android/
 # (SDL2 is A.I.R.'s vendored 2.32.10, shared by both engines), and A.I.R.'s audio data (tools/fetch-air-audio.sh).
