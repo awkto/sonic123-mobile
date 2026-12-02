@@ -2,7 +2,7 @@
 // Headless Chrome checks of the gameplay features of the S1/S2 web build (#6 fast-forward, #7 zoom out, #8 skip the act end).
 // usage: FEATURE=ff|zoom|skip|actend node tests/web-features-test.js <url> <outdir>
 //   (tools/web-test.sh runs it with WEB_TEST=web-features-test.js and serves dist-web/ with the game data)
-//   ff      quick-started stage: engine steps per shown frame at normal speed, Tab held, F toggle, the page's buttons, 4x
+//   ff      quick-started stage: engine steps per shown frame at normal speed, Tab held, F toggle, the page's hold button, 4x
 //   zoom    screen size, object activation range and screenshots at zoom 0 / 1 / 2 (V key and the page's select), pause while
 //           zoomed. Objects beyond the unzoomed range are only checked where the zoomed range reaches some: start it in a
 //           stage that has objects there (stage=GHZ2 for S1, CPZ1 for S2; GHZ 1's start has none, #25)
@@ -71,12 +71,14 @@ const INFO = { steps: 0, shown: 1, score: 2, lives: 3, list: 4, pos: 5, skipping
     await sleep(300);
     const r4 = await rate(2000);
     const st = await page.evaluate(() => Module._s123_state());
-    console.log('F toggle: ' + JSON.stringify(r4) + ' state ' + st + ' button ' + await page.$eval('#ff-toggle', (b) => b.className));
-    check(r4.ratio > 2.8 && (st & 2) && (await page.$eval('#ff-toggle', (b) => b.className)) === 'on', 'F toggles fast-forward on (button follows)');
-    await page.click('#ff-toggle');
+    const cls = await page.$eval('#ff-hold', (b) => b.className);
+    console.log('F toggle: ' + JSON.stringify(r4) + ' state ' + st + ' button ' + cls);
+    check(r4.ratio > 2.8 && (st & 2) && /toggled/.test(cls), 'F toggles fast-forward on (the hold button shows it)');
+    await tap('f');
     await sleep(300);
     const r5 = await rate(1000);
-    check(r5.ratio < 1.1, 'the page toggle button turns it off');
+    check(r5.ratio < 1.1, 'F again turns it off');
+    check(!(await page.$('#ff-toggle')), 'no page toggle button (#34: the page button only holds)');
     await page.select('#ff-speed', '4');
     const btn = await page.$('#ff-hold');
     const box = await btn.boundingBox();

@@ -38,6 +38,7 @@
   #opts select { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:5px 8px; font:inherit; }
   #opts button { padding:6px 14px; font-weight:600; background:var(--panel); color:var(--ink); border:1px solid var(--line); user-select:none; touch-action:none; }
   #opts button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  #opts button.toggled { box-shadow:0 0 0 2px var(--accent) inset; } /* #34: fast-forward kept on by F / gamepad R3 */
   #opts label { display:flex; gap:6px; align-items:center; }
   #opts a { color:var(--mute); }
   #opts button.wait { opacity:.55; } /* #12: swapping is not possible right now (title card, act end, tube, ...) */
@@ -75,8 +76,7 @@
     </div>
   </div>
   <div id="opts">
-    <button id="ff-hold" title="Fast-forward while held (Tab, gamepad R1)">&#9193; Hold</button>
-    <button id="ff-toggle" title="Fast-forward on / off (F, gamepad R3)">&#9193; Toggle</button>
+    <button id="ff-hold" title="Fast-forward while held (Tab, gamepad R1; F / gamepad R3 toggle it)">&#9193; Fast-forward</button>
     <label>Speed <select id="ff-speed"><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option></select></label>
     <label>Zoom <select id="zoom" title="Zoom out in zones (V, gamepad L1)"><option value="0">Default</option><option value="1">1.25x</option><option value="2">1.5x</option></select></label>
     <label>Skip act end <select id="skip" title="Sign post, capsule, score tally, special stage results">
@@ -271,17 +271,17 @@
   $("zoom").onchange = function () { OPT.zoom = +this.value; optSet("zoom", OPT.zoom); engineCall("s123_set_zoom", OPT.zoom); $("canvas").focus(); };
   $("skip").onchange = function () { OPT.skip = +this.value; optSet("skip", OPT.skip); engineCall("s123_set_skip_mode", OPT.skip); $("canvas").focus(); };
   var hold = $("ff-hold");
-  function holdOn(e) { e.preventDefault(); hold.className = "on"; engineCall("s123_set_ff_held", 1); }
-  function holdOff() { if (hold.className) { hold.className = ""; engineCall("s123_set_ff_held", 0); $("canvas").focus(); } }
+  function holdOn(e) { e.preventDefault(); hold.classList.add("on"); engineCall("s123_set_ff_held", 1); }
+  function holdOff() { if (hold.classList.contains("on")) { hold.classList.remove("on"); engineCall("s123_set_ff_held", 0); $("canvas").focus(); } }
   hold.addEventListener("pointerdown", holdOn);
   ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) { hold.addEventListener(t, holdOff); });
-  $("ff-toggle").onclick = function () { engineCall("s123_set_ff_toggle", -1); $("canvas").focus(); };
   // #12 sidekick switch: the button shows while playing Sonic & Tails in a zone
   $("swapbtn").onclick = function () { engineCall("s123_swap_character"); $("canvas").focus(); };
   $("sidekick").onchange = function () { OPT.sidekick = +this.value; optSet("sidekick", OPT.sidekick); engineCall("s123_set_sidekick_mode", OPT.sidekick); $("canvas").focus(); };
   // the engine reports its state when it changes (keys and gamepad buttons change it too)
   function s123State(s) {
-    $("ff-toggle").className = s & 2 ? "on" : "";
+    // #34: the page button is hold-only; it is outlined while F / R3 keep fast-forward on
+    hold.classList.toggle("toggled", (s & 2) !== 0);
     var z = (s >> 8) & 15;
     if (+$("zoom").value !== z) { $("zoom").value = String(z); OPT.zoom = z; optSet("zoom", z); }
     var sw = $("swapbtn"); // #12: bit 5 available, 6 ready now, 7 you play Tails
