@@ -8,6 +8,7 @@
 #      AIR_PACKED=<dir> packed A.I.R. data to use (enginedata.bin gamedata.bin audiodata.bin metadata.json scripts.bin
 #        [audioremaster.bin]); default: build A.I.R. for Linux and pack it (tools/air/pack-data.sh; compiles the
 #        scripts with the ROM from AIR_ROM / game/s3/ if there is one, else without, which gives the same scripts.bin),
+#      S123_SOUNDTRACK_MIRRORS="url1 url2" extra soundtrack download sources (#37; default: from tools/deploy.env, else none),
 #      AIR_REMASTER=0 (default) leaves A.I.R.'s remastered soundtrack out (the game offers its own download, else the original
 #        music plays), 1 = ship it inside the APK (~126 MB more).
 # Fetched (not committed) on the first run: libogg 1.3.5 and libvorbis 1.3.7 into engines/rsdkv4/dependencies/android/
@@ -45,6 +46,13 @@ typedef int64_t ogg_int64_t;
 typedef uint64_t ogg_uint64_t;
 #endif
 H
+
+# #37: the soundtrack's extra download sources come from the environment or the gitignored tools/deploy.env (never committed)
+if [ -z "${S123_SOUNDTRACK_MIRRORS:-}" ] && [ -f "$ROOT/tools/deploy.env" ]; then
+  S123_SOUNDTRACK_MIRRORS=$(sed -n 's/^S123_SOUNDTRACK_MIRRORS=["'"'"']\{0,1\}\([^"'"'"']*\).*/\1/p' "$ROOT/tools/deploy.env" | head -n1)
+fi
+export S123_SOUNDTRACK_MIRRORS="${S123_SOUNDTRACK_MIRRORS:-}"
+echo "soundtrack download sources: sonic3air.org + $(wc -w <<< "$S123_SOUNDTRACK_MIRRORS") mirror(s)"
 
 APP="$ROOT/android/app"
 # A.I.R.'s packed data -> android/app/air-assets (gitignored), as tools/air/build-apk.sh puts it into the A.I.R. app
