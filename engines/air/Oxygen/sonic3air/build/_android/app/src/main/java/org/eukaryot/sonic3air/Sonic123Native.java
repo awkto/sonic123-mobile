@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// sonic123: engine entry points for the Android UI (fast-forward, zoom and swap buttons, settings, level map).
+// sonic123: engine entry points for the Android UI (fast-forward and swap buttons, settings, level map).
 // Implemented in libmain (sonic3air/source/sonic3air/sonic123/Features.cpp and Map.cpp). All methods may be called from
 // the UI thread at any time after the game library is loaded (GameActivity loads it); the engine applies
 // them on its next frame.
@@ -18,13 +18,7 @@ public final class Sonic123Native
 	/** Fast-forward speed setting: 2, 3 or 4 (saved in settings.json). */
 	public static native void setFastForwardSpeed(int speed);
 
-	/** Next zoom level (0 -> 1 -> 0), saved as setting. */
-	public static native void cycleZoom();
-
-	/** Zoom level 0..1, saved as setting. */
-	public static native void setZoomLevel(int level);
-
-	/** Picture shape (#23): 0 = wide (A.I.R.'s 400 x 224, landscape), 1 = portrait (320 x 224, never narrower: #26); zoom keeps the shape. */
+	/** Picture shape (#23): 0 = wide (A.I.R.'s 400 x 224, landscape), 1 = portrait (320 x 224, never narrower: #26). No zoom out (#22). */
 	public static native void setScreenShape(int shape);
 
 	/** On-screen Skip button (#24): skips the running end-of-level wait, as a button press does (mode "on press"). */
@@ -36,7 +30,7 @@ public final class Sonic123Native
 	/**
 	 * Current state, for button highlights: bit 0 = fast-forward active, bit 1 = fast-forward toggled on,
 	 * bit 2 = in a normal level (the map can open), bit 3 = map open, bit 4 = a skippable wait runs (#24),
-	 * bits 8..15 = zoom level, bits 16..23 = fast-forward speed, bits 24..31 = skip mode.
+	 * bits 8..15 = 0, bits 16..23 = fast-forward speed, bits 24..31 = skip mode.
 	 */
 	public static native int getState();
 
@@ -51,7 +45,6 @@ public final class Sonic123Native
 	public static native void mapClose();
 
 	public static boolean isFastForwarding()	{ return (getState() & 0x01) != 0; }
-	public static int getZoomLevel()			{ return (getState() >> 8) & 0xff; }
 
 	// #12 sidekick switch (Sonic & Tails): swap who the player controls
 

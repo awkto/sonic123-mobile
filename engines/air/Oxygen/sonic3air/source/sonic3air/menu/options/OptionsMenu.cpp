@@ -128,7 +128,6 @@ OptionsMenu::OptionsMenu(MenuBackground& menuBackground) :
 		setupOptionEntryInt(option::GAME_SPEED,					&config.mSimulationFrequency);
 		setupOptionEntryInt(option::S123_FAST_FORWARD_SPEED,	&sonic123::Features::instance().mFastForwardSpeed);	// sonic123
 		setupOptionEntryInt(option::S123_SKIP_WAITING,			&sonic123::Features::instance().mSkipWaiting);		// sonic123
-		setupOptionEntryInt(option::S123_ZOOM_LEVEL,			&sonic123::Features::instance().mZoomLevel);		// sonic123
 		setupOptionEntryInt(option::S123_SIDEKICK_MODE,		&sonic123::Features::instance().mSidekickMode);		// sonic123 (#12)
 
 		setupOptionEntryPercent(option::MASTER_VOLUME,			&config.mAudio.mMasterVolume);

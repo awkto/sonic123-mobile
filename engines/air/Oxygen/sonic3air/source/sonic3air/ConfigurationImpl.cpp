@@ -138,7 +138,7 @@ void ConfigurationImpl::serializeSettingsInternal(JsonSerializer& serializer)
 	// Time Attack
 	serializer.serialize("InstantTimeAttackRestart", mInstantTimeAttackRestart);
 
-	// sonic123: fast-forward speed, skip end-of-level waiting, zoom level
+	// sonic123: fast-forward speed, skip end-of-level waiting, sidekick mode
 	sonic123::Features::instance().serialize(serializer);
 
 	// Game settings

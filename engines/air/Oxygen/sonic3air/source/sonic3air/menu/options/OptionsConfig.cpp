@@ -446,7 +446,7 @@ void OptionsConfig::buildGameplay()
 	ConfigBuilder configBuilder(mGameplayOptions);
 
 	// sonic123: our additions (see sonic3air/sonic123/Features.h)
-	CATEGORY("Speed & View")
+	CATEGORY("Speed & Sidekick")
 	{
 		configBuilder.addSetting("Fast-Forward Speed:", option::S123_FAST_FORWARD_SPEED)
 			.addOption("2x", 2)
@@ -457,10 +457,6 @@ void OptionsConfig::buildGameplay()
 			.addOption("Off", 0)
 			.addOption("On Button Press", 1)
 			.addOption("Automatic", 2);
-
-		configBuilder.addSetting("Zoom Out:", option::S123_ZOOM_LEVEL)
-			.addOption("Off", 0)
-			.addOption("On", 1);
 
 		// #12: Sonic & Tails, T / left stick button / the swap button switch who you control
 		configBuilder.addSetting("Sonic When You Play Tails:", option::S123_SIDEKICK_MODE)

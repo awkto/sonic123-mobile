@@ -22,7 +22,8 @@ import android.view.View;
  * second jump button (B) for two-thumb players sits left of JUMP (setting, off by default). Down + jump (spin dash)
  * works by holding the d-pad's lower half with the left thumb and tapping JUMP with the right.
  *
- * Utility row (small, the same in both apps): settings gear, level map, zoom out (dots show the level), a reserved slot for
+ * Utility row (small, the same in both apps): settings gear, level map, zoom out (dots show the level; only when the host has
+ * zoom levels: S1/S2, not S3&K, #22), a reserved slot for
  * the character swap (#12, shown only when the host provides it), START (pause) and fast-forward. Fast-forward: fast while
  * held; a long press (0.6 s) or a double tap keeps it on; a tap while it is on turns it off.
  *
@@ -50,11 +51,12 @@ public class GamePadView extends View {
         void setButtons(int mask);
         void setFastForwardHeld(boolean held);
         void toggleFastForward();
-        void cycleZoom();
+        /** next zoom level (only called when zoomLevels() > 1) */
+        default void cycleZoom() {}
         /** STATE_* bits | zoom level << 8 | fast-forward speed << 12 */
         int state();
-        /** number of zoom levels (the button shows level - 1 dots) */
-        int zoomLevels();
+        /** number of zoom levels (the button shows level - 1 dots); 1 or less: no zoom button (S3&K, #22) */
+        default int zoomLevels() { return 1; }
         void openSettings();
         /** the Skip pill was tapped */
         void requestSkip();
@@ -63,6 +65,8 @@ public class GamePadView extends View {
     }
 
     private final Host host;
+
+    private boolean hasZoom() { return host.zoomLevels() > 1; }
     private final boolean overlay;
     private Runnable openMap, swap;
     private float scale = 1f, overlayOpacity = 0.6f;
@@ -218,14 +222,14 @@ public class GamePadView extends View {
 
         // utility row: gear, map, zoom, swap, START pill, fast-forward
         float step = tbR * 2.45f, sw = u * (overlay ? 0.075f : 0.095f), sh = u * 0.03f;
-        float rowW = step * (2 + (openMap != null ? 1 : 0) + (swap != null ? 1 : 0)) + tbR * 1.4f + sw * 2 + tbR * 1.4f + tbR;
+        float rowW = step * (1 + (openMap != null ? 1 : 0) + (hasZoom() ? 1 : 0) + (swap != null ? 1 : 0)) + tbR * 1.4f + sw * 2 + tbR * 1.4f + tbR;
         float x = overlay ? w / 2f - rowW / 2f + tbR : tbR * 1.6f;
         gearX = x;
         x += step;
         mapX = x;
         if (openMap != null) x += step;
         zoomX = x;
-        x += step;
+        if (hasZoom()) x += step;
         swapX = x;
         if (swap != null) x += step;
         float startCx = overlay ? x - tbR + tbR * 0.4f + sw : (x - tbR + (w - tbR * 1.6f - tbR)) / 2f;
@@ -283,7 +287,7 @@ public class GamePadView extends View {
         float tr = tbR * 1.25f;
         if (near(x, y, gearX, tbY, tr)) return new int[] { CTRL_NONE, GEAR };
         if (openMap != null && near(x, y, mapX, tbY, tr)) return new int[] { CTRL_NONE, MAP };
-        if (near(x, y, zoomX, tbY, tr)) return new int[] { CTRL_NONE, ZOOM };
+        if (hasZoom() && near(x, y, zoomX, tbY, tr)) return new int[] { CTRL_NONE, ZOOM };
         if (swap != null && near(x, y, swapX, tbY, tr)) return new int[] { CTRL_NONE, SWAP };
         if (near(x, y, ffX, tbY, tr)) return new int[] { CTRL_NONE, FF };
         if (inRect(startRect, x, y, startRect.height() * 0.4f)) return new int[] { CTRL_NONE, START };
@@ -338,7 +342,7 @@ public class GamePadView extends View {
                 if (p != null) {
                     if (p[1] == GEAR) host.openSettings();
                     else if (p[1] == MAP && openMap != null) openMap.run();
-                    else if (p[1] == ZOOM) host.cycleZoom();
+                    else if (p[1] == ZOOM && hasZoom()) host.cycleZoom();
                     else if (p[1] == SWAP && swap != null) swap.run();
                     else if (p[1] == SKIP) host.requestSkip();
                     else if (p[1] == FF) ffReleased();
@@ -423,7 +427,7 @@ public class GamePadView extends View {
         opacity = Math.max(opacity, 0.6f);
         drawGear(c, (mask & GEAR) != 0);
         if (openMap != null) drawMap(c, (mask & MAP) != 0);
-        drawZoom(c, (mask & ZOOM) != 0);
+        if (hasZoom()) drawZoom(c, (mask & ZOOM) != 0);
         if (swap != null) drawSwap(c, (mask & SWAP) != 0);
         drawStart(c, (mask & START) != 0);
         drawFF(c, (mask & FF) != 0);

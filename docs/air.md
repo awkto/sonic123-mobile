@@ -79,8 +79,8 @@ and the portrait layout offsets the game band by the top inset / display cutout.
 the game and the controls whenever the window changes shape:
 
 - Portrait: the SDL surface is a band at the top (below the camera cut-out) in the shape of the Mega Drive's 320 x 224
-  picture, which the engine renders in levels (`Sonic123Native.setScreenShape(1)`, see "Zoom levels" below; 336 x 240
-  zoomed out); menus, special and bonus stages stay 400 x 224, letterboxed in the band. The control panel fills the rest.
+  picture, which the engine renders in levels (`Sonic123Native.setScreenShape(1)`; no zoom out, see "Zoom" below);
+  menus, special and bonus stages stay 400 x 224, letterboxed in the band. The control panel fills the rest.
   The picture is never narrower than 320 (#26): the game scripts use `getScreenExtend()` = (width - 320) / 2 as an
   unsigned 16 bit value. The first version (#23) rendered a 4:3 304 x 224 picture: the extend was then about 32760, and
   for Tails or Knuckles at the start of AIZ 1 (no intro) the left level border jumped to x = 0x9310, the player was
@@ -92,7 +92,8 @@ the game and the controls whenever the window changes shape:
 The controls are the shared `GamePadView` (`android/common`, also used by the Sonic 1 / 2 app; the look of our
 Sonic CD and Sonic Mania apps): an 8-way d-pad in a round well, one big JUMP, a smaller SUPER (A.I.R.'s Y button:
 Super transform in mid-air, or cancel it with the Super Cancel setting), an optional second jump (B, setting), and a
-utility row: settings gear, level map (when present), zoom out (dots show the level), a reserved character swap slot,
+utility row: settings gear, level map (when present), zoom out (only when the host has zoom levels: Sonic 1 / 2, not
+S3&K, #22), a reserved character swap slot,
 START and fast-forward (fast while held; a long press or a double tap keeps it on; a tap turns it off). A SKIP pill
 appears while an end-of-level wait can be skipped (mode "on press": the waits call `Sonic123Native.markSkippable`, the
 button sets `Sonic123Native.requestSkip`, which `Sonic123.skipWaiting` takes like a button press). Haptic tick on every
@@ -101,7 +102,7 @@ press. The buttons send the keys A.I.R. maps by default (arrows, A, S, Enter, W 
 hide its own overlay in both orientations (its "Tap to continue" after an app switch goes away with START).
 
 The gear opens the in-game settings (`SettingsPanel`) over the paused game (`pauseNativeThread`): fast-forward
-speed, zoom, skip level end waits (stored by the engine in `settings.json`), orientation (rotate / portrait /
+speed, skip level end waits (stored by the engine in `settings.json`), orientation (rotate / portrait /
 landscape) and the controls' size, landscape opacity, second jump button and vibration (SharedPreferences `sonic123`). Back or
 "Back to game" closes it. Portrait lock uses `USER_PORTRAIT` because SDLSurface treats a wide surface under
 `PORTRAIT` as not ready. On Android the engine re-syncs its render size with the SDL window every frame (a resize
@@ -177,12 +178,12 @@ Android is unchanged.
   drives the web build step by step (see `tools/air/web-test.mjs`). Screenshots: `shots/issue18/`,
   `shots/issue19/`.
 
-## Fast-forward, skip end-of-level waiting, zoom levels (#6, #8, #7)
+## Fast-forward, skip end-of-level waiting, no zoom (#6, #8, #7, #22)
 
 Engine side: `source/sonic3air/sonic123/Features.{h,cpp}` (settings, input, C entry points), script side:
 `scripts/sonic123/sonic123.lemon` plus small hooks marked `sonic123` in the game scripts. The settings are in
-the in-game Options menu (Gameplay tab, category "Speed & View") and saved in `settings.json` (object
-`"Sonic123"`: `FastForwardSpeed`, `SkipWaiting`, `ZoomLevel`).
+the in-game Options menu (Gameplay tab, category "Speed & Sidekick") and saved in `settings.json` (object
+`"Sonic123"`: `FastForwardSpeed`, `SkipWaiting`, `SidekickMode`; an old `ZoomLevel` is ignored).
 
 What upstream A.I.R. already had, and what we reuse:
 
@@ -191,7 +192,7 @@ What upstream A.I.R. already had, and what we reuse:
 | `Simulation::setSpeed` (dev-mode numpad speed keys 1x/2x/3x/5x/10x, Y-button cutscene skip at 4x) | fast-forward sets the same simulation speed |
 | real-time audio (`AudioOut::realtimeUpdate`): music and sounds play at wall-clock speed, independent of the simulation | nothing to do: under fast-forward the music keeps its pitch and tempo, sound effects just come more often |
 | "Game Speed" secret setting (50..144 Hz simulation frequency) | not used (it is a permanent speed change, locked behind a secret) |
-| widescreen: game screen 400x224 (`GameScreen` in config), scripts use `getScreenWidth()` everywhere; dev mode lets numpad `*` / `/` change the width 320..496 in 16 px steps | zoom levels and the portrait shape set the screen size the same way (`VideoOut::setScreenSize`) |
+| widescreen: game screen 400x224 (`GameScreen` in config), scripts use `getScreenWidth()` everywhere; dev mode lets numpad `*` / `/` change the width 320..496 in 16 px steps | the portrait shape sets the screen size the same way (`VideoOut::setScreenSize`) |
 | "Score Tally Speed-Up" option (Tweaks): faster counting, holding A/B/C/Start counts in steps of 200 | kept; our skip ends the waits completely and works on any button press or automatically |
 | dev-mode Act Select / level select, our quick start (#19) | used by the tests to get into a level |
 
@@ -223,39 +224,62 @@ Counting stays correct: the remaining bonus is added at once but in chunks of at
 inside the special stage, not in the results, so the skip cannot lose them. The signpost fall itself is not
 skipped (hitting it for items is part of the game).
 
-### Zoom levels (#7, #23)
+### Zoom (#7, #23, #22): none in S3&K
 
-Zoom out keeps the picture's shape: width and height grow by the same factor. Two levels:
+S3&K has no zoom out. Levels render 400 x 224 (wide: desktop, web, Android landscape) or 320 x 224 (Android portrait),
+and every other screen renders 400 x 224. The Android pad shows no zoom button for S3&K (`GamePadView` shows it only when the
+host has more than one zoom level). The A.I.R. settings, the Options menu and the web corner menu have no zoom setting.
+The shared "Zoom" setting of the app is for Sonic 1 / 2 only: S3&K ignores it and does not overwrite it.
 
-| Shape | Level 0 | Level 1 |
+History: #7 widened the picture (400 / 448 / 496 x 224). #23 kept the picture's shape instead, and that allowed only one
+level: 336 x 240 in portrait and 432 x 240 wide (1.07x). On a phone (#22) that level hung the game, and the bottom
+16 lines did not move with the level. #22 removed zoom.
+
+**Crash and frozen lines (#22).** The scripts keep the per-line horizontal scroll offsets in RAM `0xffffe000..0xffffe37f`.
+That is 224 lines of 4 bytes, and the vertical-blank code DMAs `getScreenHeight() * 4` bytes of it to the VDP. The next
+RAM is the dynamic object collision list: at `0xffffe380` its size word (twice the number of objects), then one word per
+object. With a 240-line screen two things went wrong:
+- The bottom 16 lines took the collision list as their scroll offsets. Those values do not follow the camera, so the
+  lines looked frozen.
+- Deformation code that writes `getScreenHeight()` lines overwrote the collision list. That includes the generic
+  `WriteScrollOffsets` used by AIZ, HCZ, CNZ, ICZ, MHZ, FBZ, SOZ, LRZ, SSZ and DEZ, and AIZ's own loop. Line 224's
+  plane A word, `-camera x`, became the size word. The players' touch-response loop reads that list before the object
+  that resets it runs: `while (numObjects != 0) { ...; numObjects -= 2 }`. An odd camera x therefore never reaches 0.
+  The game hangs, and on Android that shows up as "not responding" or a crash. An even value walks up to 32767 garbage
+  object pointers.
+
+With 224 lines, both problems are gone. Test hook `sonic123_debugInfo(39)` returns the size word.
+
+**What a real 4:3 zoom would need** (1.25x = 400 x 300 and 1.5x = 480 x 360 in portrait, and about 500 x 280 and
+600 x 336 wide). We investigated this for #22 and stopped there. A.I.R. runs the original game logic on an emulated
+Mega Drive memory layout, and the picture comes from the VDP state that this logic builds. Every one of these limits
+would have to be lifted, and most of them sit in the game scripts of all 14 zones:
+
+| Limit | Where | Work |
 |---|---|---|
-| wide (desktop, web, Android landscape) | 400 x 224 | 432 x 240 (1.07x) |
-| portrait (Android) | 320 x 224 | 336 x 240 (1.07x) |
+| Planes A / B are 512 x 256 (64 x 32 cells) at VRAM `0xc000` / `0xe000`; the hscroll table is at `0xf000` and the sprite table at `0xf800`, so VRAM is full. Taller (64 x 64) or wider (128 x 32 for 600 px) planes do not fit. | `maingame.lemon` (`setPlayfieldSizeInPixels(512, 256)`), `PlaneManager` (buffer holds 0x1000 cells) | Engine: plane storage outside the 64 KB VRAM, or virtual planes. Scripts: every plane address computation is `(row & 0x0f) * 0x80`-style for 32 rows. |
+| The level drawing code fills the planes incrementally around the camera: 15 or 16 tile rows, columns for the screen width. | `level_display.lemon` plus custom background routines per zone (AIZ, HCZ, MGZ, CNZ, ICZ, LBZ, MHZ, FBZ, SOZ, LRZ, SSZ, DEZ, DDZ) | The foreground could be generated in the engine from the layout, as the level map (#10) does. Backgrounds are drawn per zone with their own row and section logic, and vertically they are made for a 256-line plane. A taller screen shows the background repeating unless each zone's background code is rewritten. |
+| Per-line scroll: RAM buffer for 224 lines (above); `ScrollOffsetsManager` holds 256 lines; the zones' deformation code writes 224 lines with fixed counts (39 such loops in the level and boss scripts, 9 `u8` loops over `getScreenHeight()` that would never end at 256 or more lines). | `general/rendering.lemon`, every `level_*.lemon` deformation | Move the buffer (67 references in 24 files), size every deformation for the screen height, and extend the engine's scroll tables. |
+| Camera: the vertical follow offset (0x60) and the level bottom limits assume 224 lines. 121 places set `move_area.bottom`, many of them boss arenas and events that lock the camera. | `general/camera.lemon`, zone events, bosses | Horizontally, upstream already adjusts for the screen width with `getScreenExtend()` throughout. A vertical equivalent would have to be added to every event and arena, or the camera handled separately for rendering. |
+| Water: the H-interrupt split line and the underwater palette for the screen height. | `level_water.lemon`, `Renderer.configureHInt` | Probably works with `getScreenHeight()`, needs checking per water zone. |
+| Objects: the spawn window is camera y & 0xff80 - 0x80 .. + 0x200 and x up to +0x280. Render culling uses `getScreenHeight()`. | `objectspawning.lemon`, `rendering.lemon` | Mostly fine up to 360 lines. Objects that delete themselves by fixed distances need checking. |
 
-V cycles 0 -> 1 -> 0; setting in Options ("Zoom Out: Off / On") and in the web corner menu. The shape is set by the
-platform layer (`sonic123_setScreenShape`, Android: `Sonic123Native.setScreenShape`); the web stays wide.
-Widths are multiples of 16 (as upstream's dev-mode widths) and at least 320, so the shapes are kept within 2 %:
-336 x 240 is 1.40:1 (320 x 224: 1.43:1), 432 x 240 is 1.80:1. A level loads with the default 400 x 224 and gets its zoom / portrait size 60 frames later, behind
-the title card: loading AIZ 1 with a narrower screen left its animated plant tiles with wrong patterns.
+Two ways to go about it:
+1. **Virtual planes in the engine.** Planes A and B would be rendered from a larger engine-side buffer (for example
+   1024 x 512). Cells inside the VDP window would come from VRAM, so effects the scripts draw stay exact. Cells outside
+   it would come from the level layout, the way `sonic123/Map.cpp` builds the act. This works for the foreground. The
+   background has no generic source: about half of the zones draw it in sections with their own mapping.
+2. **Generalise the scripts.** Taller planes would get new VRAM homes, and the drawing, deformation, camera and event
+   code of every zone would change. That is what upstream did for the width (widescreen) over years of releases.
 
-- Applies in normal levels only. Special stages, bonus stages, Competition Mode, the final boss, the ending, menus and the
-  title screen keep 400 x 224 in both shapes (`Sonic123.onGameModeStart` / `Sonic123.onLevelInit`).
-  The HUD is drawn at the same pixel size and stays at the screen edges.
-- Why only 1.07x: A.I.R. draws the levels with the Mega Drive VDP planes, 512 x 256 pixels each, which the level code
-  fills incrementally as the camera moves (only the newly visible 16 pixel row or column). The plane height allows
-  256 - 16 = 240 visible lines, and a zoom that keeps the shape cannot grow the width more than the height. The first
-  version (#7) only widened the picture (400 / 448 / 496 x 224, up to 1.24x), which changed its shape (the user saw
-  the portrait band turn "ultra wide"). More zoom needs taller planes (64 x 64 cells, 8 KB each, which do not fit the
-  Mega Drive VRAM layout S3K uses) and every zone's background drawing code rewritten for them; not done.
-- Live switching: the level drawing code (`level/level_display.lemon` and the HCZ/LBZ/SSZ/DDZ variants) keeps
-  the planes filled for the next zoom level too (`Sonic123.getPlaneDrawWidth`), and the vertical row update already
-  draws 240 lines ahead (`oldOffset + 0xf0`), so zooming out during play shows no stale rows or columns.
-- Objects: the object manager spawns objects up to 0x280 = 640 px right of the camera's left edge and 0x80 to
-  the left, so there is no pop-in at 432 px.
+Either way it is weeks of work. Every zone, act transition and boss needs checking, and a mistake looks like this
+crash: memory next to a buffer gets overwritten and the game hangs or kills the player. The user chose to drop zoom for
+S3&K (#22). An S3&K port on an engine that draws levels from complete layer data, as RSDKv4 does for Sonic 1 / 2, gets
+zoom for free. Keep that in mind when comparing engines.
 
 ### Android on-screen buttons
 
-See "Portrait layout and controls" above: the fast-forward and zoom buttons are in the toolbar of `GamePadView`
+See "Portrait layout and controls" above: the fast-forward button is in the toolbar of `GamePadView`
 (portrait panel and landscape overlay), the settings behind the gear.
 
 ### Entry points (Android buttons, web page)
@@ -268,22 +292,22 @@ JNI in `Features.cpp`):
 | `setFastForwardHeld(boolean)` | `sonic123_setFastForwardHeld(int)` | FF button press / release |
 | `toggleFastForward()` | `sonic123_toggleFastForward()` | |
 | `setFastForwardSpeed(int)` | `sonic123_setFastForwardSpeed(int)` | 2..4, saved |
-| `cycleZoom()` / `setZoomLevel(int)` | `sonic123_cycleZoom()` / `sonic123_setZoomLevel(int)` | 0..1, saved |
 | `setScreenShape(int)` | `sonic123_setScreenShape(int)` | 0 wide, 1 portrait (#23, 320 x 224 since #26), not saved |
 | `requestSkip()` | `sonic123_requestSkip()` | on-screen SKIP (#24) |
 | `setSkipWaiting(int)` | `sonic123_setSkipWaiting(int)` | 0..2, saved |
-| `getState()` | `sonic123_getState()` | bit 0 FF active, bit 1 FF toggled, bit 2 in a normal level (map available), bit 3 map open, bit 4 skippable wait, bits 8-15 zoom, 16-23 speed, 24-31 skip |
+| `getState()` | `sonic123_getState()` | bit 0 FF active, bit 1 FF toggled, bit 2 in a normal level (map available), bit 3 map open, bit 4 skippable wait, bits 8-15 0 (no zoom), 16-23 speed, 24-31 skip |
 
 The web page calls the same C functions as `Module._sonic123_*`. `sonic123_debugInfo(n)` and
-`sonic123_debugAction(1)` are test hooks (read game state; end the act like a defeated boss does).
+`sonic123_debugAction(1)` are test hooks (read game state; end the act like a defeated boss does). `sonic123_debugInfo(39)`
+is the collision list size word at 0xffffe380 (#22 test: it must stay even and below 0x80).
 
 ### Tests
 
 - Web (`AIR_STEPS`, new ops `down/up/call/info/rate/until/expect` in `tools/air/web-test.mjs`):
   game timer 59 frames/s normal, 176 with F held (3x), 177 toggled with Shift+F, 119 with Tab at 2x,
   237 with the entry point at 4x, back to 60 after release; with a fake standard gamepad (`AIR_FAKEPAD=1`)
-  175 with R held, 175 after an L press, 58 after another L press; screen width 400 / 448 / 496 at zoom 0 / 1 / 2,
-  V cycles back to 400; 0 console errors. Screenshots `shots/issue6/`, `shots/issue7/` (AIZ 1 at zoom 0/1/2,
+  175 with R held, 175 after an L press, 58 after another L press; screen width 400 / 448 / 496 at zoom 0 / 1 / 2
+  (zoom as it was in #7, removed in #22), V cycles back to 400; 0 console errors. Screenshots `shots/issue6/`, `shots/issue7/` (AIZ 1 at zoom 0/1/2,
   no stale columns or missing objects at the edges, also while running at zoom 2), `shots/issue8/`.
 - Skip (`?stage=aiz2` / `hcz2`, `sonic123_debugAction(1)` = boss-style act end: wait, signpost, results):
   from the act end to "results done" took 88 frames with Automatic and 1003 frames with Off (AIZ 2), with
@@ -291,7 +315,7 @@ The web page calls the same C functions as `Module._sonic123_*`. `sonic123_debug
   On Button Press: one B press while the signpost spins skips the rest (HCZ 2). The hook ends an act 1 the
   same way, but outside the boss arena the act 1 -> 2 layout change of some zones reads invalid memory
   (seen in HCZ 1 with skipping on and off), so the tests use act 2.
-- Android (x86_64 emulator, API 34, 1080x2400, this APK 26.03.28.2): portrait pad shows FF and ZOOM between
+- Android (x86_64 emulator, API 34, 1080x2400, this APK 26.03.28.2; zoom as it was then, removed in #22): portrait pad shows FF and ZOOM between
   SCREEN and pause; ZOOM 0 -> 1 -> 2 narrows the game band (the 16:9 band letterboxes the wider picture);
   holding FF 1.5 s latches "FF ON": the game timer ran 40.4 s in 13.2 s (3.06x), after a tap 13.3 s in 13.0 s;
   the zoom level is saved in `settings.json`. Landscape (SCREEN > Landscape, or a cold start in landscape):
@@ -393,7 +417,7 @@ With Sonic & Tails, a swap gives you Tails and makes Sonic the CPU sidekick; swa
 
 | | Swap | Setting "Sonic when you play Tails" |
 |---|---|---|
-| Desktop / web | **T**, gamepad **left stick button**; web: the **⇄** button next to "Menu" (shown only while available, dimmed while not possible) | Options > Gameplay > Speed & View; web corner menu; `?sidekick=0\|1` |
+| Desktop / web | **T**, gamepad **left stick button**; web: the **⇄** button next to "Menu" (shown only while available, dimmed while not possible) | Options > Gameplay > Speed & Sidekick; web corner menu; `?sidekick=0\|1` |
 | Android | the swap button in the controls' top row (shown while `Sonic123Native.isSwapAvailable()`) | in-game settings (gear) |
 
 - **How** (`scripts/sonic123/sidekick.lemon`): the two character objects change places, player 1's slot (0xffffb000) and
