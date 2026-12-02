@@ -138,7 +138,7 @@ input[type="file"] {display: none;}
 #qs form{display:none;margin-top:4px;background:rgba(20,20,20,0.92);border:1px solid #555;border-radius:6px;padding:8px;}
 #qs.open form{display:block;}
 #qs select,#qs form button{font-size:13px;margin:2px;}
-/* sonic123: fast-forward / zoom / skip options in the same corner menu */
+/* sonic123: fast-forward / skip options in the same corner menu */
 #qs .s123opts{margin-top:6px;border-top:1px solid #444;padding-top:6px;}
 #qs .s123opts label{display:block;margin:2px 0;}
 #qs .s123opts button.on{background:#2a6;color:#fff;}
@@ -304,9 +304,9 @@ function sonic123SetupQuickStart(){
 	document.addEventListener('mousemove', wake);
 	wake();
 }
-// sonic123: fast-forward (#6), zoom levels (#7) and skip end-of-level waiting (#8). The engine side is
+// sonic123: fast-forward (#6) and skip end-of-level waiting (#8); no zoom (#22, docs/air.md). The engine side is
 // sonic3air/sonic123/Features.cpp; these call its C entry points. Keys in the game: F or Tab (hold) =
-// fast-forward, Shift+F = toggle, V = next zoom level; gamepad: R (hold) = fast-forward, L = toggle.
+// fast-forward, Shift+F = toggle; gamepad: R (hold) = fast-forward, L = toggle.
 function sonic123Call(name, args){
 	// Exported with EMSCRIPTEN_KEEPALIVE, so available as Module._<name> once the runtime is up (no ccall needed)
 	try{
@@ -317,19 +317,17 @@ function sonic123Call(name, args){
 	}catch(e){ console.log('sonic123: ' + name + ' failed: ' + e); return null; }
 }
 function sonic123SetupOptions(form){
-	var ff = form.elements['ff'], speed = form.elements['ffspeed'], zoom = form.elements['zoom'], skip = form.elements['skip'];
+	var ff = form.elements['ff'], speed = form.elements['ffspeed'], skip = form.elements['skip'];
 	function refresh(){
 		var st = sonic123Call('sonic123_getState');
 		if(st === null) return;
 		ff.classList.toggle('on', (st & 2) != 0);
 		ff.textContent = (st & 2) ? 'Fast-forward: on' : 'Fast-forward: off';
 		if(document.activeElement !== speed) speed.value = String((st >> 16) & 0xff);
-		if(document.activeElement !== zoom) zoom.value = String((st >> 8) & 0xff);
 		if(document.activeElement !== skip) skip.value = String((st >> 24) & 0xff);
 	}
 	ff.onclick = function(){ sonic123Call('sonic123_toggleFastForward'); setTimeout(refresh, 100); document.getElementById('canvas').focus(); };
 	speed.onchange = function(){ sonic123Call('sonic123_setFastForwardSpeed', [+speed.value]); };
-	zoom.onchange = function(){ sonic123Call('sonic123_setZoomLevel', [+zoom.value]); };
 	skip.onchange = function(){ sonic123Call('sonic123_setSkipWaiting', [+skip.value]); };
 	setInterval(function(){ if(document.getElementById('qs').classList.contains('open')) refresh(); }, 500);
 
@@ -675,16 +673,15 @@ function fileManagerExportFile(filePath){
 </head>
 <body>
 <!-- sonic123: quick start selector -->
-<div id="qs"><button type="button" title="Quick start, fast-forward, zoom, skip options">Menu</button><button type="button" id="s123map" title="Level map (M, gamepad Select)" disabled>Map</button><button type="button" class="s123swap" hidden title="Sonic &amp; Tails: swap who you control (T, gamepad left stick button)">&#8644; Tails</button>
+<div id="qs"><button type="button" title="Quick start, fast-forward, skip options">Menu</button><button type="button" id="s123map" title="Level map (M, gamepad Select)" disabled>Map</button><button type="button" class="s123swap" hidden title="Sonic &amp; Tails: swap who you control (T, gamepad left stick button)">&#8644; Tails</button>
 	<form><select name="game" title="Which game's rules"></select> <select name="stage"></select> <select name="char"></select>
 	<button type="submit">Start</button> <button type="button" name="normal">Normal start</button>
 	<div class="s123opts">
 		<label><button type="button" name="ff">Fast-forward: off</button>
 			speed <select name="ffspeed"><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option></select></label>
-		<label>Zoom out <select name="zoom"><option value="0">Off</option><option value="1">On (1.07x)</option></select></label>
 		<label>Skip level end waits <select name="skip"><option value="0">Off</option><option value="1">On button press</option><option value="2">Automatic</option></select></label>
 		<label>Sonic when you play Tails <select name="sidekick"><option value="0">Follows you</option><option value="1">Stands still</option></select></label>
-		<div class="s123hint">Keys: F / Tab hold = fast-forward, Shift+F toggle, V zoom, M level map, T swap Sonic / Tails.<br>Gamepad: R hold = fast-forward, L toggle, Select level map, left stick button swap.</div>
+		<div class="s123hint">Keys: F / Tab hold = fast-forward, Shift+F toggle, M level map, T swap Sonic / Tails.<br>Gamepad: R hold = fast-forward, L toggle, Select level map, left stick button swap.</div>
 	</div></form>
 </div>
 <script>sonic123SetupQuickStart(); sonic123SetupMap();</script>

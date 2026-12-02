@@ -1,0 +1,190 @@
+[log] --- STARTUP ---
+[log] Logging started
+[log] Application version: 26.03.28.0
+[log] Executable path:     ./this.program
+[log] App data path:       /sonic3air/savedata/
+[log] Initializing configuration
+[log] Loading configuration
+[log] Loading settings
+[warn] warning: 2 FS.syncfs operations in flight at once, probably just doing extra work
+[log] Using opengl-soft renderer
+[log] File system setup
+[log] Loaded file package 'data/enginedata.bin' with 48 entries
+[log] Loaded file package 'data/gamedata.bin' with 186 entries
+[log] Loaded file package 'data/audiodata.bin' with 21 entries
+[log] Loaded file package 'data/audioremaster.bin' with 108 entries
+[log] System initialization...
+[log] Video initialization...
+[log] Setup of OpenGL attributes...
+[log] Using OpenGL ES 2.0
+[log] Creating window...
+[log] Retrieving actual window size...
+[log] Creating OpenGL context...
+[log] Vsync setup...
+[log] OpenGL drawer resources startup
+[log] Loaded shader 'data/shader/simple_rect_colored.shader'
+[log] Loaded shader 'data/shader/simple_rect_vertexcolor.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured_uv.shader'
+[log] Loaded shader 'data/shader/simple_rect_indexed.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured_uv.shader'
+[log] Loaded shader 'data/shader/simple_rect_indexed.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured_uv.shader'
+[log] Loaded shader 'data/shader/simple_rect_indexed.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured_uv.shader'
+[log] Loaded shader 'data/shader/simple_rect_indexed.shader'
+[log] Loaded shader 'data/shader/upscaler_soft.shader'
+[log] Loaded shader 'data/shader/upscaler_soft.shader'
+[log] Loaded shader 'data/shader/upscaler_xbrz-freescale-pass0.shader'
+[log] Loaded shader 'data/shader/upscaler_xbrz-freescale-pass1.shader'
+[log] Loaded shader 'data/shader/upscaler_hqx.shader'
+[log] Loaded shader 'data/shader/upscaler_hqx.shader'
+[log] Loaded shader 'data/shader/upscaler_hqx.shader'
+[log] Setting OpenGL defaults...
+[log] Startup of VideoOut
+[log] VideoOut: Setup of game screen
+[log] VideoOut: Creating render parts
+[log] VideoOut: Creating software renderer
+[log] VideoOut: Renderer initialization
+[log] Input initialization...
+[log] Audio initialization...
+[warn] The ScriptProcessorNode is deprecated. Use AudioWorkletNode instead. (https://bit.ly/audio-worklet)
+[log] Startup of AudioOut
+[log] Networking initialization...
+[log] Engine startup successful
+[log] 
+[log] --- MAIN LOOP ---
+[log] Starting main application loop
+[log] Adding game view
+[log] Creating game screen texture
+[log] Application initialization complete
+[log] Start of first application update call
+[log] Loading ROM...
+[warn] warning: 3 FS.syncfs operations in flight at once, probably just doing extra work
+[warn] warning: 4 FS.syncfs operations in flight at once, probably just doing extra work
+[log] ROM found at: /sonic3air/savedata/Sonic_Knuckles_wSonic3.bin
+[log] Mod manager initialization...
+[log] Loading sprites
+[log] Resource cache loading...
+[log] Font loading...
+[log] Persistent data loading...
+[log] Simulation startup
+[log] Setup of EmulatorInterface
+[log] Loading scripts
+[log] Runtime environment ready
+[log] Adding game app instance
+[log] End of first application render call
+[log] Start of first application render call
+[log] First present screen call
+[log] End of first application render call
+[log] Ready to go
+started after 4.2 s
+step wait:25000
+shot cnz1-knuckles-start
+step shot:cnz1-knuckles-start
+step wait:1000
+info cnz1-knuckles-wide: {"timer":1533,"score":0,"lives":3,"width":400,"speed":100,"zoneact":768,"mode":12,"continues":0,"emeralds":0,"frame":1629,"rings":0,"apparent":768,"results":0,"height":224,"sidekick":0,"p1x":412,"p1y":2988,"p2x":0,"p2y":0,"camx":212,"camy":2848,"p1base":2,"p2base":0,"aiRoutine":0,"swaps":0,"p1routine":2}
+step info:cnz1-knuckles-wide
+expect height eq 224: 224 -> OK
+step expect:height:eq:224
+expect width eq 400: 400 -> OK
+step expect:width:eq:400
+step key:v
+step wait:1500
+info cnz1-knuckles-wide-v: {"timer":1640,"score":0,"lives":3,"width":400,"speed":100,"zoneact":768,"mode":12,"continues":0,"emeralds":0,"frame":1736,"rings":0,"apparent":768,"results":0,"height":224,"sidekick":0,"p1x":412,"p1y":2988,"p2x":0,"p2y":0,"camx":212,"camy":2848,"p1base":2,"p2base":0,"aiRoutine":0,"swaps":0,"p1routine":2}
+step info:cnz1-knuckles-wide-v
+expect height eq 224: 224 -> OK
+step expect:height:eq:224
+expect width eq 400: 400 -> OK
+step expect:width:eq:400
+step down:ArrowRight
+step wait:1500
+dbg colsize (39): 0
+step dbg:39:colsize
+expect colsize even 128: 0 -> OK
+step expect:colsize:even:128
+step wait:1500
+dbg colsize (39): 0
+step dbg:39:colsize
+expect colsize even 128: 0 -> OK
+step expect:colsize:even:128
+shot cnz1-knuckles-wide-run
+step shot:cnz1-knuckles-wide-run
+step wait:1500
+dbg colsize (39): 2
+step dbg:39:colsize
+expect colsize even 128: 2 -> OK
+step expect:colsize:even:128
+step wait:1500
+dbg colsize (39): 4
+step dbg:39:colsize
+expect colsize even 128: 4 -> OK
+step expect:colsize:even:128
+step up:ArrowRight
+rate cnz1-knuckles-wide: game timer 59 frames/s, simulation 59 frames/s, speed 1x over 5.2 s
+step rate:cnz1-knuckles-wide:5000
+expect framerate gt 55: 59 -> OK
+step expect:framerate:gt:55
+info cnz1-knuckles-wide-end: {"timer":2338,"score":0,"lives":3,"width":400,"speed":100,"zoneact":768,"mode":12,"continues":0,"emeralds":0,"frame":2435,"rings":2,"apparent":768,"results":0,"height":224,"sidekick":0,"p1x":2728,"p1y":2874,"p2x":0,"p2y":0,"camx":2528,"camy":2778,"p1base":2,"p2base":0,"aiRoutine":0,"swaps":0,"p1routine":2,"colsize":4,"rate":59,"framerate":59}
+step info:cnz1-knuckles-wide-end
+expect height eq 224: 224 -> OK
+step expect:height:eq:224
+shot cnz1-knuckles-wide-end
+step shot:cnz1-knuckles-wide-end
+call sonic123_setScreenShape(1) -> undefined
+step call:setScreenShape:1
+step wait:2000
+step wait:1000
+info cnz1-knuckles-portrait: {"timer":2535,"score":0,"lives":3,"width":320,"speed":100,"zoneact":768,"mode":12,"continues":0,"emeralds":0,"frame":2633,"rings":2,"apparent":768,"results":0,"height":224,"sidekick":0,"p1x":2902,"p1y":2988,"p2x":0,"p2y":0,"camx":2742,"camy":2848,"p1base":2,"p2base":0,"aiRoutine":0,"swaps":0,"p1routine":2,"colsize":4,"rate":59,"framerate":59}
+step info:cnz1-knuckles-portrait
+expect height eq 224: 224 -> OK
+step expect:height:eq:224
+expect width eq 320: 320 -> OK
+step expect:width:eq:320
+step key:v
+step wait:1500
+info cnz1-knuckles-portrait-v: {"timer":2644,"score":0,"lives":3,"width":320,"speed":100,"zoneact":768,"mode":12,"continues":0,"emeralds":0,"frame":2742,"rings":2,"apparent":768,"results":0,"height":224,"sidekick":0,"p1x":2902,"p1y":2988,"p2x":0,"p2y":0,"camx":2742,"camy":2848,"p1base":2,"p2base":0,"aiRoutine":0,"swaps":0,"p1routine":2,"colsize":4,"rate":59,"framerate":59}
+step info:cnz1-knuckles-portrait-v
+expect height eq 224: 224 -> OK
+step expect:height:eq:224
+expect width eq 320: 320 -> OK
+step expect:width:eq:320
+step down:ArrowRight
+step wait:1500
+dbg colsize (39): 2
+step dbg:39:colsize
+expect colsize even 128: 2 -> OK
+step expect:colsize:even:128
+step wait:1500
+dbg colsize (39): 2
+step dbg:39:colsize
+expect colsize even 128: 2 -> OK
+step expect:colsize:even:128
+shot cnz1-knuckles-portrait-run
+step shot:cnz1-knuckles-portrait-run
+step wait:1500
+dbg colsize (39): 2
+step dbg:39:colsize
+expect colsize even 128: 2 -> OK
+step expect:colsize:even:128
+step wait:1500
+dbg colsize (39): 4
+step dbg:39:colsize
+expect colsize even 128: 4 -> OK
+step expect:colsize:even:128
+step up:ArrowRight
+rate cnz1-knuckles-portrait: game timer 59 frames/s, simulation 59 frames/s, speed 1x over 5.2 s
+step rate:cnz1-knuckles-portrait:5000
+expect framerate gt 55: 59 -> OK
+step expect:framerate:gt:55
+info cnz1-knuckles-portrait-end: {"timer":3345,"score":0,"lives":3,"width":320,"speed":100,"zoneact":768,"mode":12,"continues":0,"emeralds":0,"frame":3442,"rings":26,"apparent":768,"results":0,"height":224,"sidekick":0,"p1x":7600,"p1y":2605,"p2x":0,"p2y":0,"camx":7453,"camy":2509,"p1base":2,"p2base":0,"aiRoutine":0,"swaps":0,"p1routine":2,"colsize":4,"rate":59,"framerate":59}
+step info:cnz1-knuckles-portrait-end
+expect height eq 224: 224 -> OK
+step expect:height:eq:224
+shot cnz1-knuckles-portrait-end
+step shot:cnz1-knuckles-portrait-end
+console errors: 0
+failed expectations: 0

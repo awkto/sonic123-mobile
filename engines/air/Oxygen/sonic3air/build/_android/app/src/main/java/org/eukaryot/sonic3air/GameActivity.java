@@ -128,7 +128,14 @@ public class GameActivity extends SDLActivity
 		if (pause)
 			pauseNativeThread();
 		else
+		{
 			resumeNativeThread();
+			// #30: pausing the native thread counts as a focus loss for A.I.R. ("Tap to continue", and taps on the picture
+			// do not reach it with our touch controls); leave that state once the resume events are through
+			mLayout.postDelayed(() -> {
+				try { Sonic123Native.resumeFromFocusLoss(); } catch (UnsatisfiedLinkError ignored) {}
+			}, 300);
+		}
 	}
 
 	@Override

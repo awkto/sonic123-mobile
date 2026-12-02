@@ -9,11 +9,13 @@
 //     sonic123 feature tests (#6 #7 #8):
 //       down:<key> / up:<key>     press / release a key across steps (e.g. hold F during "rate")
 //       pad:<button>:<0|1>        fake standard gamepad button (needs AIR_FAKEPAD=1), 4 = L shoulder, 5 = R shoulder
-//       call:<fn>[:<arg>]         call the engine entry point sonic123_<fn>(arg), e.g. call:setZoomLevel:2
+//       call:<fn>[:<arg>]         call the engine entry point sonic123_<fn>(arg), e.g. call:setSkipWaiting:2
 //       info:<label>              print game state (timer, score, lives, screen width, speed, zone/act, ...)
 //       rate:<label>:<ms>         measure game timer frames per real second over <ms> (60 = normal speed)
 //       until:<what>:<n>:<ms>     wait until the info value <what> equals n (timeout ms), records "elapsed"
-//       expect:<what>:<op>:<n>    check the last info/rate value, e.g. expect:width:eq:496, expect:rate:gt:150
+//       expect:<what>:<op>:<n>    check the last info/rate value, e.g. expect:width:eq:400, expect:rate:gt:150 (ops eq gt lt ne,
+//                                 even: v is even and below n)
+//       dbg:<n>:<name>            read sonic123_debugInfo(n) into the value <name> (#22: dbg:39:colsize = collision list size)
 //     The run fails (exit 1) on console errors or failed expectations.
 // Needs puppeteer-core (NODE_PATH or a local node_modules) and Chrome (CHROME or 3rd arg).
 import puppeteer from 'puppeteer-core';
@@ -94,6 +96,7 @@ if (process.env.AIR_STEPS) {
     else if (op === 'up') await page.keyboard.up(a);
     else if (op === 'pad') await page.evaluate((i, v) => { const p = window.__fakePad; p.buttons[i] = { pressed: !!v, touched: !!v, value: v }; p.timestamp++; }, +a, +b);
     else if (op === 'call') console.log(`call sonic123_${a}(${b ?? ''}) -> ${await engine(a, b === undefined ? [] : [+b])}`);
+    else if (op === 'dbg') { last[b] = await engine('debugInfo', [+a]); console.log(`dbg ${b} (${a}): ${last[b]}`); }
     else if (op === 'info') { last = { ...last, ...await readInfo() }; console.log(`info ${a}: ${JSON.stringify(last)}`); }
     else if (op === 'rate') {
       const t0 = Date.now(), i0 = await readInfo();
@@ -115,7 +118,7 @@ if (process.env.AIR_STEPS) {
     }
     else if (op === 'expect') {
       const v = last[a], n = +c;
-      const ok = (b === 'eq') ? v === n : (b === 'gt') ? v > n : (b === 'lt') ? v < n : (b === 'ne') ? v !== n : false;
+      const ok = (b === 'eq') ? v === n : (b === 'gt') ? v > n : (b === 'lt') ? v < n : (b === 'ne') ? v !== n : (b === 'even') ? (v % 2 === 0 && v < n) : false;
       console.log(`expect ${a} ${b} ${n}: ${v} -> ${ok ? 'OK' : 'FAIL'}`);
       if (!ok) failures.push(step);
     }

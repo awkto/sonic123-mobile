@@ -1,0 +1,190 @@
+[log] --- STARTUP ---
+[log] Logging started
+[log] Application version: 26.03.28.0
+[log] Executable path:     ./this.program
+[log] App data path:       /sonic3air/savedata/
+[log] Initializing configuration
+[log] Loading configuration
+[log] Loading settings
+[warn] warning: 2 FS.syncfs operations in flight at once, probably just doing extra work
+[log] Using opengl-soft renderer
+[log] File system setup
+[log] Loaded file package 'data/enginedata.bin' with 48 entries
+[log] Loaded file package 'data/gamedata.bin' with 186 entries
+[log] Loaded file package 'data/audiodata.bin' with 21 entries
+[log] Loaded file package 'data/audioremaster.bin' with 108 entries
+[log] System initialization...
+[log] Video initialization...
+[log] Setup of OpenGL attributes...
+[log] Using OpenGL ES 2.0
+[log] Creating window...
+[log] Retrieving actual window size...
+[log] Creating OpenGL context...
+[log] Vsync setup...
+[log] OpenGL drawer resources startup
+[log] Loaded shader 'data/shader/simple_rect_colored.shader'
+[log] Loaded shader 'data/shader/simple_rect_vertexcolor.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured_uv.shader'
+[log] Loaded shader 'data/shader/simple_rect_indexed.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured_uv.shader'
+[log] Loaded shader 'data/shader/simple_rect_indexed.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured_uv.shader'
+[log] Loaded shader 'data/shader/simple_rect_indexed.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured_uv.shader'
+[log] Loaded shader 'data/shader/simple_rect_indexed.shader'
+[log] Loaded shader 'data/shader/upscaler_soft.shader'
+[log] Loaded shader 'data/shader/upscaler_soft.shader'
+[log] Loaded shader 'data/shader/upscaler_xbrz-freescale-pass0.shader'
+[log] Loaded shader 'data/shader/upscaler_xbrz-freescale-pass1.shader'
+[log] Loaded shader 'data/shader/upscaler_hqx.shader'
+[log] Loaded shader 'data/shader/upscaler_hqx.shader'
+[log] Loaded shader 'data/shader/upscaler_hqx.shader'
+[log] Setting OpenGL defaults...
+[log] Startup of VideoOut
+[log] VideoOut: Setup of game screen
+[log] VideoOut: Creating render parts
+[log] VideoOut: Creating software renderer
+[log] VideoOut: Renderer initialization
+[log] Input initialization...
+[log] Audio initialization...
+[warn] The ScriptProcessorNode is deprecated. Use AudioWorkletNode instead. (https://bit.ly/audio-worklet)
+[log] Startup of AudioOut
+[log] Networking initialization...
+[log] Engine startup successful
+[log] 
+[log] --- MAIN LOOP ---
+[log] Starting main application loop
+[log] Adding game view
+[log] Creating game screen texture
+[log] Application initialization complete
+[log] Start of first application update call
+[log] Loading ROM...
+[warn] warning: 3 FS.syncfs operations in flight at once, probably just doing extra work
+[warn] warning: 4 FS.syncfs operations in flight at once, probably just doing extra work
+[log] ROM found at: /sonic3air/savedata/Sonic_Knuckles_wSonic3.bin
+[log] Mod manager initialization...
+[log] Loading sprites
+[log] Resource cache loading...
+[log] Font loading...
+[log] Persistent data loading...
+[log] Simulation startup
+[log] Setup of EmulatorInterface
+[log] Loading scripts
+[log] Runtime environment ready
+[log] Adding game app instance
+[log] End of first application render call
+[log] Start of first application render call
+[log] First present screen call
+[log] End of first application render call
+[log] Ready to go
+started after 4.3 s
+step wait:25000
+shot mgz1-sonic-start
+step shot:mgz1-sonic-start
+step wait:1000
+info mgz1-sonic-wide: {"timer":1541,"score":0,"lives":3,"width":400,"speed":100,"zoneact":512,"mode":12,"continues":0,"emeralds":0,"frame":1638,"rings":0,"apparent":512,"results":0,"height":224,"sidekick":0,"p1x":1397,"p1y":1660,"p2x":0,"p2y":0,"camx":1197,"camy":1564,"p1base":0,"p2base":0,"aiRoutine":0,"swaps":0,"p1routine":2}
+step info:mgz1-sonic-wide
+expect height eq 224: 224 -> OK
+step expect:height:eq:224
+expect width eq 400: 400 -> OK
+step expect:width:eq:400
+step key:v
+step wait:1500
+info mgz1-sonic-wide-v: {"timer":1648,"score":0,"lives":3,"width":400,"speed":100,"zoneact":512,"mode":12,"continues":0,"emeralds":0,"frame":1748,"rings":0,"apparent":512,"results":0,"height":224,"sidekick":0,"p1x":1397,"p1y":1660,"p2x":0,"p2y":0,"camx":1197,"camy":1564,"p1base":0,"p2base":0,"aiRoutine":0,"swaps":0,"p1routine":2}
+step info:mgz1-sonic-wide-v
+expect height eq 224: 224 -> OK
+step expect:height:eq:224
+expect width eq 400: 400 -> OK
+step expect:width:eq:400
+step down:ArrowRight
+step wait:1500
+dbg colsize (39): 2
+step dbg:39:colsize
+expect colsize even 128: 2 -> OK
+step expect:colsize:even:128
+step wait:1500
+dbg colsize (39): 2
+step dbg:39:colsize
+expect colsize even 128: 2 -> OK
+step expect:colsize:even:128
+shot mgz1-sonic-wide-run
+step shot:mgz1-sonic-wide-run
+step wait:1500
+dbg colsize (39): 0
+step dbg:39:colsize
+expect colsize even 128: 0 -> OK
+step expect:colsize:even:128
+step wait:1500
+dbg colsize (39): 0
+step dbg:39:colsize
+expect colsize even 128: 0 -> OK
+step expect:colsize:even:128
+step up:ArrowRight
+rate mgz1-sonic-wide: game timer 59 frames/s, simulation 59 frames/s, speed 1x over 5.2 s
+step rate:mgz1-sonic-wide:5000
+expect framerate gt 55: 59 -> OK
+step expect:framerate:gt:55
+info mgz1-sonic-wide-end: {"timer":2351,"score":0,"lives":3,"width":400,"speed":100,"zoneact":512,"mode":12,"continues":0,"emeralds":0,"frame":2446,"rings":14,"apparent":512,"results":0,"height":224,"sidekick":0,"p1x":1152,"p1y":2684,"p2x":0,"p2y":0,"camx":952,"camy":2588,"p1base":0,"p2base":0,"aiRoutine":0,"swaps":0,"p1routine":2,"colsize":0,"rate":59,"framerate":59}
+step info:mgz1-sonic-wide-end
+expect height eq 224: 224 -> OK
+step expect:height:eq:224
+shot mgz1-sonic-wide-end
+step shot:mgz1-sonic-wide-end
+call sonic123_setScreenShape(1) -> undefined
+step call:setScreenShape:1
+step wait:2000
+step wait:1000
+info mgz1-sonic-portrait: {"timer":2553,"score":0,"lives":3,"width":320,"speed":100,"zoneact":512,"mode":12,"continues":0,"emeralds":0,"frame":2649,"rings":14,"apparent":512,"results":0,"height":224,"sidekick":0,"p1x":1152,"p1y":2684,"p2x":0,"p2y":0,"camx":992,"camy":2588,"p1base":0,"p2base":0,"aiRoutine":0,"swaps":0,"p1routine":2,"colsize":0,"rate":59,"framerate":59}
+step info:mgz1-sonic-portrait
+expect height eq 224: 224 -> OK
+step expect:height:eq:224
+expect width eq 320: 320 -> OK
+step expect:width:eq:320
+step key:v
+step wait:1500
+info mgz1-sonic-portrait-v: {"timer":2657,"score":0,"lives":3,"width":320,"speed":100,"zoneact":512,"mode":12,"continues":0,"emeralds":0,"frame":2754,"rings":14,"apparent":512,"results":0,"height":224,"sidekick":0,"p1x":1152,"p1y":2684,"p2x":0,"p2y":0,"camx":992,"camy":2588,"p1base":0,"p2base":0,"aiRoutine":0,"swaps":0,"p1routine":2,"colsize":0,"rate":59,"framerate":59}
+step info:mgz1-sonic-portrait-v
+expect height eq 224: 224 -> OK
+step expect:height:eq:224
+expect width eq 320: 320 -> OK
+step expect:width:eq:320
+step down:ArrowRight
+step wait:1500
+dbg colsize (39): 0
+step dbg:39:colsize
+expect colsize even 128: 0 -> OK
+step expect:colsize:even:128
+step wait:1500
+dbg colsize (39): 0
+step dbg:39:colsize
+expect colsize even 128: 0 -> OK
+step expect:colsize:even:128
+shot mgz1-sonic-portrait-run
+step shot:mgz1-sonic-portrait-run
+step wait:1500
+dbg colsize (39): 0
+step dbg:39:colsize
+expect colsize even 128: 0 -> OK
+step expect:colsize:even:128
+step wait:1500
+dbg colsize (39): 0
+step dbg:39:colsize
+expect colsize even 128: 0 -> OK
+step expect:colsize:even:128
+step up:ArrowRight
+rate mgz1-sonic-portrait: game timer 59 frames/s, simulation 58 frames/s, speed 1x over 5.3 s
+step rate:mgz1-sonic-portrait:5000
+expect framerate gt 55: 58 -> OK
+step expect:framerate:gt:55
+info mgz1-sonic-portrait-end: {"timer":3356,"score":0,"lives":3,"width":320,"speed":100,"zoneact":512,"mode":12,"continues":0,"emeralds":0,"frame":3455,"rings":14,"apparent":512,"results":0,"height":224,"sidekick":0,"p1x":1152,"p1y":2684,"p2x":0,"p2y":0,"camx":992,"camy":2588,"p1base":0,"p2base":0,"aiRoutine":0,"swaps":0,"p1routine":2,"colsize":0,"rate":59,"framerate":58}
+step info:mgz1-sonic-portrait-end
+expect height eq 224: 224 -> OK
+step expect:height:eq:224
+shot mgz1-sonic-portrait-end
+step shot:mgz1-sonic-portrait-end
+console errors: 0
+failed expectations: 0

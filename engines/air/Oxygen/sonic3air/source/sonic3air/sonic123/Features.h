@@ -7,19 +7,18 @@
 //  - Skip end-of-level waiting (#8): off / on button press / automatic (setting). The waits themselves are
 //    skipped in the game scripts (scripts/standalone/sonic123.lemon and the hooks marked "sonic123"),
 //    this class only provides the setting to them.
-//  - Zoom out (#7): levels 0 / 1 (setting + hotkey). Makes the game screen bigger in normal levels only
-//    (special stages, bonus stages, menus and Competition Mode keep the default size), keeping its aspect
-//    ratio: width and height grow by the same factor. The VDP planes (512 x 256) limit the height to 240,
-//    so level 1 is 240 lines (1.07x); see docs/air.md.
+//  - No zoom out (#7, #22): A.I.R. draws levels through the Mega Drive's 512 x 256 planes and a 224-line scroll
+//    buffer, so a picture that keeps its shape cannot grow beyond 1.07x, and 240 lines overran the scroll
+//    buffer into the object collision list (#22: hang, frozen bottom lines). See docs/air.md "Zoom".
 //  - Picture shape (#23): wide (400 x 224, the A.I.R. default; desktop, web, Android landscape) or portrait
 //    (the Mega Drive's 320 x 224 in levels, never narrower (#26); elsewhere 400 x 224 letterboxed; Android
-//    portrait), set by the platform layer.
+//    portrait), set by the platform layer. Always 224 lines.
 //  - Sidekick switch (#12): with Sonic & Tails, swap which character you control; Sonic then follows you with the
 //    game's sidekick AI or stands still (setting). The swap itself is done by the scripts
 //    (scripts/sonic123/sidekick.lemon); this class takes the requests (key T, gamepad left stick button, the C / JNI
 //    entry points), holds the setting and publishes the state the scripts report.
 //
-// Inputs (desktop / web): F or Tab held = fast-forward, Shift+F = toggle fast-forward, V = next zoom level.
+// Inputs (desktop / web): F or Tab held = fast-forward, Shift+F = toggle fast-forward.
 // Gamepad: right shoulder (R) held = fast-forward, left shoulder (L) = toggle fast-forward (only while no
 // active mod uses L/R itself). Android on-screen buttons and the web page call the C entry points below.
 
@@ -39,10 +38,8 @@ namespace sonic123
 	class Features
 	{
 	public:
-		static const constexpr int NUM_ZOOM_LEVELS = 2;
 		static const constexpr int MIN_SCREEN_WIDTH = 320;	// The Mega Drive's width: the scripts' getScreenExtend() is unsigned (#26)
-		static const constexpr int MAX_SCREEN_WIDTH = 496;	// 512 pixel wide VDP plane minus one 16 pixel tile column
-		static const constexpr int MAX_SCREEN_HEIGHT = 240;	// 256 pixel high VDP plane minus one 16 pixel tile row
+		static const constexpr int MAX_SCREEN_HEIGHT = 224;	// The scripts' per-line scroll buffer ends there (#22)
 		static const constexpr int SHAPE_WIDE = 0;
 		static const constexpr int SHAPE_4_3 = 1;
 
@@ -51,14 +48,11 @@ namespace sonic123
 		// Settings (saved in settings.json, object "Sonic123"; also in the Options menu, Tweaks tab)
 		int mFastForwardSpeed = 3;		// 2, 3 or 4
 		int mSkipWaiting = 1;			// 0 = off, 1 = on button press, 2 = automatic
-		int mZoomLevel = 0;				// 0 = default view, 1 = zoomed out
 		int mSidekickMode = 0;			// #12: what Sonic does while you play Tails: 0 = follows you (AI), 1 = stands still
 
 		// Requests from other threads (Android UI thread via JNI, web page) -- applied in "update"
 		std::atomic<int> mExternalHold { 0 };		// On-screen fast-forward button held
 		std::atomic<int> mToggleRequests { 0 };
-		std::atomic<int> mZoomCycleRequests { 0 };
-		std::atomic<int> mRequestedZoomLevel { -1 };
 		std::atomic<int> mRequestedSpeed { -1 };
 		std::atomic<int> mRequestedSkipWaiting { -1 };
 		std::atomic<int> mRequestedShape { -1 };
@@ -73,7 +67,7 @@ namespace sonic123
 		std::atomic<int> mSwapCount { 0 };
 
 		// State published for other threads
-		std::atomic<int> mPublishedState { 0 };		// Bit 0: fast-forward active, bit 1: toggled on, bit 2: in a normal level (map available), bit 3: map open, bit 4: a skippable wait runs, bits 8..15: zoom level, bits 16..23: speed, bits 24..31: skip mode
+		std::atomic<int> mPublishedState { 0 };		// Bit 0: fast-forward active, bit 1: toggled on, bit 2: in a normal level (map available), bit 3: map open, bit 4: a skippable wait runs, bits 8..15: 0 (was the zoom level), bits 16..23: speed, bits 24..31: skip mode
 
 	public:
 		void update(float timeElapsed);		// Called once per application frame (game thread)
@@ -81,26 +75,24 @@ namespace sonic123
 		void registerScriptBindings(lemon::Module& module);
 
 		bool isFastForwarding() const	{ return mFastForwardActive; }
-		void getScreenSizeForZoom(int zoomLevel, int& width, int& height) const;	// In a level
+		void getScreenSizeInLevels(int& width, int& height) const;
 		void getScreenSizeOutsideLevels(int& width, int& height) const;
 
 		// Called from the game scripts
-		void setZoomContext(bool zoomable);
-		uint16_t getPlaneDrawWidth() const;
-		uint16_t getPlaneDrawRows() const;
+		void setLevelContext(bool inLevel);
 
 	private:
 		void updateInput();
 		void updateFastForward();
-		void applyZoom(bool showMessage);
+		void applyScreenSize();
 		void publishState();
 
 	private:
 		bool mFastForwardToggled = false;
 		bool mFastForwardActive = false;
 		float mAppliedSpeed = 1.0f;
-		bool mZoomContext = false;		// True while a normal level is running (set by the scripts)
-		int mLevelSettleFrames = 0;		// Frames left before a new level gets its zoom / 4:3 size
+		bool mLevelContext = false;		// True while a normal level is running (set by the scripts)
+		int mLevelSettleFrames = 0;		// Frames left before a new level gets its 4:3 size
 		uint32 mLastLogFrame = 0;			// Android test log (Features.cpp)
 		int mShape = SHAPE_WIDE;
 		int mAppliedScreenWidth = 0;
@@ -110,7 +102,6 @@ namespace sonic123
 
 		// Previous key states for edge detection
 		bool mPrevKeyF = false;
-		bool mPrevKeyV = false;
 		bool mPrevPadL = false;
 		bool mPrevKeyT = false;
 		bool mPrevPadL3 = false;
@@ -125,9 +116,8 @@ extern "C"
 	void sonic123_setFastForwardHeld(int held);		// On-screen button: 1 while held, 0 on release
 	void sonic123_toggleFastForward();
 	void sonic123_setFastForwardSpeed(int speed);		// 2..4
-	void sonic123_cycleZoom();							// 0 -> 1 -> 0
-	void sonic123_setZoomLevel(int level);				// 0..1
 	void sonic123_setScreenShape(int shape);
+	void sonic123_resumeFromFocusLoss();				// #30: leave the "Tap to continue" pause (any thread)
 	void sonic123_requestSkip();						// As pressing a button during a skippable wait (on-screen Skip, #24)			// 0 wide (default), 1 4:3 (Android portrait)
 	void sonic123_setSkipWaiting(int mode);			// 0 off, 1 on press, 2 automatic
 	int  sonic123_getState();							// See Features::mPublishedState (bit 2: map available, bit 3: map open)
@@ -141,7 +131,8 @@ extern "C"
 														// #12: 14 sidekick state, 15/16 player 1 x/y, 17/18 sidekick x/y, 19/20 camera x/y,
 														// 21/22 player 1 / sidekick character, 23 sidekick AI routine, 24 swaps,
 														// 25/26 player 1 / sidekick base state, 27 sidekick control flags, 28 screen width,
-														// 29/30 player 1 / sidekick flags, 31 player 1 input
+														// 29/30 player 1 / sidekick flags, 31 player 1 input,
+														// 32..38 see Features.cpp, 39 collision list size (#22: must stay even, < 0x80)
 
 	// #12 sidekick switch (Sonic & Tails)
 	void sonic123_swapCharacter();						// Swap who you control (ignored while not possible, see the state)
