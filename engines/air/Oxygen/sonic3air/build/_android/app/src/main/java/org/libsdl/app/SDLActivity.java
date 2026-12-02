@@ -734,6 +734,24 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
 
     protected static boolean mFullscreenModeActive;
 
+    // sonic123 (#29): the app's "Full screen" setting, used instead of the engine's full screen requests
+    private static volatile boolean sonic123AllowFullscreen = true;
+
+    /** sonic123 (#29): the setting; before onCreate it only sets it, later it applies it to the window at once */
+    public static void sonic123SetFullscreenAllowed(boolean allow) {
+        sonic123AllowFullscreen = allow;
+        if (mSingleton != null) {
+            Message msg = mSingleton.commandHandler.obtainMessage();
+            msg.arg1 = COMMAND_CHANGE_WINDOW_STYLE;
+            msg.obj = allow ? 1 : 0;
+            mSingleton.commandHandler.sendMessage(msg);
+        }
+    }
+
+    public static boolean sonic123IsFullscreenAllowed() {
+        return sonic123AllowFullscreen;
+    }
+
     /**
      * This method is called by SDL if SDL did not handle a message itself.
      * This happens if a received message contains an unsupported command.
@@ -772,7 +790,11 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
                     if (context instanceof Activity) {
                         Window window = ((Activity) context).getWindow();
                         if (window != null) {
-                            if ((msg.obj instanceof Integer) && ((Integer) msg.obj != 0)) {
+                            // sonic123 (#29): the app's "Full screen" setting decides, not the engine's request: both engines
+                            // ask for full screen on Android, and SDL drops it for a moment when the window loses focus (an
+                            // exclusive full screen window is minimized), which left the bars shown. Off keeps the status and
+                            // navigation bars visible (the app lays the game out between them).
+                            if (sonic123AllowFullscreen) {
                                 int flags = View.SYSTEM_UI_FLAG_FULLSCREEN |
                                         View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
                                         View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY |
@@ -784,7 +806,9 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
                                 window.clearFlags(WindowManager.LayoutParams.FLAG_FORCE_NOT_FULLSCREEN);
                                 SDLActivity.mFullscreenModeActive = true;
                             } else {
-                                int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_VISIBLE;
+                                // sonic123 (#29): edge to edge, as in full screen (and as Android 15 does anyway)
+                                int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_VISIBLE |
+                                        View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
                                 window.getDecorView().setSystemUiVisibility(flags);
                                 window.addFlags(WindowManager.LayoutParams.FLAG_FORCE_NOT_FULLSCREEN);
                                 window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
@@ -1623,6 +1647,8 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
     private final Runnable rehideSystemUi = new Runnable() {
         @Override
         public void run() {
+            if (!SDLActivity.mFullscreenModeActive)
+                return; // sonic123 (#29): full screen was turned off in the meantime
             if (Build.VERSION.SDK_INT >= 19 /* Android 4.4 (KITKAT) */) {
                 int flags = View.SYSTEM_UI_FLAG_FULLSCREEN |
                         View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |

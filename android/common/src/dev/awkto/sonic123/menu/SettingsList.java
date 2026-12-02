@@ -53,6 +53,8 @@ public final class SettingsList {
             val.setScaleX(1.12f);
             val.setScaleY(1.12f);
             val.animate().scaleX(1f).scaleY(1f).setDuration(250).start();
+            if (r == MenuPrefs.FULLSCREEN && ui.c instanceof android.app.Activity)
+                dev.awkto.sonic123.ui.FullScreen.apply((android.app.Activity) ui.c); // #29: at once, in the menu and in a game
             if (onChange != null) onChange.accept(r.key);
         });
         return row;
