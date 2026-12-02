@@ -36,14 +36,22 @@ both engines are skipped.
   and without A.I.R.'s remastered soundtrack. `ABIS=x86_64` builds for the emulator (`ABIS="arm64-v8a;x86_64"` both);
   `AIR_REMASTER=1` puts the soundtrack (126 MB) into the APK.
 - Size: about 20 MB (1.0.0-beta6, arm64-v8a, no soundtrack; ~21 MB for x86_64). With the soundtrack it was ~158 MB.
-- Soundtrack: without it S3&K plays the original (emulated) music. The game's own Options > Audio > Soundtrack Type >
-  Remastered offers "Start download" (126 MB from sonic3air.org, through Android's download manager) into the app's
-  external files dir (`Android/data/dev.awkto.sonic123/files/data/audioremaster.bin`), which A.I.R. loads from then on
-  and which app updates keep (an uninstall deletes it). Reach Options with Settings > Original title and menus on (A.I.R.'s
-  main menu). Updating from 1.0.0-beta5, whose APK carried the soundtrack in its assets, loses it: download it once.
-  Verified on the emulator (API 35): beta5 loaded `data/audioremaster.bin` from the APK; after an in-place update to beta6
-  only the three base packages load and Soundtrack Type shows Emulated; the download finished (131,677,405 bytes) and a
-  restart loads the downloaded package.
+- Soundtrack (#37): without it S3&K plays the original (emulated) music. Settings > Soundtrack > "Remastered soundtrack
+  (Sonic 3 & Knuckles)" shows Not downloaded / Downloading n% / Downloaded (132 MB) and downloads, stops or deletes it; the
+  first start of S3&K, Sonic 3 or S&K without it asks once ("Download the remastered soundtrack (132 MB)?" / "Use original
+  music"). `Soundtrack.java` downloads it the way A.I.R.'s own download does (Android's download manager, upstream's URL,
+  `GameActivity.startFileDownload`) to where A.I.R. loads it from: the app's external files dir,
+  `Android/data/dev.awkto.sonic123/files/data/audioremaster.bin` (one file; app updates keep it, an uninstall deletes it).
+  The download runs into `audioremaster.bin.part`, renamed once complete (checked in Settings and before an A.I.R. game
+  starts), so a game started meanwhile never loads half a package; the game plays it from its next start. A.I.R.'s own
+  Options > Audio > Soundtrack Type > Remastered > Start download (reachable with Settings > Original title and menus) still
+  works and writes the same file.
+- Remastered by default once downloaded: A.I.R. sets `ActiveSoundtrack` to emulated at startup while the package is
+  missing and saves that. `ConfigurationImpl::mSonic123SoundtrackAuto` (settings.json `Audio` > `Sonic123SoundtrackAuto`)
+  remembers that this was not the player's choice, and the next start with the package switches to remastered. Changing
+  Soundtrack Type in A.I.R.'s options clears it, so the player's choice stays. (Installs whose settings.json predates the
+  flag count as "not chosen".)
+- Updating from 1.0.0-beta5, whose APK carried the soundtrack in its assets, loses it: download it once.
 - The standalone A.I.R. project (`engines/air/.../build/_android`, `dev.awkto.sonic3air`) still builds (`tools/air/build-apk.sh`);
   the merged app supersedes it.
 
