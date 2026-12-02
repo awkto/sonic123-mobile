@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import dev.awkto.sonic123.ui.FullScreen;
+import dev.awkto.sonic123.menu.AirArt;
 import dev.awkto.sonic123.menu.Art;
 import dev.awkto.sonic123.menu.ArtView;
 import dev.awkto.sonic123.menu.BmText;
@@ -148,6 +149,16 @@ public class LauncherActivity extends Activity {
         for (String d : new String[] { "s1", "s2" }) {
             if (Games.hasData(this, d) && !art.extracted(d)) extractArt(d);
         }
+        boolean rom = DataImporter.romFile(this).isFile();
+        if (!AirArt.dataExtracted(art) || (rom && !AirArt.romExtracted(art))) extractAirArt();
+    }
+
+    /** #33: A.I.R.'s sprites from its data package, the title logos from the ROM (AirArt) */
+    private void extractAirArt() {
+        new Thread(() -> {
+            AirArt.extract(this, art, DataImporter.romFile(this));
+            runOnUiThread(this::render);
+        }).start();
     }
 
     private void extractArt(String d) {
@@ -189,6 +200,10 @@ public class LauncherActivity extends Activity {
                 importing[which] = null;
                 if (error != null) toast(error);
                 else if (which < 2) extractArt(DATA[which]);
+                else {
+                    AirArt.forgetRom(art); // #33: the title logos of the new ROM
+                    extractAirArt();
+                }
                 render();
             }
         });
@@ -285,6 +300,11 @@ public class LauncherActivity extends Activity {
 
     // ---------------------------------------------------------------- Games
     private String cardBack(GameDef g) {
+        if (g.isAir()) { // #33: A.I.R.'s act-select preview of the last slot's zone, else of the game's first zone
+            Slots.Slot s = lastSlot(g);
+            String z = AirArt.zoneName(s != null && s.zoneKey >= 0 && !s.complete ? s.zoneKey : g.airStartZone());
+            if (art.get(z) != null) return z;
+        }
         switch (g.id) {
             case "s1": return "s1/zone-0";
             case "s2": return "s2/zone-0";
@@ -301,11 +321,31 @@ public class LauncherActivity extends Activity {
     }
 
     private String hero(GameDef g) {
+        if (g.isAir()) { // #33: A.I.R.'s data-select sprite of the last slot's character
+            Slots.Slot s = lastSlot(g);
+            int c = s != null ? s.character : g.airDefaultChar();
+            return "air/char-" + AirArt.CHARS[Math.max(0, Math.min(AirArt.CHARS.length - 1, c))];
+        }
         return g.id.equals("s1") ? "s1/char-sonic" : g.id.equals("s2") ? "s2/char-tails" : null;
     }
 
+    /** the card's logo, from the game's own data (A.I.R. games: read from the ROM, AirArt) */
     private String logo(GameDef g) {
-        return g.isAir() ? null : g.data + "/logo";
+        return g.isAir() ? g.airLogo() : g.data + "/logo";
+    }
+
+    /** the A.I.R. art is pixel art at its own size: drawn without smoothing */
+    private static boolean pixelArt(String name) {
+        return name != null && name.startsWith("air/");
+    }
+
+    /** the slot played last, or null */
+    private Slots.Slot lastSlot(GameDef g) {
+        if (!hasData(g)) return null;
+        Slots.Slot best = null;
+        for (Slots.Slot s : Slots.read(this, g))
+            if (!s.empty && (best == null || s.lastPlayed > best.lastPlayed)) best = s;
+        return best;
     }
 
     /** "Slot 2 · Chemical Plant Zone 1", "No saves yet", or what to import */
@@ -380,7 +420,7 @@ public class LauncherActivity extends Activity {
         FrameLayout f = ui.frame();
         f.setBackground(ui.roundDp(MenuUi.PANEL, 16));
         ui.clipRound(f, 16);
-        ArtView bg = ui.art(cardBack(g), true);
+        ArtView bg = ui.art(cardBack(g), true).align(0f, 0.5f); // A.I.R.'s zone strips: their left part
         if (!bg.has()) bg.set(null, true);
         f.addView(bg, new FrameLayout.LayoutParams(MenuUi.MATCH, MenuUi.MATCH));
         View shade = new View(this);
@@ -391,18 +431,27 @@ public class LauncherActivity extends Activity {
         f.addView(stripe, new FrameLayout.LayoutParams(ui.dp(6), MenuUi.MATCH));
         String h = hero(g);
         if (h != null && art.get(h) != null) {
-            ArtView hero = ui.art(h, false).mode(ArtView.CONTAIN).align(1f, 1f);
-            FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(ui.dp(150), ui.dp(128), Gravity.END | Gravity.BOTTOM);
-            hp.rightMargin = -ui.dp(4);
-            hp.bottomMargin = -ui.dp(14);
+            ArtView hero = ui.art(h, pixelArt(h)).mode(ArtView.CONTAIN).align(1f, 1f);
+            FrameLayout.LayoutParams hp;
+            if (pixelArt(h)) { // A.I.R.'s 40 px sprites at a whole multiple, about 120 dp tall
+                int px = 40 * Math.max(1, Math.round(ui.dp(120) / 40f));
+                hp = new FrameLayout.LayoutParams(px * 56 / 40, px, Gravity.END | Gravity.BOTTOM);
+                hp.rightMargin = ui.dp(8);
+                hp.bottomMargin = ui.dp(6);
+            } else {
+                hp = new FrameLayout.LayoutParams(ui.dp(150), ui.dp(128), Gravity.END | Gravity.BOTTOM);
+                hp.rightMargin = -ui.dp(4);
+                hp.bottomMargin = -ui.dp(14);
+            }
             f.addView(hero, hp);
         }
         String lg = logo(g);
         if (lg != null && art.get(lg) != null) {
-            ArtView logo = ui.art(lg, false).mode(ArtView.CONTAIN).align(0f, 0.5f);
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ui.dp(150), ui.dp(50), Gravity.TOP | Gravity.START);
+            boolean px = pixelArt(lg); // A.I.R. games: the ROM's logos, top-left aligned, a little larger
+            ArtView logo = ui.art(lg, px).mode(ArtView.CONTAIN).align(0f, px ? 0f : 0.5f);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ui.dp(px ? 170 : 150), ui.dp(px ? 52 : 50), Gravity.TOP | Gravity.START);
             lp.leftMargin = ui.dp(18);
-            lp.topMargin = ui.dp(12);
+            lp.topMargin = ui.dp(px ? 10 : 12);
             f.addView(logo, lp);
         }
         LinearLayout info = ui.column();
@@ -439,7 +488,7 @@ public class LauncherActivity extends Activity {
         if (lg != null && art.get(lg) != null) {
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ui.dp(270), ui.dp(120), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
             lp.topMargin = ui.dp(22);
-            card.addView(ui.art(lg, false).mode(ArtView.CONTAIN), lp);
+            card.addView(ui.art(lg, pixelArt(lg)).mode(ArtView.CONTAIN), lp);
         } else {
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(MenuUi.WRAP, MenuUi.WRAP, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
             lp.topMargin = ui.dp(40);
@@ -449,7 +498,7 @@ public class LauncherActivity extends Activity {
         if (h != null && art.get(h) != null) {
             FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(ui.dp(240), ui.dp(210), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
             hp.bottomMargin = ui.dp(96);
-            card.addView(ui.art(h, false).mode(ArtView.CONTAIN).align(0.5f, 1f), hp);
+            card.addView(ui.art(h, pixelArt(h)).mode(ArtView.CONTAIN).align(0.5f, 1f), hp);
         }
         LinearLayout info = ui.column();
         info.addView(ui.bm(g.title, "label", 26).maxWidth(ui.dp(320)));
@@ -557,7 +606,7 @@ public class LauncherActivity extends Activity {
         LinearLayout col = ui.column();
         // header band
         FrameLayout band = ui.frame();
-        band.addView(ui.art(cardBack(g), true), new FrameLayout.LayoutParams(MenuUi.MATCH, MenuUi.MATCH));
+        band.addView(ui.art(cardBack(g), true).align(0f, 0.5f), new FrameLayout.LayoutParams(MenuUi.MATCH, MenuUi.MATCH));
         View grad = new View(this);
         grad.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { 0x40080C1E, 0x59080C1E, MenuUi.BG }));
         band.addView(grad, new FrameLayout.LayoutParams(MenuUi.MATCH, MenuUi.MATCH));
@@ -572,10 +621,12 @@ public class LauncherActivity extends Activity {
         band.addView(back, bp);
         String lg = logo(g);
         if (lg != null && art.get(lg) != null) {
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ui.dp(170), ui.dp(62), Gravity.END | Gravity.TOP);
+            boolean px = pixelArt(lg), both = lg.endsWith("logo-s3k"); // S3&K: the ending's logo, 104 x 44, a little taller
+            FrameLayout.LayoutParams lp = px ? new FrameLayout.LayoutParams(ui.dp(220), ui.dp(both ? 88 : 74), Gravity.END | Gravity.TOP)
+                    : new FrameLayout.LayoutParams(ui.dp(170), ui.dp(62), Gravity.END | Gravity.TOP);
             lp.rightMargin = ui.dp(16);
-            lp.topMargin = ui.dp(34) + insetTop;
-            band.addView(ui.art(lg, false).mode(ArtView.CONTAIN).align(1f, 0.5f), lp);
+            lp.topMargin = ui.dp(px ? 28 : 34) + insetTop;
+            band.addView(ui.art(lg, px).mode(ArtView.CONTAIN).align(1f, 0.5f), lp);
         }
         LinearLayout ttl = ui.column();
         ttl.addView(ui.kicker("Save select", 0xFFE6EBFA));
@@ -801,7 +852,7 @@ public class LauncherActivity extends Activity {
             LinearLayout pics = ui.row();
             pics.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
             for (int k = 0; k < have.size(); k++) {
-                ArtView a = ui.art(have.get(k), false).mode(ArtView.CONTAIN).align(0.5f, 1f);
+                ArtView a = ui.art(have.get(k), pixelArt(have.get(k))).mode(ArtView.CONTAIN).align(0.5f, 1f);
                 LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(ui.dp(have.size() > 1 ? 70 : 90), ui.dp(92));
                 if (k > 0) ap.leftMargin = -ui.dp(20);
                 pics.addView(a, ap);
@@ -867,7 +918,7 @@ public class LauncherActivity extends Activity {
             if (lg != null && art.get(lg) != null) {
                 FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ui.dp(120), ui.dp(34), Gravity.TOP | Gravity.START);
                 lp.setMargins(ui.dp(8), ui.dp(8), 0, 0);
-                m.addView(ui.art(lg, false).mode(ArtView.CONTAIN).align(0f, 0f), lp);
+                m.addView(ui.art(lg, pixelArt(lg)).mode(ArtView.CONTAIN).align(0f, 0f), lp);
             }
             TextView cap = ui.shadowText(g.shortName, 13, 0xFFFFFFFF, true);
             FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(MenuUi.WRAP, MenuUi.WRAP, Gravity.BOTTOM | Gravity.START);
@@ -1000,8 +1051,9 @@ public class LauncherActivity extends Activity {
             LinearLayout r = ui.row();
             r.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
             r.setMinimumHeight(ui.dp(50));
-            if (!d.equals("s3") && art.get(d + "/logo") != null) {
-                ArtView lg = ui.art(d + "/logo", false).mode(ArtView.CONTAIN).align(0f, 0.5f);
+            String rowLogo = d.equals("s3") ? "air/logo-s3k" : d + "/logo";
+            if (art.get(rowLogo) != null) {
+                ArtView lg = ui.art(rowLogo, pixelArt(rowLogo)).mode(ArtView.CONTAIN).align(0f, 0.5f);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ui.dp(56), ui.dp(22));
                 lp.rightMargin = ui.dp(10);
                 r.addView(lg, lp);

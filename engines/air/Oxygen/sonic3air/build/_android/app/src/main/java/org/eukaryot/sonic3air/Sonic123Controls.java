@@ -28,7 +28,6 @@ import dev.awkto.sonic123.ui.Ui;
  */
 final class Sonic123Controls implements GamePadView.Host
 {
-	private static final String PREFS = "sonic123";
 	static final String[] SIZE_TITLES = { "Small", "Normal", "Large" };
 	static final float[] SIZES = { 0.8f, 1f, 1.2f };
 	static final String[] OPACITY_TITLES = { "Faint", "Normal", "Solid" };
@@ -78,13 +77,24 @@ final class Sonic123Controls implements GamePadView.Host
 		GameActivity.setExternalTouchControls(true);
 	}
 
-	private static SharedPreferences prefs(Context c)	{ return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
+	private static SharedPreferences prefs(Context c)	{ return Sonic123Settings.prefs(c); }	// #30: reloads what the menu wrote
 	private static int pref(Context c, String key, int def, int count)
 	{
 		int v = prefs(c).getInt(key, def);
 		return (v < 0 || v >= count) ? def : v;
 	}
-	private static void setPref(Context c, String key, int v)	{ prefs(c).edit().putInt(key, v).apply(); }
+	// the same keys in the app's shared settings (MenuPrefs writes both files), so the menu and Sonic 1 / 2 follow
+	private static void setPref(Context c, String key, int v)
+	{
+		for (MenuPrefs.Row[] group : MenuPrefs.ROWS)
+			for (MenuPrefs.Row r : group)
+				if (r.key.equals(key))
+				{
+					MenuPrefs.set(c, r, v);
+					return;
+				}
+		prefs(c).edit().putInt(key, v).commit();
+	}
 
 	private void applyStyle()
 	{
@@ -298,5 +308,12 @@ final class Sonic123Controls implements GamePadView.Host
 	{
 		padPortrait.release();
 		padLandscape.release();
+	}
+
+	/** #30: back from the background: the orientation and the controls may have been changed in the menu meanwhile */
+	void onResume()
+	{
+		applyStyle();
+		activity.setRequestedOrientation(Sonic123Settings.requestedOrientation(activity));
 	}
 }

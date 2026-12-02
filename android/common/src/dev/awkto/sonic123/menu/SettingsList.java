@@ -12,11 +12,20 @@ public final class SettingsList {
 
     /** inGame: only the rows that matter while playing; onChange runs after a change (row key) */
     public static LinearLayout build(MenuUi ui, boolean inGame, java.util.function.Consumer<String> onChange) {
+        return build(ui, inGame, null, onChange);
+    }
+
+    /**
+     * game: the game being played (in-game settings) or null (the menu's Settings, shared by all games). Zoom only exists on
+     * Sonic 1 / 2 (S3&K has none, #22): its row is left out in an A.I.R. game and says so in the menu.
+     */
+    public static LinearLayout build(MenuUi ui, boolean inGame, GameDef game, java.util.function.Consumer<String> onChange) {
         LinearLayout list = ui.column();
         for (int g = 0; g < MenuPrefs.GROUPS.length; g++) {
             LinearLayout group = null;
             for (MenuPrefs.Row r : MenuPrefs.ROWS[g]) {
                 if (inGame && !r.inGame) continue;
+                if (r == MenuPrefs.ZOOM && game != null && game.isAir()) continue;
                 if (group == null) {
                     TextView k = ui.kicker(MenuPrefs.GROUPS[g], MenuUi.MUTE);
                     k.setPadding(ui.dp(2), ui.dp(14), 0, ui.dp(8));

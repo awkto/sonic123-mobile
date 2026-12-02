@@ -325,14 +325,14 @@ public final class GameMenuHost {
     }
 
     /** the settings that matter in a game, as a sheet over it (Engine.openSettings of both engines) */
-    public static void settingsSheet(Activity a, Runnable onClosed) {
+    public static void settingsSheet(Activity a, GameDef game, Runnable onClosed) {
         MenuUi ui = new MenuUi(a, new Art(a));
         Sheet s = new Sheet(ui, (ViewGroup) a.getWindow().getDecorView(), true).onDismiss(onClosed);
         s.body.addView(ui.bm("Settings", "label", 30));
         android.widget.TextView t = ui.text("Shared by all games. Tap a row to change it.", 13, MenuUi.MUTE, false);
         t.setPadding(0, ui.dp(4), 0, ui.dp(6));
         s.body.addView(t);
-        s.body.addView(SettingsList.build(ui, true, null));
+        s.body.addView(SettingsList.build(ui, true, game, null)); // no zoom row in S3&K (#22)
         LinearLayout b = ui.row();
         b.setGravity(android.view.Gravity.CENTER);
         b.setMinimumHeight(ui.dp(50));

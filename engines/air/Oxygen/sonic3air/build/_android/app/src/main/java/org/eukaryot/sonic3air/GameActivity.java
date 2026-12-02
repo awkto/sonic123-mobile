@@ -214,7 +214,7 @@ public class GameActivity extends SDLActivity
 			mSonic123MenuHost.onResume();	// sonic123 (#9)
 		if (mSonic123Controls != null)
 		{
-			setRequestedOrientation(Sonic123Settings.requestedOrientation(this));	// sonic123: setting may have changed
+			mSonic123Controls.onResume();	// sonic123 (#30): orientation and controls may have changed in the menu meanwhile
 			sonic123ApplyFullScreen();	// #29
 		}
 		if (mSonic123Paused)
