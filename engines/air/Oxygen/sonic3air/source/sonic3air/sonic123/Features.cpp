@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// sonic123: fast-forward, skip end-of-level waiting and zoom levels -- see Features.h
+// sonic123: fast-forward, skip end-of-level waiting, picture shape -- see Features.h
 
 #include "sonic3air/pch.h"
 #include "sonic3air/sonic123/Features.h"
@@ -36,14 +36,11 @@ namespace sonic123
 	namespace
 	{
 		int clampSpeed(int speed)		{ return (speed < 2) ? 2 : (speed > 4) ? 4 : speed; }
-		int clampZoom(int level)		{ return (level < 0) ? 0 : (level >= Features::NUM_ZOOM_LEVELS) ? Features::NUM_ZOOM_LEVELS - 1 : level; }
 		int clampSkip(int mode)			{ return (mode < 0) ? 0 : (mode > 2) ? 2 : mode; }
 
 		// Script bindings
 		uint8 scriptGetSkipWaitingMode()					{ return (uint8)Features::instance().mSkipWaiting; }
-		void scriptSetZoomContext(uint8 zoomable)			{ Features::instance().setZoomContext(zoomable != 0); }
-		uint16 scriptGetPlaneDrawWidth()					{ return Features::instance().getPlaneDrawWidth(); }
-		uint16 scriptGetPlaneDrawRows()					{ return Features::instance().getPlaneDrawRows(); }
+		void scriptSetLevelContext(uint8 inLevel)			{ Features::instance().setLevelContext(inLevel != 0); }
 		uint8 scriptIsFastForwarding()					{ return Features::instance().isFastForwarding() ? 1 : 0; }
 
 		// #12 sidekick switch (scripts/sonic123/sidekick.lemon)
@@ -75,7 +72,7 @@ namespace sonic123
 	void Features::update(float timeElapsed)
 	{
 		// Level map (#10): opens / closes between two frames, pauses the game while open
-		Map::instance().update(mZoomContext && Game::hasInstance() && !Game::instance().isInMainMenuMode());
+		Map::instance().update(mLevelContext && Game::hasInstance() && !Game::instance().isInMainMenuMode());
 
 		// Apply requests from other threads
 		{
@@ -104,45 +101,34 @@ namespace sonic123
 			if (shape >= 0 && shape != mShape)
 			{
 				mShape = (shape == SHAPE_4_3) ? SHAPE_4_3 : SHAPE_WIDE;
-				applyZoom(false);
-			}
-
-			int zoom = mRequestedZoomLevel.exchange(-1);
-			const int cycles = mZoomCycleRequests.exchange(0);
-			if (cycles > 0)
-				zoom = ((zoom >= 0 ? zoom : mZoomLevel) + cycles) % NUM_ZOOM_LEVELS;
-			if (zoom >= 0 && clampZoom(zoom) != mZoomLevel)
-			{
-				mZoomLevel = clampZoom(zoom);
-				mSettingsChanged = true;
-				applyZoom(true);
+				applyScreenSize();
 			}
 		}
 
 		// Test hook: run a script function between two frames (as the dev-mode debug keys do)
 		const int debugAction = mDebugAction.exchange(0);
-		if (debugAction == 1 && mZoomContext)
+		if (debugAction == 1 && mLevelContext)
 		{
 			Application::instance().getSimulation().getCodeExec().executeScriptFunction("Sonic123.debugActEnd", false);
 		}
-		else if (debugAction == 2 && mZoomContext)
+		else if (debugAction == 2 && mLevelContext)
 		{
 			// #12 test hook: restart the level at a checkpoint at (mDebugValues[0], mDebugValues[1])
 			Application::instance().getSimulation().getCodeExec().executeScriptFunction("Sonic123.debugWarp", false);
 		}
-		else if (debugAction == 3 && mZoomContext)
+		else if (debugAction == 3 && mLevelContext)
 		{
 			// #28 test hook: Launch Base 2 finished as after its final boss (scripts/sonic123/sonic123.lemon)
 			Application::instance().getSimulation().getCodeExec().executeScriptFunction("Sonic123.debugFinishLaunchBase", false);
 		}
 
 		if (mLevelSettleFrames > 0 && --mLevelSettleFrames == 0)
-			applyZoom(false);
+			applyScreenSize();
 
 		if (!Map::instance().isOpen())		// Keys pressed while the map is open belong to the map
 			updateInput();
 		updateFastForward();
-		applyZoom(false);		// Also catches changes made in the Options menu
+		applyScreenSize();
 
 		// Save changed settings (a bit delayed, so that cycling through values does not write the file each time)
 		if (mSettingsChanged)
@@ -161,7 +147,7 @@ namespace sonic123
 
 	#if defined(PLATFORM_ANDROID)
 		// Test aid (tests/air-start-android.sh): player 1's lives, position and routine every 2 seconds in a level, in logcat
-		if (mZoomContext && Map::isLevelReady())
+		if (mLevelContext && Map::isLevelReady())
 		{
 			const uint32 frame = Application::instance().getSimulation().getFrameNumber();
 			if (frame / 120 != mLastLogFrame / 120)
@@ -178,9 +164,8 @@ namespace sonic123
 
 	void Features::updateInput()
 	{
-		// Keyboard: F or Tab held = fast-forward, Shift+F = toggle, V = next zoom level
+		// Keyboard: F or Tab held = fast-forward, Shift+F = toggle
 		const bool keyF = FTX::keyState(SDLK_f);
-		const bool keyV = FTX::keyState(SDLK_v);
 		const bool shift = FTX::keyState(SDLK_LSHIFT) || FTX::keyState(SDLK_RSHIFT);
 		const bool anyModifier = FTX::keyState(SDLK_LCTRL) || FTX::keyState(SDLK_RCTRL) || FTX::keyState(SDLK_LALT) || FTX::keyState(SDLK_RALT);
 
@@ -188,14 +173,7 @@ namespace sonic123
 		{
 			mFastForwardToggled = !mFastForwardToggled;
 		}
-		if (keyV && !mPrevKeyV && !anyModifier)
-		{
-			mZoomLevel = (mZoomLevel + 1) % NUM_ZOOM_LEVELS;
-			mSettingsChanged = true;
-			applyZoom(true);
-		}
 		mPrevKeyF = keyF;
-		mPrevKeyV = keyV;
 
 		// #12: T swaps Sonic and Tails (the scripts check whether that is possible now)
 		const bool keyT = FTX::keyState(SDLK_t);
@@ -266,25 +244,17 @@ namespace sonic123
 		}
 	}
 
-	void Features::getScreenSizeForZoom(int zoomLevel, int& width, int& height) const
+	void Features::getScreenSizeInLevels(int& width, int& height) const
 	{
-		// The base size is the configured game screen (400 x 224) or, for the portrait ("4:3") shape, the Mega Drive's
-		// 320 x 224. Zooming out grows width and height by the same factor, so the picture keeps its shape; the height is
-		// limited by the 256 pixel high VDP planes (see MAX_SCREEN_HEIGHT).
-		// Widths are multiples of 16, like the dev-mode widths (320..496), so the shapes are within 2 % of their
-		// target: 320 x 224 and 336 x 240 for portrait, 432 x 240 for the zoomed wide screen.
+		// The configured game screen (400 x 224) or, for the portrait ("4:3") shape, the Mega Drive's 320 x 224.
 		// Never narrower than 320 (MIN_SCREEN_WIDTH): the game scripts use getScreenExtend() = (width - 320) / 2 as an
 		// unsigned value, a narrower screen makes it about 32760 (#26: 304 pixels moved the left level border of Tails'
 		// and Knuckles' AIZ 1 start far to the right, and the player died there again and again).
+		// Never taller than 224 (#22): the scripts keep one horizontal scroll offset per line in RAM 0xffffe000..0xffffe37f;
+		// the next bytes are the object collision list, which more lines overwrite (see docs/air.md "Zoom").
 		const Vec2i& screen = Configuration::instance().mGameScreen;
-		const int baseHeight = screen.y;
-		const float aspect = (mShape == SHAPE_4_3) ? ((float)MIN_SCREEN_WIDTH / 224.0f) : (float)screen.x / (float)baseHeight;
-		height = (clampZoom(zoomLevel) > 0 && baseHeight < MAX_SCREEN_HEIGHT) ? MAX_SCREEN_HEIGHT : baseHeight;
-		width = (int)(aspect * height / 16.0f + 0.5f) * 16;		// Nearest multiple of 16
-		if (mShape != SHAPE_4_3 && height == baseHeight)
-			width = screen.x;
-		width = std::max(width, MIN_SCREEN_WIDTH);
-		width = std::min(width, MAX_SCREEN_WIDTH);
+		width = (mShape == SHAPE_4_3) ? MIN_SCREEN_WIDTH : std::max(screen.x, MIN_SCREEN_WIDTH);
+		height = std::min(screen.y, MAX_SCREEN_HEIGHT);
 	}
 
 	void Features::getScreenSizeOutsideLevels(int& width, int& height) const
@@ -297,57 +267,29 @@ namespace sonic123
 		height = screen.y;
 	}
 
-	void Features::setZoomContext(bool zoomable)
+	void Features::setLevelContext(bool inLevel)
 	{
-		// A level loads with the default screen size and gets its zoom / 4:3 size about a second later (behind the
+		// A level loads with the default screen size and gets its 4:3 size about a second later (behind the
 		// title card): loading AIZ 1 with a narrower screen left the animated plant tiles with wrong patterns
-		if (zoomable && !mZoomContext)
+		if (inLevel && !mLevelContext)
 			mLevelSettleFrames = 60;
-		mZoomContext = zoomable;
-		applyZoom(false);
+		mLevelContext = inLevel;
+		applyScreenSize();
 	}
 
-	uint16_t Features::getPlaneDrawWidth() const
-	{
-		// While a level is running, the plane contents get prepared for the next zoom level as well, so that
-		// zooming out during the game (hotkey cycles 0 -> 1 -> 2) finds the newly visible columns already drawn.
-		// Not always for the widest level: wider rows take more space in the plane update buffer at 0xfffff100.
-		const int screenWidth = (int)VideoOut::instance().getScreenWidth();
-		if (!mZoomContext)
-			return (uint16_t)screenWidth;
-		int width, height;
-		getScreenSizeForZoom(std::min(mZoomLevel + 1, NUM_ZOOM_LEVELS - 1), width, height);
-		return (uint16_t)std::max(screenWidth, width);
-	}
-
-	uint16_t Features::getPlaneDrawRows() const
-	{
-		// 15 rows of 16 pixels cover 224 lines at any camera position, 240 lines need 16 (the whole plane height)
-		return mZoomContext ? 0x10 : 0x0f;
-	}
-
-	void Features::applyZoom(bool showMessage)
+	void Features::applyScreenSize()
 	{
 		int width, height;
-		if (mZoomContext && mLevelSettleFrames <= 0)
-			getScreenSizeForZoom(mZoomLevel, width, height);
+		if (mLevelContext && mLevelSettleFrames <= 0)
+			getScreenSizeInLevels(width, height);
 		else
 			getScreenSizeOutsideLevels(width, height);
-		VideoOut& videoOut = VideoOut::instance();
 		// Do not fight against other code changing the resolution (dev mode): only apply when our value changed
 		if (width != mAppliedScreenWidth || height != mAppliedScreenHeight)
 		{
-			videoOut.setScreenSize(width, height);
+			VideoOut::instance().setScreenSize(width, height);
 			mAppliedScreenWidth = width;
 			mAppliedScreenHeight = height;
-		}
-
-		if (showMessage)
-		{
-			if (mZoomContext)
-				LogDisplay::instance().setLogDisplay(String(0, "Zoom %d (%d x %d)", mZoomLevel, width, height), 1.5f);
-			else
-				LogDisplay::instance().setLogDisplay(String(0, "Zoom %d (applies in levels)", mZoomLevel), 1.5f);
 		}
 	}
 
@@ -355,8 +297,8 @@ namespace sonic123
 	{
 		if (mSkippableFrames > 0)
 			--mSkippableFrames;
-		const int state = (mFastForwardActive ? 0x01 : 0) | (mFastForwardToggled ? 0x02 : 0) | (mZoomLevel << 8) | (mFastForwardSpeed << 16) | (mSkipWaiting << 24)
-						| ((mZoomContext && Map::isLevelReady()) ? 0x04 : 0) | (Map::instance().isOpen() ? 0x08 : 0)		// Bit 2: in a normal level (map available), bit 3: map open
+		const int state = (mFastForwardActive ? 0x01 : 0) | (mFastForwardToggled ? 0x02 : 0) | (mFastForwardSpeed << 16) | (mSkipWaiting << 24)
+						| ((mLevelContext && Map::isLevelReady()) ? 0x04 : 0) | (Map::instance().isOpen() ? 0x08 : 0)		// Bit 2: in a normal level (map available), bit 3: map open
 						| (mSkippableFrames > 0 ? 0x10 : 0);		// Bit 4: a skippable wait runs (on-screen Skip, #24)
 		mPublishedState.store(state);
 	}
@@ -367,7 +309,6 @@ namespace sonic123
 		{
 			serializer.serialize("FastForwardSpeed", mFastForwardSpeed);
 			serializer.serialize("SkipWaiting", mSkipWaiting);
-			serializer.serialize("ZoomLevel", mZoomLevel);
 			serializer.serialize("SidekickMode", mSidekickMode);
 			serializer.endObject();
 		}
@@ -375,7 +316,6 @@ namespace sonic123
 		{
 			mFastForwardSpeed = clampSpeed(mFastForwardSpeed);
 			mSkipWaiting = clampSkip(mSkipWaiting);
-			mZoomLevel = clampZoom(mZoomLevel);
 			mSidekickMode = (mSidekickMode == 1) ? 1 : 0;
 		}
 		publishState();
@@ -387,10 +327,8 @@ namespace sonic123
 		const BitFlagSet<lemon::Function::Flag> defaultFlags(lemon::Function::Flag::ALLOW_INLINE_EXECUTION);
 
 		builder.addNativeFunction("Sonic123Native.getSkipWaitingMode", lemon::wrap(&scriptGetSkipWaitingMode), defaultFlags);
-		builder.addNativeFunction("Sonic123Native.setZoomContext", lemon::wrap(&scriptSetZoomContext), defaultFlags)
-			.setParameters("zoomable");
-		builder.addNativeFunction("Sonic123Native.getPlaneDrawWidth", lemon::wrap(&scriptGetPlaneDrawWidth), defaultFlags);
-		builder.addNativeFunction("Sonic123Native.getPlaneDrawRows", lemon::wrap(&scriptGetPlaneDrawRows), defaultFlags);
+		builder.addNativeFunction("Sonic123Native.setLevelContext", lemon::wrap(&scriptSetLevelContext), defaultFlags)
+			.setParameters("inLevel");
 		builder.addNativeFunction("Sonic123Native.isFastForwarding", lemon::wrap(&scriptIsFastForwarding), defaultFlags);
 		builder.addNativeFunction("Sonic123Native.getDebugValue", lemon::wrap(&scriptGetDebugValue), defaultFlags)
 			.setParameters("index");
@@ -412,8 +350,6 @@ extern "C"
 	SONIC123_EXPORT void sonic123_setFastForwardHeld(int held)	{ sonic123::Features::instance().mExternalHold.store(held ? 1 : 0); }
 	SONIC123_EXPORT void sonic123_toggleFastForward()			{ ++sonic123::Features::instance().mToggleRequests; }
 	SONIC123_EXPORT void sonic123_setFastForwardSpeed(int speed)	{ sonic123::Features::instance().mRequestedSpeed.store(speed); }
-	SONIC123_EXPORT void sonic123_cycleZoom()					{ ++sonic123::Features::instance().mZoomCycleRequests; }
-	SONIC123_EXPORT void sonic123_setZoomLevel(int level)		{ sonic123::Features::instance().mRequestedZoomLevel.store(level); }
 	SONIC123_EXPORT void sonic123_setSkipWaiting(int mode)		{ sonic123::Features::instance().mRequestedSkipWaiting.store(mode); }
 	SONIC123_EXPORT void sonic123_requestSkip()					{ sonic123::Features::instance().mSkipRequest.store(1); }
 	SONIC123_EXPORT void sonic123_setScreenShape(int shape)		{ sonic123::Features::instance().mRequestedShape.store(shape); }
@@ -500,6 +436,7 @@ extern "C"
 			case 36: return emu.readMemory8(0xfffffa88);			// outro.ending_type (in the outro)
 			case 37: return emu.readMemory8(0xffffffbb);			// global.sk_bluespheres
 			case 38: return sonic123_menuGetState();				// The app bridge's state (MenuBridge.h)
+			case 39: return emu.readMemory16(0xffffe380);			// #22: collision list size (twice the objects), right after the scroll buffer
 			default: return -1;
 		}
 	}
@@ -515,8 +452,6 @@ extern "C"
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setFastForwardHeld(JNIEnv*, jclass, jboolean held)	{ sonic123_setFastForwardHeld(held ? 1 : 0); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_toggleFastForward(JNIEnv*, jclass)					{ sonic123_toggleFastForward(); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setFastForwardSpeed(JNIEnv*, jclass, jint speed)		{ sonic123_setFastForwardSpeed(speed); }
-		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_cycleZoom(JNIEnv*, jclass)							{ sonic123_cycleZoom(); }
-		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setZoomLevel(JNIEnv*, jclass, jint level)			{ sonic123_setZoomLevel(level); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setSkipWaiting(JNIEnv*, jclass, jint mode)			{ sonic123_setSkipWaiting(mode); }
 		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_getState(JNIEnv*, jclass)							{ return sonic123_getState(); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_swapCharacter(JNIEnv*, jclass)						{ sonic123_swapCharacter(); }

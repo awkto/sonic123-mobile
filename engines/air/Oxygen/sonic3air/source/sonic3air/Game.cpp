@@ -107,7 +107,7 @@ void Game::update(float timeElapsed)
 	// Update sprite redirects (like input icons)
 	mDynamicSprites.updateSpriteRedirects();
 
-	// sonic123: fast-forward, zoom levels, settings requested by the platform UI
+	// sonic123: fast-forward, picture shape, settings requested by the platform UI
 	sonic123::Features::instance().update(timeElapsed);
 	sonic123::MenuBridge::instance().update();	// sonic123 (#9): the app's menu
 

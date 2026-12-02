@@ -273,17 +273,13 @@ function void fn0574b0()
 	A6 = 0xffffeeea		// Start address of vertical scroll offsets
 	A5 = 0xffffeef2
 	D1.u16 = u16[0xffffeeee]
-	D6 = Sonic123.getPlaneDrawRows()		// sonic123: was 0x0f, see sonic123/sonic123.lemon
+	D6 = 0x0f
 	LoadTileContentInDirX()
 
 	A6 = 0xffffeeee
 	A5 = 0xffffeef4
 	D1.u16 = u16[0xffffeeea]
-#if STANDALONE
-	D6 = (Sonic123.getPlaneDrawWidth() + 31) / 16		// sonic123: was getScreenWidth()
-#else
 	D6 = (getScreenWidth() + 31) / 16
-#endif
 	LoadTileContentInDirY()
 }
 
