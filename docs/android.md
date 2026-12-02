@@ -32,9 +32,18 @@ both engines are skipped.
 - `tools/build-apk.sh` fetches libogg / libvorbis for RSDKv4 and A.I.R.'s audio (`tools/fetch-air-audio.sh`), builds A.I.R. for
   Linux and packs its data (`tools/air/pack-data.sh`, compiles the scripts with or without the ROM, or `AIR_PACKED=<dir>` with
   packed data), copies the packed data into `android/app/air-assets/` (gitignored) and runs Gradle:
-  `dist/sonic-classics-<version>-{debug,release}.apk`. `ABIS=arm64-v8a` for a phone-only APK; `AIR_REMASTER=0` leaves out
-  A.I.R.'s remastered soundtrack (126 MB; the game then offers its own download).
-- Size: about 150 MB for arm64-v8a, almost all of it the remastered soundtrack; the code is ~12 MB per ABI.
+  `dist/sonic-classics-<version>-{debug,release}.apk`. Defaults (from 1.0.0-beta6, CI tags too): arm64-v8a only (phones)
+  and without A.I.R.'s remastered soundtrack. `ABIS=x86_64` builds for the emulator (`ABIS="arm64-v8a;x86_64"` both);
+  `AIR_REMASTER=1` puts the soundtrack (126 MB) into the APK.
+- Size: about 20 MB (1.0.0-beta6, arm64-v8a, no soundtrack; ~21 MB for x86_64). With the soundtrack it was ~158 MB.
+- Soundtrack: without it S3&K plays the original (emulated) music. The game's own Options > Audio > Soundtrack Type >
+  Remastered offers "Start download" (126 MB from sonic3air.org, through Android's download manager) into the app's
+  external files dir (`Android/data/dev.awkto.sonic123/files/data/audioremaster.bin`), which A.I.R. loads from then on
+  and which app updates keep (an uninstall deletes it). Reach Options with Settings > Original title and menus on (A.I.R.'s
+  main menu). Updating from 1.0.0-beta5, whose APK carried the soundtrack in its assets, loses it: download it once.
+  Verified on the emulator (API 35): beta5 loaded `data/audioremaster.bin` from the APK; after an in-place update to beta6
+  only the three base packages load and Soundtrack Type shows Emulated; the download finished (131,677,405 bytes) and a
+  restart loads the downloaded package.
 - The standalone A.I.R. project (`engines/air/.../build/_android`, `dev.awkto.sonic3air`) still builds (`tools/air/build-apk.sh`);
   the merged app supersedes it.
 
@@ -79,8 +88,9 @@ The approved game-styled mockup, built natively (`LauncherActivity` + `android/c
 ### Full screen (#29)
 
 Settings > Screen > Full screen (also in the pause sheet's Settings and the gear's in-game settings of both engines; applied at
-once). On (the default) is immersive: the status bar and the navigation bar are hidden in the menu and in the games, a swipe from
-the edge shows them for a moment over the picture. Off keeps both bars (three buttons or the gesture bar) visible, and the menu,
+once). Off is the default (#34; before 1.0.0-beta6 it was on): a value is stored only once the player changes it, so an
+install that never touched it gets the new default and one that did keeps its choice. On is immersive: the status bar and the
+navigation bar are hidden in the menu and in the games, a swipe from the edge shows them for a moment over the picture. Off keeps both bars (three buttons or the gesture bar) visible, and the menu,
 the game picture and the controls lay out between them: in portrait the game band starts below the status bar / cut-out and the
 control panel ends above the navigation bar, in landscape picture and controls stay clear of the bars and the cut-out on every
 side (the engines follow the smaller surface: RSDKv4 picks its width from the surface's shape, A.I.R. letterboxes).
@@ -192,3 +202,9 @@ navigation bar; landscape picture and overlay between the status bar and the nav
 S3&K the same (A.I.R. pillarboxes its picture in the smaller surface), the pause sheet over both, a device rotation in a game
 (Sonic 2, portrait -> landscape -> portrait), back from the background (Home, then Continue). Full screen on as before (immersive
 in the menu and the games). Screenshots: `shots/issue29/`.
+
+#34 (x86_64 API 35 emulator, release-signed 1.0.0-beta6): a fresh install shows Settings > Full screen Off with the status
+and navigation bars visible (no `fullscreen` key stored); beta5 installed and never changed, then updated in place: bars
+visible (new default); beta5 with Full screen set on explicitly, then updated: stays on (`fullscreen` 1). Fast-forward:
+Sonic 2 (logcat `fast-forward on` / `off`) and S3&K (game frames per second from logcat: ~60 normal, ~178 while the >>
+button is held) are fast only while held; after a long press (1 s and 9 s) or a double tap the speed is normal again.

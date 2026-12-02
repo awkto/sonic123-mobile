@@ -36,7 +36,7 @@ launcher write them and can change them live.
 
 | | Keyboard | Gamepad | Web page | Android |
 |---|---|---|---|---|
-| Fast-forward | hold Tab, toggle F | hold R1, toggle R3 | Hold / Toggle buttons, Speed | `>>` button: hold, or tap to toggle |
+| Fast-forward | hold Tab, toggle F | hold R1, toggle R3 | Fast-forward button (hold; outlined while F / R3 keep it on), Speed | `>>` button: only while held; gamepad R1 / Tab held (no toggle on Android, #34) |
 | Zoom out | V (Shift+V back) | L1 | Zoom select | magnifier button |
 | Skip act end | Enter (Start) or jump | Start or A/B/X | Skip select (mode) | Start / jump; Settings for the mode |
 
@@ -171,6 +171,12 @@ swap gives you Tails; Sonic becomes the CPU sidekick. Swap again for Sonic.
   Green Hill 1 the same basics, act end and death, Marble Zone 1 stands still. No console errors. Screenshots
   `shots/issue12/`. The Android app (new controls, #24) shows the swap button in its top row while `STATE_SWAP_AVAILABLE`
   and has the setting in its in-game settings; built, not run on an emulator.
+- **Special stages (#35)**: a stage load always creates Sonic as player 1, so the special stages use the normal order
+  whether or not you played Tails, and the act goes on with Tails afterwards. Verified in headless Chrome
+  (`SCENARIO=special`): Sonic 2 Emerald Hill 1, swap, the starpost's stars with 50 rings: the special stage has Sonic in
+  front and Tails behind, exactly as without a swap, and back in Emerald Hill Tails is player 1 again; Sonic 1 Green Hill 1,
+  swap, the giant ring: the special stage has Sonic alone (as always), then Green Hill 2 starts with Tails again.
+  Screenshots `shots/issue35/`.
 - **Known gaps**: the HUD's life icon and "SONIC GOT THROUGH" stay Sonic's (they follow the player select); Tails as player 1
   cannot carry Sonic; the swap moves the camera to the other character at its normal follow speed (16 px per frame), not a cut.
 
@@ -234,8 +240,8 @@ tools/build-apk.sh                         # dist/sonic123-<ver>-debug.apk and -
   Sonic CD and Sonic Mania apps): an 8-way d-pad in a round well and one big JUMP button (every face button jumps in
   S1/S2; B is back in menus); an optional second jump button (B, setting, off by default). A utility row: the settings
   gear, the level map (#10, `MapOverlayView`; a gamepad's Select opens it too), zoom out (dots show the level), a
-  reserved slot for the character swap (#12), START, and fast-forward (fast while held; a long press or a double tap
-  keeps it on, a gold ring and "3x ON"; a tap turns it off). A SKIP pill appears while the act end can be skipped
+  reserved slot for the character swap (#12), START, and fast-forward (fast only while held, #34; before 1.0.0-beta6 a long
+  press or a double tap kept it on). A SKIP pill appears while the act end can be skipped
   (`S123_STATE_SKIPPABLE`, `nativeRequestSkip`). Held buttons go to the engine as a bitmask (`nativeSetTouchPad`).
   Haptic tick on every press.
 - In-game settings (#24): the gear opens `SettingsPanel` over the paused game (`pauseNativeThread`): fast-forward speed,
