@@ -5,7 +5,10 @@ package org.eukaryot.sonic3air;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
+
+import dev.awkto.sonic123.menu.MenuPrefs;
 
 public final class Sonic123Settings
 {
@@ -19,14 +22,25 @@ public final class Sonic123Settings
 
 	private Sonic123Settings() {}
 
+	// #30: the app's menu (main process) writes this file while the game's ":air" process runs. MODE_PRIVATE keeps the first
+	// read in memory for the life of the process, so a change made in the menu was never seen; MODE_MULTI_PROCESS reloads
+	// the file when it changed on disk.
+	@SuppressWarnings("deprecation")
+	static SharedPreferences prefs(Context context)
+	{
+		return context.getSharedPreferences(PREFS, Context.MODE_MULTI_PROCESS);
+	}
+
 	public static int getOrientation(Context context)
 	{
-		return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_ORIENTATION, ORIENTATION_AUTO);
+		final int v = prefs(context).getInt(KEY_ORIENTATION, ORIENTATION_AUTO);
+		return (v < ORIENTATION_AUTO || v > ORIENTATION_LANDSCAPE) ? ORIENTATION_AUTO : v;
 	}
 
 	public static void setOrientation(Context context, int value)
 	{
-		context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_ORIENTATION, value).apply();
+		// also into the app's shared settings, so the menu and Sonic 1 / 2 show and use it (MenuPrefs writes both files)
+		MenuPrefs.set(context, MenuPrefs.ORIENTATION, value);
 	}
 
 	// Value for Activity.setRequestedOrientation.
