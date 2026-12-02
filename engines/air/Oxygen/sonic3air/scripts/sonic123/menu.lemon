@@ -33,6 +33,48 @@ function bool Sonic123Menu.usesAppSlots()
 }
 
 
+// sonic123 (#28): the rules of the original game the app's entry stands for (also the web page's ?game=, without the app's
+// slots): 0 = Sonic 3 & Knuckles (A.I.R. as it is), 1 = Sonic 3 alone, 2 = Sonic & Knuckles alone
+function bool Sonic123Menu.isSonic3Alone()
+{
+#if GAMEAPP
+	return Sonic123Menu.getGame() == 1
+#else
+	return false
+#endif
+}
+
+function bool Sonic123Menu.isSKAlone()
+{
+#if GAMEAPP
+	return Sonic123Menu.getGame() == 2
+#else
+	return false
+#endif
+}
+
+
+// sonic123 (#28): Sonic & Knuckles alone is the S&K cartridge without Sonic 3 locked on. The original code (and A.I.R.'s
+// scripts translated from it) checks "SK_alone_flag" (global.lock_on_state) for that: own Chaos Emerald special stages with the
+// S&K layouts, only the Slot Machine and Glowing Spheres bonus stages, Knuckles' own intro in Mushroom Hill 1, S&K title cards,
+// continue screen and credits. A.I.R. never sets it (it always plays the locked-on game), so set it here: the original sets it
+// once at power-on, and nothing clears it.
+function void Sonic123Menu.applyGameRules()
+{
+	if (Sonic123Menu.isSKAlone())
+	{
+		global.lock_on_state = 0xffff
+	}
+}
+
+
+// sonic123 (#28): the original S&K cartridge has no save game at all; the app's Sonic & Knuckles entry keeps its own slots
+function bool Sonic123Menu.canSaveGame()
+{
+	return (global.lock_on_state == 0 || Sonic123Menu.usesAppSlots())
+}
+
+
 // Sonic 3 alone (the app's "Sonic 3" entry): the game is complete when it would continue into Mushroom Hill
 function bool Sonic123Menu.isSonic3Complete(u8 nextZone)
 {

@@ -53,6 +53,12 @@ function void GiantRing.BaseUpdate()
 function bool GiantRing.isSuperEmeraldStage()
 {
 #if STANDALONE
+	// sonic123 (#28): Sonic & Knuckles alone has no Super Emeralds: giant rings always lead to its Chaos Emerald stages, as in the original
+	if (global.lock_on_state != 0)
+	{
+		return false
+	}
+
 	if (!isSonicAndKnucklesZone())
 	{
 		// Sonic 3 zones: It's a super emerald stage after Chaos Emeralds got traded in (this can only happen after completing the game)

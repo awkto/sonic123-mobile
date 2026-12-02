@@ -112,7 +112,8 @@ function void fn02d028()
 				if (!Game.isTimeAttack())
 			#endif
 				{
-					if (ring_counter >= 20)
+					// sonic123 (#28): Sonic 3 alone shows the stars from 50 rings on (S&K and S3&K: 20)
+					if (ring_counter >= (Sonic123Menu.isSonic3Alone() ? 50 : 20))
 					{
 						fn02d3c8()
 					}
@@ -219,6 +220,12 @@ function u8 Checkpoint.selectBonusStage()
 	//  1 = Glowing Spheres
 	//  2 = Gumball Machine
 	u8 stage = ((ring_counter - 20) / 15) % stagesAvailable
+
+	// sonic123 (#28): Sonic 3 alone only has the Gumball Machine
+	if (Sonic123Menu.isSonic3Alone())
+	{
+		stage = 2
+	}
 	return stage
 }
 

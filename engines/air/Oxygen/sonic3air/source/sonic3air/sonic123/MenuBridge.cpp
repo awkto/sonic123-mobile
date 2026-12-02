@@ -3,6 +3,7 @@
 
 #include "sonic3air/pch.h"
 #include "sonic3air/sonic123/MenuBridge.h"
+#include "sonic3air/sonic123/Features.h"
 #include "sonic3air/Game.h"
 
 #include "oxygen/application/Application.h"
@@ -52,6 +53,18 @@ namespace sonic123
 			mGame = (value == "s3") ? S3 : (value == "sk") ? SK : S3K;
 			mActive = true;
 			mStartPending = !mIntro;
+			return true;
+		}
+		if (startsWith(parameter, "-s123rules="))
+		{
+			// #28: the game's rules only (no app slots, A.I.R.'s menus stay)
+			const std::string value = parameter.substr(11);
+			mGame = (value == "s3") ? S3 : (value == "sk") ? SK : S3K;
+			return true;
+		}
+		if (startsWith(parameter, "-s123testfinish="))
+		{
+			mTestFinishFrames = atoi(parameter.c_str() + 16);
 			return true;
 		}
 		if (startsWith(parameter, "-s123slot="))
@@ -126,10 +139,16 @@ namespace sonic123
 			data[SLOTS_SIZE + i] = emu.readMemory8(extAddress + i);
 		const std::wstring path = slotFilePath();
 		FTX::FileSystem->createDirectory(Configuration::instance().mGameAppDataPath + L"sonic123");
+	#if defined(PLATFORM_WEB)
+		// #28: the web build has no app reading the file, and the IndexedDB sync that each save starts fails when a file it
+		// lists is renamed away meanwhile: write it directly
+		FTX::FileSystem->saveFile(path, data);
+	#else
 		// Write next to it and rename, so the app never reads a half written file
 		const std::wstring tempPath = path + L".tmp";
 		if (FTX::FileSystem->saveFile(tempPath, data))
 			FTX::FileSystem->renameFile(tempPath, path);
+	#endif
 	}
 
 	uint8_t MenuBridge::scriptActive()					{ return (instance().mActive && !instance().mIntro) ? 1 : 0; }
@@ -205,11 +224,16 @@ namespace sonic123
 			mState |= 4;
 		else
 			mState &= ~4;
+		// #28: Sonic 3's ending (A.I.R.'s Sonic / Tails ending and credits) is over when the game leaves the level mode
+		if (mSonic3Ending && !inLevel)
+			endGame(8);
 		// Back at the data select (e.g. game over without continues) or the title screen: the app's slot screen takes over
 		if ((mState & 8) == 0 && (gameMode == 0x4c || gameMode == 0x04) && (mState & 0x10))
 			endGame(0);
 		if (inLevel)
 			mState |= 0x10;		// Bit 4: was in a level (the start went through)
+		if (inLevel && mTestFinishFrames > 0 && --mTestFinishFrames == 0)
+			Features::instance().mDebugAction.store(3);		// Test aid, see -s123testfinish=
 		// Sonic 3 alone: whatever way the game got into Mushroom Hill (or beyond), it is over here
 		if (mGame == S3 && inLevel && (EmulatorInterface::instance().readMemory16(0xfffffe10) >> 8) == 0x07)
 			endGame(8);
@@ -256,17 +280,49 @@ namespace sonic123
 			return false;
 		// The intro / title screen is over, or a game would return to A.I.R.'s main menu: back to the app instead
 		mEnded = true;
-		mState |= 2;
+		mState |= 2 | (mSonic3Ending ? 8 : 0);
 		return true;
 	}
 
 	uint16_t MenuBridge::onTriggerNextZone(uint16_t zoneAndAct)
 	{
-		// Sonic 3 alone ends after Launch Base: instead of Mushroom Hill, the app shows that the game is complete
-		// (the slot was saved as completed in SaveGameOnLevelFinished, scripts/sonic123/menu.lemon)
-		if (mActive && !mIntro && mGame == S3 && (zoneAndAct >> 8) == 0x07)
-			endGame(8);
+		// Sonic 3 alone ends after Launch Base (the slot was saved as completed in SaveGameOnLevelFinished, scripts/sonic123/menu.lemon).
+		// #28: instead of Mushroom Hill, Sonic / Tails go on to the ending. The original Sonic 3 cartridge has its own short ending
+		// (a pose after the boss, then a credits text screen) that is not part of the S&K code A.I.R. is made from; A.I.R.'s Sonic / Tails
+		// ending (the Tornado, Angel Island rising) with the "Sonic the Hedgehog 3" logo stands in for it. Knuckles has no ending
+		// of his own before Mushroom Hill: his run stops here and the app shows that Sonic 3 is complete.
+		if (!mIntro && mGame == S3 && (zoneAndAct >> 8) == 0x07)
+		{
+			const bool knuckles = EmulatorInterface::hasInstance() && (EmulatorInterface::instance().readMemory16(0xffffff0a) & 0xff) >= 3;
+			if (!knuckles)
+			{
+				mSonic3Ending = true;
+				return 0x0d01;		// The Sonic / Tails outro, as the Death Egg's final boss triggers it
+			}
+			if (mActive)
+				endGame(8);
+		}
 		return zoneAndAct;
+	}
+
+	bool MenuBridge::overrideSetting(uint32_t settingId, uint32_t& value) const
+	{
+		// #28: each cartridge's own versions of the tracks that differ between Sonic 3 and Sonic & Knuckles
+		// (A.I.R.'s soundtrack settings: 0 = Sonic 3 version, 1 = S&K version)
+		if (mGame != S3 && mGame != SK)
+			return false;
+		switch (settingId)
+		{
+			case 0x80400201:	// SETTING_AUDIO_EXTRALIFE_JINGLE
+			case 0x80400301:	// SETTING_AUDIO_INVINCIBILITY_THEME
+			case 0x80400501:	// SETTING_AUDIO_MINIBOSS_THEME
+			case 0x80400601:	// SETTING_AUDIO_KNUCKLES_THEME
+			case 0x80400a01:	// SETTING_AUDIO_CONTINUE_SCREEN
+				value = (mGame == S3) ? 0 : 1;
+				return true;
+			default:
+				return false;
+		}
 	}
 }
 

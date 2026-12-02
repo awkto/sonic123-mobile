@@ -482,7 +482,15 @@ function void initializeMainGame()
 	{
 		bool isKnucklesIntro = (global.zone_act == 0x0700 && isMainCharacter(CHARACTER_KNUCKLES) && global.lock_on_state != 0 && checkpoint.number == 0)
 	#if STANDALONE
-		isKnucklesIntro = (Game.getSetting(SETTING_AIZ_INTRO_KNUCKLES) != 0 && global.zone_act == 0x0000 && isMainCharacter(CHARACTER_KNUCKLES) && checkpoint.number == 0 && !Game.isTimeAttack())
+		// sonic123 (#28): in Sonic & Knuckles alone, the original condition (MHZ 1) stays
+		if (global.lock_on_state == 0)
+		{
+			isKnucklesIntro = (Game.getSetting(SETTING_AIZ_INTRO_KNUCKLES) != 0 && global.zone_act == 0x0000 && isMainCharacter(CHARACTER_KNUCKLES) && checkpoint.number == 0 && !Game.isTimeAttack())
+		}
+		else
+		{
+			isKnucklesIntro = isKnucklesIntro && !Game.isTimeAttack()
+		}
 	#endif
 
 		u8 musicId

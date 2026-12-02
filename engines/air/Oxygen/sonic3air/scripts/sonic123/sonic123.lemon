@@ -130,3 +130,16 @@ function void Sonic123.debugWarp()
 	level.restart = 1
 #endif
 }
+
+
+// Test hook (#28), run by the engine for sonic123_debugAction(3) and the -s123testfinish= argument: Launch Base 2 finished as after its
+// final boss -- the zone is saved as finished (SaveGameOnLevelFinished, as the level results do), then the game goes on as the post-boss
+// cutscene does at its end (Mushroom Hill; Sonic 3 alone: its ending)
+function void Sonic123.debugFinishLaunchBase()
+{
+	global.zone_act = 0x0601
+	global.zone_act.apparent = 0x0601
+	sram.block_interrupts.u8 = 0xff
+	SaveGameOnLevelFinished()
+	TriggerNextZone(0x0700)
+}

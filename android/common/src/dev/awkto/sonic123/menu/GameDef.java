@@ -118,13 +118,13 @@ public final class GameDef {
             S3K_ACTS[0], S3K_ACTS[1], -1,
             new Char("Sonic & Tails", "Tails follows", 0), new Char("Sonic", "Alone", 1), new Char("Tails", "Alone", 2),
             new Char("Knuckles", "Own route", 3)),
+        // #28: the two cartridges on their own, with their own rules (the engine's -s123game=s3 / sk) and their own characters:
+        // Sonic 3 has no Knuckles to play, Sonic & Knuckles no Tails
         new GameDef("s3", AIR, "s3", "Sonic 3", "Sonic 3", "Sonic 3 A.I.R. · ends after Launch Base", 0xFF2E9BD6, 7, S3_ACTS[0], S3_ACTS[1], -1,
-            new Char("Sonic & Tails", "Tails follows", 0), new Char("Sonic", "Alone", 1), new Char("Tails", "Alone", 2),
-            new Char("Knuckles", "Own route", 3)),
+            new Char("Sonic & Tails", "Tails follows", 0), new Char("Sonic", "Alone", 1), new Char("Tails", "Alone", 2)),
         new GameDef("sk", AIR, "s3", "Sonic & Knuckles", "Sonic & Knuckles", "Sonic 3 A.I.R. · from Mushroom Hill", 0xFF19A974, 7,
             SK_ACTS[0], SK_ACTS[1], 6,
-            new Char("Sonic", "Alone", 1), new Char("Knuckles", "Own route", 3), new Char("Sonic & Tails", "Tails follows", 0),
-            new Char("Knuckles & Tails", "A.I.R. extra", 4)),
+            new Char("Sonic", "Alone", 1), new Char("Knuckles", "Own story", 3)),
     };
 
     public static GameDef byId(String id) {

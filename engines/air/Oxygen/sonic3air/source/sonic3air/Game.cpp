@@ -913,6 +913,9 @@ void Game::startIntoGameInternal()
 
 uint32 Game::useSetting(uint32 settingId)
 {
+	uint32 overridden = 0;
+	if (sonic123::MenuBridge::instance().overrideSetting(settingId, overridden))	// sonic123 (#28): Sonic 3 / S&K alone music versions
+		return overridden;
 	return getSetting(settingId, false);
 }
 
