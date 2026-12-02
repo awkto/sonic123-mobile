@@ -1,0 +1,190 @@
+[log] --- STARTUP ---
+[log] Logging started
+[log] Application version: 26.03.28.0
+[log] Executable path:     ./this.program
+[log] App data path:       /sonic3air/savedata/
+[log] Initializing configuration
+[log] Loading configuration
+[log] Loading settings
+[warn] warning: 2 FS.syncfs operations in flight at once, probably just doing extra work
+[log] Using opengl-soft renderer
+[log] File system setup
+[log] Loaded file package 'data/enginedata.bin' with 48 entries
+[log] Loaded file package 'data/gamedata.bin' with 186 entries
+[log] Loaded file package 'data/audiodata.bin' with 21 entries
+[log] Loaded file package 'data/audioremaster.bin' with 108 entries
+[log] System initialization...
+[log] Video initialization...
+[log] Setup of OpenGL attributes...
+[log] Using OpenGL ES 2.0
+[log] Creating window...
+[log] Retrieving actual window size...
+[log] Creating OpenGL context...
+[log] Vsync setup...
+[log] OpenGL drawer resources startup
+[log] Loaded shader 'data/shader/simple_rect_colored.shader'
+[log] Loaded shader 'data/shader/simple_rect_vertexcolor.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured_uv.shader'
+[log] Loaded shader 'data/shader/simple_rect_indexed.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured_uv.shader'
+[log] Loaded shader 'data/shader/simple_rect_indexed.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured_uv.shader'
+[log] Loaded shader 'data/shader/simple_rect_indexed.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured.shader'
+[log] Loaded shader 'data/shader/simple_rect_textured_uv.shader'
+[log] Loaded shader 'data/shader/simple_rect_indexed.shader'
+[log] Loaded shader 'data/shader/upscaler_soft.shader'
+[log] Loaded shader 'data/shader/upscaler_soft.shader'
+[log] Loaded shader 'data/shader/upscaler_xbrz-freescale-pass0.shader'
+[log] Loaded shader 'data/shader/upscaler_xbrz-freescale-pass1.shader'
+[log] Loaded shader 'data/shader/upscaler_hqx.shader'
+[log] Loaded shader 'data/shader/upscaler_hqx.shader'
+[log] Loaded shader 'data/shader/upscaler_hqx.shader'
+[log] Setting OpenGL defaults...
+[log] Startup of VideoOut
+[log] VideoOut: Setup of game screen
+[log] VideoOut: Creating render parts
+[log] VideoOut: Creating software renderer
+[log] VideoOut: Renderer initialization
+[log] Input initialization...
+[log] Audio initialization...
+[warn] The ScriptProcessorNode is deprecated. Use AudioWorkletNode instead. (https://bit.ly/audio-worklet)
+[log] Startup of AudioOut
+[log] Networking initialization...
+[log] Engine startup successful
+[log] 
+[log] --- MAIN LOOP ---
+[log] Starting main application loop
+[log] Adding game view
+[log] Creating game screen texture
+[log] Application initialization complete
+[log] Start of first application update call
+[log] Loading ROM...
+[warn] warning: 3 FS.syncfs operations in flight at once, probably just doing extra work
+[warn] warning: 4 FS.syncfs operations in flight at once, probably just doing extra work
+[log] ROM found at: /sonic3air/savedata/Sonic_Knuckles_wSonic3.bin
+[log] Mod manager initialization...
+[log] Loading sprites
+[log] Resource cache loading...
+[log] Font loading...
+[log] Persistent data loading...
+[log] Simulation startup
+[log] Setup of EmulatorInterface
+[log] Loading scripts
+[log] Runtime environment ready
+[log] Adding game app instance
+[log] End of first application render call
+[log] Start of first application render call
+[log] First present screen call
+[log] End of first application render call
+[log] Ready to go
+started after 5.4 s
+step wait:25000
+shot ddz1-sonic-start
+step shot:ddz1-sonic-start
+step wait:1000
+info ddz1-sonic-wide: {"timer":1522,"score":0,"lives":3,"width":400,"speed":100,"zoneact":3072,"mode":12,"continues":0,"emeralds":0,"frame":1588,"rings":47,"apparent":3072,"results":0,"height":224,"sidekick":0,"p1x":8081,"p1y":260,"p2x":0,"p2y":0,"camx":8059,"camy":160,"p1base":0,"p2base":0,"aiRoutine":0,"swaps":0,"p1routine":2}
+step info:ddz1-sonic-wide
+expect height eq 224: 224 -> OK
+step expect:height:eq:224
+expect width eq 400: 400 -> OK
+step expect:width:eq:400
+step key:v
+step wait:1500
+info ddz1-sonic-wide-v: {"timer":1642,"score":0,"lives":3,"width":400,"speed":100,"zoneact":3072,"mode":12,"continues":0,"emeralds":0,"frame":1708,"rings":45,"apparent":3072,"results":0,"height":224,"sidekick":0,"p1x":8539,"p1y":260,"p2x":0,"p2y":0,"camx":8507,"camy":160,"p1base":0,"p2base":0,"aiRoutine":0,"swaps":0,"p1routine":2}
+step info:ddz1-sonic-wide-v
+expect height eq 224: 224 -> OK
+step expect:height:eq:224
+expect width eq 400: 400 -> OK
+step expect:width:eq:400
+step down:ArrowRight
+step wait:1500
+dbg colsize (39): 0
+step dbg:39:colsize
+expect colsize even 128: 0 -> OK
+step expect:colsize:even:128
+step wait:1500
+dbg colsize (39): 0
+step dbg:39:colsize
+expect colsize even 128: 0 -> OK
+step expect:colsize:even:128
+shot ddz1-sonic-wide-run
+step shot:ddz1-sonic-wide-run
+step wait:1500
+dbg colsize (39): 0
+step dbg:39:colsize
+expect colsize even 128: 0 -> OK
+step expect:colsize:even:128
+step wait:1500
+dbg colsize (39): 0
+step dbg:39:colsize
+expect colsize even 128: 0 -> OK
+step expect:colsize:even:128
+step up:ArrowRight
+rate ddz1-sonic-wide: game timer 57 frames/s, simulation 57 frames/s, speed 1x over 5.5 s
+step rate:ddz1-sonic-wide:5000
+expect framerate gt 55: 57 -> OK
+step expect:framerate:gt:55
+info ddz1-sonic-wide-end: {"timer":2370,"score":0,"lives":3,"width":400,"speed":100,"zoneact":3072,"mode":12,"continues":0,"emeralds":0,"frame":2438,"rings":36,"apparent":3072,"results":0,"height":224,"sidekick":0,"p1x":12464,"p1y":260,"p2x":0,"p2y":0,"camx":12450,"camy":160,"p1base":0,"p2base":0,"aiRoutine":0,"swaps":0,"p1routine":2,"colsize":0,"rate":57,"framerate":57}
+step info:ddz1-sonic-wide-end
+expect height eq 224: 224 -> OK
+step expect:height:eq:224
+shot ddz1-sonic-wide-end
+step shot:ddz1-sonic-wide-end
+call sonic123_setScreenShape(1) -> undefined
+step call:setScreenShape:1
+step wait:2000
+step wait:1000
+info ddz1-sonic-portrait: {"timer":2589,"score":0,"lives":3,"width":320,"speed":100,"zoneact":3072,"mode":12,"continues":0,"emeralds":0,"frame":2657,"rings":32,"apparent":3072,"results":0,"height":224,"sidekick":0,"p1x":13741,"p1y":260,"p2x":0,"p2y":0,"camx":13727,"camy":160,"p1base":0,"p2base":0,"aiRoutine":0,"swaps":0,"p1routine":2,"colsize":0,"rate":57,"framerate":57}
+step info:ddz1-sonic-portrait
+expect height eq 224: 224 -> OK
+step expect:height:eq:224
+expect width eq 320: 320 -> OK
+step expect:width:eq:320
+step key:v
+step wait:1500
+info ddz1-sonic-portrait-v: {"timer":2704,"score":0,"lives":3,"width":320,"speed":100,"zoneact":3072,"mode":12,"continues":0,"emeralds":0,"frame":2772,"rings":31,"apparent":3072,"results":0,"height":224,"sidekick":0,"p1x":14421,"p1y":260,"p2x":0,"p2y":0,"camx":14407,"camy":160,"p1base":0,"p2base":0,"aiRoutine":0,"swaps":0,"p1routine":2,"colsize":0,"rate":57,"framerate":57}
+step info:ddz1-sonic-portrait-v
+expect height eq 224: 224 -> OK
+step expect:height:eq:224
+expect width eq 320: 320 -> OK
+step expect:width:eq:320
+step down:ArrowRight
+step wait:1500
+dbg colsize (39): 0
+step dbg:39:colsize
+expect colsize even 128: 0 -> OK
+step expect:colsize:even:128
+step wait:1500
+dbg colsize (39): 0
+step dbg:39:colsize
+expect colsize even 128: 0 -> OK
+step expect:colsize:even:128
+shot ddz1-sonic-portrait-run
+step shot:ddz1-sonic-portrait-run
+step wait:1500
+dbg colsize (39): 0
+step dbg:39:colsize
+expect colsize even 128: 0 -> OK
+step expect:colsize:even:128
+step wait:1500
+dbg colsize (39): 0
+step dbg:39:colsize
+expect colsize even 128: 0 -> OK
+step expect:colsize:even:128
+step up:ArrowRight
+rate ddz1-sonic-portrait: game timer 58 frames/s, simulation 58 frames/s, speed 1x over 5.4 s
+step rate:ddz1-sonic-portrait:5000
+expect framerate gt 55: 58 -> OK
+step expect:framerate:gt:55
+info ddz1-sonic-portrait-end: {"timer":3423,"score":0,"lives":3,"width":320,"speed":100,"zoneact":3072,"mode":12,"continues":0,"emeralds":0,"frame":3491,"rings":22,"apparent":3072,"results":0,"height":224,"sidekick":0,"p1x":17092,"p1y":260,"p2x":0,"p2y":0,"camx":17060,"camy":160,"p1base":0,"p2base":0,"aiRoutine":0,"swaps":0,"p1routine":2,"colsize":0,"rate":58,"framerate":58}
+step info:ddz1-sonic-portrait-end
+expect height eq 224: 224 -> OK
+step expect:height:eq:224
+shot ddz1-sonic-portrait-end
+step shot:ddz1-sonic-portrait-end
+console errors: 0
+failed expectations: 0
