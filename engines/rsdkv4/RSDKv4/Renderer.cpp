@@ -527,7 +527,16 @@ void RenderScene()
             }
         }
 
+#if !RETRO_USE_ORIGINAL_CODE
+        // sonic123 (#27): the filter pass draws through the high-res buffer, which SetupViewport makes only when the screen is
+        // taller than 480 lines at that time. The flag is set elsewhere without it: the web canvas fit (#20) sets
+        // useHighResAssets when the canvas grows, RetroGameLoop_Create then sets mixFiltersOnJekyll from it (the menus' New
+        // game), the pause menu always sets it. Without the buffer the pass drew into nothing and showed an empty texture: a
+        // black game picture with the sound running, until the pause menu (mixFiltersOnJekyll = false) showed it again.
+        if (state->useFilter && mixFiltersOnJekyll && framebufferHiRes != (GLuint)-1) {
+#else
         if (state->useFilter && mixFiltersOnJekyll) {
+#endif
 #if RETRO_USING_OPENGL
             glGetIntegerv(GL_FRAMEBUFFER_BINDING, &defaultFramebuffer);
             glBindFramebuffer(GL_FRAMEBUFFER, framebufferHiRes);

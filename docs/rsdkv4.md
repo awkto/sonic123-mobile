@@ -195,6 +195,13 @@ tools/web-test.sh s2 ~/game/s2/Data.rsdk shots/web/s2-ehz1 15 'list=1&pos=0'
   GL viewport into it (`S123_WebFitCanvas`, Drawing.cpp), so the picture fills the canvas, crisp, at any DPR, browser
   zoom or window size. Check: `WEB_TEST=web-scale-test.js [MENU=1] tools/web-test.sh s2 <Data.rsdk> <out> 0 [stage=EHZ1]`
   (DPR 1, 1.25, 1.5, 1.67, 2 and a resize during play; fails unless the picture covers the canvas, centred).
+- Black stage after the menus (#27): `useHighResAssets` (set by the canvas fit above for a canvas over 480 lines) also turns
+  on the engine's high-res filter pass when a game loop starts (`mixFiltersOnJekyll`), but its buffer is made only by
+  `SetupViewport`, which on the web runs once at 480 lines. New game through the original menus then drew the stages through
+  no buffer: black, sound running, the pause menu showed them again. The pass now runs only when its buffer exists
+  (Renderer.cpp); the quick start was never affected. Test: `WEB_TEST=web-newgame-test.js tools/web-test.sh <s1|s2>
+  <Data.rsdk> <out>` (Enter through title, menu, save select and player select into the first act; fails on a black
+  picture, also after pause and continue). Screenshots `shots/issue27/`.
 - Wide (424x240) like the PC version; keyboard and gamepads (SDL2 game controller API through the browser).
 - Rendering: the engine's hardware renderer is OpenGL 1.x fixed function; on the web it runs through Emscripten's
   legacy GL emulation (`-sLEGACY_GL_EMULATION`). GL lighting is skipped on the web (it made the menu's 3D meshes
