@@ -2,8 +2,6 @@
 package dev.awkto.sonic123.ui;
 
 import android.content.Context;
-import android.os.Build;
-import android.view.DisplayCutout;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -79,20 +77,11 @@ public class SettingsPanel extends FrameLayout {
         content.build(this, body, ui);
     }
 
-    /** keep clear of the camera cut-out and the system bars (the game runs edge to edge) */
+    /** keep clear of the camera cut-out and the system bars while they are shown (#29: full screen off) */
     @Override
     public WindowInsets onApplyWindowInsets(WindowInsets in) {
-        int l = in.getSystemWindowInsetLeft(), t = in.getSystemWindowInsetTop(), r = in.getSystemWindowInsetRight(), b = in.getSystemWindowInsetBottom();
-        if (Build.VERSION.SDK_INT >= 28) {
-            DisplayCutout dc = in.getDisplayCutout();
-            if (dc != null) {
-                l = Math.max(l, dc.getSafeInsetLeft());
-                t = Math.max(t, dc.getSafeInsetTop());
-                r = Math.max(r, dc.getSafeInsetRight());
-                b = Math.max(b, dc.getSafeInsetBottom());
-            }
-        }
-        frame.setPadding(l, t, r, b);
+        android.graphics.Rect s = FullScreen.panel(in, getContext());
+        frame.setPadding(s.left, s.top, s.right, s.bottom);
         return in;
     }
 

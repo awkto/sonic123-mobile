@@ -17,6 +17,7 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
+import dev.awkto.sonic123.ui.FullScreen;
 import dev.awkto.sonic123.ui.GamePadView;
 import dev.awkto.sonic123.ui.SettingsPanel;
 import dev.awkto.sonic123.ui.Ui;
@@ -135,6 +136,7 @@ public class RsdkActivity extends SDLActivity {
             getWindow().setAttributes(lp);
         }
         applyOrientation();
+        SDLActivity.sonic123SetFullscreenAllowed(FullScreen.on(this)); // #29, before SDL sets the window style
         // edge to edge (#23): the game and the controls lay out under the hidden navigation bar too; without it the window
         // stopped above the bar (2400 x 1017 on a 20:9 phone) while the engine sized its picture for the whole display, and
         // the picture was stretched sideways by 6 %
@@ -151,12 +153,16 @@ public class RsdkActivity extends SDLActivity {
      * screen with the control overlay over it. Anything added after the three (the settings panel) covers everything.
      */
     private class GameRoot extends FrameLayout {
-        int cutoutTop;
+        /** the edges to keep clear (#29): the camera cut-out, and the system bars when full screen is off */
+        final android.graphics.Rect safe = new android.graphics.Rect();
+        private int cutoutTop;
+        private WindowInsets last;
 
         GameRoot(Context c) { super(c); }
 
         @Override
         public WindowInsets onApplyWindowInsets(WindowInsets in) {
+            last = in;
             cutoutTop = 0;
             if (Build.VERSION.SDK_INT >= 28) {
                 DisplayCutout dc = in.getDisplayCutout();
@@ -167,24 +173,32 @@ public class RsdkActivity extends SDLActivity {
             return in;
         }
 
+        /** full screen (as before #29): only the cut-out above the portrait band; else everything FullScreen.safe keeps clear */
+        private void updateSafe(boolean portrait) {
+            if (SDLActivity.sonic123IsFullscreenAllowed()) safe.set(0, portrait ? cutoutTop : 0, 0, 0);
+            else safe.set(FullScreen.safe(last, false));
+        }
+
         @Override
         protected void onMeasure(int ws, int hs) {
             int w = MeasureSpec.getSize(ws), h = MeasureSpec.getSize(hs);
             setMeasuredDimension(w, h);
             boolean portrait = h > w;
+            updateSafe(portrait);
+            int iw = Math.max(1, w - safe.left - safe.right), ih = Math.max(1, h - safe.top - safe.bottom);
             View game = getChildAt(0), pad = getChildAt(1), over = getChildAt(2);
             int full = MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), fullH = MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY);
+            int inner = MeasureSpec.makeMeasureSpec(iw, MeasureSpec.EXACTLY), innerH = MeasureSpec.makeMeasureSpec(ih, MeasureSpec.EXACTLY);
             int none = MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY);
             if (portrait) {
-                int top = cutoutTop;
-                int band = Math.min(w * 240 / PORTRAIT_GAME_WIDTH, (h - top) * 55 / 100);
-                game.measure(full, MeasureSpec.makeMeasureSpec(band, MeasureSpec.EXACTLY));
-                pad.measure(full, MeasureSpec.makeMeasureSpec(h - top - band, MeasureSpec.EXACTLY));
+                int band = Math.min(iw * 240 / PORTRAIT_GAME_WIDTH, ih * 55 / 100);
+                game.measure(inner, MeasureSpec.makeMeasureSpec(band, MeasureSpec.EXACTLY));
+                pad.measure(inner, MeasureSpec.makeMeasureSpec(ih - band, MeasureSpec.EXACTLY));
                 over.measure(none, none);
             } else {
-                game.measure(full, fullH);
+                game.measure(inner, innerH);
                 pad.measure(none, none);
-                over.measure(full, fullH);
+                over.measure(inner, innerH);
             }
             for (int i = 3; i < getChildCount(); i++) getChildAt(i).measure(full, fullH);
             if (portrait != portraitLayout || !layoutKnown) setPortrait(portrait);
@@ -193,15 +207,16 @@ public class RsdkActivity extends SDLActivity {
         @Override
         protected void onLayout(boolean changed, int l, int t, int r, int b) {
             View game = getChildAt(0), pad = getChildAt(1), over = getChildAt(2);
+            int x = safe.left, y = safe.top;
             if (portraitLayout) {
-                int top = cutoutTop;
-                game.layout(0, top, game.getMeasuredWidth(), top + game.getMeasuredHeight());
-                pad.layout(0, top + game.getMeasuredHeight(), pad.getMeasuredWidth(), top + game.getMeasuredHeight() + pad.getMeasuredHeight());
+                game.layout(x, y, x + game.getMeasuredWidth(), y + game.getMeasuredHeight());
+                int py = y + game.getMeasuredHeight();
+                pad.layout(x, py, x + pad.getMeasuredWidth(), py + pad.getMeasuredHeight());
                 over.layout(0, 0, 0, 0);
             } else {
-                game.layout(0, 0, game.getMeasuredWidth(), game.getMeasuredHeight());
+                game.layout(x, y, x + game.getMeasuredWidth(), y + game.getMeasuredHeight());
                 pad.layout(0, 0, 0, 0);
-                over.layout(0, 0, over.getMeasuredWidth(), over.getMeasuredHeight());
+                over.layout(x, y, x + over.getMeasuredWidth(), y + over.getMeasuredHeight());
             }
             for (int i = 3; i < getChildCount(); i++) getChildAt(i).layout(0, 0, r - l, b - t);
         }
@@ -258,6 +273,7 @@ public class RsdkActivity extends SDLActivity {
         @Override public void applySettings() {
             applyFeaturePrefs();
             applyOrientation();
+            applyFullScreen();
         }
     }
 
@@ -328,6 +344,12 @@ public class RsdkActivity extends SDLActivity {
         }
     }
 
+    /** #29: the "Full screen" setting to the window and the layout (it may have changed in the menu or a settings sheet) */
+    private void applyFullScreen() {
+        FullScreen.apply(this);
+        if (root != null) root.requestLayout();
+    }
+
     // ---- in-game settings (#24): the gear opens them over the paused game
 
     private void openSettings() {
@@ -365,6 +387,10 @@ public class RsdkActivity extends SDLActivity {
         LinearLayout screen = ui.section(body, "Screen");
         ui.addRow(screen, ui.segmentRow("Orientation", "Portrait: 4:3 picture with the controls below. Landscape: full screen",
                 Prefs.ORIENTATION_SHORT_TITLES, Prefs.orientation(this), i -> Prefs.set(this, "orientation", i)));
+        ui.addRow(screen, ui.switchRow("Full screen", "Off: the status bar and the navigation buttons stay visible", FullScreen.on(this), on -> {
+            dev.awkto.sonic123.menu.MenuPrefs.set(this, dev.awkto.sonic123.menu.MenuPrefs.FULLSCREEN, on ? 1 : 0);
+            applyFullScreen(); // #29: at once
+        }));
 
         LinearLayout pad = ui.section(body, "Controls");
         ui.addRow(pad, ui.segmentRow("Size", null, Prefs.SIZE_TITLES, Prefs.controlSize(this), i -> {
@@ -460,6 +486,7 @@ public class RsdkActivity extends SDLActivity {
         if (padPortrait != null) {
             applyFeaturePrefs();
             applyOrientation(); // the setting may have changed in the launcher while the game was in the background
+            applyFullScreen();
         }
         if (mHasMultiWindow || settings != null) {
             if (settings != null) pauseNativeThread(); // the settings stay open over the paused game
