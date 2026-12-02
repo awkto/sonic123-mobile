@@ -94,7 +94,7 @@ Sonic CD and Sonic Mania apps): an 8-way d-pad in a round well, one big JUMP, a 
 Super transform in mid-air, or cancel it with the Super Cancel setting), an optional second jump (B, setting), and a
 utility row: settings gear, level map (when present), zoom out (only when the host has zoom levels: Sonic 1 / 2, not
 S3&K, #22), a reserved character swap slot,
-START and fast-forward (fast while held; a long press or a double tap keeps it on; a tap turns it off). A SKIP pill
+START and fast-forward (fast only while held, #34; before 1.0.0-beta6 a long press or a double tap kept it on). A SKIP pill
 appears while an end-of-level wait can be skipped (mode "on press": the waits call `Sonic123Native.markSkippable`, the
 button sets `Sonic123Native.requestSkip`, which `Sonic123.skipWaiting` takes like a button press). Haptic tick on every
 press. The buttons send the keys A.I.R. maps by default (arrows, A, S, Enter, W for Y) via
@@ -201,11 +201,12 @@ What upstream A.I.R. already had, and what we reuse:
 - Hold F or Tab (keyboard), or the right shoulder button R (gamepad) = fast-forward while held. Shift+F or the
   left shoulder button L toggles it on/off (the keys planned for the S1/S2 builds as well: hold F / Tab, Shift+F).
   L/R are only used for this while no active mod uses L/R itself (`InputManager::isUsingControlsLR`); note
-  that A.I.R.'s default keyboard layout maps E/R to L/R, so R holds and E toggles as well.
+  that A.I.R.'s default keyboard layout maps E/R to L/R, so R holds and E toggles as well. On Android there is no toggle
+  (#34): fast-forward runs only while held (the on-screen button, R, F / Tab).
 - Speed setting: 2x, 3x (default) or 4x. While active, ">> 3x" shows in the lower left corner.
 - Only touches the speed while the game runs at normal speed (pause, menus, dev-mode speeds and the
   cutscene skip are left alone); not in Time Attack and not in the main menu background.
-- Web: the corner "Menu" has a fast-forward toggle and the speed. Android: `Sonic123Native` (below) + gamepad.
+- Web: the corner "Menu" has a fast-forward button that works while held (#34; the keys still toggle) and the speed. Android: `Sonic123Native` (below) + gamepad.
 
 ### Skip end-of-level waiting (#8)
 
@@ -455,13 +456,24 @@ With Sonic & Tails, a swap gives you Tails and makes Sonic the CPU sidekick; swa
   attached to an object, in a cutscene, carried, flying in, transforming, Super), the sidekick AI is in its normal routine,
   the sidekick is on screen, and player 1's drowning countdown has not started (its music would stay). Mid-air and under
   water are fine. Seamless act transitions move both slots, so the swap survives them.
+- **Bonus and special stages (#35)**: they always have Sonic as player 1 and Tails second, and the act goes on with Tails
+  as player 1 again afterwards (the wish is kept). The three bonus stages (Gumball, Glowing Spheres, Slot Machine) start
+  the level afresh, so they always were right. The Blue Sphere special stage is another game mode: up to 1.0.0-beta5 the
+  swap stayed set there, so `getMainCharacter()` reported Tails and the stage drew a glitched mix of both characters
+  with Sonic behind. Now every game mode start resets the swap (`Sonic123.onGameModeStart`), the same as a level start
+  does. (Drawing a Tails-led Blue Sphere stage properly is #36.)
 - **Engine** (`source/sonic3air/sonic123/Features.*`): the setting (`settings.json` "Sonic123" `SidekickMode`), key / pad,
   requests and the state the scripts publish. C: `sonic123_swapCharacter()`, `sonic123_setSidekickMode(0|1)`,
   `sonic123_getSidekickState()` (bit 0 available, 1 possible now, 2 you play Tails, 3 the wish, 4 setting stands still,
   8..15 why not). Java: `Sonic123Native.swapCharacter()`, `setSidekickMode(int)`, `getSidekickState()`,
   `isSwapAvailable()`, `isSwapReady()`, `isPlayingTails()`. Test hooks: `sonic123_debugInfo(14..31)`,
-  `sonic123_debugWarp(x, y)` (restart the level at a checkpoint there).
-- **Tests**: `AIR_TEST=$PWD/tests/air-sidekick-test.mjs SCENARIO=<basic|still|water|warp|death> tools/air/web-serve-test.sh
+  `sonic123_debugWarp(x, y)` (restart the level at a checkpoint there), `sonic123_debugAction(4)` (leave a bonus stage as
+  its end does, #35).
+- **#35 verified** (headless Chrome, Hydrocity 1 as Sonic & Tails, `SCENARIO=bonus BONUS=blue|gumball|spheres|slots`): swap
+  to Tails, warp next to the giant ring / a starpost (positions from the level map's object list), 20 / 35 / 50 rings for
+  the Slot Machine / Glowing Spheres / Gumball; in each stage Sonic is player 1 (Blue Sphere: Sonic in front, Tails behind,
+  clean sprites), and back in the act Tails is player 1 again. No console errors. Screenshots `shots/issue35/`.
+- **Tests**: `AIR_TEST=$PWD/tests/air-sidekick-test.mjs SCENARIO=<basic|still|water|warp|death|bonus> tools/air/web-serve-test.sh
   "?stage=hcz1&char=sonictails"` (see the test's header). Verified in headless Chrome: Angel Island (swap, camera, Tails
   runs, Sonic follows with the AI, mid-air swap, the page button, swap back; stands still, comes back after 5 s off screen,
   stands again, switching the setting while swapped), Hydrocity 1 under water (swap, swim, Sonic follows, swap back), Tails

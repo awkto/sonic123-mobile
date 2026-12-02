@@ -16,9 +16,9 @@ import org.libsdl.app.SDLActivity;
 import dev.awkto.sonic123.menu.MenuPrefs;
 
 /**
- * The "Full screen" setting (#29), shared by the menu and both engines. On (the default): the status bar and the navigation
- * bar are hidden (immersive; a swipe from the edge shows them for a moment, over the picture). Off: both bars stay visible
- * and the menu, the game picture and the controls lay out in the space between them. The window is edge to edge either way
+ * The "Full screen" setting (#29), shared by the menu and both engines. On: the status bar and the navigation bar are hidden
+ * (immersive; a swipe from the edge shows them for a moment, over the picture). Off (the default since #34): both bars stay
+ * visible and the menu, the game picture and the controls lay out in the space between them. The window is edge to edge either way
  * (targetSdk 35 makes it so on Android 15); the layouts keep clear of what {@link #safe} returns.
  */
 public final class FullScreen {

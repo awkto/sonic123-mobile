@@ -321,12 +321,18 @@ function sonic123SetupOptions(form){
 	function refresh(){
 		var st = sonic123Call('sonic123_getState');
 		if(st === null) return;
-		ff.classList.toggle('on', (st & 2) != 0);
-		ff.textContent = (st & 2) ? 'Fast-forward: on' : 'Fast-forward: off';
+		ff.classList.toggle('on', (st & 1) != 0);		// running (held here, F / Tab / R held, or Shift+F / L toggled)
+		ff.textContent = (st & 2) ? 'Fast-forward: on (Shift+F)' : 'Fast-forward (hold)';
 		if(document.activeElement !== speed) speed.value = String((st >> 16) & 0xff);
 		if(document.activeElement !== skip) skip.value = String((st >> 24) & 0xff);
 	}
-	ff.onclick = function(){ sonic123Call('sonic123_toggleFastForward'); setTimeout(refresh, 100); document.getElementById('canvas').focus(); };
+	// #34: the page button only holds (fast while pressed); the keyboard / gamepad toggle stays
+	var ffHeld = false;
+	function ffDown(e){ e.preventDefault(); ffHeld = true; sonic123Call('sonic123_setFastForwardHeld', [1]); setTimeout(refresh, 100); }
+	function ffUp(){ if(!ffHeld) return; ffHeld = false; sonic123Call('sonic123_setFastForwardHeld', [0]); setTimeout(refresh, 100); document.getElementById('canvas').focus(); }
+	ff.style.touchAction = 'none';
+	ff.addEventListener('pointerdown', ffDown);
+	['pointerup', 'pointercancel', 'pointerleave'].forEach(function(t){ ff.addEventListener(t, ffUp); });
 	speed.onchange = function(){ sonic123Call('sonic123_setFastForwardSpeed', [+speed.value]); };
 	skip.onchange = function(){ sonic123Call('sonic123_setSkipWaiting', [+skip.value]); };
 	setInterval(function(){ if(document.getElementById('qs').classList.contains('open')) refresh(); }, 500);
@@ -677,7 +683,7 @@ function fileManagerExportFile(filePath){
 	<form><select name="game" title="Which game's rules"></select> <select name="stage"></select> <select name="char"></select>
 	<button type="submit">Start</button> <button type="button" name="normal">Normal start</button>
 	<div class="s123opts">
-		<label><button type="button" name="ff">Fast-forward: off</button>
+		<label><button type="button" name="ff" title="Fast-forward while you hold it">Fast-forward (hold)</button>
 			speed <select name="ffspeed"><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option></select></label>
 		<label>Skip level end waits <select name="skip"><option value="0">Off</option><option value="1">On button press</option><option value="2">Automatic</option></select></label>
 		<label>Sonic when you play Tails <select name="sidekick"><option value="0">Follows you</option><option value="1">Stands still</option></select></label>

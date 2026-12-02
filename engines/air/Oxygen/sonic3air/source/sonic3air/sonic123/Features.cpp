@@ -121,6 +121,11 @@ namespace sonic123
 			// #28 test hook: Launch Base 2 finished as after its final boss (scripts/sonic123/sonic123.lemon)
 			Application::instance().getSimulation().getCodeExec().executeScriptFunction("Sonic123.debugFinishLaunchBase", false);
 		}
+		else if (debugAction == 4 && Game::hasInstance() && !Game::instance().isInMainMenuMode())
+		{
+			// #35 test hook: leave a bonus stage as at its end (scripts/sonic123/sonic123.lemon)
+			Application::instance().getSimulation().getCodeExec().executeScriptFunction("Sonic123.debugLeaveBonusStage", false);
+		}
 
 		if (mLevelSettleFrames > 0 && --mLevelSettleFrames == 0)
 			applyScreenSize();
@@ -164,15 +169,17 @@ namespace sonic123
 
 	void Features::updateInput()
 	{
-		// Keyboard: F or Tab held = fast-forward, Shift+F = toggle
+		// Keyboard: F or Tab held = fast-forward, Shift+F = toggle (not on Android, #34)
 		const bool keyF = FTX::keyState(SDLK_f);
 		const bool shift = FTX::keyState(SDLK_LSHIFT) || FTX::keyState(SDLK_RSHIFT);
 		const bool anyModifier = FTX::keyState(SDLK_LCTRL) || FTX::keyState(SDLK_RCTRL) || FTX::keyState(SDLK_LALT) || FTX::keyState(SDLK_RALT);
 
+	#if !defined(PLATFORM_ANDROID)		// #34: on Android fast-forward runs only while held (no Shift+F / L toggle)
 		if (keyF && !mPrevKeyF && shift && !anyModifier)
 		{
 			mFastForwardToggled = !mFastForwardToggled;
 		}
+	#endif
 		mPrevKeyF = keyF;
 
 		// #12: T swaps Sonic and Tails (the scripts check whether that is possible now)
@@ -199,14 +206,16 @@ namespace sonic123
 		if (Game::hasInstance() && Game::instance().isInMainMenuMode())
 			mSwapReset.store(1);
 
-		// Gamepad: L toggles (R is read as "held" in updateFastForward)
+		// Gamepad: L toggles, not on Android (R is read as "held" in updateFastForward)
 		bool padL = false;
 		InputManager& inputManager = InputManager::instance();
 		if (!inputManager.isUsingControlsLR())
 		{
 			padL = inputManager.getController(0).L.isPressed();
+		#if !defined(PLATFORM_ANDROID)
 			if (padL && !mPrevPadL)
 				mFastForwardToggled = !mFastForwardToggled;
+		#endif
 		}
 		mPrevPadL = padL;
 	}

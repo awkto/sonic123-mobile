@@ -56,6 +56,10 @@ function void Sonic123.onGameModeStart()
 	Sonic123Native.setLevelContext(0)
 #endif
 	Sonic123.skipLatched = false
+
+	// #35: special stages, their results and every other game mode have Sonic as the main character (the sidekick switch
+	// only exists in the main game's levels, where it comes back once the level gives control: Sonic123.wantSwapped)
+	Sonic123.resetSidekickSwitch()
 }
 
 // Called when the main game starts a level (normal zones, bonus stages, Competition Mode)
@@ -118,4 +122,21 @@ function void Sonic123.debugFinishLaunchBase()
 	sram.block_interrupts.u8 = 0xff
 	SaveGameOnLevelFinished()
 	TriggerNextZone(0x0700)
+}
+
+
+// Test hook (#35), run by the engine for sonic123_debugAction(4): leave a bonus stage (Gumball, Glowing Spheres, Slot Machine)
+// the way the stages do it at their end: back to the zone at the starpost, with the rings
+function void Sonic123.debugLeaveBonusStage()
+{
+	if (global.zone < 0x13 || global.zone > 0x15)
+		return
+	global.zone_act = checkpoint.zone_act
+	global.zone_act.apparent = checkpoint.zone_act.apparent
+	checkpoint.number = checkpoint.number.backup
+	global.stage_type = 0
+	level.restart.u8 = 1
+	checkpoint.rings = ring_counter
+	checkpoint.lives_granted = extra_lives_granted
+	global.shields_backup_1 = u8[0xffffb000 + 0x2b] & char.bonus.ALL_SHIELDS
 }
