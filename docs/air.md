@@ -104,7 +104,7 @@ hide its own overlay in both orientations (its "Tap to continue" after an app sw
 The gear opens the in-game settings (`SettingsPanel`) over the paused game (`pauseNativeThread`): fast-forward
 speed, skip level end waits (stored by the engine in `settings.json`), orientation (rotate / portrait /
 landscape) and the controls' size, landscape opacity, second jump button and vibration (SharedPreferences `sonic123`). Back or
-"Back to game" closes it. Portrait lock uses `USER_PORTRAIT` because SDLSurface treats a wide surface under
+"Back to game" closes it, and the game goes on at once (#30: pausing the native thread counts as a focus loss for A.I.R.; 300 ms after the resume `Sonic123Native.resumeFromFocusLoss` leaves its "Tap to continue" state, which taps on the picture cannot do with our touch controls). Portrait lock uses `USER_PORTRAIT` because SDLSurface treats a wide surface under
 `PORTRAIT` as not ready. On Android the engine re-syncs its render size with the SDL window every frame (a resize
 during startup was lost otherwise).
 
