@@ -117,6 +117,12 @@ public class LauncherActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        stHandler.removeCallbacks(stPoll); // #37: polled again from onResume's render
+        super.onPause();
+    }
+
+    @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) FullScreen.apply(this); // #29: again after a dialog or the file picker
@@ -217,6 +223,8 @@ public class LauncherActivity extends Activity {
     private void render() {
         if (screen == null) return;
         screen.removeAllViews();
+        stLines.clear(); // #37: the soundtrack progress views of the new screen register again
+        stCardSub = stCardPill = null;
         View v;
         switch (current) {
             case "slots": v = slotsScreen(slotsGame); break;
@@ -225,6 +233,7 @@ public class LauncherActivity extends Activity {
             default: v = tabbed(homeScreen(), "home"); break;
         }
         screen.addView(v, new FrameLayout.LayoutParams(MenuUi.MATCH, MenuUi.MATCH));
+        stPoll.run(); // #37: soundtrack state on the new screen (keeps polling while a download runs)
     }
 
     private View tabbed(View content, String active) {
@@ -460,6 +469,9 @@ public class LauncherActivity extends Activity {
         sub.setPadding(0, ui.dp(2), 0, ui.dp(2));
         info.addView(sub);
         info.addView(ui.shadowText(lastLine(g), 13, MenuUi.GOLD, true));
+        TextView stLine = soundtrackLine(g, 12); // #37: in place of the subtitle while a download runs (the card is short)
+        stLine.setTag(sub);
+        info.addView(stLine);
         FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP, Gravity.BOTTOM | Gravity.START);
         ip.leftMargin = ui.dp(18);
         ip.bottomMargin = ui.dp(12);
@@ -504,6 +516,7 @@ public class LauncherActivity extends Activity {
         info.addView(ui.bm(g.title, "label", 26).maxWidth(ui.dp(320)));
         info.addView(ui.shadowText(g.sub, 14, 0xFFD5DCF2, false));
         info.addView(ui.shadowText(lastLine(g), 14, MenuUi.GOLD, true));
+        info.addView(soundtrackLine(g, 13)); // #37
         FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP, Gravity.BOTTOM);
         ip.setMargins(ui.dp(18), 0, ui.dp(18), ui.dp(16));
         card.addView(info, ip);
@@ -935,6 +948,15 @@ public class LauncherActivity extends Activity {
             row.addView(m, mp);
             if (i == GameDef.ALL.length - 1 && i % 2 == 0) row.addView(new View(this), new LinearLayout.LayoutParams(0, ui.dp(96), 1f));
         }
+        TextView sound = ui.kicker("Sound", MenuUi.MUTE);
+        sound.setPadding(0, ui.dp(18), 0, 0);
+        list.addView(sound);
+        list.addView(soundtrackCard(), gap(8));
+        TextView stNote = ui.text("Sonic 3 A.I.R.'s remastered music (" + Soundtrack.SIZE_TEXT + "), for Sonic 3 & Knuckles, "
+                + "Sonic 3 and Sonic & Knuckles. It downloads in the background and plays from the game's next start; without it the "
+                + "games play the original music.", 12, MenuUi.DIM, false);
+        stNote.setPadding(ui.dp(2), ui.dp(6), ui.dp(2), 0);
+        list.addView(stNote);
         TextView play = ui.kicker("Play", MenuUi.MUTE);
         play.setPadding(0, ui.dp(18), 0, 0);
         list.addView(play);
@@ -1068,7 +1090,6 @@ public class LauncherActivity extends Activity {
             group.addView(r);
         }
         list.addView(group);
-        list.addView(soundtrackRow());
         TextView about = ui.text("Sonic Classics " + versionName() + ". Sonic 1 and 2 run on the RSDKv4 decompilation, Sonic 3 & Knuckles on "
                 + "Sonic 3 A.I.R. (GPL-3.0, source: github.com/awkto/sonic123-mobile). No game data comes with this app: everything "
                 + "you see from the games is read from your own files.", 12, MenuUi.DIM, false);
@@ -1080,49 +1101,73 @@ public class LauncherActivity extends Activity {
     }
 
     // ---------------------------------------------------------------- remastered soundtrack (#37)
-    private TextView soundtrackVal;
-    private final Runnable soundtrackPoll = new Runnable() {
+    // The Extras card downloads / stops / deletes it; while a download runs the card and a line on the three A.I.R. cards of
+    // the Games tab show its progress (with the system's download notification), and "Soundtrack ready" pops up when it ends.
+    private TextView stCardSub, stCardPill;
+    private final java.util.List<TextView> stLines = new java.util.ArrayList<>();
+    private int stLastState = -1;
+    private final android.os.Handler stHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable stPoll = new Runnable() {
         @Override
         public void run() {
-            if (soundtrackVal == null || !soundtrackVal.isAttachedToWindow()) return;
+            stHandler.removeCallbacks(this);
             Soundtrack.Status st = Soundtrack.status(LauncherActivity.this);
-            soundtrackVal.setText(soundtrackValue(st));
-            if (st.state == Soundtrack.RUNNING) soundtrackVal.postDelayed(this, 700);
+            if (stLastState == Soundtrack.RUNNING && st.state == Soundtrack.DONE) toast("Soundtrack ready – plays from the next start");
+            if (stLastState == Soundtrack.RUNNING && st.state == Soundtrack.FAILED) toast("Soundtrack download failed");
+            stLastState = st.state;
+            showSoundtrack(st);
+            if (st.state == Soundtrack.RUNNING) stHandler.postDelayed(this, 1000);
         }
     };
 
-    private static String soundtrackValue(Soundtrack.Status st) {
-        switch (st.state) {
-            case Soundtrack.RUNNING: return Soundtrack.label(st) + " · Stop";
-            case Soundtrack.DONE: return Soundtrack.label(st) + " · Delete…";
-            case Soundtrack.FAILED: return "Failed · Download again";
-            default: return "Not downloaded · Download";
+    private static String mb(long bytes) {
+        return String.valueOf((bytes + 500000) / 1000000);
+    }
+
+    private void showSoundtrack(Soundtrack.Status st) {
+        if (stCardSub != null) {
+            String state, tag;
+            switch (st.state) {
+                case Soundtrack.RUNNING:
+                    state = "Downloading " + st.percent() + "% (" + mb(st.bytes) + " of " + mb(st.total) + " MB)";
+                    tag = "Stop";
+                    break;
+                case Soundtrack.DONE: state = "Downloaded (" + mb(st.bytes) + " MB)"; tag = "Delete"; break;
+                case Soundtrack.FAILED: state = "Download failed"; tag = "Download"; break;
+                default: state = "Not downloaded"; tag = "Download"; break;
+            }
+            stCardSub.setText("Sonic 3 & Knuckles · " + state);
+            stCardPill.setText(tag);
+            boolean gold = tag.equals("Download");
+            stCardPill.setTextColor(gold ? MenuUi.INK : MenuUi.MUTE);
+            stCardPill.setBackground(ui.roundDp(gold ? MenuUi.GOLD : MenuUi.LINE, 8));
+        }
+        for (java.util.Iterator<TextView> it = stLines.iterator(); it.hasNext();) {
+            TextView t = it.next();
+            if (!t.isAttachedToWindow() && t.getParent() == null) {
+                it.remove();
+                continue;
+            }
+            t.setVisibility(st.state == Soundtrack.RUNNING ? View.VISIBLE : View.GONE);
+            if (t.getTag() instanceof View) ((View) t.getTag()).setVisibility(st.state == Soundtrack.RUNNING ? View.GONE : View.VISIBLE);
+            t.setText("Soundtrack downloading " + st.percent() + "%");
         }
     }
 
-    /** Settings: Sonic 3 A.I.R.'s remastered soundtrack, download / progress / delete (Soundtrack) */
-    private View soundtrackRow() {
-        LinearLayout box = ui.column();
-        TextView k = ui.kicker("Soundtrack", MenuUi.MUTE);
-        k.setPadding(ui.dp(2), ui.dp(14), 0, ui.dp(8));
-        box.addView(k);
-        LinearLayout group = ui.column();
-        group.setBackground(ui.roundDp(MenuUi.PANEL2, 14));
-        ui.clipRound(group, 14);
-        LinearLayout r = ui.row();
-        r.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
-        r.setMinimumHeight(ui.dp(50));
-        r.addView(ui.text("Remastered soundtrack (Sonic 3 & Knuckles)", 15, 0xFFFFFFFF, false), new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
-        Soundtrack.Status st = Soundtrack.status(this);
-        soundtrackVal = ui.text(soundtrackValue(st), 15, MenuUi.GOLD, true);
-        soundtrackVal.setPadding(ui.dp(10), 0, 0, 0);
-        r.addView(soundtrackVal);
-        r.setContentDescription("Remastered soundtrack");
-        MenuUi.pressable(r, v -> {
+    /** the progress line on an A.I.R. game's card (hidden unless a download runs) */
+    private TextView soundtrackLine(GameDef g, float size) {
+        TextView t = ui.shadowText("", size, 0xFFD5DCF2, true);
+        t.setVisibility(View.GONE);
+        if (g.isAir()) stLines.add(t);
+        return t;
+    }
+
+    private View soundtrackCard() {
+        View c = extraCard("Remastered soundtrack", "Sonic 3 & Knuckles", "Download", true, null, cardBack(GameDef.byId("s3k")), v -> {
             Soundtrack.Status now = Soundtrack.status(this);
             if (now.state == Soundtrack.DONE) {
                 Sheet sh = newSheet(true);
-                sh.body.addView(ui.kicker("Soundtrack", MenuUi.MUTE));
+                sh.body.addView(ui.kicker("Remastered soundtrack", MenuUi.MUTE));
                 sh.body.addView(ui.bm("Delete the soundtrack?", "label", 26));
                 TextView t = ui.text("Sonic 3 & Knuckles then plays its original music. You can download the remastered soundtrack ("
                         + Soundtrack.SIZE_TEXT + ") again here.", 15, MenuUi.MUTE, false);
@@ -1131,50 +1176,30 @@ public class LauncherActivity extends Activity {
                 sh.body.addView(goldButton("Delete", b -> {
                     closeSheet();
                     Soundtrack.delete(this);
-                    soundtrackPoll.run();
+                    stPoll.run();
                 }), gap(10));
                 sh.body.addView(menuButton("Keep it", b -> closeSheet()), gap(8));
                 sh.show();
                 return;
             }
-            if (now.state == Soundtrack.RUNNING) Soundtrack.delete(this);
-            else Soundtrack.start(this);
-            soundtrackVal.removeCallbacks(soundtrackPoll);
-            soundtrackVal.postDelayed(soundtrackPoll, 300);
+            if (now.state == Soundtrack.RUNNING) {
+                Soundtrack.delete(this);
+                stLastState = Soundtrack.NONE;
+            } else {
+                // the progress notification (Android 13+ asks once; without it the download runs all the same)
+                if (android.os.Build.VERSION.SDK_INT >= 33
+                        && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS }, 37);
+                Soundtrack.start(this);
+                stLastState = Soundtrack.RUNNING;
+            }
+            stHandler.postDelayed(stPoll, 300);
         });
-        group.addView(r);
-        box.addView(group);
-        TextView note = ui.text("Sonic 3 A.I.R.'s remastered music, from sonic3air.org (" + Soundtrack.SIZE_TEXT + "). The games play it from "
-                + "their next start; without it they play the original music.", 12, MenuUi.DIM, false);
-        note.setPadding(ui.dp(2), ui.dp(8), ui.dp(2), 0);
-        box.addView(note);
-        if (st.state == Soundtrack.RUNNING) soundtrackVal.postDelayed(soundtrackPoll, 700);
-        return box;
-    }
-
-    /** before the first S3&K / Sonic 3 / S&K start without the soundtrack: ask once (#37) */
-    private boolean askSoundtrack(GameDef g, Runnable go) {
-        if (!g.isAir() || !Soundtrack.shouldAsk(this)) return false;
-        Sheet sh = newSheet(false);
-        sh.body.addView(ui.kicker("Sonic 3 & Knuckles", MenuUi.MUTE));
-        sh.body.addView(ui.bm("Remastered soundtrack", "label", 26));
-        TextView t = ui.text("Download the remastered soundtrack (" + Soundtrack.SIZE_TEXT + ")? It downloads in the background and plays "
-                + "from the game's next start. You can also download or delete it later in Settings.", 15, MenuUi.MUTE, false);
-        t.setPadding(0, ui.dp(10), 0, ui.dp(6));
-        sh.body.addView(t);
-        sh.body.addView(goldButton("Download", b -> {
-            Soundtrack.setAsked(this);
-            Soundtrack.start(this);
-            closeSheet();
-            go.run();
-        }), gap(10));
-        sh.body.addView(menuButton("Use original music", b -> {
-            Soundtrack.setAsked(this);
-            closeSheet();
-            go.run();
-        }), gap(8));
-        sh.show();
-        return true;
+        LinearLayout row = (LinearLayout) c;
+        stCardSub = (TextView) ((LinearLayout) row.getChildAt(1)).getChildAt(1);
+        stCardPill = (TextView) row.getChildAt(row.getChildCount() - 1);
+        c.setContentDescription("Remastered soundtrack");
+        return c;
     }
 
     private String versionName() {
@@ -1316,7 +1341,6 @@ public class LauncherActivity extends Activity {
     }
 
     private void launchClassic(GameDef g) {
-        if (askSoundtrack(g, () -> launchClassic(g))) return; // #37
         killGames();
         Intent i = new Intent(this, g.isAir() ? GameActivity.class : RsdkActivity.class).putExtra(RsdkActivity.EXTRA_GAME, g.data)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
@@ -1329,8 +1353,6 @@ public class LauncherActivity extends Activity {
     }
 
     private void launch(GameDef g, int slot, String[] args, String who, Intent extras) {
-        if (askSoundtrack(g, () -> launch(g, slot, args, who, extras))) return; // #37
-        if (g.isAir()) Soundtrack.status(this); // a finished download goes in place before the game starts
         killGames();
         Intent i = new Intent(this, g.isAir() ? GameActivity.class : RsdkActivity.class)
                 .putExtra(RsdkActivity.EXTRA_GAME, g.data)
