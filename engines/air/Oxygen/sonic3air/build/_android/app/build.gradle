@@ -7,6 +7,12 @@ else {
     apply plugin: 'com.android.library'
 }
 
+// sonic123: release signing with a keystore outside the repo, as gradle properties or environment variables
+// (same names as the RSDKv4 app in android/): S123_KEYSTORE=/path/release.jks S123_KEYSTORE_PASS=...
+// [S123_KEY_ALIAS=sonic123] [S123_KEY_PASS=...]. Without them the release APK is signed with the debug key.
+def s123prop = { String k -> project.findProperty(k) ?: System.getenv(k) }
+def s123keystore = s123prop('S123_KEYSTORE')
+
 android {
     compileSdkVersion 36
     ndkVersion "29.0.14206865"
@@ -30,6 +36,16 @@ android {
             }
         }
     }
+    signingConfigs {
+        release {
+            if (s123keystore) {
+                storeFile file(s123keystore)
+                storePassword s123prop('S123_KEYSTORE_PASS')
+                keyAlias(s123prop('S123_KEY_ALIAS') ?: 'sonic123')
+                keyPassword(s123prop('S123_KEY_PASS') ?: s123prop('S123_KEYSTORE_PASS'))
+            }
+        }
+    }
     buildTypes {
         debug {
             debuggable true
@@ -38,7 +54,7 @@ android {
         release {
             debuggable false     // Set to true to allow for "Attach debugger" even for signed APKs
             minifyEnabled false
-            signingConfig signingConfigs.debug    // sonic123: installable test builds; real releases sign separately
+            signingConfig s123keystore ? signingConfigs.release : signingConfigs.debug    // sonic123: release key if given, else debug key
         }
     }
     namespace 'org.eukaryot.sonic3air'

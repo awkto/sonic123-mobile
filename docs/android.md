@@ -30,8 +30,8 @@ both engines are skipped.
   compiled from where they live in `engines/air/.../build/_android/app/src/main/java`; `android/common/src` holds the menu
   code shared by the game activities (also compiled into the standalone A.I.R. app).
 - `tools/build-apk.sh` fetches libogg / libvorbis for RSDKv4 and A.I.R.'s audio (`tools/fetch-air-audio.sh`), builds A.I.R. for
-  Linux and packs its data (`tools/air/pack-data.sh`, needs the ROM to compile the scripts, or `AIR_PACKED=<dir>` with packed
-  data), copies the packed data into `android/app/air-assets/` (gitignored) and runs Gradle:
+  Linux and packs its data (`tools/air/pack-data.sh`, compiles the scripts with or without the ROM, or `AIR_PACKED=<dir>` with
+  packed data), copies the packed data into `android/app/air-assets/` (gitignored) and runs Gradle:
   `dist/sonic-classics-<version>-{debug,release}.apk`. `ABIS=arm64-v8a` for a phone-only APK; `AIR_REMASTER=0` leaves out
   A.I.R.'s remastered soundtrack (126 MB; the game then offers its own download).
 - Size: about 150 MB for arm64-v8a, almost all of it the remastered soundtrack; the code is ~12 MB per ABI.

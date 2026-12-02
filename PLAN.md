@@ -59,7 +59,8 @@ game/             local game data (gitignored)
   Verified: title → Angel Island 1, audio (remastered + emulated), save.
 - **1c** One APK with a launcher for the three games (or decide to keep separate apps). Done with 2e: one app "Sonic Classics"
   (`dev.awkto.sonic123`), both engines on one SDL2, each in its own process, see docs/android.md.
-- **1d** CI: GitHub Actions builds the APK on `v*` tags (as timeflash `release.yml`).
+- **1d** CI: GitHub Actions builds the APK and both web builds on every push / PR, and a GitHub Release on `v*` tags
+  (`docs/ci.md`).
 
 ### Phase 2 — mobile baseline (ported from timeflash / mania)
 - **2a** Touch controls: portrait (game on top, controls below) + landscape overlay, layout/size/opacity/vibration settings, gamepad auto-hide.

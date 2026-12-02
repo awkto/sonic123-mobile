@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT
+name: emsdk
+description: >
+  Install and activate emsdk <version> in ~/emsdk (cached), and set EMSDK for the build scripts.
+  The cache includes emscripten's own cache (system libraries, ports such as SDL2), so each job uses its own key.
+inputs:
+  version:
+    required: true
+  cache-key:
+    description: Extra cache key part (one per job, so each keeps its built ports)
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: cache
+      uses: actions/cache@v6
+      with:
+        path: ~/emsdk
+        key: emsdk-${{ inputs.version }}-${{ inputs.cache-key }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -eu
+        git clone -q --depth 1 https://github.com/emscripten-core/emsdk.git ~/emsdk
+        ~/emsdk/emsdk install ${{ inputs.version }} > /dev/null
+        ~/emsdk/emsdk activate ${{ inputs.version }} > /dev/null
+    - shell: bash
+      run: |
+        echo "EMSDK=$HOME/emsdk" >> "$GITHUB_ENV"
+        source ~/emsdk/emsdk_env.sh > /dev/null 2>&1 && emcc --version | head -n1

@@ -34,6 +34,16 @@ GameLoader::UpdateResult GameLoader::updateLoading()
 			RMX_LOG_INFO("Loading ROM...");
 			if (!ResourcesCache::instance().loadRom())
 			{
+				// sonic123: a run that only compiles the scripts and exits (-dumpcppdefinitions, -nativize) does not need
+				// the ROM's content, so it goes on with a blank one. This lets a build without game data (CI) make scripts.bin.
+				if (Configuration::instance().mExitAfterScriptLoading)
+				{
+					RMX_LOG_INFO("No ROM found, using a blank ROM for script compilation only");
+					ResourcesCache::instance().useBlankRom();
+					mState = State::ROM_LOADED;
+					return UpdateResult::CONTINUE_IMMEDIATE;
+				}
+
 			#if defined(PLATFORM_ANDROID)
 				AndroidJavaInterface& javaInterface = AndroidJavaInterface::instance();
 				if (javaInterface.hasRomFileAlready())

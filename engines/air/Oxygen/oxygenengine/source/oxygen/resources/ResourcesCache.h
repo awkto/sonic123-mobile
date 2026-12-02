@@ -17,6 +17,7 @@ public:
 	bool loadRom();
 	bool loadRomFromFile(const std::wstring& filename);
 	bool loadRomFromMemory(const std::vector<uint8>& content);
+	inline void useBlankRom()  { mRom.assign(0x400000, 0); }	// sonic123: for compile-only runs without a ROM (see GameLoader)
 
 	void loadAllResources();
 
