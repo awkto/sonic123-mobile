@@ -68,8 +68,13 @@ The approved game-styled mockup, built natively (`LauncherActivity` + `android/c
   game's own pause menu: Resume, Restart act, Map (the level map of #10), Settings, Save and quit to slots.
 - **Extras**: the intro of each game on demand (the original logos and title screen; it ends where the main menu would open,
   or with Back), Start at any act (game, act, character; no save), placeholders for Speedrun mode, Ghost races and Act maps.
-- **Settings**, shared by all games: home screen, orientation, full screen, zoom, button size and opacity, fast-forward speed, skip end of
+- **Settings**, shared by all games: home screen, orientation, full screen, zoom (Sonic 1 / 2 only: S3&K has no zoom, #22; the
+  row is labelled so and left out of an A.I.R. game's settings), button size and opacity, fast-forward speed, skip end of
   act, "Original title and menus" (On starts the games the old way, with their own menus), and Game data.
+- Settings changed in the menu while a game runs in the background apply when it comes back (#30): Sonic 1 / 2 read them in
+  `RsdkActivity.onResume`; A.I.R.'s `GameActivity.onResume` re-reads the orientation and the controls (`Sonic123Controls.onResume`).
+  The `:air` process reads its preferences with `MODE_MULTI_PROCESS`: with `MODE_PRIVATE` the first read stayed in memory for
+  the life of the process, so the menu's change was never seen. The in-game settings write the shared settings too (`MenuPrefs`).
 
 ### Full screen (#29)
 
@@ -95,9 +100,25 @@ Nothing from the games ships with the app. `Art.java` reads the menu's pictures 
 logos (`Data/Game/Menu/SonicLogo.png`), the HD character art of the player select (`PlayerSelect.png`), the save slot sprites,
 emerald / item monitor / star post / signpost icons (`Symbols.png`, `HelpGraphics.png`), the act select screenshots of every act
 (`TimeAttack1-4.png`) and the menu fonts (`Heading_EN`, `Label_EN`, `Text_EN`: BMFont descriptor + glyph page; `BmFont.java`).
-A.I.R. has no pictures outside the running engine, so for S3&K the menu uses what the engine renders: when the pause sheet
-opens, the game picture is captured (`PixelCopy`) as the slot's thumbnail and as that zone's picture on the S3&K cards. Where no
-picture exists yet the menu shows a neutral placeholder (a dashed box with a label, or the card's colour) and the system font.
+For the three A.I.R. entries (#33) `AirArt.java` caches in `files/art/air/`:
+
+- from A.I.R.'s own data package (`gamedata.bin` in the APK's assets, oxygen's `OPCK` file package: a table of paths, offsets
+  and sizes, the files stored as they are): its data-select character sprites (`sprites/characters/menu_characters_*.png`,
+  40 x 40, pairs 56 x 40) for the cards (the last slot's character) and "Who's playing?", and its act-select zone previews
+  (`sprites/zone_preview/zoneNN_actMa.bmp`, 480 x 80) as the card and save-select pictures (the last slot's zone, else the
+  game's first zone). No ROM needed.
+- from the player's ROM, once after the import: the logos, decoded the way the game loads and draws them (Nemesis and
+  Kosinski-moduled art, S3K sprite mappings, the Mega Drive palette): Sonic 3: the banner of its title screen (art 0x35026c,
+  mappings 0x3501e0, palette 0x0047ac line 3); Sonic & Knuckles: the S&K title logo (art 0x0d3bb4, mappings 0x0cb994, palette
+  0x005588 with line 1 from 0x005608); Sonic 3 & Knuckles: the "Sonic the Hedgehog 3 & Knuckles" logo the combined game shows
+  in its ending (the logo sprite, mappings 0x060672 / art 0x16461e, with the "& Knuckles" and trademark children the game
+  attaches, mappings 0x060938 / art 0x0de362, at the offsets of 0x05f544 and 0x05f520; palette 0x060ada). Checked against A.I.R.
+  rendering the two title screens and the ending from the ROM: the S&K logo and the S3&K logo are identical pixel for pixel; the
+  Sonic 3 banner differs only where A.I.R. draws its "Angel Island Revisited" line over the ROM's "Sonic The Hedgehog".
+
+All of it is pixel art drawn without smoothing (the character sprites at a whole multiple). The game picture is still captured
+(`PixelCopy`) when the pause sheet opens, for the slot thumbnails. Where no picture exists the menu shows a neutral placeholder
+(a dashed box with a label, or the card's colour) and the system font.
 
 ### Save slots on each engine
 
