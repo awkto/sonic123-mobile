@@ -117,6 +117,7 @@ extern "C"
 	void sonic123_toggleFastForward();
 	void sonic123_setFastForwardSpeed(int speed);		// 2..4
 	void sonic123_setScreenShape(int shape);
+	void sonic123_resumeFromFocusLoss();				// #30: leave the "Tap to continue" pause (any thread)
 	void sonic123_requestSkip();						// As pressing a button during a skippable wait (on-screen Skip, #24)			// 0 wide (default), 1 4:3 (Android portrait)
 	void sonic123_setSkipWaiting(int mode);			// 0 off, 1 on press, 2 automatic
 	int  sonic123_getState();							// See Features::mPublishedState (bit 2: map available, bit 3: map open)
