@@ -17,9 +17,9 @@ import java.util.Map;
  *
  * Sonic 1 / Sonic 2 (Data.rsdk of the 2013 remasters, read with RsdkPack): the title logo, the HD character art of the player
  * select, the save slot sprites, emerald / item monitor / star post / signpost icons, the act select screenshots of every act
- * (4:3) and the three menu fonts. The crops are the ones of the approved mockup (#9). Sonic 3 & Knuckles: A.I.R. has no
- * pictures to read outside the running engine, so the menu uses what the engine renders: the game picture is captured when
- * the pause sheet opens (slot thumbnails, zone pictures of the S3&K cards), see GameMenuHost.
+ * (4:3) and the three menu fonts. The crops are the ones of the approved mockup (#9). The A.I.R. games: A.I.R.'s own sprites
+ * and the logos from the ROM, see AirArt (#33); the game picture captured when the pause sheet opens gives the slot
+ * thumbnails, see GameMenuHost.
  */
 public final class Art {
     private static final String TAG = "sonic123";
