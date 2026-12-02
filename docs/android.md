@@ -135,5 +135,13 @@ a crash after the audio lock fix. On Linux: RSDKv4 slot new game, act end save (
 Hill 2; A.I.R. slot new game, continue at Hydrocity with score, lives and emeralds from the slot file, S&K at Mushroom Hill,
 the app pause instead of the game's pause menu. Screenshots: `shots/issue9/`.
 
-Not verified end to end: the end of Sonic 3 after Launch Base (no quick way to finish Launch Base 2 in a test; the slot is marked
-complete in `SaveGameOnLevelFinished` and the engine stops on Mushroom Hill either way), a cleared slot's zone choice.
+Not verified end to end: a cleared slot's zone choice.
+
+#28 (same emulator, 1.0.0-beta3 release build): Sonic & Knuckles new games through the menu as Sonic (Mushroom Hill 1, S&K
+title card, no Tails) and as Knuckles (his intro: Egg Robo's bomb, Egg Robo flying off); the "Who's playing?" lists (S&K: Sonic,
+Knuckles; Sonic 3: Sonic & Tails, Sonic, Tails); the slot files after Save and quit (`slots-sk.bin` slots 1 and 2 at Mushroom Hill
+with their characters, `slots-s3.bin` slot 1, no `slots-s3k.bin`); the Sonic 3 ending: a Sonic 3 slot started with the test aid
+`-s123testfinish=120` (`adb shell am start -n dev.awkto.sonic123/org.eukaryot.sonic3air.GameActivity --es s123game s3 --ei s123slot 1
+--esa s123menuArgs -s123game=s3,-s123slot=1,-s123chars=0,-s123testfinish=120`) plays the ending and credits, then the app shows
+"Sonic 3 complete!" and the slot is complete. Special stages, emeralds, bonus stages and the slot contents were checked headless
+in the web build (`tests/air-modes-test.mjs`, docs/air.md). Screenshots: `shots/issue28/`.
