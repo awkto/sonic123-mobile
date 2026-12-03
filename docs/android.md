@@ -44,8 +44,8 @@ both engines are skipped.
   a game's start (1.0.0-beta8; beta7 asked once and had the row in Settings).
 - Download (`SoundtrackService`, a foreground service of type dataSync): sources are upstream (sonic3air.org, A.I.R.'s own
   URL) and the build's mirrors. The mirrors are not in the repository: `tools/build-apk.sh` reads `S123_SOUNDTRACK_MIRRORS`
-  ("url1 url2") from the environment or the gitignored `tools/deploy.env` into `BuildConfig.SOUNDTRACK_MIRRORS`; CI builds
-  never set it (mirror addresses would be readable in a public APK), so they use sonic3air.org only. The UI never names a source and the log
+  ("url1 url2") from the environment or the gitignored `tools/deploy.env` into `BuildConfig.SOUNDTRACK_MIRRORS`; CI uses
+  the repository secret of that name (forks have none: sonic3air.org only). The UI never names a source and the log
   says "upstream" / "mirror n/N". Before downloading, all sources are probed at once (first 512 KB, 3 s); those reporting
   the expected size (131,677,405 bytes) are tried fastest first, an unreachable one is skipped. A failure or a stall (15 s
   without data) moves to the next source, which resumes with an HTTP range. The finished file must have the SHA-256
