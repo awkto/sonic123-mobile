@@ -12,6 +12,16 @@
 //   s3-end       "?args=-s123game=s3,-s123slot=2,-s123chars=0,-s123testfinish=120"   the app's Sonic 3 entry: Launch Base 2
 //                finished (test aid) -> the slot is complete, the ending plays (zone 0x0d01) and ends with the app's
 //                "game over, Sonic 3 complete" state
+//   sk-end       "?args=-s123game=sk,-s123slot=1,-s123chars=1,-s123zone=12"  (#38) the app's S&K entry, its endings; env CHAR=sonic|knuckles
+//                (Knuckles: -s123chars=3,-s123zone=11), EMERALDS=0|7. With 7 the slot is given all 7 Chaos Emeralds (no Super Emeralds) and
+//                continued: Super form with 50 rings (not Hyper). Sonic: the Death Egg's final boss (0x1700, test aid sonic123_debugNextZone)
+//                is defeated (test aid sonic123_debugAction(6): the boss's own code after the last hit) -> with 7 emeralds Doomsday (0x0c00,
+//                Super Sonic, its boss defeated the same way), else straight -> the ending (0x0d01); Knuckles: Sky Sanctuary's Mecha Sonic
+//                fight is played with the boss weakened to one hit per phase -> his ending. Checks: ending type (bad / good), the "Sonic & Knuckles" logo at the end (not S3&K's), no call into
+//                untranslated code, the app's "complete" state afterwards, the slot saved as complete (status 1 bad / 2 good)
+//   sk-hpz       "?args=-s123game=sk,-s123slot=0,-s123chars=1,-s123zone=6"  (#38) the first giant ring of Mushroom Hill 1 (Hidden Palace
+//                shrine) lies behind S&K alone's left border at the start: it cannot be reached, as on the cartridge
+//   s3k-end      same as sk-end (CHAR, EMERALDS) for the app's S3&K entry ("-s123game=s3k"): the S3&K logo, the run ends without "complete"
 // Probe: Module._sonic123_debugInfo(n) (sonic3air/sonic123/Features.cpp), _sonic123_debugPoke / _debugWarp / _debugAction.
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
@@ -280,6 +290,162 @@ else if (SCENARIO === 's3-end') {
     return walk('/sonic3air/savedata');
   });
   check(slot && (slot[20] & 0x03) !== 0 && slot[23] === 6, 'Sonic 3 slot 2 is saved as complete (after Launch Base)', slot && { b0: slot[20], zone: slot[23] });
+  check(errors.length === 0, 'no console errors', errors.slice(0, 5));
+}
+
+else if (SCENARIO === 'sk-end' || SCENARIO === 's3k-end') {
+  // #38: the endings. Logo objects (update 0x05f1f6) by their mappings: S&K logo 0x060644 (fn05f1ac), S3&K logo 0x060672 (fn05f20a)
+  const SK = SCENARIO === 'sk-end', KNUX = (process.env.CHAR || 'sonic') === 'knuckles', SEVEN = process.env.EMERALDS === '7';
+  const tag = `${SCENARIO}-${KNUX ? 'knuckles' : 'sonic'}-${SEVEN ? 7 : 0}`;
+  const peek = (a, b) => engine('debugPeek', [a, b]);
+  const slotNo = parseInt((url.match(/s123slot=(\d)/) || [0, 1])[1]);
+  const gameFile = SK ? 'slots-sk.bin' : 'slots-s3k.bin';
+  const slotFile = () => page.evaluate((name) => {
+    const walk = (d) => { for (const n of FS.readdir(d)) { if (n === '.' || n === '..') continue; const p = d + '/' + n; const s = FS.stat(p); if (FS.isDir(s.mode)) { const r = walk(p); if (r) return r; } else if (n === name) return p; } return null; };
+    const p = walk('/sonic3air/savedata'); return p ? { path: p, data: Array.from(FS.readFile(p)) } : null;
+  }, gameFile);
+  const logos = () => page.evaluate(() => { const r = []; for (let a = 0xb000; a < 0xcfcc; a += 0x4a) { if ((Module._sonic123_debugPeek(a, 4) >>> 0) === 0x05f1f6) r.push((Module._sonic123_debugPeek(a + 0x0c, 4) >>> 0)); } return r; });
+  // Play a boss fight with weakened bosses: every object with hits left (byte 0x29, 1..16) gets 1 hit left, and the player (kept
+  // alive with 50 rings) is put rolling into the ones with an enemy collision category until the fight is over (done()) or the time is up
+  const fightBoss = async (done, ms, name) => {
+    const t0 = Date.now(); let rams = 0;
+    {
+    while (Date.now() - t0 < ms) {
+      if (await done()) return { ok: true, rams, s: Math.round((Date.now() - t0) / 1000) };
+      await poke(0xfe20, 2, 50);
+      const targets = await page.evaluate(() => { const r = []; const P = Module._sonic123_debugPeek, W = Module._sonic123_debugPoke; for (let a = 0xb094; a < 0xcfcc; a += 0x4a) { const f = P(a + 0x28, 1), h = P(a + 0x29, 1); if (!P(a, 4) || h === 0 || h > 16) continue; W(a + 0x29, 1, 1); if (f !== 0 && (f & 0xc0) === 0) r.push(a); } return r; });
+      for (const a of targets.slice(0, 2)) {
+        const t1 = Date.now();
+        while (Date.now() - t1 < 500) {
+          await page.evaluate((a) => { const P = Module._sonic123_debugPeek, W = Module._sonic123_debugPoke; W(0xb010, 2, P(a + 0x10, 2)); W(0xb014, 2, P(a + 0x14, 2)); W(0xb020, 1, 2); W(0xb02a, 1, P(0xb02a, 1) | 6); }, a);
+          await sleep(20);
+        }
+        rams++;
+      }
+      if ((Date.now() - t0) % 20000 < 600) await shot(`${tag}-${name}-${String(Math.floor((Date.now() - t0) / 20000)).padStart(2, '0')}`);
+      await sleep(400);
+    }
+    return { ok: false, rams };
+    }
+  };
+  const unhooked = () => log.filter((l) => /no script function at address/.test(l)).map((l) => l.replace(/.*address /, ''));
+
+  let t = await waitFor(async () => inLevel(), 180000, 250);
+  check(t >= 0, 'new game in the slot started', await infos(['zoneact', 'chars', 'lockon', 'chaos', 'superem']));
+  check(SK ? (await info('lockon')) !== 0 : (await info('lockon')) === 0, SK ? 'S&K alone flag set' : 'no S&K alone flag', hex(await info('lockon')));
+  if (SEVEN) {
+    // All 7 Chaos Emeralds in the slot (state 1 each, as the special stages leave them), then continue it as the app does
+    await sleep(3000);
+    await page.evaluate((name, slot) => {
+      const walk = (d) => { for (const n of FS.readdir(d)) { if (n === '.' || n === '..') continue; const p = d + '/' + n; const s = FS.stat(p); if (FS.isDir(s.mode)) { const r = walk(p); if (r) return r; } else if (n === name) return p; } return null; };
+      const p = walk('/sonic3air/savedata'); const d = FS.readFile(p); d[slot * 10 + 6] = 0x55; d[slot * 10 + 7] = 0x54; FS.writeFile(p, d);
+      return new Promise((r) => FS.syncfs(false, () => r()));
+    }, gameFile, slotNo);
+    await load(url.replace(/,-s123chars=\d+/, '').replace(/,-s123zone=\d+/, ''));
+    t = await waitFor(async () => inLevel(), 180000, 250);
+    const em = await infos(['zoneact', 'chaos', 'superem', 'chars']);
+    check(t >= 0 && em.chaos === 7 && em.superem === 0, 'slot continued with all 7 Chaos Emeralds, no Super Emeralds', em);
+    // Super form: 50 rings, jump, then the Super button (A.I.R.'s Y, key W) or jump again in mid-air
+    await levelReady(60000);
+    await sleep(2500);
+    for (let k = 0; k < 4 && (await peek(0xfe19, 1)) === 0; k++) {
+      await poke(0xfe20, 2, 50);
+      await sleep(200);
+      await hold('KeyA', 150); await sleep(150); await hold(k % 2 ? 'KeyA' : 'KeyW', 120);
+      await waitFor(async () => (await peek(0xfe19, 1)) !== 0, 2500);
+    }
+    await sleep(1500);
+    const sup = await peek(0xfe19, 1);
+    await shot(`${tag}-01-super`);
+    check(sup === 1, KNUX ? 'Super Knuckles with 50 rings (not Hyper)' : 'Super Sonic with 50 rings (not Hyper)', { superActive: sup });
+  }
+  await sleep(2000);
+  await shot(`${tag}-00-start`);
+
+  // The final boss sequence
+  if (!KNUX) {
+    await engine('debugNextZone', [0x1700]);
+    t = await waitFor(async () => (await info('zoneact')) === 0x1700 && await inLevel(), 60000, 250);
+    check(t >= 0, "Death Egg's final boss (0x1700)", await infos(['zoneact', 'mode']));
+    await sleep(4000);
+    await shot(`${tag}-02-finalboss`);
+    // The fight itself has no S&K-alone branch (and the weakened-boss automation does not hit this one's cockpit): the test aid runs
+    // the boss's own code after its last hit (fn0803d6: save, then Doomsday or the ending)
+    await engine('debugAction', [6]);
+    if (SEVEN) {
+      t = await waitFor(async () => (await info('zoneact')) === 0x0c00 && await inLevel(), 60000, 250);
+      check(t >= 0, 'with all 7 Chaos Emeralds: Doomsday (0x0c00)', await infos(['zoneact', 'chaos', 'superem']));
+      await sleep(6000);
+      await shot(`${tag}-03-doomsday`);
+      check((await peek(0xfe19, 1)) === 1, 'Doomsday: Super Sonic (not Hyper)', { superActive: await peek(0xfe19, 1) });
+      await engine('debugAction', [6]);		// fn081ca4: save, then the ending
+    }
+    t = await waitFor(async () => (await info('zoneact')) === 0x0d01, 60000, 250);
+    check(t >= 0, SEVEN ? 'after Doomsday: the ending (0x0d01)' : 'without all emeralds: straight to the ending (0x0d01), no Doomsday', await infos(['zoneact', 'chaos']));
+  } else {
+    await levelReady(60000);
+    await sleep(4000);
+    await shot(`${tag}-02-skysanctuary`);
+    // Mecha Sonic (and his Super form), weakened; done when Knuckles' ending object runs (fn05e6c0, outro_knuckles.lemon)
+    const outro = () => page.evaluate(() => { for (let a = 0xb000; a < 0xcfcc; a += 0x4a) if ((Module._sonic123_debugPeek(a, 4) >>> 0) === 0x05e6c0) return true; return false; });
+    const fight = await fightBoss(outro, 5 * 60000, 'mecha');
+    check(fight.ok, "Sky Sanctuary: Mecha Sonic defeated in the fight (weakened), Knuckles' ending starts", fight);
+  }
+  await sleep(3000);
+  const ending = ((await info('ending')) << 24) >> 24;
+  check(ending === (SEVEN ? 0 : -2), `${SEVEN ? 'good' : 'bad'} ending (ending type ${SEVEN ? 0 : -2})`, ending);
+
+  // The ending and credits, fast-forwarded
+  await engine('setFastForwardSpeed', [4]);
+  const seen = new Set();
+  let i = 0, ended = -1, logoShot = false;
+  const t0 = Date.now();
+  while (Date.now() - t0 < 16 * 60 * 1000) {
+    await engine('setFastForwardHeld', [1]);
+    if (i % 10 === 0) await shot(`${tag}-10-ending-${String(i / 10).padStart(2, '0')}`);
+    i++;
+    for (const m of await logos()) seen.add(m);
+    if (seen.size && !logoShot) { await sleep(1500); await shot(`${tag}-20-logo`); logoShot = true; }
+    const b = await info('bridge');
+    if (b & 2) { ended = b; break; }
+    if ((await info('mode')) === 0x04 && !SK) { ended = b; }
+    await sleep(2000);
+  }
+  await engine('setFastForwardHeld', [0]);
+  await shot(`${tag}-30-final`);
+  const want = SK ? 0x060644 : 0x060672;
+  check(seen.has(want) && seen.size === 1, `the end pose logo is ${SK ? '"Sonic & Knuckles"' : '"Sonic 3 & Knuckles"'}`, [...seen].map(hex));
+  const bad = unhooked().filter((a) => /^0x05[bef]/.test(a));
+  check(bad.length === 0, 'no ending routine called without a script for it', unhooked());
+  if (SK) check(ended >= 0 && (ended & 8) !== 0, 'the run ends after the ending as complete (bridge bits 1 and 3)', ended);
+  else check(ended >= 0 && (ended & 8) === 0, 'S3&K: the run ends after the ending, back to the slots (bridge bit 1, no "complete")', ended);
+  const f = await slotFile();
+  const st = f ? f.data[slotNo * 10] : null;
+  check(st === (SEVEN ? 2 : 1), `slot ${slotNo} saved as complete (status ${SEVEN ? 2 : 1})`, f && { status: st, zone: f.data[slotNo * 10 + 3], emeralds: hex((f.data[slotNo * 10 + 6] << 8) | f.data[slotNo * 10 + 7]) });
+  check(errors.length === 0, 'no console errors', errors.slice(0, 5));
+}
+
+else if (SCENARIO === 'sk-hpz') {
+  // #38: S&K alone keeps Mushroom Hill 1's left border at 0x680 (MHZ1_ScreenInit / sub_54B80 with SK_alone_flag; fn054b80), so the
+  // first giant ring (negative subtype: the Hidden Palace emerald shrine, 0x1701) behind it cannot be reached, as on the cartridge
+  // (the original's S&K-alone emerald logic there never comes into play). A warp to the ring ends at the border, no shrine.
+  const t = await waitFor(async () => inLevel(0x0700), 120000, 100);
+  check(t >= 0, 'Mushroom Hill 1', await infos(['zoneact', 'chars', 'lockon']));
+  await levelReady();
+  await sleep(1500);
+  const objs = await mapObjects();
+  const ring = objs.find((o) => o.group === 'giantrings' && (o.subtype & 0x80));
+  check(!!ring && ring.x < 0x680, 'the Hidden Palace giant ring is left of the S&K start border (0x680)', ring);
+  if (ring) {
+    await engine('debugWarp', [ring.x, ring.y]);
+    await sleep(1500);
+    await levelReady(30000);
+    for (let k = 0; k < 3; k++) await pin(ring.x, ring.y, 1000);
+    await sleep(3000);
+    const r = await infos(['zoneact', 'x', 'camx', 'chaos', 'superem']);
+    await shot('sk-hpz-01-border');
+    check(r.zoneact === 0x0700 && r.camx >= 0x680, 'no way into the shrine: still Mushroom Hill 1, camera at the border', r);
+  }
   check(errors.length === 0, 'no console errors', errors.slice(0, 5));
 }
 

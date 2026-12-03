@@ -178,6 +178,14 @@ namespace sonic123
 		return (uint8_t)r;
 	}
 
+	// #38: an ending started (scripts/sonic123/endings.lemon, Sonic123.onEnding: Sonic's ending zone, Knuckles' ending in Sky Sanctuary)
+	void MenuBridge::scriptOnEnding()
+	{
+		MenuBridge& b = instance();
+		if (b.mActive && !b.mIntro && b.mGame == SK)
+			b.mSKEnding = true;
+	}
+
 	void MenuBridge::registerScriptBindings(lemon::Module& module)
 	{
 		lemon::ModuleBindingsBuilder builder(module);
@@ -195,6 +203,7 @@ namespace sonic123
 		builder.addNativeFunction("Sonic123Menu.setPaused", lemon::wrap(&scriptSetPaused), defaultFlags)
 			.setParameters("paused");
 		builder.addNativeFunction("Sonic123Menu.takeRequest", lemon::wrap(&scriptTakeRequest), defaultFlags);
+		builder.addNativeFunction("Sonic123Menu.onEnding", lemon::wrap(&scriptOnEnding), defaultFlags);
 	}
 
 	void MenuBridge::update()
@@ -226,6 +235,10 @@ namespace sonic123
 			mState &= ~4;
 		// #28: Sonic 3's ending (A.I.R.'s Sonic / Tails ending and credits) is over when the game leaves the level mode
 		if (mSonic3Ending && !inLevel)
+			endGame(8);
+		// #38: the same for Sonic & Knuckles: its endings end with the game going back to the SEGA screen (the slot was saved as
+		// complete by the final boss, SaveGameOnLevelFinished)
+		if (mSKEnding && !inLevel)
 			endGame(8);
 		// Back at the data select (e.g. game over without continues) or the title screen: the app's slot screen takes over
 		if ((mState & 8) == 0 && (gameMode == 0x4c || gameMode == 0x04) && (mState & 0x10))

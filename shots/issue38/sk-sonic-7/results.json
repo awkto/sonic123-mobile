@@ -1,0 +1,107 @@
+{
+ "scenario": "sk-end",
+ "checks": [
+  {
+   "ok": true,
+   "what": "new game in the slot started",
+   "data": {
+    "zoneact": 2816,
+    "chars": 1,
+    "lockon": 65535,
+    "chaos": 0,
+    "superem": 0
+   }
+  },
+  {
+   "ok": true,
+   "what": "S&K alone flag set",
+   "data": "0xffff"
+  },
+  {
+   "ok": true,
+   "what": "slot continued with all 7 Chaos Emeralds, no Super Emeralds",
+   "data": {
+    "zoneact": 2816,
+    "chaos": 7,
+    "superem": 0,
+    "chars": 1
+   }
+  },
+  {
+   "ok": true,
+   "what": "Super Sonic with 50 rings (not Hyper)",
+   "data": {
+    "superActive": 1
+   }
+  },
+  {
+   "ok": true,
+   "what": "Death Egg's final boss (0x1700)",
+   "data": {
+    "zoneact": 5888,
+    "mode": 12
+   }
+  },
+  {
+   "ok": true,
+   "what": "with all 7 Chaos Emeralds: Doomsday (0x0c00)",
+   "data": {
+    "zoneact": 3072,
+    "chaos": 7,
+    "superem": 0
+   }
+  },
+  {
+   "ok": true,
+   "what": "Doomsday: Super Sonic (not Hyper)",
+   "data": {
+    "superActive": 1
+   }
+  },
+  {
+   "ok": true,
+   "what": "after Doomsday: the ending (0x0d01)",
+   "data": {
+    "zoneact": 3329,
+    "chaos": 7
+   }
+  },
+  {
+   "ok": true,
+   "what": "good ending (ending type 0)",
+   "data": 0
+  },
+  {
+   "ok": true,
+   "what": "the end pose logo is \"Sonic & Knuckles\"",
+   "data": [
+    "0x60644"
+   ]
+  },
+  {
+   "ok": true,
+   "what": "no ending routine called without a script for it",
+   "data": []
+  },
+  {
+   "ok": true,
+   "what": "the run ends after the ending as complete (bridge bits 1 and 3)",
+   "data": 10
+  },
+  {
+   "ok": true,
+   "what": "slot 2 saved as complete (status 2)",
+   "data": {
+    "status": 2,
+    "zone": 14,
+    "emeralds": "0x5554"
+   }
+  },
+  {
+   "ok": true,
+   "what": "no console errors",
+   "data": []
+  }
+ ],
+ "errors": []
+}

@@ -126,6 +126,16 @@ namespace sonic123
 			// #35 test hook: leave a bonus stage as at its end (scripts/sonic123/sonic123.lemon)
 			Application::instance().getSimulation().getCodeExec().executeScriptFunction("Sonic123.debugLeaveBonusStage", false);
 		}
+		else if (debugAction == 5 && mLevelContext)
+		{
+			// #38 test hook: go on to zone/act mDebugValues[0] as the game does after a zone (scripts/sonic123/endings.lemon)
+			Application::instance().getSimulation().getCodeExec().executeScriptFunction("Sonic123.debugNextZone", false);
+		}
+		else if (debugAction == 6 && Game::hasInstance() && !Game::instance().isInMainMenuMode())
+		{
+			// #38 test hook: the current final boss is defeated (scripts/sonic123/endings.lemon)
+			Application::instance().getSimulation().getCodeExec().executeScriptFunction("Sonic123.debugBossDefeated", false);
+		}
 
 		if (mLevelSettleFrames > 0 && --mLevelSettleFrames == 0)
 			applyScreenSize();
@@ -385,6 +395,24 @@ extern "C"
 		if (bytes == 1)			emu.writeMemory8(a, (uint8)value);
 		else if (bytes == 2)	emu.writeMemory16(a, (uint16)value);
 		else if (bytes == 4)	emu.writeMemory32(a, (uint32)value);
+	}
+
+	// #38 test hook: read game RAM 0xffff0000 + (address & 0xffff) (objects of the boss fights)
+	SONIC123_EXPORT int sonic123_debugPeek(int address, int bytes)
+	{
+		if (!EmulatorInterface::hasInstance())
+			return -1;
+		EmulatorInterface& emu = EmulatorInterface::instance();
+		const uint32 a = 0xffff0000 | (uint32)(address & 0xffff);
+		if (bytes == 1)			return emu.readMemory8(a);
+		else if (bytes == 2)	return emu.readMemory16(a);
+		else					return (int)emu.readMemory32(a);
+	}
+	SONIC123_EXPORT void sonic123_debugNextZone(int zoneAct)
+	{
+		sonic123::Features& f = sonic123::Features::instance();
+		f.mDebugValues[0].store(zoneAct);
+		f.mDebugAction.store(5);
 	}
 
 	SONIC123_EXPORT void sonic123_swapCharacter()				{ ++sonic123::Features::instance().mSwapRequests; }
