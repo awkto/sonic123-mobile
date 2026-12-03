@@ -41,9 +41,9 @@ The code is provided as-is, without warranty or liability.
 Licensed under the **GNU General Public License v3.0**, full text in [engines/air/LICENSE](engines/air/LICENSE)
 (Eukaryot and contributors). The libraries it vendors under `engines/air/framework/external` and
 `engines/air/Oxygen/*/source/external` keep their own licences (SDL2: zlib; libogg / libvorbis: BSD; others as
-stated in their folders). The Discord Game SDK binaries in
-`engines/air/Oxygen/sonic3air/source/external/discord_game_sdk` come unchanged from upstream under Discord's own
-terms; they are not part of the Android or web builds.
+stated in their folders). Of the Discord Game SDK in
+`engines/air/Oxygen/sonic3air/source/external/discord_game_sdk` only upstream's source and headers are here (Discord's
+terms); its prebuilt binaries are not, and Discord support is off (`USE_DISCORD=OFF`), as in all our builds.
 
 Because A.I.R. is GPL-3.0, every build we distribute that contains it (the Android APK, the Sonic 3 & Knuckles
 web build) is distributed under the terms of the GPL-3.0 for A.I.R. and everything combined with it into one
@@ -56,10 +56,13 @@ program (the app's Java code, MIT, and SDL2, zlib, are both GPL-compatible):
 - Upstream copyright and licence notices are kept, and our changes are marked.
 - Recipients get the GPL-3.0 rights for that part: no further restrictions are added to it.
 
-The vendored A.I.R. tree is upstream's repository as published, including its own data folders (sprites,
-fonts, zone previews, a developer sprite dump under `_master_image_template/bonus`); we add no game data to
-it. Sonic 3 A.I.R.'s remastered soundtrack is not part of this repository or of our builds: the app (and
-A.I.R.'s own options) download it from A.I.R.'s server on request.
+The vendored A.I.R. tree is upstream's source without the parts that only carry game art and are not needed to
+build: the developer sprite dumps and save states, the modding documentation's sprite / level samples and sample
+mods, and the app icons with character art (the web build uses a plain icon of ours, the standalone A.I.R. Android
+project a plain vector icon). A.I.R.'s runtime data folder (`engines/air/Oxygen/sonic3air/data`: menu, HUD and
+widescreen sprites, zone previews, level data patches) is still upstream's, because the engine needs it to run; we
+add no game data to it. Sonic 3 A.I.R.'s remastered soundtrack is not part of this repository or of our builds: the
+app (and A.I.R.'s own options) download it from A.I.R.'s server on request.
 
 ## The app as a whole
 
