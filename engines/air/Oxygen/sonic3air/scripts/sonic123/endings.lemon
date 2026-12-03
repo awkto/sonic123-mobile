@@ -1,0 +1,152 @@
+/*
+	sonic123 (#38): Sonic & Knuckles alone, the endings (SPDX-License-Identifier: MIT)
+
+	The app's "Sonic & Knuckles" entry sets the original's S&K-alone flag (global.lock_on_state, scripts/sonic123/menu.lemon, #28).
+	A.I.R.'s scripts were translated from the locked-on game, so the endings' S&K-alone branches still pick the original's routines
+	for the cartridge on its own, but A.I.R. never translated those: calls to their addresses ran nothing, so the endings showed
+	no logo at all (the post-credits table in fn05ef68, the logo art loader in fn05b42a). These are the missing routines, translated
+	from the ROM (the same code as the locked-on routines next to them, with the "Sonic & Knuckles" logo art and palette).
+*/
+
+
+
+// Called when an ending starts (Sonic's / Tails' ending zone, Knuckles' ending in Sky Sanctuary): the app's Sonic & Knuckles
+// entry ends the run when the ending is over and shows the game as complete (sonic3air/sonic123/MenuBridge.cpp)
+function void Sonic123.onEnding()
+{
+#if GAMEAPP
+	Sonic123Menu.onEnding()
+#endif
+}
+
+
+
+// Logo art for the credits' end, S&K alone (fn05b42a's table): "Sonic & Knuckles" instead of "Sonic the Hedgehog 3"
+
+//# address-hook(0x05b4ba) end(0x05b4c2)
+function void fn05b4ba()
+{
+	addPatternLoadingCue(0x05b50c)		// Knuckles ending pose sprites
+
+	fn05b4c4()
+}
+
+
+//# address-hook(0x05b4c4) end(0x05b4d2)
+function void fn05b4c4()
+{
+	Kosinski.addToDMAQueue(0x16416c, 0x82a0)		// "Sonic & Knuckles" logo sprite
+}
+
+
+
+// End pose logos, S&K alone (fn05ef68's table; the locked-on game uses fn05f05c, fn05f0a6, fn05f0c4 with the S3&K logo)
+
+//# address-hook(0x05f046) end(0x05f05a)
+function void fn05f046()
+{
+	// Sonic, all endings
+	if (allocDynamicObjectStd())
+	{
+		objA1.update_address = 0x05f1ac
+		u8[A1 + 0x2c] = 0x04
+	}
+}
+
+
+//# address-hook(0x05f072) end(0x05f08e)
+function void fn05f072()
+{
+	// Knuckles, good ending
+	if (allocDynamicObjectStd())
+	{
+		objA1.update_address = 0x05f480
+	}
+	if (allocDynamicObjectStd())
+	{
+		objA1.update_address = 0x05f1ac
+	}
+}
+
+
+//# address-hook(0x05f090) end(0x05f0a4)
+function void fn05f090()
+{
+	// Knuckles, bad ending
+	if (allocDynamicObjectStd())
+	{
+		objA1.update_address = 0x05f1ac
+	#if STANDALONE
+		if (global.zone_act == 0x0d01)
+		{
+			// Use the correct logo position in Sonic/Tails ending (as A.I.R. does in fn05f0c4)
+			u8[A1 + 0x2c] = 0x04
+			return
+		}
+	#endif
+		u8[A1 + 0x2c] = 0x08
+	}
+}
+
+
+
+// Object to create the full "Sonic & Knuckles" logo (the locked-on game's is fn05f20a)
+
+//# address-hook(0x05f1ac) end(0x05f1e8)
+function void fn05f1ac()
+{
+	setupObjectAttributesFull(0x060118)
+
+	objA0.update_address = 0x05f1f6
+
+	A1 = 0x05f1ea
+	fn05ff1c()
+
+	copyMemory(0xfffffca0, 0x060aba, 0x20)		// Its palette
+
+	// Attach trademark
+	if (allocDynamicObjectStd())
+	{
+		objA1.update_address = 0x05f4fa
+		u16[A1 + 0x46] = A0.u16
+	}
+}
+
+
+
+// Test aids (#38), run by the engine between two frames (sonic3air/sonic123/Features.cpp)
+
+// sonic123_debugNextZone(zoneAct): go on to that zone/act the way the game does after a zone (keeps the slot, emeralds, rings), e.g.
+// 0x1700 for the Death Egg's final boss, 0x0c00 for Doomsday
+function void Sonic123.debugNextZone()
+{
+#if GAMEAPP
+	TriggerNextZone(Sonic123Native.getDebugValue(0))
+#endif
+}
+
+// sonic123_debugAction(6): the Death Egg's final boss or Doomsday's boss is defeated, then the game goes on as the boss's own code does
+// at that point (the tests play the fights with weakened bosses; this is their fallback. Knuckles' ending in Sky Sanctuary needs the
+// boss's own sequence, so the tests always play that fight)
+function void Sonic123.debugBossDefeated()
+{
+	if (global.zone_act == 0x1700)
+	{
+		// Death Egg's final boss (fn0803d6): Doomsday with all 7 Chaos Emeralds as Sonic, else the ending
+		sram.block_interrupts.u8 = 0xff
+		SaveGameOnLevelFinished()
+		if (DEZFinalBoss3.canPlayerEnterDoomsday())
+			TriggerNextZone(0x0c00)
+		else if (!isMainCharacter(CHARACTER_KNUCKLES))
+			TriggerNextZone(0x0d01)
+		else
+			global.game_mode = 0
+	}
+	else if (global.zone == 0x0c)
+	{
+		// Doomsday (fn081ca4)
+		sram.block_interrupts.u8 = 0xff
+		SaveGameOnLevelFinished()
+		TriggerNextZone(0x0d01)
+	}
+}
