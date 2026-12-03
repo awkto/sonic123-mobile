@@ -22,7 +22,18 @@
 //   - Tails as player 1 uses the game's own player-1 Tails jump ability (flying); Sonic as sidekick gets the do-nothing input
 //     function as his jump ability (no CPU Super Sonic, no shield moves), as the sidekick Tails' flight only reacts to input.
 //   - The sidekick script only follows a leader of type "Player Object": while it runs for Sonic, slot 0 shows that type.
-//   - Sonic flying back in (respawn after being off screen for 4 s, or after dying) is drawn curled up.
+//   - Sonic coming back (respawn after being off screen for 4 s, or after dying; #31): instead of the sidekick's fly-in he falls
+//     in from above the screen at the player's x, through the level (no collisions) down to the player's height, then
+//     lands with the game's own air state and animations. (While player 1 dies he keeps the curled-up fly-in.)
+//   - Carrying Sonic (#32): the game's carry (Player_HandleFlyCarry) only lets the sidekick Tails carry player 1. With
+//     Tails as player 1, the engine does the same with the roles swapped: while Tails flies and Sonic touches the spot
+//     below him (the game's grab box), Sonic hangs on and is moved along with tile collisions (the carried character's
+//     movement, as in the script); the AI Sonic jumps up into Tails' arms when Tails flies above him. He lets go when Tails
+//     stops flying (lands, gets hurt), when the player presses down + jump, or when he bumps into something; then 30
+//     frames without a catch (the game's flyCarryTimer). Tails shows his lift animations meanwhile.
+//   - HUD and act end (#38): while you play Tails, the HUD's life icon / name and the act results ("TAILS GOT THROUGH")
+//     are drawn as for Tails (their scripts read stage.playerListPos; the act results' frames come from its own startup
+//     run once more with the Tails value).
 //   - Possible while the player has control in a zone and the sidekick is on screen: not in special / bonus stages, not
 //     during title cards or the act end (the timer stops), not while either character is dying, flying in, in a tube or a
 //     transport (no tile collisions), carried by Tails, transforming or Super, in debug mode, or in 2P versus. A press at
@@ -124,10 +135,21 @@ struct SidekickIds {
     int stDeath;        // Player_State_Death
     int stFlyIn;        // Player2_State_FlyToPlayer
     int superLocal;     // Player_superState (a static value: local[n]), -1 unknown
+    // sonic123 (#31, #32)
+    int stAir;          // Player_State_Air (the fly-in's end state)
+    int stFly;          // Player_State_Fly (Player_State_Carried checks the carrier for it)
+    int grabStates[8];  // the states Player_HandleFlyCarry may catch a character in (Ground, Roll, Air, RollJump, LookUp, Crouch)
+    int grabStateCount;
+    int aniWalk, aniJump, aniHang;                                       // Sonic's (sidekick) animations
+    int aniFly, aniFlyTired, aniSwim, aniSwimTired;                      // Tails'
+    int aniLiftUp, aniLiftDown, aniLiftTired, aniSwimLift;
+    bool carry;         // everything for #32 found
+    // sonic123 (#38)
+    int tHud, tActFinish;
 };
 static SidekickIds ids;
 
-static int opCall, opEqual, opIfEqual, opIfNotEqual, opCheckNotEqual, varState, varValue32, varValue44, varLocal;
+static int opCall, opEqual, opIfEqual, opIfNotEqual, opCheckEqual, opCheckNotEqual, varState, varValue32, varValue44, varLocal;
 static int entryCount = 0;
 static int entries[FUNCTION_COUNT + OBJECT_COUNT * 3];
 
@@ -187,6 +209,22 @@ template <typename F> static void Walk(int start, F fn)
 
 static int FnStart(int fn) { return ValidFn(fn) ? scriptFunctionList[fn].ptr.scriptCodePtr : -1; }
 
+// sonic123 (#31, #32): an animation of an animation file by its name (-1 if not there)
+static int AnimByName(AnimationFile *af, const char *name)
+{
+    for (int i = 0; af && i < af->animCount; ++i)
+        if (!strcmp(animationList[af->aniListOffset + i].name, name))
+            return i;
+    return -1;
+}
+
+static int AnimFrames(AnimationFile *af, int anim)
+{
+    return af && anim >= 0 && anim < af->animCount ? animationList[af->aniListOffset + anim].frameCount : 0;
+}
+
+static void PrepareActFinish();
+
 static void FindIds()
 {
     memset(&ids, -1, sizeof(ids));
@@ -202,6 +240,7 @@ static void FindIds()
     opEqual         = S123_ScriptOpcode("Equal");
     opIfEqual       = S123_ScriptOpcode("IfEqual");
     opIfNotEqual    = S123_ScriptOpcode("IfNotEqual");
+    opCheckEqual    = S123_ScriptOpcode("CheckEqual");
     opCheckNotEqual = S123_ScriptOpcode("CheckNotEqual");
     varState        = S123_ScriptVariable("object.state");
     varValue32      = S123_ScriptVariable("object.value32");
@@ -275,6 +314,57 @@ static void FindIds()
         return true;
     });
 
+    // sonic123 (#31): the fly-in ends in Player_State_Air (its only state change)
+    Walk(FnStart(ids.stFlyIn), [&](const S123ScriptOp &op) {
+        if (op.opcode == opEqual && IsVar(op.args[0], varState) && op.args[0].arrMode == 0 && IsConst(op.args[1])) {
+            ids.stAir = op.args[1].value;
+            return false;
+        }
+        return true;
+    });
+    // sonic123 (#32): Player_State_Carried starts with "if player[1].state != Player_State_Fly"
+    Walk(FnStart(ids.stCarried), [&](const S123ScriptOp &op) {
+        if (op.opcode == opIfNotEqual && IsSlotVar(op.args[1], varState, 1) && IsConst(op.args[2])) {
+            ids.stFly = op.args[2].value;
+            return false;
+        }
+        return true;
+    });
+    // Player_HandleFlyCarry: the function that sets player[0].state = Player_State_Carried; the states it checks player 1 for
+    ids.grabStateCount = 0;
+    for (int f = 0; f < FUNCTION_COUNT && ids.grabStateCount == 0 && ids.stCarried >= 0; ++f) {
+        bool setsCarried = false;
+        Walk(FnStart(f), [&](const S123ScriptOp &op) {
+            if (op.opcode == opEqual && IsSlotVar(op.args[0], varState, 0) && IsConst(op.args[1]) && op.args[1].value == ids.stCarried)
+                setsCarried = true;
+            return !setsCarried;
+        });
+        if (!setsCarried || f == ids.stCarried)
+            continue;
+        Walk(FnStart(f), [&](const S123ScriptOp &op) {
+            if (op.opcode == opCheckEqual && IsSlotVar(op.args[0], varState, 0) && IsConst(op.args[1]) && ids.grabStateCount < 8
+                && op.args[1].value != ids.stCarried)
+                ids.grabStates[ids.grabStateCount++] = op.args[1].value;
+            return true;
+        });
+    }
+    AnimationFile *sonicAnims = objectScriptList[ids.tPlayer].animFile, *tailsAnims = objectScriptList[ids.tPlayer2].animFile;
+    ids.aniWalk      = AnimByName(sonicAnims, "Walking");
+    ids.aniJump      = AnimByName(sonicAnims, "Jumping");
+    ids.aniHang      = AnimByName(sonicAnims, "Hanging");
+    ids.aniFly       = AnimByName(tailsAnims, "Flying");
+    ids.aniFlyTired  = AnimByName(tailsAnims, "Flying Tired");
+    ids.aniSwim      = AnimByName(tailsAnims, "Swimming");
+    ids.aniSwimTired = AnimByName(tailsAnims, "Swimming Tired");
+    ids.aniLiftUp    = AnimByName(tailsAnims, "Fly Lift Up");
+    ids.aniLiftDown  = AnimByName(tailsAnims, "Fly Lift Down");
+    ids.aniLiftTired = AnimByName(tailsAnims, "Fly Lift Tired");
+    ids.aniSwimLift  = AnimByName(tailsAnims, "Swim Lift");
+    ids.carry = ValidFn(ids.stFly) && ValidFn(ids.stAir) && ids.grabStateCount > 0 && ids.aniHang >= 0 && ids.aniJump >= 0 && ids.aniFly >= 0
+                && ids.aniLiftUp >= 0;
+    ids.tHud       = TypeID("HUD");
+    ids.tActFinish = TypeID("ActFinish");
+
     ids.valid = ValidFn(ids.fnPhysics) && ValidFn(ids.fnAIFollow) && ValidFn(ids.fnNone) && ValidFn(ids.fnTailsAIJump)
                 && ValidFn(ids.fnDblJumpTails) && ValidFn(ids.fnRespawn) && ids.fnNone != ids.fnAIFollow && (noneFirst < 0 || noneFirst == ids.fnNone)
                 && ids.stCarried >= 0 && ids.stDeath >= 0 && ValidFn(ids.stFlyIn);
@@ -293,10 +383,12 @@ static void FindIds()
         for (int i = 0; af && i < af->animCount; ++i) printf("sonic123: %s anim %d %s\n", af->fileName, i, animationList[af->aniListOffset + i].name);
     }
     printf("sonic123: sidekick switch %s (types %d %d %d, physics %d, follow %d, none %d, tails jump %d / %d, respawn %d, carried %d, "
-           "death %d, fly-in %d, super local[%d])\n",
+           "death %d, fly-in %d, super local[%d]; air %d, fly %d, %d grab states, carry %s, hud %d, act finish %d)\n",
            ids.valid ? "ready" : "unavailable: the scripts are not as expected", ids.tPlayer, ids.tPlayer2, ids.tTails, ids.fnPhysics,
            ids.fnAIFollow, ids.fnNone, ids.fnTailsAIJump, ids.fnDblJumpTails, ids.fnRespawn, ids.stCarried, ids.stDeath, ids.stFlyIn,
-           ids.superLocal);
+           ids.superLocal, ids.stAir, ids.stFly, ids.grabStateCount, ids.carry ? "ready" : "off", ids.tHud, ids.tActFinish);
+    if (ids.valid)
+        PrepareActFinish();
 }
 
 // ---------------------------------------------------------------- state
@@ -312,6 +404,66 @@ static ObjectScript tailsScriptSaved;
 static AnimationFile *p2AnimSaved = NULL;
 
 static const int ANI_JUMPING = 10;
+
+// sonic123 (#31): Sonic falling back in
+static bool fallIn = false;
+// sonic123 (#32): Sonic carried by Tails
+enum { CARRY_NONE, CARRY_JUMP, CARRY_HELD };
+static int carry          = CARRY_NONE;
+static int carryTimer     = 0;  // frames without a catch after a release (the game's flyCarryTimer: 30)
+static int jumpInFrames   = 0;
+static int carryCount     = 0;  // test probe
+static int tailsAnimSaved = -1, tailsFrameSaved = 0;
+// sonic123 (#38): the act results' frames as for Tails
+static int finishOffsetSonic = -1, finishOffsetTails = -1;
+
+static const int PLAYER_TAILS_A = 1; // stage.playerListPos of Tails alone (the 2013 scripts' PLAYER_TAILS_A)
+
+// Runs the act results' startup once more with Tails as the player (its frames depend on stage.playerListPos); the new frames
+// are appended to the script frames and used while you play Tails. Stage loads clear them with all the others.
+static void PrepareActFinish()
+{
+    finishOffsetSonic = finishOffsetTails = -1;
+    if (ids.tActFinish <= 0)
+        return;
+    ObjectScript *os = &objectScriptList[ids.tActFinish];
+    if (scriptCode[os->eventStartup.scriptCodePtr] <= 0 || scriptFrameCount + 64 >= SPRITEFRAME_COUNT)
+        return;
+    Entity savedEntity = objectEntityList[TEMPENTITY_START];
+    ScriptEngine savedEng = scriptEng;
+    int savedPos = objectEntityPos, savedType = curObjectType, savedList = playerListPos;
+    int savedOffset = os->frameListOffset, savedCount = os->frameCount, savedSheet = os->spriteSheetID;
+
+    objectEntityPos                        = TEMPENTITY_START;
+    curObjectType                          = ids.tActFinish;
+    objectEntityList[TEMPENTITY_START].type = ids.tActFinish;
+    playerListPos                          = PLAYER_TAILS_A;
+    int first                              = scriptFrameCount;
+    ProcessScript(os->eventStartup.scriptCodePtr, os->eventStartup.jumpTablePtr, EVENT_SETUP);
+    int count = scriptFrameCount - first;
+
+    playerListPos                    = savedList;
+    curObjectType                    = savedType;
+    objectEntityPos                  = savedPos;
+    scriptEng                        = savedEng;
+    objectEntityList[TEMPENTITY_START] = savedEntity;
+    os->frameListOffset              = savedOffset;
+    os->frameCount                   = savedCount;
+    os->spriteSheetID                = savedSheet;
+    if (count != savedCount) {
+        printf("sonic123: act results as Tails: %d frames, not %d: off\n", count, savedCount);
+        scriptFrameCount = first;
+        return;
+    }
+    finishOffsetSonic = savedOffset;
+    finishOffsetTails = first;
+}
+
+static void ApplyActFinishFrames()
+{
+    if (ids.tActFinish > 0 && finishOffsetTails >= 0)
+        objectScriptList[ids.tActFinish].frameListOffset = swapped ? finishOffsetTails : finishOffsetSonic;
+}
 
 static bool SuperActive()
 {
@@ -354,6 +506,8 @@ static bool Ready()
     notReady = 6;
     if (a->state == ids.stCarried || a->state == ids.stDeath || b->state == ids.stDeath || b->state == ids.stFlyIn)
         return false;
+    if (fallIn || carry != CARRY_NONE)
+        return false; // sonic123 (#31, #32): falling back in, jumping into Tails' arms or carried
     notReady = 7;
     if (SuperActive())
         return false;
@@ -411,6 +565,11 @@ static void DoSwap()
         p2Script->animFile = p2AnimSaved;
     }
     swapped = !swapped;
+    fallIn         = false;
+    carry          = CARRY_NONE;
+    carryTimer     = 0;
+    tailsAnimSaved = -1;
+    ApplyActFinishFrames(); // #38
 
     // the sidekick: a fresh start of its input function; standing still means no input at all
     b->values[43] = 0; // respawn timer
@@ -439,6 +598,11 @@ void S123_SidekickStageLoad()
     ids.valid   = false;
     swapped     = false;
     masquerade  = false;
+    fallIn      = false;
+    carry       = CARRY_NONE;
+    carryTimer  = 0;
+    tailsAnimSaved    = -1;
+    finishOffsetSonic = finishOffsetTails = -1;
     available   = ready = false;
     cooldown    = 0;
     timeSteps   = 0;
@@ -496,10 +660,210 @@ void S123_SidekickStep()
     }
 }
 
+// ---------------------------------------------------------------- sonic123 (#31): Sonic falls back in
+static int RestoredInput() { return sidekickMode == S123_SIDEKICK_STILL ? ids.fnNone : ids.fnAIFollow; }
+
+// the sidekick script just started its fly-in (respawn): Sonic falls in from above the screen at player 1's x instead
+static void StartFallIn(Entity *a, Entity *b)
+{
+    b->state          = ids.stAir;
+    b->xpos           = a->xpos;
+    b->ypos           = (yScrollOffset - 48) << 16;
+    b->xvel = b->yvel = b->speed = 0;
+    b->gravity        = 1; // GRAVITY_AIR
+    b->tileCollisions = 0; // through the level down to player 1's height
+    b->objectInteractions = 0;
+    b->controlLock    = 0;
+    b->angle = b->rotation = 0;
+    b->collisionPlane = a->collisionPlane;
+    b->direction      = a->direction;
+    b->animation      = ids.aniWalk;
+    b->visible        = 1;
+    b->values[43]     = 0;           // respawn timer
+    b->values[44]     = ids.fnNone;  // no input while falling
+    ClearInput(b);
+    fallIn = true;
+}
+
+static void UpdateFallIn(Entity *a, Entity *b, bool post)
+{
+    if (b->state != ids.stAir) { // something else took over (player 1 died: the fly-in again, ...)
+        b->tileCollisions = b->objectInteractions = 1;
+        fallIn = false;
+        return;
+    }
+    if (!post) {
+        // drift towards player 1's x
+        int dx  = (a->xpos - b->xpos) >> 3;
+        b->xvel = dx > 0x80000 ? 0x80000 : dx < -0x80000 ? -0x80000 : dx;
+        ClearInput(b);
+        return;
+    }
+    b->animation = ids.aniWalk;
+    // at player 1's height: the level's collisions again, and his input; he lands with the game's own states
+    if (b->ypos >= a->ypos - 0x100000 || a->type != ids.tTails || a->state == ids.stDeath) {
+        b->tileCollisions = b->objectInteractions = 1;
+        b->values[44]     = RestoredInput();
+        fallIn            = false;
+    }
+}
+
+// ---------------------------------------------------------------- sonic123 (#32): Tails carries Sonic
+static bool TailsFlying(const Entity *a) { return a->type == ids.tTails && a->state == ids.stFly && a->gravity == 1; }
+
+static bool GrabState(int st)
+{
+    for (int i = 0; i < ids.grabStateCount; ++i)
+        if (ids.grabStates[i] == st)
+            return true;
+    return false;
+}
+
+static void EndCarry(Entity *b, int timer)
+{
+    b->values[44] = RestoredInput();
+    carry         = CARRY_NONE;
+    carryTimer    = timer;
+}
+
+static void ReleaseSonic(Entity *b, bool jumpOff)
+{
+    // as Player_State_Carried: down + jump is a small jump off, otherwise he just drops
+    b->state   = ids.stAir;
+    b->gravity = 1;
+    b->xvel = b->yvel = 0;
+    if (jumpOff) {
+        b->yvel      = b->values[25] == 0x3800 ? -0x40000 : -0x20000; // gravityStrength: 0x3800 out of water
+        b->animation = ids.aniJump;
+    }
+    EndCarry(b, 30);
+}
+
+static int carryX, carryY;
+
+static void UpdateCarry(Entity *a, Entity *b)
+{
+    if (carryTimer > 0)
+        --carryTimer;
+
+    if (carry == CARRY_HELD) {
+        bool jumpOff = a->down && a->jumpPress;
+        if (b->state != ids.fnNone) {
+            EndCarry(b, 30); // hurt, dying, grabbed by an object, ...
+        }
+        else if (!TailsFlying(a) || jumpOff) {
+            ReleaseSonic(b, jumpOff);
+        }
+        else {
+            // moved along by his own movement with tile collisions (as Player_HandleFlyCarry moves player 1)
+            carryX        = a->xpos & 0xFFFF0000;
+            carryY        = (a->ypos & 0xFFFF0000) + 0x1F0000;
+            b->xpos      &= 0xFFFF0000;
+            b->ypos      &= 0xFFFF0000;
+            b->xvel       = carryX - b->xpos;
+            b->yvel       = carryY - b->ypos;
+            b->speed      = a->speed;
+            b->gravity    = 1;
+            b->direction  = a->direction;
+            b->animation  = ids.aniHang;
+            b->collisionPlane = a->collisionPlane;
+            ClearInput(b);
+        }
+        return;
+    }
+
+    bool sonicFree = b->type == ids.tPlayer2 && !fallIn && b->tileCollisions && b->objectInteractions && !b->values[34] && GrabState(b->state);
+    if (carry == CARRY_JUMP) {
+        // the AI Sonic jumping up into Tails' arms: hold jump, steer under Tails
+        ++jumpInFrames;
+        bool missed = b->yvel > 0 && b->ypos > a->ypos + 0x400000;
+        if (!TailsFlying(a) || !sonicFree || sidekickMode == S123_SIDEKICK_STILL || jumpInFrames > 90 || (jumpInFrames > 4 && b->gravity == 0)
+            || missed) {
+            EndCarry(b, 60);
+        }
+        else {
+            ClearInput(b);
+            b->jumpHold = 1;
+            int dx      = a->xpos - b->xpos;
+            b->right    = dx > 0x40000;
+            b->left     = dx < -0x40000;
+        }
+    }
+    else if (carryTimer == 0 && sidekickMode == S123_SIDEKICK_AI && sonicFree && TailsFlying(a) && b->gravity == 0) {
+        // Tails flies above Sonic, within a jump: jump into his arms
+        int dx = abs(a->xpos - b->xpos), dy = b->ypos - a->ypos;
+        if (dx < 0x300000 && dy > 0x280000 && dy < 0x700000 && a->yvel <= 0x20000) {
+            carry        = CARRY_JUMP;
+            jumpInFrames = 0;
+            b->values[44] = ids.fnNone; // the input is ours now
+            ClearInput(b);
+            b->jumpPress = b->jumpHold = 1;
+            b->right     = a->xpos - b->xpos > 0x40000;
+            b->left      = a->xpos - b->xpos < -0x40000;
+        }
+    }
+
+    // the catch (Player_HandleFlyCarry with the roles swapped): Sonic touches the spot below flying Tails
+    if (carryTimer > 0 || !sonicFree || !TailsFlying(a) || b->down)
+        return;
+    if (b->gravity == 0 && a->yvel > 0)
+        return; // a standing character is caught only while Tails does not go down (as the script)
+    int dx = a->xpos - b->xpos, dy = a->ypos + 0x1F0000 - b->ypos;
+    if (b->animation == ids.aniJump)
+        dy += 0x50000;
+    bool reach = carry == CARRY_JUMP ? (abs(dx) <= 0xC0000 && dy >= -0x100000 && dy <= 0x80000) : (abs(dx) <= 0x80000 && abs(dy) <= 0x80000);
+    if (!reach)
+        return;
+    b->state     = ids.fnNone; // a state that does nothing: the carry moves him
+    b->animation = ids.aniHang;
+    b->xpos      = (a->xpos & 0xFFFF0000);
+    b->ypos      = (a->ypos & 0xFFFF0000) + 0x1F0000;
+    b->xvel = b->yvel = b->speed = 0;
+    b->gravity    = 1;
+    b->direction  = a->direction;
+    b->values[44] = ids.fnNone;
+    ClearInput(b);
+    carryX = b->xpos;
+    carryY = b->ypos;
+    carry  = CARRY_HELD;
+    ++carryCount;
+    PlaySfxByName("Catch", 0);
+}
+
+// Tails shows his lift animations while carrying (the script picks them only when the sidekick Tails carries player 1)
+static int LiftAnim(const Entity *a)
+{
+    int an = a->animation;
+    if (an == ids.aniFly)
+        return a->yvel < 0 ? ids.aniLiftUp : (ids.aniLiftDown >= 0 ? ids.aniLiftDown : ids.aniLiftUp);
+    if (an == ids.aniFlyTired && ids.aniLiftTired >= 0)
+        return ids.aniLiftTired;
+    if ((an == ids.aniSwim || an == ids.aniSwimTired) && an >= 0 && ids.aniSwimLift >= 0)
+        return ids.aniSwimLift;
+    return -1;
+}
+
 void S123_SidekickPreUpdate(int slot)
 {
+    if (!swapped)
+        return;
+    Entity *a = &objectEntityList[0], *b = &objectEntityList[1];
+    if (slot == 0 && tailsAnimSaved >= 0) {
+        // Tails' own flying animation back for his script (it continues frame and timer)
+        a->animation = a->prevAnimation = tailsAnimSaved;
+        a->frame     = tailsFrameSaved;
+        tailsAnimSaved = -1;
+    }
+    if (slot != 1)
+        return;
+    if (b->type == ids.tPlayer2) {
+        if (fallIn)
+            UpdateFallIn(a, b, false);
+        else if (ids.carry)
+            UpdateCarry(a, b);
+    }
     // the sidekick script follows (and respawns next to) a leader of type "Player Object" only
-    if (slot == 1 && swapped && objectEntityList[0].type == ids.tTails) {
+    if (objectEntityList[0].type == ids.tTails) {
         objectEntityList[0].type = ids.tPlayer;
         masquerade               = true;
     }
@@ -507,27 +871,73 @@ void S123_SidekickPreUpdate(int slot)
 
 void S123_SidekickPostUpdate(int slot)
 {
-    if (slot != 1 || !swapped)
+    if (!swapped)
+        return;
+    Entity *a = &objectEntityList[0], *b = &objectEntityList[1];
+    if (slot == 0) {
+        int lift = carry == CARRY_HELD ? LiftAnim(a) : -1;
+        AnimationFile *af = objectScriptList[ids.tTails].animFile;
+        if (lift >= 0 && AnimFrames(af, lift) > 0) {
+            tailsAnimSaved  = a->animation;
+            tailsFrameSaved = a->frame;
+            a->animation = a->prevAnimation = lift;
+            a->frame %= AnimFrames(af, lift);
+        }
+        return;
+    }
+    if (slot != 1)
         return;
     if (masquerade) {
         if (objectEntityList[0].type == ids.tPlayer)
             objectEntityList[0].type = ids.tTails;
         masquerade = false;
     }
-    Entity *b = &objectEntityList[1];
     if (b->type != ids.tPlayer2)
         return;
     if (b->state == ids.stFlyIn) {
-        // Sonic has no flying animation: curled up while he comes back
-        b->animation = b->prevAnimation = ANI_JUMPING;
+        if (ids.stAir >= 0 && ids.aniWalk >= 0 && a->type == ids.tTails && a->state != ids.stDeath && !fallIn) {
+            StartFallIn(a, b); // #31
+        }
+        else {
+            // player 1 is dying: Sonic has no flying animation, curled up while he comes back
+            b->animation = b->prevAnimation = ANI_JUMPING;
+        }
     }
-    else if (sidekickMode == S123_SIDEKICK_STILL) {
+    else if (fallIn) {
+        UpdateFallIn(a, b, true);
+    }
+    else if (carry == CARRY_HELD) {
+        // he bumped into something or landed: he lets go (as Player_HandleFlyCarry: the carried position differs)
+        if ((b->xpos & 0xFFFF0000) != carryX || (b->ypos & 0xFFFF0000) != carryY || b->gravity == 0) {
+            b->state = ids.stAir;
+            EndCarry(b, 30);
+        }
+        b->xvel = b->yvel = 0;
+        b->animation = ids.aniHang;
+    }
+    if (sidekickMode == S123_SIDEKICK_STILL && !fallIn && carry != CARRY_HELD && b->state != ids.stFlyIn) {
         // standing still: no input function (the fly-in ends with the follow AI) and no input (the fly-in state copies
         // player 1's delayed input)
         if (b->values[44] != ids.fnNone)
             b->values[44] = ids.fnNone;
         ClearInput(b);
     }
+}
+
+// sonic123 (#38): while you play Tails, the HUD and the act results are drawn for Tails (they read stage.playerListPos)
+int S123_SidekickDrawBegin(int type)
+{
+    if (!swapped || type <= 0 || (type != ids.tHud && type != ids.tActFinish))
+        return -1;
+    int saved     = playerListPos;
+    playerListPos = PLAYER_TAILS_A;
+    return saved;
+}
+
+void S123_SidekickDrawEnd(int saved)
+{
+    if (saved >= 0)
+        playerListPos = saved;
 }
 
 bool S123_SidekickAvailable() { return available; }
@@ -548,11 +958,24 @@ int S123_SidekickInfo(int what)
         case 7: return yScrollOffset + SCREEN_CENTERY;
         case 8: return objectEntityList[0].values[0]; // rings
         case 9: return sidekickMode;
-        case 10: return b->state == ids.stFlyIn;
+        case 10: return b->state == ids.stFlyIn || fallIn; // coming back (flying in, or falling in: #31)
         case 11: return objectEntityList[0].type == ids.tTails ? 1 : objectEntityList[0].type == ids.tPlayer ? 0 : -1;
         case 12: return b->values[44] == ids.fnNone ? 1 : b->values[44] == ids.fnAIFollow ? 2 : 3; // sidekick input: none / AI / other
         case 13: return b->up | b->down << 1 | b->left << 2 | b->right << 3 | b->jumpPress << 4 | b->jumpHold << 5;
         case 14: return notReady;
+        case 15: return fallIn; // sonic123 (#31, #32, #38)
+        case 16: return carry;
+        case 17: return carryCount;
+        case 18: return b->animation;
+        case 19: return objectEntityList[0].animation;
+        case 20: return TailsFlying(&objectEntityList[0]);
+        case 21: return ids.carry;
+        case 22: return finishOffsetTails >= 0 ? (objectScriptList[ids.tActFinish].frameListOffset == finishOffsetTails ? 2 : 1) : 0;
+        case 23: { // the HUD is drawn as for Tails
+            int saved = S123_SidekickDrawBegin(ids.tHud);
+            S123_SidekickDrawEnd(saved);
+            return saved >= 0;
+        }
         default: return 0;
     }
 }

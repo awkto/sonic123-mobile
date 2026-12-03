@@ -132,7 +132,8 @@ extern "C"
 														// 21/22 player 1 / sidekick character, 23 sidekick AI routine, 24 swaps,
 														// 25/26 player 1 / sidekick base state, 27 sidekick control flags, 28 screen width,
 														// 29/30 player 1 / sidekick flags, 31 player 1 input,
-														// 32..38 see Features.cpp, 39 collision list size (#22: must stay even, < 0x80)
+														// 32..38 see Features.cpp, 39 collision list size (#22: must stay even, < 0x80),
+														// 40..43 carrying, sidekick / player 1 state, sidekick y velocity (#31, #32)
 
 	// #12 sidekick switch (Sonic & Tails)
 	void sonic123_swapCharacter();						// Swap who you control (ignored while not possible, see the state)
