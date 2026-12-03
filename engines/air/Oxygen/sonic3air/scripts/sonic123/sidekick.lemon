@@ -8,7 +8,13 @@
 	in the sidekick's slot runs his own character code with an input that comes from the game's own sidekick AI
 	(the routines Tails uses: follow player 1's recorded path, jump after him, spindash, respawn when off screen),
 	or no input at all with the "stands still" setting. Like Tails, he comes back next to player 1 after being
-	off screen for 5 seconds or after dying (curled up, instead of flying).
+	off screen for 5 seconds or after dying: not flying in, he falls in from above the screen (#31), through the level
+	down to player 1's height, then lands with his own physics and animations.
+
+	Tails as player 1 carries Sonic (#32), with the game's own carry code (Tails.UpdateCarrySonic, CheckCatchSonic,
+	CheckDropSonic in character.lemon, which take the carried character in A1: the sidekick's slot while swapped).
+	The CPU Sonic jumps up into flying Tails' arms when Tails is above him; he lets go on the player's down + jump, when
+	Tails lands or gets hurt, and by the game's other rules (a wall, ...), then the game's catch timeout.
 
 	What stays with the slot, i.e. with the player and not with the character: shield, invincibility and speed
 	shoes (flags and timers in the character object; the shield objects follow their slot), rings (global).
@@ -30,6 +36,7 @@ global bool Sonic123.wantSwapped = false		// The player's choice, kept across le
 global u16 Sonic123.sidekickControl = 0		// Sonic's input as the sidekick (state << 8 | pressed, like control.player1)
 global u8 Sonic123.swapCooldown = 0
 global u8 Sonic123.notReady = 0
+global u8 Sonic123.jumpIn = 0				// #32: frames since the CPU Sonic jumped up to be carried (0: not jumping in)
 
 constant u32 Sonic123.SONIC_UPDATE = 0x010a94
 constant u32 Sonic123.TAILS_UPDATE = 0x01365c
@@ -232,6 +239,7 @@ function void Sonic123.doSwap()
 	tails.ai_jumping = 0
 	tails.catch_timeout = 0
 	Sonic123.sidekickControl = 0
+	Sonic123.jumpIn = 0
 
 	// The camera reads the look up / down offset of the main character
 	camera.yoffset.player = 0x60
@@ -253,6 +261,7 @@ function void Sonic123.resetSidekickSwitch()
 	Sonic123.swapped = false
 	Sonic123.swapCooldown = 0
 	Sonic123.sidekickControl = 0
+	Sonic123.jumpIn = 0
 }
 
 
@@ -277,6 +286,14 @@ function void Sonic123.updateSonicSidekick()
 #if GAMEAPP
 	standStill = (Sonic123Native.getSidekickMode() == 1)
 #endif
+
+	if (tails.carrying)
+	{
+		// #32: carried by Tails, the carry moves him (his update is off meanwhile)
+		Sonic123.jumpIn = 0
+		control.tails = backupTails
+		return
+	}
 
 	u16 routine = tails.ai_routine
 	if (routine == 0x00)
@@ -324,6 +341,9 @@ function void Sonic123.updateSonicSidekick()
 	}
 	// (Other routines belong to level events made for Tails; Sonic just waits for them to end)
 
+	if (!standStill && (routine == 0x06 || routine == 0x08))
+		Sonic123.updateJumpIn()
+
 	Sonic123.sidekickControl = control.tails
 	control.tails = backupTails
 
@@ -346,7 +366,8 @@ function void Sonic123.sidekickFloatUp()
 }
 
 
-// Respawn: wait a moment, then appear above player 1 (like the game's fn013b26, curled up instead of flying)
+// Respawn: wait a moment, then appear above the screen at player 1's x (#31: falling in, not flying in like Tails;
+// the game's fn013b26 puts Tails 0xc0 above player 1)
 function void Sonic123.sidekickRespawn()
 {
 	if (tails.respawn_counter > 0)
@@ -368,7 +389,8 @@ function void Sonic123.sidekickRespawn()
 	u16 px = objA1.position.x.u16
 	u16 py = objA1.position.y.u16
 	char.position.x.u16 = px
-	char.position.y.u16 = py + (global.inv_gravity ? 0xc0 : -0xc0)
+	char.position.y.u16 = global.inv_gravity ? (camera.position.y.u16 + getScreenHeight() + 0x20) : (camera.position.y.u16 - 0x20)
+	char.position.y.frac = 0
 	tails.flight_target.x = px
 	tails.flight_target.y = py
 
@@ -397,17 +419,24 @@ function void Sonic123.sidekickRespawn()
 	sonic.dropdash_counter = 0
 	setSpeedCapProperties(A4, false)
 	u8[A0 + 0x41] = 0
-	char.state = char.state.ROLLING
+	char.state = char.state.RUNNING
 }
 
 
-// Coming back to player 1 (like the game's fn013bf8, curled up instead of flying)
+// Coming back to player 1 (the game's fn013bf8 flies Tails in): #31 Sonic falls in, through the level (his update and
+// collisions are off), drifting to player 1's x; at player 1's height he gets his physics back and lands normally
 function void Sonic123.sidekickFlyIn()
 {
-	char.state = char.state.ROLLING
+	if (u8[0xffffb000 + 0x05] >= base_state.DIED)
+	{
+		// Player 1 is dying: Sonic waits curled up
+		char.state = char.state.ROLLING
+		char.control_flags = (control_flag.DISABLE_INTERACTION | control_flag.DISABLE_UPDATE)
+		return
+	}
+
 	if (objA0.render_flags & render_flag.VISIBLE)
 	{
-		char.flags |= char.flag.IN_AIR
 		tails.respawn_counter = 0
 	}
 	else
@@ -425,74 +454,106 @@ function void Sonic123.sidekickFlyIn()
 		}
 	}
 
-	D3.u8 = posbackup.offset.player1 - 0x44
-	tails.flight_target.x = u16[0xffffe500 + D3.u8]
-	tails.flight_target.y = u16[0xffffe500 + D3.u8 + 2]
+	// Fall: gravity (as in the air, a bit less under water), at most 12 pixels per frame
+	s16 vy = abs(char.velocity.y) + ((char.flags & char.flag.UNDERWATER) ? 0x10 : 0x38)
+	vy = min(vy, 0xc00)
+	char.velocity.y = global.inv_gravity ? -vy : vy
+	char.position.y += s32(char.velocity.y) << 8
 
-	s16 dx = char.position.x.u16 - tails.flight_target.x
+	// Drift to player 1's x
+	s16 dx = objA1.position.x.u16 - char.position.x.u16
+	s16 moveX = clamp(dx >> 3, -8, 8)
+	if (moveX == 0 && dx != 0)
+		moveX = (dx > 0) ? 1 : -1
+	char.position.x.u16 += moveX
 	if (dx != 0)
 	{
-		s16 moveX = min(abs(dx) >> 4, 12)
-		moveX += abs(objA1.velocity.x) + 1
-		if (dx >= 0)
-		{
-			char.flags |= char.flag.FACING_LEFT
-			if (moveX >= dx)
-			{
-				moveX = dx
-				dx = 0
-			}
-			char.position.x.u16 -= moveX
-		}
-		else
-		{
-			char.flags &= ~char.flag.FACING_LEFT
-			dx = -dx
-			if (moveX >= dx)
-			{
-				moveX = dx
-				dx = 0
-			}
-			char.position.x.u16 += moveX
-		}
+		char.flags = (dx < 0) ? (char.flags | char.flag.FACING_LEFT) : (char.flags & ~char.flag.FACING_LEFT)
 	}
 
-	s16 dy = char.position.y.u16 - tails.flight_target.y
-	if (dy != 0)
-	{
-		if (level.vertical_wrap == 0xff00)
-		{
-			dy &= level.height.bitmask
-			if (dy > level.height.bitmask / 2)
-				dy -= (level.height.bitmask + 1)
-		}
-		char.position.y.u16 += (dy > 0) ? -2 : 2
-		if (abs(dy) <= 2)
-			char.position.y.u16 = tails.flight_target.y
-	}
+	// The falling pose: walking in the air (as after walking off a ledge)
+	char.state = char.state.RUNNING
+	char.groundspeed = 0x300
 
-	D2.u8 = u8[0xffffe400 + D3.u8 + 2] & 0x80
-	if (D2.u8 == 0 && u8[0xffffb000 + 0x05] < base_state.DIED)
+	// At player 1's height: his physics again
+	s16 dy = objA1.position.y.u16 - char.position.y.u16
+	if (global.inv_gravity)
+		dy = -dy
+	if (dy <= 0x10)
 	{
-		// Drop down when close enough to the target point or to player 1
-		bool gainControlNow = (abs(dx) <= 4 && abs(dy) <= 4)
-		gainControlNow = gainControlNow || (abs(objA1.position.x.u16 - char.position.x.u16) <= 4 && abs(objA1.position.y.u16 - char.position.y.u16) <= 4)
-		if (gainControlNow)
-		{
-			tails.ai_routine = 0x06
-			char.control_flags = 0
-			char.velocity.x = 0
-			char.velocity.y = 0
-			char.groundspeed = 0
-			char.flags &= char.flag.UNDERWATER
-			char.flags |= (char.flag.IN_AIR | char.flag.ROLLING)
-			char.hlock_countdown = 0
-			char.sprite_attributes = (char.sprite_attributes & ~sprite_attribute.PRIORITY) | (objA1.sprite_attributes & sprite_attribute.PRIORITY)
-			char.layer_flags1 = u8[A1 + 0x46]
-			char.layer_flags2 = u8[A1 + 0x47]
-			char.state = char.state.ROLLING
-			return
-		}
+		tails.ai_routine = 0x06
+		char.control_flags = 0
+		char.velocity.x = 0
+		char.groundspeed = 0
+		char.flags &= (char.flag.UNDERWATER | char.flag.FACING_LEFT)
+		char.flags |= char.flag.IN_AIR
+		char.hlock_countdown = 0
+		char.sprite_attributes = (char.sprite_attributes & ~sprite_attribute.PRIORITY) | (objA1.sprite_attributes & sprite_attribute.PRIORITY)
+		char.layer_flags1 = u8[A1 + 0x46]
+		char.layer_flags2 = u8[A1 + 0x47]
+		return
 	}
 	char.control_flags = (control_flag.DISABLE_INTERACTION | control_flag.DISABLE_UPDATE)
+}
+
+
+
+//-------------------------------------------------------//
+// #32: Tails as player 1 carries Sonic                  //
+//-------------------------------------------------------//
+
+// Tails (player 1) flies, not tired, not carrying, able to catch
+function bool Sonic123.tailsCanCarry()
+{
+	if (tails.carrying || tails.catch_timeout != 0 || u8[0xffffb000 + 0x38] != CHARACTER_TAILS || u8[0xffffb000 + 0x05] != base_state.NORMAL)
+		return false
+	if ((u8[0xffffb000 + 0x2a] & char.flag.IN_AIR) == 0 || u8[0xffffb000 + 0x2f] == 0 || u8[0xffffb000 + 0x2e] != 0)
+		return false
+	u8 s = u8[0xffffb000 + 0x20]
+	return (s == char.state.TAILS_FLYDOWN || s == char.state.TAILS_FLYUP || s == char.state.TAILS_SWIMDOWN || s == char.state.TAILS_SWIMUP)
+}
+
+
+// Called by Sonic123.updateSonicSidekick (A0 = Sonic, the sidekick; A1 = player 1) after the follow AI wrote control.tails:
+// when Tails flies above, Sonic jumps up to him (holding jump, steering under him); CheckCatchSonic does the catch
+function void Sonic123.updateJumpIn()
+{
+	if (global.inv_gravity)
+		return
+
+	s16 dx = objA1.position.x.u16 - char.position.x.u16
+	s16 dy = char.position.y.u16 - objA1.position.y.u16
+	u16 steer = (dx > 4) ? CONTROL_RIGHT : (dx < -4) ? CONTROL_LEFT : 0
+	if (Sonic123.jumpIn != 0)
+	{
+		++Sonic123.jumpIn
+		bool onGround = (char.flags & char.flag.IN_AIR) == 0
+		if (Sonic123.jumpIn > 90 || (onGround && Sonic123.jumpIn > 4) || u8[0xffffb000 + 0x38] != CHARACTER_TAILS || (char.velocity.y > 0 && dy > 0x40))
+		{
+			// Missed: back to the AI, and a moment before the next try
+			Sonic123.jumpIn = 0
+			tails.catch_timeout = 30
+			return
+		}
+		control.tails = (u16(CONTROL_C | steer) << 8)
+		return
+	}
+
+	if (!Sonic123.tailsCanCarry() || (char.flags & char.flag.IN_AIR) || char.base_state != base_state.NORMAL || char.control_flags != 0)
+		return
+	if (!Sonic123.plainState(A0) || abs(dx) >= 0x30 || dy < 0x38 || dy > 0x70 || s16[0xffffb000 + 0x1a] > 0x200)
+		return
+
+	// Jump
+	Sonic123.jumpIn = 1
+	control.tails = (u16(CONTROL_C | steer) << 8) | CONTROL_C
+}
+
+
+// The carried Sonic's "input" for Tails.UpdateCarrySonic: he lets go when the player presses down + jump
+function u16 Sonic123.carriedSonicControl()
+{
+	if ((control.pad1.state & CONTROL_DOWN) && (control.pad1.pressed & CONTROL_ABC))
+		return (u16(CONTROL_DOWN) << 8) | (control.pad1.pressed & CONTROL_ABC)
+	return 0
 }

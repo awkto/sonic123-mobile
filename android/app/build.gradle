@@ -25,8 +25,8 @@ android {
         minSdk 26
         targetSdk 35
         // above everything shipped before the merge (Sonic 1 & 2 app 0.5.0 = 6, Sonic 3 A.I.R. app = 4)
-        versionCode 107
-        versionName '1.0.0-beta8'
+        versionCode 108
+        versionName '1.0.0-beta9'
         // #37: extra download sources for A.I.R.'s remastered soundtrack, space separated (from S123_SOUNDTRACK_MIRRORS:
         // tools/deploy.env via tools/build-apk.sh, or a CI secret; kept out of the repository). Empty: sonic3air.org only.
         buildConfigField 'String', 'SOUNDTRACK_MIRRORS', '"' + ((prop('S123_SOUNDTRACK_MIRRORS') ?: '').trim().replace('"', '')) + '"'

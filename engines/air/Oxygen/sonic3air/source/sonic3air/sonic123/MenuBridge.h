@@ -27,7 +27,7 @@
 //
 // State for the app (getState): bit 0 = pause requested (the game is paused, the app shows its sheet), bit 1 = the game
 // ended (Sonic 3 finished after Launch Base, game over back to the data select, or the intro reached the main menu),
-// bit 2 = in a level, bit 3 = Sonic 3 completed.
+// bit 2 = in a level, bit 3 = the game completed (Sonic 3 after Launch Base; #38: Sonic & Knuckles after its ending and credits).
 
 #pragma once
 
@@ -89,6 +89,7 @@ namespace sonic123
 		static void scriptSaveSlots(uint32_t slotsAddress, uint32_t extAddress);
 		static void scriptSetPaused(uint8_t paused);
 		static uint8_t scriptTakeRequest();
+		static void scriptOnEnding();
 
 	private:
 		bool mActive = false;
@@ -99,6 +100,7 @@ namespace sonic123
 		bool mScriptPaused = false;
 		int mScriptRequest = 0;
 		bool mSonic3Ending = false;		// #28: Sonic 3 alone is in its ending (after Launch Base 2)
+		bool mSKEnding = false;			// #38: Sonic & Knuckles alone is in an ending (Sonic's, Knuckles')
 		int mTestFinishFrames = 0;		// #28: -s123testfinish=
 	};
 }

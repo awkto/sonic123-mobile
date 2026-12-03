@@ -182,8 +182,9 @@ All of it is pixel art drawn without smoothing (the character sprites at a whole
   goes on to the ending and credits instead of Mushroom Hill, then the app shows "Sonic 3 complete!" and returns to the slots.
 - **Sonic & Knuckles alone** (#28) starts new games at Mushroom Hill 1 with the S&K cartridge's rules (A.I.R.'s "S&K alone" paths:
   Knuckles' own intro, Chaos Emerald special stages from 0 emeralds, Slot Machine / Glowing Spheres bonus stages, S&K title
-  cards and credits; Sonic or Knuckles). Its slots keep S&K's own emeralds. See docs/air.md, "Sonic 3 alone and Sonic & Knuckles
-  alone".
+  cards and credits; Sonic or Knuckles). Its slots keep S&K's own emeralds. After an ending (#38: Sonic's bad or good ending,
+  Knuckles' ending, with the "Sonic & Knuckles" logo) the slot is complete and the app shows "Sonic & Knuckles complete!" before
+  returning to the slots. See docs/air.md, "Sonic 3 alone and Sonic & Knuckles alone" and "Sonic & Knuckles alone: the endings".
 - The menu's own record per slot (time played, last played, act, character) is `files/meta/<game>-<slot>.json`, the thumbnail
   `files/art/thumb/<game>-<slot>.png`; Continue starts the slot played last (`files/meta/last.txt`), or returns to it while its
   game is still running in the background.

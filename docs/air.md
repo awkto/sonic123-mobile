@@ -444,7 +444,19 @@ With Sonic & Tails, a swap gives you Tails and makes Sonic the CPU sidekick; swa
   (`getMainCharacter()` reports Tails while swapped: his flight, his camera offsets, Tails-specific object handling, the life
   icon and "TAILS GOT THROUGH"). Sonic in the sidekick's slot runs his own character code, with input from the game's own
   sidekick AI routines (the ones Tails uses: follow player 1's recorded path, jump after him, spindash up slopes, respawn
-  when off screen 5 s) or, with "stands still", no input. He comes back next to player 1 curled up instead of flying.
+  when off screen 5 s) or, with "stands still", no input. He comes back next to player 1 by **falling in from above the
+  screen** (#31) instead of flying: at player 1's x, through the level (his update and collisions off, drifting to player 1's
+  x), walking in the air (as after walking off a ledge); at player 1's height he gets his physics back and lands normally.
+  While player 1 is dying he waits curled up.
+- **Tails carries Sonic (#32)** with the game's own carry code: `Tails.UpdateCarrySonic` / `CheckCatchSonic` /
+  `CheckDropSonic` / `fn01459e` (character.lemon) take the carried character in A1, which is player 1 without the switch;
+  with Tails as player 1 it is the sidekick's slot (the hooks marked "sonic123 (#32)" pass it and replace the two
+  hard-coded player 1 addresses by A1; the original cases are unchanged). So the catch box, the hanging animation, Tails'
+  carry animations, the reduced flight under water and the release rules are the game's. The CPU Sonic **jumps up into
+  Tails' arms** (`Sonic123.updateJumpIn`, follow mode): when Tails flies 0x38..0x70 px above him and within 0x30 px, Sonic
+  jumps holding the button and steers under him. He lets go on the player's **down + jump** (the carried character's input
+  for the game's jump off; with the "Tails drop" option Tails' flight ends too), when Tails lands, is hurt or stops flying,
+  when something else moves Sonic, then the game's catch timeout. No swap while carried or flying in.
 - **Death**: player 1's death costs a life (as Sonic's does in the original), the sidekick's death brings it back
   (`Character.CheckDiedStateEnd`). A lost life or a new zone restarts the level with Sonic as player 1 (the game creates him),
   and the switch gives you Tails again once the level gives control. Back to the main menu resets the choice.
@@ -468,14 +480,14 @@ With Sonic & Tails, a swap gives you Tails and makes Sonic the CPU sidekick; swa
   requests and the state the scripts publish. C: `sonic123_swapCharacter()`, `sonic123_setSidekickMode(0|1)`,
   `sonic123_getSidekickState()` (bit 0 available, 1 possible now, 2 you play Tails, 3 the wish, 4 setting stands still,
   8..15 why not). Java: `Sonic123Native.swapCharacter()`, `setSidekickMode(int)`, `getSidekickState()`,
-  `isSwapAvailable()`, `isSwapReady()`, `isPlayingTails()`. Test hooks: `sonic123_debugInfo(14..31)`,
+  `isSwapAvailable()`, `isSwapReady()`, `isPlayingTails()`. Test hooks: `sonic123_debugInfo(14..31, 40..43)`,
   `sonic123_debugWarp(x, y)` (restart the level at a checkpoint there), `sonic123_debugAction(4)` (leave a bonus stage as
   its end does, #35).
 - **#35 verified** (headless Chrome, Hydrocity 1 as Sonic & Tails, `SCENARIO=bonus BONUS=blue|gumball|spheres|slots`): swap
   to Tails, warp next to the giant ring / a starpost (positions from the level map's object list), 20 / 35 / 50 rings for
   the Slot Machine / Glowing Spheres / Gumball; in each stage Sonic is player 1 (Blue Sphere: Sonic in front, Tails behind,
   clean sprites), and back in the act Tails is player 1 again. No console errors. Screenshots `shots/issue35/`.
-- **Tests**: `AIR_TEST=$PWD/tests/air-sidekick-test.mjs SCENARIO=<basic|still|water|warp|death|bonus> tools/air/web-serve-test.sh
+- **Tests**: `AIR_TEST=$PWD/tests/air-sidekick-test.mjs SCENARIO=<basic|still|water|warp|death|bonus|fallin|carry> tools/air/web-serve-test.sh
   "?stage=hcz1&char=sonictails"` (see the test's header). Verified in headless Chrome: Angel Island (swap, camera, Tails
   runs, Sonic follows with the AI, mid-air swap, the page button, swap back; stands still, comes back after 5 s off screen,
   stands again, switching the setting while swapped), Hydrocity 1 under water (swap, swim, Sonic follows, swap back), Tails
@@ -485,11 +497,16 @@ With Sonic & Tails, a swap gives you Tails and makes Sonic the CPU sidekick; swa
   `sonic123_debugAction(1)` leaves the camera off the player in Hydrocity 2, the same as Sonic in a run without any swap:
   the hook's known act 1 → 2 problem, see #8, not the switch.) The Android build (new controls) shows the swap button in the
   top row while `isSwapAvailable()` and has the setting in the in-game settings; built, not run on an emulator.
+- **#31 / #32 verified** (headless Chrome, `SCENARIO=fallin|carry`, Angel Island 2 as Sonic & Tails): Sonic left behind
+  (stands still) falls in from above the screen in the walking pose, lands next to Tails and stands still again; the CPU
+  Sonic jumps up into flying Tails' arms, is carried 0x1c below him (Sonic hanging on, Tails' carry animation), down + jump
+  lets him go, caught again he lets go when Tails lands. The earlier scenarios (basic, still on Angel Island 1, water on
+  Hydrocity 1) pass as before. No console errors. Screenshots `shots/issue31/`, `shots/issue32/`.
 - **Known gaps**: the Angel Island 1 → 2 transition (after the burning jungle miniboss) was not reached by the automated
   test; it moves both slots the same way as Hydrocity's. In Angel Island 1 with the intro, Tails is not in the level until
   act 2 (as in the original), so there is nothing to swap. Level events written for the sidekick Tails (e.g. MGZ 2 boss
   direct control, CNZ 1 start) only start when Tails is the sidekick (the swap needs the normal AI routine), but if one starts
-  while you play Tails, Sonic just waits. Tails as player 1 does not carry Sonic.
+  while you play Tails, Sonic just waits.
 
 ## Sonic 3 alone and Sonic & Knuckles alone (#28)
 
@@ -503,12 +520,13 @@ never sets it (it always plays the locked-on game), so `Sonic123Menu.applyGameRu
 to `0xffff` for the S&K entry, as the original does at power-on. That alone gives, from A.I.R.'s scripts:
 
 - Giant rings lead to Chaos Emerald special stages with the S&K stage layouts and their own emerald order, from 0 emeralds
-  (`BlueSpheres`, `bs_results`); with all 7, giant rings give 50 rings (no Super Emeralds); the first rings in Mushroom Hill 1
-  with a negative subtype lead to Hidden Palace, as in the original.
+  (`BlueSpheres`, `bs_results`); with all 7, giant rings give 50 rings (no Super Emeralds). The first giant ring of Mushroom
+  Hill 1 (negative subtype: Hidden Palace's emerald shrine) lies left of S&K alone's start border and cannot be reached (#38).
 - Star post stars lead to the Slot Machine and the Glowing Spheres only (`Checkpoint.selectBonusStage`).
 - Mushroom Hill 1: Sonic starts at the S&K spot without Tails and without the combined game's Knuckles cutscene; Knuckles'
   intro (Knuckles resting, Egg Robo's bomb, Egg Robo flying off; `level/07_mhz/intro_knuckles.lemon`) with Knuckles' S&K theme.
-- S&K's continue screen, credits and Knuckles' ending, the S&K level select rules (no Sonic 3 zones).
+- S&K's continue screen, credits and Knuckles' ending, the S&K level select rules (no Sonic 3 zones). The endings' logos needed
+  more (#38, see below).
 
 Changed (`// sonic123 (#28)`), where A.I.R.'s standalone rewrites had dropped the check:
 
@@ -541,14 +559,70 @@ the Sonic 3 disassembly (`s3.asm` of the public skdisasm) differs for the zones 
   screen ("S3Credits"); A.I.R.'s Sonic / Tails ending of the combined game stands in for it (it starts with the character falling
   from the sky, which in the combined game comes after the Death Egg).
 - Sonic 3's title cards (A.I.R.'s "Sonic 3 A.I.R." bar stays), Sonic 3's data select with 6 slots, its title screen.
-- The first giant rings of Mushroom Hill 1 (behind the S&K start) lead to the Hidden Palace emerald shrine in S&K alone, as on
-  the cartridge, where nothing happens without all 7 emeralds.
 
 **Test aids**: `sonic123_debugPoke(address, bytes, value)` (game RAM `0xffff0000 + address`), `sonic123_debugAction(3)` and
 `-s123testfinish=N` (N frames into the level: Launch Base 2 finished as after its final boss), `sonic123_debugInfo(32..38)`
 (S&K-alone flag, Chaos / Super Emeralds, characters, ending type, `sk_bluespheres`, the bridge state), and the web page's
 `?args=-s123game=sk,-s123slot=0,...` (the app's engine arguments, for testing its slots in the browser).
-`tests/air-modes-test.mjs` (`SCENARIO=sk-knuckles|sk-slot|s3|s3k|s3-end`, see its header) checks all of the above headless.
+`tests/air-modes-test.mjs` (`SCENARIO=sk-knuckles|sk-slot|s3|s3k|s3-end`, see its header) checks all of the above headless (#38 adds
+`sk-end`, `sk-hpz`, `s3k-end`).
+
+## Sonic & Knuckles alone: the endings (#38)
+
+Played through headless (`tests/air-modes-test.mjs`, `SCENARIO=sk-end`, app slots via `?args=`) as Sonic and as Knuckles, with no
+emeralds and with all 7 Chaos Emeralds, and compared with the original's S&K-alone branches (public skdisasm: `Obj_5EF68`,
+`sub_5B42A`, the final bosses, `SaveGame`):
+
+| | Sonic, < 7 emeralds | Sonic, 7 Chaos Emeralds | Knuckles, < 7 | Knuckles, 7 Chaos Emeralds |
+|---|---|---|---|---|
+| final boss | Death Egg's final boss (`0x1700`) | the same, then Doomsday (`0x0c00`) as Super Sonic | Mecha Sonic in Sky Sanctuary (`0x0a01`) | the same |
+| ending | bad ending (`0x0d01`, ending type -2) | good ending (type 0, Super Sonic) | Knuckles' bad ending (Mecha Sonic rises in the eyecatch) | Knuckles' good ending |
+| end logo | "Sonic & Knuckles" | "Sonic & Knuckles" | "Sonic & Knuckles" | "Sonic & Knuckles" |
+| slot | complete, status 1 | complete, status 2 | complete, status 1 | complete, status 2 |
+
+What was wrong, and fixed:
+
+- **No logo at the end.** The original picks the end pose logo and its art from tables with S&K-alone entries (`fn05ef68`,
+  `fn05b42a` in A.I.R.'s scripts, which kept the tables and the `lock_on_state` test). A.I.R. never translated the S&K-alone entries
+  (`0x05f046`, `0x05f072`, `0x05f090`, the logo object `0x05f1ac`, the art loaders `0x05b4ba` / `0x05b4c4`): a call to an address
+  without a script does nothing in the game app, so with the S&K-alone flag every ending ended without a logo (and without
+  Knuckles' end pose in his good ending). `scripts/sonic123/endings.lemon` adds them, translated from the ROM: the "Sonic & Knuckles"
+  logo (art `0x16416c`, palette `0x060aba`, mappings from `ObjDat3_60118`) with the trademark, at the original's positions.
+- **No "complete" in the app.** After the ending the game goes back to the SEGA screen and the app went back to the slots silently.
+  The endings now tell the bridge (`Sonic123.onEnding`, from `InitLevelTiles.Outro` and Knuckles' `fn05e70e`); when the S&K entry
+  leaves the level mode after that, the app shows "Sonic & Knuckles complete!" (state bit 3, renamed `STATE_COMPLETE`, which Sonic 3
+  already used). The slot is saved as complete by the bosses themselves (`SaveGameOnLevelFinished`: after the Death Egg without 7
+  emeralds, after Doomsday, after Sky Sanctuary for Knuckles), as in S3&K; the status byte keeps the emeralds (1 = fewer than 7,
+  2 = 7 Chaos Emeralds).
+- To find such gaps, the engine now prints `sonic123: no script function at address 0x......` once per address the scripts call
+  without a script (`CodeExec::tryCallAddressHook`, web console / stdout); the ending tests fail on any such call into the
+  ending code.
+
+Checked and already right (the original's code, kept by A.I.R.): Doomsday needs all 7 Chaos Emeralds (`DEZFinalBoss3.canPlayerEnterDoomsday`,
+as `loc_803D6`), not Super Emeralds; with 7 Chaos Emeralds Sonic and Knuckles go Super with 50 rings, never Hyper (no Super
+Emeralds); the ending type is 0 with 7 Chaos Emeralds (2, the best ending, needs the Super Emeralds); the credits text is A.I.R.'s
+own (it replaces the ROM's tables in both games; their timing still takes the S&K-alone values of `sub_5B514`); Tails flies the
+Tornado in Sonic's ending as on the cartridge.
+
+Hidden Palace's emerald logic (`SCENARIO=sk-hpz`): the only giant ring that leads there in S&K alone (Mushroom Hill 1's first one,
+negative subtype) is at x 0x1c0, and S&K alone keeps the act's left border at 0x680 from the start (`InitLevelTiles.MHZ1` /
+`fn054b80`, the original's `MHZ1_ScreenInit` / `sub_54B80` with `SK_alone_flag`), so it cannot be reached, as on the cartridge; a
+warp there ends at the border. The shrine's trading of Chaos Emeralds (which would give Super Emerald states) therefore never
+happens in the S&K entry, and nothing needed changing.
+
+**Test aids** (#38): `sonic123_debugNextZone(zoneAct)` (go on to a zone as after a finished one, keeping slot and emeralds, e.g.
+`0x1700` for the Death Egg's final boss), `sonic123_debugAction(6)` (the Death Egg's final boss or Doomsday's boss is defeated: the
+boss's own code after its last hit), `sonic123_debugPeek(address, bytes)` (game RAM). Knuckles' Mecha Sonic fight is played for real
+by the test, with the boss weakened to one hit per phase (`fightBoss`); the Death Egg's final boss and Doomsday use the aid (the
+fights have no S&K-alone branch). With 7 emeralds the test writes them into the slot file and continues the slot, as a player
+would come back to it.
+
+Results: `sk-end` as Sonic and Knuckles with 0 and 7 emeralds, `sk-hpz`, and for regression `s3k-end` (Sonic and Knuckles: the
+"Sonic 3 & Knuckles" logo, slot complete, back to the slots), `sk-slot` and `s3-end` all pass in headless Chrome; screenshots
+`shots/issue38/`.
+
+**Known gaps**: the credits text is A.I.R.'s S3&K + A.I.R. credits, not the S&K cartridge's shorter list; the fights before the endings
+were not played by hand.
 
 ## Merging into the one app (phase 1c, #3)
 

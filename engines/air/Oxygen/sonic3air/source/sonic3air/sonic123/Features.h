@@ -122,8 +122,11 @@ extern "C"
 	void sonic123_setSkipWaiting(int mode);			// 0 off, 1 on press, 2 automatic
 	int  sonic123_getState();							// See Features::mPublishedState (bit 2: map available, bit 3: map open)
 	int  sonic123_getSkipWaiting();
-	void sonic123_debugAction(int action);				// For tests: 1 act end like after a boss, 3 Launch Base 2 finished (#28), 4 leave a bonus stage (#35)
+	void sonic123_debugAction(int action);				// For tests: 1 act end like after a boss, 3 Launch Base 2 finished (#28), 4 leave a bonus stage (#35),
+														// 6 the final boss is defeated (#38)
 	void sonic123_debugPoke(int address, int bytes, int value);	// For tests (#28): write 1/2/4 bytes of game RAM (0xffffXXXX, pass XXXX)
+	int  sonic123_debugPeek(int address, int bytes);	// For tests (#38): read 1/2/4 bytes of game RAM (0xffffXXXX, pass XXXX)
+	void sonic123_debugNextZone(int zoneAct);			// For tests (#38): go on to that zone/act as after a finished zone
 	void sonic123_debugWarp(int x, int y);				// For tests (#12): restart the level at a checkpoint at x, y				// For tests: 1 = act end like after a boss (signpost spawner)
 	int  sonic123_debugInfo(int what);					// For tests: 0 game timer (frames), 1 score/10, 2 lives, 3 screen width,
 														// 4 simulation speed x100, 5 zone/act, 6 game mode, 7 continues, 8 emeralds (bits), 9 frame number,
@@ -132,7 +135,8 @@ extern "C"
 														// 21/22 player 1 / sidekick character, 23 sidekick AI routine, 24 swaps,
 														// 25/26 player 1 / sidekick base state, 27 sidekick control flags, 28 screen width,
 														// 29/30 player 1 / sidekick flags, 31 player 1 input,
-														// 32..38 see Features.cpp, 39 collision list size (#22: must stay even, < 0x80)
+														// 32..38 see Features.cpp, 39 collision list size (#22: must stay even, < 0x80),
+														// 40..43 carrying, sidekick / player 1 state, sidekick y velocity (#31, #32)
 
 	// #12 sidekick switch (Sonic & Tails)
 	void sonic123_swapCharacter();						// Swap who you control (ignored while not possible, see the state)
