@@ -764,7 +764,17 @@ bool CodeExec::executeRuntimeStepsDev(size_t& stepsExecuted, size_t minimumCallS
 
 bool CodeExec::tryCallAddressHook(uint32 address)
 {
-	return mLemonScriptRuntime.callAddressHook(address);
+	if (mLemonScriptRuntime.callAddressHook(address))
+		return true;
+
+	// sonic123: report each address the scripts call without a script function for it (once); in the game app nothing runs
+	// there, so this points to original code paths A.I.R. never translated (e.g. the S&K-alone endings' logos, #38)
+	if (mUnknownAddressesSet.count(address) == 0)
+	{
+		mUnknownAddressesSet.insert(address);
+		std::printf("sonic123: no script function at address 0x%06x\n", address);
+	}
+	return false;
 }
 
 bool CodeExec::tryCallAddressHookDev(uint32 address)

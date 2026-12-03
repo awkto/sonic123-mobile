@@ -23,7 +23,7 @@ import org.json.JSONObject;
 /**
  * The menu's side inside a running game (both engines, each in its own process): the pause sheet that replaces the games'
  * own pause menus (Resume, Restart act, Map, Settings, Save and quit to slots), the end of a game (back to the slot screen;
- * "Sonic 3 complete" after Launch Base), the slot's record (time played, act) and the captured game picture (slot thumbnail;
+ * "Sonic 3 complete" after Launch Base, "Sonic & Knuckles complete" after its ending, #38), the slot's record (time played, act) and the captured game picture (slot thumbnail;
  * the S3&K zone pictures of the menu, since A.I.R.'s art is only available as what the engine renders).
  *
  * The engine pauses itself when the player pauses (pause button, Start, Back, losing focus) and reports it in its state; this
@@ -32,7 +32,7 @@ import org.json.JSONObject;
 public final class GameMenuHost {
     private static final String TAG = "sonic123";
     public static final String EXTRA_GAME = "s123game", EXTRA_SLOT = "s123slot", EXTRA_ARGS = "s123menuArgs", EXTRA_WHO = "s123who";
-    public static final int STATE_PAUSED = 1, STATE_ENDED = 2, STATE_STAGE = 4, STATE_S3_COMPLETE = 8;
+    public static final int STATE_PAUSED = 1, STATE_ENDED = 2, STATE_STAGE = 4, STATE_COMPLETE = 8;
 
     /** what the host needs from an engine */
     public interface Engine {
@@ -104,7 +104,7 @@ public final class GameMenuHost {
             }
             boolean paused = (st & STATE_PAUSED) != 0;
             if ((st & STATE_ENDED) != 0) {
-                ended((st & STATE_S3_COMPLETE) != 0);
+                ended((st & STATE_COMPLETE) != 0);
                 return;
             }
             if ((st & STATE_STAGE) != 0) {
@@ -281,19 +281,22 @@ public final class GameMenuHost {
         backToMenu();
     }
 
-    private void ended(boolean sonic3Complete) {
+    private void ended(boolean complete) {
         stopClock();
         saveMeta();
         close();
-        if (!sonic3Complete) {
+        if (!complete) {
             backToMenu();
             return;
         }
+        boolean sk = game.id.equals("sk");   // #38: Sonic & Knuckles after its ending, else Sonic 3 after Launch Base
         ViewGroup root = (ViewGroup) act.getWindow().getDecorView();
         sheet = new Sheet(ui, root, false);
         sheet.body.addView(ui.kicker(game.title, MenuUi.MUTE));
-        sheet.body.addView(ui.bm("Sonic 3 complete!", "label", 30));
-        android.widget.TextView t = ui.text("You made it through Launch Base. Sonic 3 ends here; play Sonic 3 & Knuckles to go on to "
+        sheet.body.addView(ui.bm(sk ? "Sonic & Knuckles complete!" : "Sonic 3 complete!", "label", 30));
+        android.widget.TextView t = ui.text(sk
+                ? "You saw the ending. The slot is marked clear; it keeps your emeralds and lets you replay any zone."
+                : "You made it through Launch Base. Sonic 3 ends here; play Sonic 3 & Knuckles to go on to "
                 + "Mushroom Hill. The slot keeps your emeralds and lets you replay any zone.", 15, MenuUi.MUTE, false);
         t.setPadding(0, ui.dp(10), 0, ui.dp(4));
         sheet.body.addView(t);
