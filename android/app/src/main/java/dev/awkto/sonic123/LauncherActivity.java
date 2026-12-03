@@ -1090,9 +1090,14 @@ public class LauncherActivity extends Activity {
             group.addView(r);
         }
         list.addView(group);
+        // #15: licences and where the source is (GPL-3.0 for the A.I.R. part)
+        TextView ak = ui.kicker("About", MenuUi.MUTE);
+        ak.setPadding(ui.dp(2), ui.dp(14), 0, ui.dp(8));
+        list.addView(ak);
+        list.addView(menuButton("Licences & source", v -> licencesSheet()));
         TextView about = ui.text("Sonic Classics " + versionName() + ". Sonic 1 and 2 run on the RSDKv4 decompilation, Sonic 3 & Knuckles on "
-                + "Sonic 3 A.I.R. (GPL-3.0, source: github.com/awkto/sonic123-mobile). No game data comes with this app: everything "
-                + "you see from the games is read from your own files.", 12, MenuUi.DIM, false);
+                + "Sonic 3 A.I.R. (GPL-3.0, source: " + Licences.SOURCE_URL.replaceFirst("^https?://", "") + "). No game data comes with "
+                + "this app: everything you see from the games is read from your own files.", 12, MenuUi.DIM, false);
         about.setPadding(ui.dp(2), ui.dp(16), ui.dp(2), 0);
         about.setLineSpacing(ui.dp(2), 1f);
         list.addView(about);
@@ -1200,6 +1205,59 @@ public class LauncherActivity extends Activity {
         stCardPill = (TextView) row.getChildAt(row.getChildCount() - 1);
         c.setContentDescription("Remastered soundtrack");
         return c;
+    }
+
+    // ---------------------------------------------------------------- licences & source (#15)
+    private void licencesSheet() {
+        Sheet sh = newSheet(true);
+        sh.body.addView(ui.kicker("Licences & source", MenuUi.MUTE));
+        sh.body.addView(ui.bm("Open source", "label", 26));
+        TextView t = ui.text(Licences.SUMMARY, 14, MenuUi.MUTE, false);
+        t.setPadding(0, ui.dp(10), 0, ui.dp(6));
+        t.setLineSpacing(ui.dp(2), 1f);
+        sh.body.addView(t);
+        TextView src = ui.text("Complete source code, with our changes to both engines:\n" + Licences.SOURCE_URL, 14, 0xFFFFFFFF, false);
+        src.setTextIsSelectable(true);
+        src.setPadding(0, ui.dp(4), 0, ui.dp(8));
+        sh.body.addView(src);
+        sh.body.addView(goldButton("Open the source page", v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Licences.SOURCE_URL)));
+            } catch (Exception e) {
+                toast("No browser: " + Licences.SOURCE_URL);
+            }
+        }), gap(8));
+        TextView lk = ui.kicker("Licence texts", MenuUi.MUTE);
+        lk.setPadding(0, ui.dp(16), 0, 0);
+        sh.body.addView(lk);
+        for (String[] l : Licences.TEXTS) {
+            // in the system font: the titles have characters the games' menu fonts lack
+            LinearLayout b = ui.column();
+            b.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10));
+            b.setMinimumHeight(ui.dp(48));
+            b.setBackground(ui.roundDp(MenuUi.PANEL2, 12));
+            b.addView(ui.text(l[1], 15, 0xFFFFFFFF, true));
+            if (l[2] != null) b.addView(ui.text(l[2], 12, MenuUi.DIM, false));
+            b.setContentDescription(l[1]);
+            MenuUi.pressable(b, v -> licenceText(l[0], l[1]));
+            sh.body.addView(b, gap(8));
+        }
+        sh.show();
+    }
+
+    private void licenceText(String file, String title) {
+        String text = Licences.read(this, file);
+        Sheet sh = newSheet(true);
+        sh.body.addView(ui.kicker("Licences & source", MenuUi.MUTE));
+        sh.body.addView(ui.text(title, 18, 0xFFFFFFFF, true));
+        TextView t = ui.text(text != null ? text : "This build has no copy of " + file + ": see " + Licences.SOURCE_URL, 11,
+                MenuUi.MUTE, false);
+        t.setTypeface(android.graphics.Typeface.MONOSPACE);
+        t.setTextIsSelectable(true);
+        t.setPadding(0, ui.dp(10), 0, ui.dp(10));
+        sh.body.addView(t);
+        sh.body.addView(menuButton("Back", v -> licencesSheet()), gap(8));
+        sh.show();
     }
 
     private String versionName() {

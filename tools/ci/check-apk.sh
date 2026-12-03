@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # Verify an APK's signature and show its package, version and signing certificate.
-# With RELEASE_CERT_SHA256 set: a tag build (GITHUB_REF_TYPE=tag) must be signed with that certificate,
-# other builds only say which key signed them.
+# With RELEASE_CERT_SHA256 set: a tag build (GITHUB_REF_TYPE=tag) that was signed with the release secrets
+# (S123_SIGNED=1, or S123_SIGNED unset) must be signed with that certificate; other builds (a fork without the
+# secrets: S123_SIGNED=0) only say which key signed them.
 #   tools/ci/check-apk.sh app.apk
 set -euo pipefail
 APK=$1
@@ -16,7 +17,7 @@ echo "signer SHA-256: $sha"
 if [[ -n "${RELEASE_CERT_SHA256:-}" ]]; then
     if [[ "$sha" == "$RELEASE_CERT_SHA256" ]]; then
         echo "signed with the release key"
-    elif [[ "${GITHUB_REF_TYPE:-}" == tag ]]; then
+    elif [[ "${GITHUB_REF_TYPE:-}" == tag && "${S123_SIGNED:-1}" == 1 ]]; then
         echo "::error::$APK is not signed with the release key"; exit 1
     else
         echo "::warning::$APK is not signed with the release key (debug key?)"

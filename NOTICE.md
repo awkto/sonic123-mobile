@@ -41,13 +41,21 @@ Because the A.I.R. part is GPL-3.0, every build we distribute that contains it (
 
 - The complete corresponding source is this repository at the release tag (including our changes and the
   build scripts); data fetched at build time comes from A.I.R.'s public upstream tag.
+- Every build carries the licence texts and the source location: the app under Settings > Licences & source
+  (assets `licences/`), the web zips in `licences/` (with `SOURCE.txt`). The list of texts is `tools/licences.txt`.
 - Upstream copyright and licence notices are kept, and our changes are marked.
 - Recipients get the GPL-3.0 rights for that part: no further restrictions are added to it.
+
+The vendored A.I.R. tree is upstream's repository as published, including its own data folders (sprites,
+fonts, zone previews, a developer sprite dump under `_master_image_template/bonus`); we add no game data to
+it. Sonic 3 A.I.R.'s remastered soundtrack is not part of this repository or of our builds: the app (and
+A.I.R.'s own options) download it from A.I.R.'s server on request.
 
 ## The app as a whole
 
 The APK contains both engines, as separate native libraries that run in separate processes, started by our
-MIT-licensed menu. Taken together, a build of Sonic Classics may be used and redistributed only on terms
+MIT-licensed menu; the RSDKv4 and A.I.R. code are not linked with each other (they share only SDL2, zlib licence,
+and our MIT Java code), so the APK is an aggregate of separate programs. Taken together, a build of Sonic Classics may be used and redistributed only on terms
 that satisfy every part: the GPL-3.0 for the A.I.R. part (source available, notices kept), the RSDKv4
 decompilation licence for the Sonic 1 / Sonic 2 part (free, non-commercial, DLC off, credits, no game
 assets) and MIT for our code.

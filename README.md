@@ -1,14 +1,15 @@
 # Sonic Classics (sonic123-mobile)
 
 Sonic 1, Sonic 2 and Sonic 3 & Knuckles in one Android app, plus web (WebAssembly) builds, with
-mobile-first features. It is built on two community engines:
+mobile-first features. It is an unofficial fan project built on two community engines:
 
 | Game | Engine |
 |---|---|
 | Sonic 1 and Sonic 2 (2013 remasters) | [RSDKv4 decompilation](https://github.com/RSDKModding/RSDKv4-Decompilation) |
 | Sonic 3 & Knuckles, Sonic 3 alone, Sonic & Knuckles alone | [Sonic 3 A.I.R.](https://github.com/Eukaryot/sonic3air) (Oxygen engine) |
 
-**No game files are included.** You need your own copies (see [Game files](#game-files)).
+**No game files are included, and none are downloaded for you.** You need your own copies of the games
+(see [Supplying your game files](#supplying-your-game-files)).
 
 ## Features
 
@@ -22,45 +23,70 @@ mobile-first features. It is built on two community engines:
 - Level map: the whole act with the player's position, on Android and on the web.
 - Sidekick switch: play as Tails with Sonic as the CPU sidekick (Sonic 1, Sonic 2, Sonic 3 & Knuckles).
 - Sonic 3 and Sonic & Knuckles also playable on their own, by their own cartridge's rules.
-- Optional download of Sonic 3 A.I.R.'s remastered soundtrack from Settings / Extras (from upstream's
-  own download); otherwise the original music plays.
+- Optional download of Sonic 3 A.I.R.'s remastered soundtrack from Extras (from A.I.R.'s own download
+  server); otherwise the original music plays.
 - Web builds of both engines with the same gameplay features (keyboard / gamepad, wide picture).
 
-## Game files
+## Screenshots
 
-The app imports your own files on first start (Android: file picker; web: file chooser):
+There are none in this repository, on purpose: every screen of the games shows SEGA's graphics, which
+this project does not distribute. The menu's art is read from your own game files at runtime, so even
+the app's own screens show game graphics once data is imported. Test scripts write their screenshots to
+`shots/`, which is ignored by git and checked by CI.
 
-- **Sonic 1:** `Data.rsdk` from the 2013 mobile remaster of Sonic the Hedgehog.
-- **Sonic 2:** `Data.rsdk` from the 2013 mobile remaster of Sonic the Hedgehog 2.
-- **Sonic 3 & Knuckles:** the Sonic & Knuckles + Sonic 3 locked-on ROM (`Sonic_Knuckles_wSonic3.bin`),
-  as Sonic 3 A.I.R. expects it.
+## Supplying your game files
+
+You need these files from games you own:
+
+| Game | File | Where it comes from |
+|---|---|---|
+| Sonic 1 | `Data.rsdk` | the 2013 mobile remaster of Sonic the Hedgehog (Retro Engine v4) |
+| Sonic 2 | `Data.rsdk` | the 2013 mobile remaster of Sonic the Hedgehog 2 (Retro Engine v4) |
+| Sonic 3 & Knuckles | `Sonic_Knuckles_wSonic3.bin` | the Sonic & Knuckles + Sonic 3 locked-on ROM, as Sonic 3 A.I.R. expects it (for example from the Steam release of Sonic 3 & Knuckles) |
+
+- **Android:** Settings > Game data > Import… for each game (the system file picker). The files are
+  copied into the app's own storage; nothing leaves the device.
+- **Web, Sonic 1 / 2:** the page loads `data/s1/Data.rsdk` or `data/s2/Data.rsdk` next to it if the
+  server has them, else it asks you to pick the file and keeps it in the browser (IndexedDB).
+- **Web, Sonic 3 & Knuckles:** the page loads `data/s3/Sonic_Knuckles_wSonic3.bin` next to it (or the URL
+  in `?rom=`), else it asks you to pick the ROM.
 
 These files are copyrighted by SEGA. This repository and its releases contain none of them, nor any art,
-music or other data extracted from them. Menu art is read from your own files at runtime. CI refuses to
-build a package that contains game data (`tools/ci/guard-no-game-data.sh`).
+music or other data extracted from them. CI refuses to build or publish a package that contains game data
+(`tools/ci/guard-no-game-data.sh`).
 
 ## Downloads
 
-Builds are attached to [GitHub Releases](../../releases): the Android APK (arm64) and zip files of the
-two web builds. Install the APK, start it, and import your game files.
+Builds are attached to [GitHub Releases](../../releases): the Android APK (arm64-v8a) and zip files of
+the two web builds. Install the APK, start it, and import your game files. For the web builds, serve the
+unzipped folder from any static web server (`.wasm` as `application/wasm`).
 
 ## Building
 
-Linux host with a C/C++ toolchain, CMake, JDK 17 and an Android SDK (NDK 29.0.14206865, CMake 3.22.1,
-platform 36, build-tools 36) for the APK, emsdk for the web builds.
+A Linux host with a C/C++ toolchain, CMake and Python 3, plus:
+
+- for the APK: JDK 17 and an Android SDK with NDK 29.0.14206865, CMake 3.22.1, platform 36 and build-tools 36;
+- for the web builds: [emsdk](https://emscripten.org/docs/getting_started/downloads.html) 4.0.23 (`EMSDK=/path/to/emsdk`).
 
 ```
 tools/build-apk.sh                # Sonic Classics APK (both engines, no game data) into dist/
-tools/build-web.sh                # Sonic 1 / Sonic 2 web build (RSDKv4, WebAssembly)
-tools/air/build-web.sh            # Sonic 3 & Knuckles web build (A.I.R., WebAssembly)
+tools/build-web.sh                # Sonic 1 / Sonic 2 web build (RSDKv4, WebAssembly) into dist-web/
+tools/air/build-web.sh            # Sonic 3 & Knuckles web build (A.I.R., WebAssembly) into dist-web/
 tools/build-linux.sh              # RSDKv4 for Linux (development)
 tools/air/build-linux.sh          # A.I.R. for Linux (development)
 ```
 
-Each script lists its options and environment variables at the top. Release signing and CI are described
-in [docs/ci.md](docs/ci.md); engine-specific notes are in [docs/rsdkv4.md](docs/rsdkv4.md),
-[docs/air.md](docs/air.md) and [docs/android.md](docs/android.md). Sources fetched at build time (not in
-the repo): libogg, libvorbis and A.I.R.'s audio data from its pinned upstream tag.
+No game files are needed to build. Sources fetched at build time (not in the repository): libogg and
+libvorbis for the RSDKv4 Android build, and A.I.R.'s audio data from its pinned upstream tag
+(`tools/fetch-air-audio.sh`).
+
+Each script lists its options and environment variables at the top. Without a keystore the release APK is
+signed with the debug key (see [docs/ci.md](docs/ci.md) for release signing). The soundtrack download in the
+app uses A.I.R.'s own server; extra download mirrors are optional (`S123_SOUNDTRACK_MIRRORS`, never committed).
+
+The GitHub Actions workflow (`.github/workflows/build.yml`) builds the APK and both web builds on every push
+and pull request, and publishes a release for `v*` tags. It works on a fork without any secrets (debug-signed
+APK). Engine notes: [docs/rsdkv4.md](docs/rsdkv4.md), [docs/air.md](docs/air.md), [docs/android.md](docs/android.md).
 
 ## Repository layout
 
@@ -74,26 +100,40 @@ docs/             design and engine notes
 tests/            emulator and browser test scripts
 ```
 
+## Contributing
+
+Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Never attach or commit game
+data or screenshots of the games.
+
 ## Credits
 
 - **RSDKv4 decompilation:** Rubberduckycooly and st×tic, and the RSDKModding contributors. Original RSDK
   (Retro Engine) by Christian "Taxman" Whitehead.
 - **Sonic 3 A.I.R. / Oxygen engine:** Eukaryot and the A.I.R. contributors. The remastered soundtrack is
-  their download, fetched from their servers by the app on request.
-- **SDL2**, **libogg / libvorbis** and the other libraries vendored by the engines, under their own licences.
-- Sonic the Hedgehog games by SEGA and Sonic Team, the 2013 remasters by Christian Whitehead and
-  Headcannon.
+  theirs, downloaded from their server by the app on request.
+- **SDL2** (zlib licence), **libogg / libvorbis** (BSD), **zlib / minizip**, **Dear ImGui**, **curl**,
+  **JsonCpp**, **TinyXML-2**, **stb_image**, **Asio** and the other libraries vendored by the engines, under
+  their own licences.
+- Sonic the Hedgehog games by SEGA and Sonic Team; the 2013 remasters by Christian Whitehead and Headcannon.
 
 ## Licence
 
-Our own code (files marked `SPDX-License-Identifier: MIT`, mostly `android/`, `web/`, `tools/`, `tests/`)
-is MIT licensed. The engines keep their upstream licences, and the builds that contain them are
-distributed under those terms. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md) for the details,
-including the **non-commercial** condition of the RSDKv4 decompilation licence.
+This repository combines three licences; see [NOTICE.md](NOTICE.md) for the details:
+
+- our own code (files marked `SPDX-License-Identifier: MIT`, mostly `android/`, `web/`, `tools/`, `tests/`):
+  [MIT](LICENSE);
+- `engines/rsdkv4`: the [RSDKv3/v4 Decompilation Source Code Licence v2](engines/rsdkv4/LICENSE.md):
+  **non-commercial**, DLC disabled by default, credit the authors, no game assets;
+- `engines/air`: [GPL-3.0](engines/air/LICENSE). Every build that contains it (the APK and the Sonic 3 &
+  Knuckles web build) comes with the licence texts and the source location (in the app: Settings >
+  Licences & source; in the web zips: `licences/`), and its complete source is this repository at the
+  release tag.
+
+The app and its builds are free: they must not be sold or used for profit.
 
 ## Disclaimer
 
-This is an unofficial fan project. It is not affiliated with, endorsed or sponsored by SEGA, Sonic Team,
-or the authors of the RSDKv4 decompilation or Sonic 3 A.I.R. Sonic the Hedgehog and all related names,
-characters and marks are trademarks of SEGA; other trademarks belong to their owners. No game assets are
-distributed. It is free and must not be sold.
+This is an unofficial, non-commercial fan project. It is not affiliated with, endorsed or sponsored by
+SEGA, Sonic Team, or the authors of the RSDKv4 decompilation or Sonic 3 A.I.R. Sonic the Hedgehog and all
+related names, characters and marks are trademarks of SEGA; other trademarks belong to their owners. No
+game assets are distributed.
