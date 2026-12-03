@@ -34,7 +34,6 @@ engines/air/Oxygen/sonic3air/sonic3air_linux
 tools/deploy.env
 # fetched by tools/build-apk.sh
 engines/rsdkv4/dependencies/android/*/
-# test output (only shots/issue*/ is committed)
-shots/*
-!shots/issue*/
+# test output and screenshots (never committed: they can contain game graphics)
+shots/
 dist-web/
