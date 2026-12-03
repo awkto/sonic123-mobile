@@ -30,8 +30,8 @@ File names carry the app's `versionName` (`android/app/build.gradle`); builds th
 `dev.awkto.sonic3air`) is superseded by Sonic Classics and not built in CI.
 
 No build has A.I.R.'s remastered soundtrack (`AIR_REMASTER=0`; the APK from 1.0.0-beta6, the web zips from the first public release,
-tags too): the app's Extras tab downloads it (from sonic3air.org only: CI never passes `S123_SOUNDTRACK_MIRRORS`, since mirror
-addresses would be readable in a public APK), the S3&K web page leaves it to A.I.R.'s own download in its options, else the original music plays. The guard
+tags too): the app's Extras tab downloads it (from sonic3air.org, plus the mirrors in the optional `S123_SOUNDTRACK_MIRRORS`
+secret; the build only logs how many there are), the S3&K web page leaves it to A.I.R.'s own download in its options, else the original music plays. The guard
 fails on an `audioremaster.bin` in any output.
 
 ## Forks
@@ -42,6 +42,7 @@ The workflow runs without any of our secrets or variables:
   the release then says so in its notes). `RELEASE_CERT_SHA256` is only enforced for this repository, or for a fork that
   sets its own certificate digest in the repository variable `S123_RELEASE_CERT_SHA256`, and only for builds signed with
   the secrets.
+- no `S123_SOUNDTRACK_MIRRORS`: the app downloads the soundtrack from sonic3air.org only.
 - `S123_SOURCE_URL` (Settings > Licences & source, the web zips' `SOURCE.txt`) is the repository being built.
 
 Caches: the Android NDK when the runner image lacks it (29.0.14206865), Gradle, emsdk (with

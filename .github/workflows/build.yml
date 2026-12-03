@@ -4,10 +4,11 @@
 #  - push / PR to main, by hand (workflow_dispatch): compile check. The APK and the zipped web builds are kept as
 #    workflow artifacts for 7 days.
 #  - tag v*: the same builds attached to a GitHub Release. The APK is arm64-v8a only.
-# No build ever contains A.I.R.'s remastered soundtrack: the app downloads it on request (from sonic3air.org; CI builds
-# have no extra mirrors), the web page offers A.I.R.'s own download, else the original music plays.
+# No build ever contains A.I.R.'s remastered soundtrack: the app downloads it on request (from sonic3air.org, plus the
+# mirrors in the optional S123_SOUNDTRACK_MIRRORS secret), the web page offers A.I.R.'s own download, else the original
+# music plays.
 # Works on a fork without any secrets: without the signing secrets the APK is signed with the debug key (a warning, for
-# tags too).
+# tags too); without S123_SOUNDTRACK_MIRRORS the soundtrack comes from sonic3air.org only.
 # No game data is used or published: the S3&K scripts are compiled without a ROM (tools/air/pack-data.sh),
 # and tools/ci/guard-no-game-data.sh checks the repository and every output.
 name: build
@@ -84,9 +85,9 @@ jobs:
           S123_KEYSTORE_PASS: ${{ secrets.S123_KEYSTORE_PASS }}
           S123_KEY_ALIAS: ${{ vars.S123_KEY_ALIAS }}
           S123_KEY_PASS: ${{ secrets.S123_KEY_PASS }}
-          # #37: CI builds never get extra soundtrack mirrors (they would be readable in the public APK): sonic3air.org
-          # only. Local builds can still add some with S123_SOUNDTRACK_MIRRORS / tools/deploy.env.
-          S123_SOUNDTRACK_MIRRORS: ''
+          # #37: the soundtrack's extra download sources, from the repository secret (never in the repository, the UI or the
+          # logs: the build prints only their count; GitHub masks the value). Forks have no such secret: sonic3air.org only.
+          S123_SOUNDTRACK_MIRRORS: ${{ secrets.S123_SOUNDTRACK_MIRRORS }}
           # Settings > Licences & source: where the complete source of this build is (the repository, at the tag for releases)
           S123_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}${{ github.ref_type == 'tag' && format('/tree/{0}', github.ref_name) || '' }}
         run: |
