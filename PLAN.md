@@ -41,7 +41,7 @@ game/             local game data (gitignored)
 - Heavy builds and emulator tests run on a separate build host, not on the developer machine.
 - No personal names, hostnames, server FQDNs, IPs or local paths in the repo (it goes public later).
   Host-specific settings live in gitignored files (`tools/.remote-host`, `tools/deploy.env`).
-- Commits are authored as `Dr Awktopus <awkto@outlook.com>`.
+- Commits are authored as `awkto <awkto@outlook.com>`.
 - Reuse code from the sister projects where it fits (read only there):
   - the Sonic CD app (RSDKv3, closest to v4): zoom, skip, fast-forward,
     map overlay, native slot screen, touch controls, Android project, CI release workflow.

@@ -5,9 +5,18 @@ licence. Nothing here licenses any SEGA game data; none is included.
 
 ## Our code: MIT
 
-Files marked `SPDX-License-Identifier: MIT` (the Android app in `android/`, `web/`, `tools/`, `tests/`,
-docs) are under the MIT licence in [LICENSE](LICENSE). Our changes inside the vendored engines are marked
-`sonic123` and are licensed under that engine's licence, so they can flow back upstream.
+The MIT licence in [LICENSE](LICENSE) (Copyright (c) 2026 awkto) covers our own code and tools only: the files
+marked `SPDX-License-Identifier: MIT` (the Android app in `android/`, `web/`, `tools/`, `tests/`, docs). It does
+not relicense anything we vendor. Our changes inside the vendored engines are marked `sonic123` and are licensed
+under that engine's licence (RSDKv4 decompilation licence, GPL-3.0), so they can flow back upstream.
+
+| Part | Licence | Text |
+|---|---|---|
+| our code and tools | MIT | [LICENSE](LICENSE) |
+| `engines/rsdkv4` (RSDKv4 decompilation) | RSDKv3/v4 Decompilation Source Code Licence v2 (non-commercial) | [engines/rsdkv4/LICENSE.md](engines/rsdkv4/LICENSE.md) |
+| `engines/air` (Sonic 3 A.I.R. / Oxygen engine) | GPL-3.0 | [engines/air/LICENSE](engines/air/LICENSE) |
+| SDL2 (`engines/air/framework/external/sdl`) | zlib | [LICENSE.txt](engines/air/framework/external/sdl/SDL2/LICENSE.txt) |
+| other vendored libraries | their own (BSD, zlib, MIT, ...) | in their folders; the ones in our builds are listed in `tools/licences.txt` |
 
 ## RSDKv4 decompilation (`engines/rsdkv4`)
 
@@ -36,8 +45,9 @@ stated in their folders). The Discord Game SDK binaries in
 `engines/air/Oxygen/sonic3air/source/external/discord_game_sdk` come unchanged from upstream under Discord's own
 terms; they are not part of the Android or web builds.
 
-Because the A.I.R. part is GPL-3.0, every build we distribute that contains it (the Android APK, the Sonic 3
-& Knuckles web build) is distributed under the terms of the GPL-3.0 for that part:
+Because A.I.R. is GPL-3.0, every build we distribute that contains it (the Android APK, the Sonic 3 & Knuckles
+web build) is distributed under the terms of the GPL-3.0 for A.I.R. and everything combined with it into one
+program (the app's Java code, MIT, and SDL2, zlib, are both GPL-compatible):
 
 - The complete corresponding source is this repository at the release tag (including our changes and the
   build scripts); data fetched at build time comes from A.I.R.'s public upstream tag.
