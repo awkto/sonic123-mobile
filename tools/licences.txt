@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+# Licence texts shipped with every build (APK assets "licences/", the web zips' "licences/"), shown in the app under
+# Settings > Licences & source. One "<source path in the repository> <file name in licences/>" per line.
+LICENSE                                                                         sonic123-MIT.txt
+NOTICE.md                                                                       NOTICE.md
+engines/rsdkv4/LICENSE.md                                                       RSDKv4-decompilation-LICENSE.md
+engines/air/LICENSE                                                             Sonic3AIR-GPL-3.0.txt
+engines/air/framework/external/sdl/SDL2/LICENSE.txt                             SDL2-zlib.txt
+engines/air/framework/external/ogg-vorbis/libogg/COPYING                        libogg-BSD.txt
+engines/air/framework/external/ogg-vorbis/libvorbis/COPYING                     libvorbis-BSD.txt
+engines/air/framework/external/zlib/zlib/LICENSE                                zlib-minizip.txt
+engines/air/framework/external/imgui/imgui/LICENSE.txt                          imgui-MIT.txt
+engines/air/framework/external/curl/curl/COPYING                                curl.txt
+engines/air/Oxygen/sonic3air/_master_image_template/doc/license-thirdparty/jsoncpp_LICENSE.txt  jsoncpp.txt
+engines/air/Oxygen/oxygenengine/data/font/ttf/DroidSans_LICENSE.txt             DroidSans-Apache-2.0.txt
+engines/rsdkv4/dependencies/all/tinyxml2/LICENSE.txt                            tinyxml2-zlib.txt
+engines/rsdkv4/dependencies/all/stb-image/LICENSE                               stb-image.txt
+engines/rsdkv4/dependencies/all/asio/asio/LICENSE_1_0.txt                       asio-BSL-1.0.txt

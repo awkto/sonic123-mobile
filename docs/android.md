@@ -114,6 +114,12 @@ The approved game-styled mockup, built natively (`LauncherActivity` + `android/c
 - **Settings**, shared by all games: home screen, orientation, full screen, zoom (Sonic 1 / 2 only: S3&K has no zoom, #22; the
   row is labelled so and left out of an A.I.R. game's settings), button size and opacity, fast-forward speed, skip end of
   act, "Original title and menus" (On starts the games the old way, with their own menus), and Game data.
+- **Settings > About > Licences & source** (#15): which licence covers which part (RSDKv4 decompilation licence,
+  GPL-3.0 for Sonic 3 A.I.R., MIT for our code), where the complete source is (`Licences.SOURCE_URL` =
+  `BuildConfig.SOURCE_URL`, from `S123_SOURCE_URL` at build time; default the public repository; CI passes the repository
+  and, for releases, the tag) with a button that opens it, and the full licence texts. The texts are the APK's assets
+  `licences/`, copied by the Gradle task `s123Licences` from the files listed in `tools/licences.txt` (the web zips get the
+  same files from `tools/ci/add-licences.sh`).
 - Settings changed in the menu while a game runs in the background apply when it comes back (#30): Sonic 1 / 2 read them in
   `RsdkActivity.onResume`; A.I.R.'s `GameActivity.onResume` re-reads the orientation and the controls (`Sonic123Controls.onResume`).
   The `:air` process reads its preferences with `MODE_MULTI_PROCESS`: with `MODE_PRIVATE` the first read stayed in memory for
