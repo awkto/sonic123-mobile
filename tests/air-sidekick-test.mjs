@@ -13,6 +13,10 @@
 //           20 / 35 / 50, the stars touched) or a Blue Sphere special stage through a giant ring (positions from the level
 //           map's object list): Sonic is player 1 in there; back in the act (bonus: sonic123_debugAction(4) leaves the
 //           stage as its end does; Blue Sphere: played until a red sphere) Tails is player 1 again
+//   fallin  (#31; sidekick mode 1) Tails runs away: Sonic comes back by falling in from above the screen (walking pose, not
+//           curled up, not flying), lands next to Tails with his own physics, then stands still again
+//   carry   (#32) Tails flies above Sonic: the CPU Sonic jumps up into his arms and is carried (Tails' carry animation);
+//           down + jump lets him go; caught again, he lets go when Tails lands
 // Probe: Module._sonic123_debugInfo(n), see sonic3air/sonic123/Features.h (14.. sidekick switch).
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
@@ -44,7 +48,9 @@ await page.waitForFunction(() => { const c = document.getElementById('canvas'); 
 
 const engine = (fn, args = []) => page.evaluate((fn, args) => { const f = window.Module && Module['_sonic123_' + fn]; return typeof f === 'function' ? f(...args) : null; }, fn, args);
 const INFO = { lives: 2, zoneact: 5, width: 28, sk: 14, x: 15, y: 16, sx: 17, sy: 18, camx: 19, camy: 20, char1: 21, char2: 22, ai: 23, swaps: 24,
-               base1: 25, base2: 26, ctrl2: 27, flags1: 29, flags2: 30, gamemode: 6 };
+               base1: 25, base2: 26, ctrl2: 27, flags1: 29, flags2: 30, gamemode: 6,
+               carrying: 40, state2: 41, state1: 42, vy2: 43 };
+const ST = { running: 0x00, rolling: 0x02, hangon: 0x22, tailsFly: [0x20, 0x21, 0x26, 0x25], tailsCarry: [0x22, 0x23, 0x27] };
 const info = (k) => engine('debugInfo', [INFO[k]]);
 const infos = async (keys) => { const o = {}; for (const k of keys || Object.keys(INFO)) o[k] = await info(k); return o; };
 const pos = () => infos(['x', 'y', 'sx', 'sy', 'camx', 'camy', 'char1', 'char2', 'ai', 'sk']);
@@ -147,6 +153,105 @@ if (SCENARIO === 'still') {
   await sleep(2000);
   p = await pos();
   check(p.sx - sx1 > 60, 'setting changed to AI while swapped: Sonic follows', { sx1, p });
+}
+
+const rings = (n) => engine('debugPoke', [0xfe20, 2, n]);		// survive a badnik
+const swapToTails = async () => { for (let i = 0; i < 4 && !(await swapped()); i++) { await swapKey(); await waitFor(swapped, 1000); } };
+
+if (SCENARIO === 'fallin') {
+  await engine('setSidekickMode', [1]);
+  await sleep(300);
+  await rings(50);
+  await swapToTails();
+  check(await swapped(), 'Tails is player 1, Sonic stands still', await bits());
+  await focus(); await page.keyboard.down('ArrowRight');
+  const w = await info('width');
+  await waitFor(async () => dist(await pos()) > w / 2 + 80, 10000, 100);
+  await page.keyboard.up('ArrowRight');
+  const started = await waitFor(async () => (await info('ai')) === 4 && (await info('ctrl2')) !== 0, 25000, 50);
+  check(started >= 0, 'off screen, Sonic starts coming back', await pos());
+  const fall = [];
+  for (let i = 0; i < 60 && (await info('ai')) === 4; i++) {
+    const q = await infos(['y', 'sx', 'sy', 'camy', 'state2', 'vy2']);
+    fall.push(q);
+    if (i % 3 === 0 && i < 24) await shot(`01-fall-${String(i).padStart(2, '0')}`);
+    await sleep(40);
+  }
+  check(fall.length >= 3 && fall.every((q) => q.state2 === ST.running), 'he falls in walking in the air (not curled up, not flying)', fall.map((q) => q.state2));
+  check(fall.length >= 3 && fall[0].sy < fall[0].camy + 16 && fall.every((q, i) => i === 0 || q.sy >= fall[i - 1].sy),
+        'from above the screen, straight down', fall.map((q) => [q.sy, q.camy, q.vy2]));
+  const landed = await waitFor(async () => { const q = await pos(); return q.ai === 6 && ((await info('flags2')) & 2) === 0 && dist(q) < 48 && Math.abs(q.y - q.sy) < 16; }, 5000, 50);
+  await sleep(600);
+  const p = await pos();
+  const st = await info('state2');
+  await shot('02-landed');
+  check(landed >= 0 && st !== ST.rolling, 'he lands next to Tails and stands', { p, st });
+  const sx1 = p.sx;
+  await hold('ArrowRight', 800);
+  await sleep(500);
+  check(Math.abs((await pos()).sx - sx1) < 32, 'then he stands still again', { sx1, p: await pos() });
+  await engine('setSidekickMode', [0]);
+}
+
+if (SCENARIO === 'carry') {
+  await rings(50);
+  await swapToTails();
+  check(await swapped(), 'Tails is player 1, Sonic follows', await bits());
+  await waitFor(async () => { const q = await pos(); return dist(q) < 48 && Math.abs(q.y - q.sy) < 16; }, 8000, 100);
+  await sleep(1000);
+  const flying = async () => ST.tailsFly.concat(ST.tailsCarry).includes(await info('state1')) && ((await info('flags1')) & 2) !== 0;
+  // Tails flies up and hovers above Sonic (jump, jump again in the air, then a flap now and then)
+  const fly = async (ms, keys = []) => {
+    const t0 = Date.now();
+    await focus();
+    for (const k of keys) await page.keyboard.down(k);
+    while (Date.now() - t0 < ms) {
+      const y = await info('y'), sy = await info('sy');
+      if (!(await flying())) { await page.keyboard.down('s'); await sleep(120); await page.keyboard.up('s'); await sleep(150); await tap('s', 80); }
+      else if (sy - y < 80 || (await info('carrying'))) await tap('s', 60);
+      await sleep(120);
+    }
+    for (const k of keys) await page.keyboard.up(k);
+  };
+  let caught = -1, n = 0;
+  const t0 = Date.now();
+  while (Date.now() - t0 < 25000 && caught < 0) {
+    await fly(300);
+    const q = await infos(['state2', 'flags2', 'carrying']);
+    if (!q.carrying && (q.flags2 & 2) && n < 6) await shot(`01-jump-in-${n++}`);
+    if (q.carrying) caught = Date.now() - t0;
+  }
+  let p = await pos();
+  check(caught >= 0, "Sonic jumps up into flying Tails' arms", { caught, p });
+  await shot('02-caught');
+  await fly(1800, process.env.CARRY_DIR === '' ? [] : [process.env.CARRY_DIR || 'ArrowRight']);	// CARRY_DIR='': hover
+  p = await pos();
+  const a = await infos(['carrying', 'state1', 'state2', 'ctrl2']);
+  await shot('03-carried');
+  check(a.carrying === 1 && Math.abs(p.sx - p.x) <= 1 && Math.abs(p.sy - p.y - 0x1c) <= 1, 'Tails carries Sonic (0x1c below him)', { p, a });
+  check(a.state2 === ST.hangon && ST.tailsCarry.includes(a.state1), "Sonic hangs on, Tails' carry animation", a);
+  // down + jump: he lets go
+  await focus();
+  await page.keyboard.down('ArrowDown');
+  await tap('s', 80);
+  await page.keyboard.up('ArrowDown');
+  await sleep(150);
+  const r = await infos(['carrying', 'sy', 'y', 'state2']);
+  await shot('04-let-go');
+  check(r.carrying === 0, 'down + jump: Sonic lets go', r);
+  await sleep(500);
+  p = await pos();
+  // (with A.I.R.'s "Tails drop" option, down + jump also ends Tails' flight: both fall)
+  check((await info('carrying')) === 0 && p.sy > r.sy, 'he drops (not carried any more)', { r, p });
+  // caught again, then Tails lands: Sonic lets go
+  const again = await waitFor(async () => { await fly(250); return (await info('carrying')) === 1; }, 25000, 10);
+  check(again >= 0, 'caught again', await pos());
+  const down = await waitFor(async () => !(await flying()), 25000, 100);
+  await waitFor(async () => { const q = await pos(); return ((await info('flags2')) & 2) === 0 && Math.abs(q.sy - q.y) < 24; }, 5000, 100);
+  p = await pos();
+  const l = await infos(['carrying', 'state1', 'state2']);
+  await shot('05-landed');
+  check(down >= 0 && l.carrying === 0 && dist(p) < 64 && Math.abs(p.sy - p.y) < 48, 'Tails lands: Sonic lets go, next to him', { p, l });
 }
 
 if (SCENARIO === 'water') {
