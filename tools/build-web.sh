@@ -13,7 +13,7 @@ B="$ROOT/build/web"
 emcmake cmake -S "$ROOT/engines/rsdkv4" -B "$B" -DCMAKE_BUILD_TYPE=Release \
   -DRETRO_DISABLE_PLUS=ON -DRETRO_NETWORKING=OFF >/dev/null
 cmake --build "$B" -j"$(nproc)"
-OUT="$ROOT/dist-web"
+OUT="${OUT:-$ROOT/dist-web}" # OUT: another output dir
 rm -rf "$OUT"; mkdir -p "$OUT"
 cp "$B"/RSDKv4.js "$B"/RSDKv4.wasm "$OUT/"
 BUILD=$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || date +%Y%m%d%H%M)
