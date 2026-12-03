@@ -444,7 +444,19 @@ With Sonic & Tails, a swap gives you Tails and makes Sonic the CPU sidekick; swa
   (`getMainCharacter()` reports Tails while swapped: his flight, his camera offsets, Tails-specific object handling, the life
   icon and "TAILS GOT THROUGH"). Sonic in the sidekick's slot runs his own character code, with input from the game's own
   sidekick AI routines (the ones Tails uses: follow player 1's recorded path, jump after him, spindash up slopes, respawn
-  when off screen 5 s) or, with "stands still", no input. He comes back next to player 1 curled up instead of flying.
+  when off screen 5 s) or, with "stands still", no input. He comes back next to player 1 by **falling in from above the
+  screen** (#31) instead of flying: at player 1's x, through the level (his update and collisions off, drifting to player 1's
+  x), walking in the air (as after walking off a ledge); at player 1's height he gets his physics back and lands normally.
+  While player 1 is dying he waits curled up.
+- **Tails carries Sonic (#32)** with the game's own carry code: `Tails.UpdateCarrySonic` / `CheckCatchSonic` /
+  `CheckDropSonic` / `fn01459e` (character.lemon) take the carried character in A1, which is player 1 without the switch;
+  with Tails as player 1 it is the sidekick's slot (the hooks marked "sonic123 (#32)" pass it and replace the two
+  hard-coded player 1 addresses by A1; the original cases are unchanged). So the catch box, the hanging animation, Tails'
+  carry animations, the reduced flight under water and the release rules are the game's. The CPU Sonic **jumps up into
+  Tails' arms** (`Sonic123.updateJumpIn`, follow mode): when Tails flies 0x38..0x70 px above him and within 0x30 px, Sonic
+  jumps holding the button and steers under him. He lets go on the player's **down + jump** (the carried character's input
+  for the game's jump off; with the "Tails drop" option Tails' flight ends too), when Tails lands, is hurt or stops flying,
+  when something else moves Sonic, then the game's catch timeout. No swap while carried or flying in.
 - **Death**: player 1's death costs a life (as Sonic's does in the original), the sidekick's death brings it back
   (`Character.CheckDiedStateEnd`). A lost life or a new zone restarts the level with Sonic as player 1 (the game creates him),
   and the switch gives you Tails again once the level gives control. Back to the main menu resets the choice.
@@ -468,14 +480,14 @@ With Sonic & Tails, a swap gives you Tails and makes Sonic the CPU sidekick; swa
   requests and the state the scripts publish. C: `sonic123_swapCharacter()`, `sonic123_setSidekickMode(0|1)`,
   `sonic123_getSidekickState()` (bit 0 available, 1 possible now, 2 you play Tails, 3 the wish, 4 setting stands still,
   8..15 why not). Java: `Sonic123Native.swapCharacter()`, `setSidekickMode(int)`, `getSidekickState()`,
-  `isSwapAvailable()`, `isSwapReady()`, `isPlayingTails()`. Test hooks: `sonic123_debugInfo(14..31)`,
+  `isSwapAvailable()`, `isSwapReady()`, `isPlayingTails()`. Test hooks: `sonic123_debugInfo(14..31, 40..43)`,
   `sonic123_debugWarp(x, y)` (restart the level at a checkpoint there), `sonic123_debugAction(4)` (leave a bonus stage as
   its end does, #35).
 - **#35 verified** (headless Chrome, Hydrocity 1 as Sonic & Tails, `SCENARIO=bonus BONUS=blue|gumball|spheres|slots`): swap
   to Tails, warp next to the giant ring / a starpost (positions from the level map's object list), 20 / 35 / 50 rings for
   the Slot Machine / Glowing Spheres / Gumball; in each stage Sonic is player 1 (Blue Sphere: Sonic in front, Tails behind,
   clean sprites), and back in the act Tails is player 1 again. No console errors. Screenshots `shots/issue35/`.
-- **Tests**: `AIR_TEST=$PWD/tests/air-sidekick-test.mjs SCENARIO=<basic|still|water|warp|death|bonus> tools/air/web-serve-test.sh
+- **Tests**: `AIR_TEST=$PWD/tests/air-sidekick-test.mjs SCENARIO=<basic|still|water|warp|death|bonus|fallin|carry> tools/air/web-serve-test.sh
   "?stage=hcz1&char=sonictails"` (see the test's header). Verified in headless Chrome: Angel Island (swap, camera, Tails
   runs, Sonic follows with the AI, mid-air swap, the page button, swap back; stands still, comes back after 5 s off screen,
   stands again, switching the setting while swapped), Hydrocity 1 under water (swap, swim, Sonic follows, swap back), Tails
@@ -485,11 +497,16 @@ With Sonic & Tails, a swap gives you Tails and makes Sonic the CPU sidekick; swa
   `sonic123_debugAction(1)` leaves the camera off the player in Hydrocity 2, the same as Sonic in a run without any swap:
   the hook's known act 1 → 2 problem, see #8, not the switch.) The Android build (new controls) shows the swap button in the
   top row while `isSwapAvailable()` and has the setting in the in-game settings; built, not run on an emulator.
+- **#31 / #32 verified** (headless Chrome, `SCENARIO=fallin|carry`, Angel Island 2 as Sonic & Tails): Sonic left behind
+  (stands still) falls in from above the screen in the walking pose, lands next to Tails and stands still again; the CPU
+  Sonic jumps up into flying Tails' arms, is carried 0x1c below him (Sonic hanging on, Tails' carry animation), down + jump
+  lets him go, caught again he lets go when Tails lands. The earlier scenarios (basic, still on Angel Island 1, water on
+  Hydrocity 1) pass as before. No console errors. Screenshots `shots/issue31/`, `shots/issue32/`.
 - **Known gaps**: the Angel Island 1 → 2 transition (after the burning jungle miniboss) was not reached by the automated
   test; it moves both slots the same way as Hydrocity's. In Angel Island 1 with the intro, Tails is not in the level until
   act 2 (as in the original), so there is nothing to swap. Level events written for the sidekick Tails (e.g. MGZ 2 boss
   direct control, CNZ 1 start) only start when Tails is the sidekick (the swap needs the normal AI routine), but if one starts
-  while you play Tails, Sonic just waits. Tails as player 1 does not carry Sonic.
+  while you play Tails, Sonic just waits.
 
 ## Sonic 3 alone and Sonic & Knuckles alone (#28)
 

@@ -36,6 +36,8 @@ void S123_SidekickStageLoad();          // a stage load (S123_StageLoad)
 void S123_SidekickPreUpdate(int slot);  // ProcessObjects / ProcessFrozenObjects, around each object's update script
 void S123_SidekickPostUpdate(int slot);
 int S123_SidekickInfo(int what);        // test probe (web s123_info 20..)
+int S123_SidekickDrawBegin(int type);   // sonic123 (#38): DrawObjectList, around each object's draw script (HUD / act results as Tails)
+void S123_SidekickDrawEnd(int saved);
 
 // Script.cpp: bytecode reading and calling a script function from the engine
 #define S123_SCRIPTOP_ARGS (12)

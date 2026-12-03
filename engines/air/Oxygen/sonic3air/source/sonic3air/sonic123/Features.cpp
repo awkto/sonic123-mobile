@@ -475,6 +475,11 @@ extern "C"
 			case 37: return emu.readMemory8(0xffffffbb);			// global.sk_bluespheres
 			case 38: return sonic123_menuGetState();				// The app bridge's state (MenuBridge.h)
 			case 39: return emu.readMemory16(0xffffe380);			// #22: collision list size (twice the objects), right after the scroll buffer
+			// #31, #32 sidekick polish
+			case 40: return emu.readMemory8(0xfffff73e);			// tails.carrying
+			case 41: return emu.readMemory8(0xffffb04a + 0x20);	// sidekick's state (animation): 0 running, 2 rolling, 0x22 Sonic hanging on Tails
+			case 42: return emu.readMemory8(0xffffb000 + 0x20);	// player 1's state: Tails 0x20 / 0x21 flying, 0x22 / 0x23 / 0x27 carrying
+			case 43: return (int16)emu.readMemory16(0xffffb04a + 0x1a);	// sidekick's y velocity
 			default: return -1;
 		}
 	}

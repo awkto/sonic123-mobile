@@ -138,8 +138,28 @@ swap gives you Tails; Sonic becomes the CPU sidekick. Swap again for Sonic.
   the slots, so **the controlled character is always player 1**: the camera, rings, hits that cost rings, a death that costs a
   life, sign posts, capsules, giant rings, bosses and title cards follow it with the game's own code. Tails in slot 0 is the
   game's solo-Tails object ("Tails Object", with his flight); Sonic in slot 1 runs the sidekick script: **follows you** with
-  the game's own sidekick AI (the one Tails uses), or **stands still** (no input). Either way he comes back next to you like
-  Tails does: after 4 s off screen he flies in from above (curled up), and after falling out of the level or drowning.
+  the game's own sidekick AI (the one Tails uses), or **stands still** (no input). Either way he comes back next to you when
+  Tails would (after 4 s off screen, after falling out of the level or drowning), but not by flying in: **he falls in from
+  above the screen** (#31) at your x, through the level (no collisions) down to your height, then lands with the game's own
+  air state and animations (the walking pose while falling, as after walking off a ledge). Only while player 1 is dying he
+  keeps the sidekick's fly-in (curled up).
+- **Tails carries Sonic (#32)**: the 2013 scripts have the carry (`Player_HandleFlyCarry`, `Player_State_Carried`), but only
+  the sidekick Tails carries player 1. With Tails as player 1 the engine does the same with the roles swapped: while Tails
+  flies (`Player_State_Fly`) and Sonic touches the game's grab box below him (in one of the states the script catches in),
+  Sonic hangs on ("Hanging") and is moved along by his own movement with tile collisions, as the script moves a carried
+  player 1; Tails shows his lift animations ("Fly Lift Up / Down / Tired", "Swim Lift"). With "follows you", Sonic **jumps up
+  into Tails' arms** when Tails flies 40 to 112 px above him (holding jump, steering under him). He lets go when the player
+  presses **down + jump** (a small jump off, as the script's), when Tails stops flying (lands, gets hurt), when he bumps into
+  a wall or the ground (his position differs from the carried one) or an object takes him; then 30 frames without a catch
+  (the script's `flyCarryTimer`). The swap waits while Sonic falls in, jumps up or is carried. Sonic 1 and Sonic 2 alike
+  (both 2013 scripts have the carry).
+- **HUD and act results (#38)**: their scripts read `stage.playerListPos` (0 for Sonic & Tails): the HUD's life icon and name
+  tag (frame `playerListPos + 15`), Sonic 1's "... HAS PASSED" name (frame `playerListPos`) when they draw, Sonic 2's
+  "... GOT THROUGH" when the act results' startup defines its frames at the stage load. While you play Tails, the engine
+  draws the HUD and the act results with `playerListPos` = Tails (1), and runs the act results' startup once more per stage
+  with that value; its frames are used while you play Tails ("TAILS GOT THROUGH", "TAILS HAS PASSED", Tails' life icon and
+  name). Nothing else sees the changed value (the save game, the
+  perfect bonus, physics read it outside of drawing).
 - **Death**: whoever you control is player 1, so its death costs a life (as Sonic's does in the original); the sidekick's death
   just brings it back next to you (as Tails' does).
 - **What stays with the player**: rings, shield, invincibility and speed shoes stay in slot 0 (the shield objects follow their
@@ -158,12 +178,17 @@ swap gives you Tails; Sonic becomes the CPU sidekick. Swap again for Sonic.
   steps through a 4-word trampoline (`S123_CallScriptFunction`). While the sidekick script runs for Sonic, slot 0 shows the
   type "Player Object" (the script follows only that type); Tails' solo object gets the sidekick's animation file and tail
   frames, the sidekick type Sonic's animation file.
+- **How #31 / #32 / #38 are found**: `Player_State_Air` is the fly-in's end state, `Player_State_Fly` the carrier state
+  `Player_State_Carried` checks player 2 for, the catchable states are the ones `Player_HandleFlyCarry` (the function that sets
+  player 1 to `Player_State_Carried`) checks; the animations by name ("Walking", "Jumping", "Hanging" in Sonic's animation
+  file, "Flying", "Fly Lift Up", ... in Tails'); the HUD and act result types by name (`HUD`, `ActFinish`). Without them
+  the carry stays off (logged in the "sidekick switch ready" line). `S123_SidekickDrawBegin` / `End` (`DrawObjectList`).
 - **API**: `S123_SwapCharacter()`, `S123_SetSidekickMode(0 AI | 1 still)`; `S123_GetState()` bits 5 available, 6 ready now,
   7 swapped, 16 mode still. Web: `Module._s123_swap_character()`, `_s123_set_sidekick_mode(m)`. Android:
   `RsdkActivity.nativeSwapCharacter()`, `nativeSetSidekickMode(int)`, `nativeGetState()` with `STATE_SWAP_AVAILABLE`,
   `STATE_SWAP_READY`, `STATE_SWAPPED`. settings.ini `[sonic123]` `SidekickMode`, `KeySwap` (SDL scancode, 23 = T),
   `PadSwap` (SDL game controller button, 3 = Y).
-- **Tests**: `WEB_TEST=web-sidekick-test.js SCENARIO=<basic|still|water|boss|actend|death|sidedeath> tools/web-test.sh ...`
+- **Tests**: `WEB_TEST=web-sidekick-test.js SCENARIO=<basic|still|water|boss|actend|death|sidedeath|fallin|carry|hud> tools/web-test.sh ...`
   (see the test's header; test aids `s123swap=<steps>`, `s123sidekick=`, `s123rings=`, `s123warp=@x:y[:slot]`,
   `S123_DUMP_OBJECTS=1`). Verified in headless Chrome: Sonic 2 Emerald Hill 1 (keys, button, camera, AI follow, mid-air swap,
   stands still and the fly-back), Chemical Plant 2 under water, Emerald Hill 2 boss arena, the act end by Tails into Emerald
@@ -177,8 +202,17 @@ swap gives you Tails; Sonic becomes the CPU sidekick. Swap again for Sonic.
   front and Tails behind, exactly as without a swap, and back in Emerald Hill Tails is player 1 again; Sonic 1 Green Hill 1,
   swap, the giant ring: the special stage has Sonic alone (as always), then Green Hill 2 starts with Tails again.
   Screenshots `shots/issue35/`.
-- **Known gaps**: the HUD's life icon and "SONIC GOT THROUGH" stay Sonic's (they follow the player select); Tails as player 1
-  cannot carry Sonic; the swap moves the camera to the other character at its normal follow speed (16 px per frame), not a cut.
+- **#31 / #32 / #38 verified** in headless Chrome (`SCENARIO=fallin|carry|hud`, Sonic 2 Emerald Hill 1 and Sonic 1 Green Hill 1;
+  Sonic 1's fall-in in Star Light 1, since in Green Hill 1 Tails stops at a wall next to badniks that can hit Sonic as he lands):
+  Sonic falls in from above the screen in the walking pose, lands next to Tails and stands still again; the AI Sonic jumps
+  into flying Tails' arms, is carried (Sonic hangs 31 px below, hanging / lift animations), down + jump lets him go, caught
+  again he lets go when Tails lands; the HUD shows Tails' icon and name, the act results "TAILS GOT THROUGH" (Sonic 2) and
+  "TAILS HAS PASSED" (Sonic 1), the next act Tails' HUD again, after a swap back Sonic's. No console errors. Screenshots
+  `shots/issue31/`, `shots/issue32/`, `shots/issue38/`. The earlier scenarios (basic, still, sidedeath, death, actend) pass as
+  before in both games (Sonic 1 basic with `s123rings=` against a Motobug).
+- **Known gaps**: the swap moves the camera to the other character at its normal follow speed (16 px per frame), not a cut.
+  The carry is engine code mirroring the script's rules, not the script itself (the scripts hard-code player 1 as the one
+  carried).
 
 ## Web (WebAssembly)
 
