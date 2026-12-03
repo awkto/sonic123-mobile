@@ -63,8 +63,8 @@ public final class DataImporter {
                             boolean v4 = n >= 6 && new String(buf, 0, 6, "US-ASCII").equals("RSDKvB");
                             boolean v3 = !v4 && isRsdkV3Pack(buf, n);
                             if ("cd".equals(gameId) && !v3)
-                                throw new Exception(v4 ? "That is a Sonic 1 / Sonic 2 Data.rsdk. Sonic CD needs the Data.rsdk of Sonic CD (2011)."
-                                        : "That is not Sonic CD's Data.rsdk (Sonic CD 2011, Retro Engine v3).");
+                                throw new Exception(v4 ? "That is Sonic 1 / 2 data: import it on its own row."
+                                        : "That is not Sonic CD's Data.rsdk (the 2011 game).");
                             if (!"cd".equals(gameId) && !v4)
                                 throw new Exception(v3 ? "That is Sonic CD's Data.rsdk: import it on the Sonic CD row."
                                         : "That is not an RSDKv4 Data.rsdk (Sonic 1 / Sonic 2, 2013).");
