@@ -19,8 +19,8 @@
 //                Super Sonic, its boss defeated the same way), else straight -> the ending (0x0d01); Knuckles: Sky Sanctuary's Mecha Sonic
 //                fight is played with the boss weakened to one hit per phase -> his ending. Checks: ending type (bad / good), the "Sonic & Knuckles" logo at the end (not S3&K's), no call into
 //                untranslated code, the app's "complete" state afterwards, the slot saved as complete (status 1 bad / 2 good)
-//   sk-hpz       "?args=-s123game=sk,-s123slot=0,-s123chars=1,-s123zone=6"  (#38) EMERALDS=n Chaos Emeralds, then the first giant ring of
-//                Mushroom Hill 1 (negative subtype) -> the Hidden Palace emerald shrine (0x1701): no Super Emeralds in S&K alone
+//   sk-hpz       "?args=-s123game=sk,-s123slot=0,-s123chars=1,-s123zone=6"  (#38) the first giant ring of Mushroom Hill 1 (Hidden Palace
+//                shrine) lies behind S&K alone's left border at the start: it cannot be reached, as on the cartridge
 //   s3k-end      same as sk-end (CHAR, EMERALDS) for the app's S3&K entry ("-s123game=s3k"): the S3&K logo, the run ends without "complete"
 // Probe: Module._sonic123_debugInfo(n) (sonic3air/sonic123/Features.cpp), _sonic123_debugPoke / _debugWarp / _debugAction.
 import puppeteer from 'puppeteer-core';
@@ -426,34 +426,25 @@ else if (SCENARIO === 'sk-end' || SCENARIO === 's3k-end') {
 }
 
 else if (SCENARIO === 'sk-hpz') {
-  // #38: S&K alone, the first giant ring of Mushroom Hill 1 (negative subtype) leads to the Hidden Palace emerald shrine (0x1701);
-  // EMERALDS=n gives the player n Chaos Emeralds first (as a continued slot can have)
-  const n = parseInt(process.env.EMERALDS || '0');
+  // #38: S&K alone keeps Mushroom Hill 1's left border at 0x680 (MHZ1_ScreenInit / sub_54B80 with SK_alone_flag; fn054b80), so the
+  // first giant ring (negative subtype: the Hidden Palace emerald shrine, 0x1701) behind it cannot be reached, as on the cartridge
+  // (the original's S&K-alone emerald logic there never comes into play). A warp to the ring ends at the border, no shrine.
   const t = await waitFor(async () => inLevel(0x0700), 120000, 100);
   check(t >= 0, 'Mushroom Hill 1', await infos(['zoneact', 'chars', 'lockon']));
   await levelReady();
   await sleep(1500);
-  for (let k = 0; k < n; k++) await poke(0xffb2 + k, 1, 1);
-  await poke(0xffb0, 1, n);
   const objs = await mapObjects();
   const ring = objs.find((o) => o.group === 'giantrings' && (o.subtype & 0x80));
-  check(!!ring, 'the Hidden Palace giant ring', ring);
+  check(!!ring && ring.x < 0x680, 'the Hidden Palace giant ring is left of the S&K start border (0x680)', ring);
   if (ring) {
     await engine('debugWarp', [ring.x, ring.y]);
     await sleep(1500);
     await levelReady(30000);
-    let za = -1;
-    for (let k = 0; k < 6 && za !== 0x1701; k++) { await pin(ring.x, ring.y, 1500); await waitFor(async () => (za = await info('zoneact')) === 0x1701, 3000); }
-    check(za === 0x1701, 'into the Hidden Palace shrine (0x1701)', await infos(['zoneact', 'chaos', 'superem']));
-    const states = () => page.evaluate(() => Array.from({ length: 7 }, (_, k) => Module._sonic123_debugPeek(0xffb2 + k, 1)));
-    for (let k = 0; k < 16; k++) {
-      await sleep(2500);
-      await shot(`sk-hpz-${n}-${String(k).padStart(2, '0')}`);
-      console.log('T', k, JSON.stringify(await infos(['zoneact', 'mode', 'chaos', 'superem', 'x', 'y'])), JSON.stringify(await states()));
-      if ((await info('mode')) !== 0x0c) break;
-    }
-    const e = await infos(['chaos', 'superem']);
-    check(e.superem === 0 && (await states()).every((v) => v <= 1), 'S&K alone: no Super Emeralds and no traded emeralds after the shrine', { ...e, states: await states() });
+    for (let k = 0; k < 3; k++) await pin(ring.x, ring.y, 1000);
+    await sleep(3000);
+    const r = await infos(['zoneact', 'x', 'camx', 'chaos', 'superem']);
+    await shot('sk-hpz-01-border');
+    check(r.zoneact === 0x0700 && r.camx >= 0x680, 'no way into the shrine: still Mushroom Hill 1, camera at the border', r);
   }
   check(errors.length === 0, 'no console errors', errors.slice(0, 5));
 }

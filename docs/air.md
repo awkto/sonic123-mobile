@@ -520,8 +520,8 @@ never sets it (it always plays the locked-on game), so `Sonic123Menu.applyGameRu
 to `0xffff` for the S&K entry, as the original does at power-on. That alone gives, from A.I.R.'s scripts:
 
 - Giant rings lead to Chaos Emerald special stages with the S&K stage layouts and their own emerald order, from 0 emeralds
-  (`BlueSpheres`, `bs_results`); with all 7, giant rings give 50 rings (no Super Emeralds); the first rings in Mushroom Hill 1
-  with a negative subtype lead to Hidden Palace, as in the original.
+  (`BlueSpheres`, `bs_results`); with all 7, giant rings give 50 rings (no Super Emeralds). The first giant ring of Mushroom
+  Hill 1 (negative subtype: Hidden Palace's emerald shrine) lies left of S&K alone's start border and cannot be reached (#38).
 - Star post stars lead to the Slot Machine and the Glowing Spheres only (`Checkpoint.selectBonusStage`).
 - Mushroom Hill 1: Sonic starts at the S&K spot without Tails and without the combined game's Knuckles cutscene; Knuckles'
   intro (Knuckles resting, Egg Robo's bomb, Egg Robo flying off; `level/07_mhz/intro_knuckles.lemon`) with Knuckles' S&K theme.
@@ -559,8 +559,6 @@ the Sonic 3 disassembly (`s3.asm` of the public skdisasm) differs for the zones 
   screen ("S3Credits"); A.I.R.'s Sonic / Tails ending of the combined game stands in for it (it starts with the character falling
   from the sky, which in the combined game comes after the Death Egg).
 - Sonic 3's title cards (A.I.R.'s "Sonic 3 A.I.R." bar stays), Sonic 3's data select with 6 slots, its title screen.
-- The first giant rings of Mushroom Hill 1 (behind the S&K start) lead to the Hidden Palace emerald shrine in S&K alone, as on
-  the cartridge, where nothing happens without all 7 emeralds.
 
 **Test aids**: `sonic123_debugPoke(address, bytes, value)` (game RAM `0xffff0000 + address`), `sonic123_debugAction(3)` and
 `-s123testfinish=N` (N frames into the level: Launch Base 2 finished as after its final boss), `sonic123_debugInfo(32..38)`
@@ -606,7 +604,11 @@ Emeralds); the ending type is 0 with 7 Chaos Emeralds (2, the best ending, needs
 own (it replaces the ROM's tables in both games; their timing still takes the S&K-alone values of `sub_5B514`); Tails flies the
 Tornado in Sonic's ending as on the cartridge.
 
-Hidden Palace (`SCENARIO=sk-hpz`): see the test's header and the note in the #28 section.
+Hidden Palace's emerald logic (`SCENARIO=sk-hpz`): the only giant ring that leads there in S&K alone (Mushroom Hill 1's first one,
+negative subtype) is at x 0x1c0, and S&K alone keeps the act's left border at 0x680 from the start (`InitLevelTiles.MHZ1` /
+`fn054b80`, the original's `MHZ1_ScreenInit` / `sub_54B80` with `SK_alone_flag`), so it cannot be reached, as on the cartridge; a
+warp there ends at the border. The shrine's trading of Chaos Emeralds (which would give Super Emerald states) therefore never
+happens in the S&K entry, and nothing needed changing.
 
 **Test aids** (#38): `sonic123_debugNextZone(zoneAct)` (go on to a zone as after a finished one, keeping slot and emeralds, e.g.
 `0x1700` for the Death Egg's final boss), `sonic123_debugAction(6)` (the Death Egg's final boss or Doomsday's boss is defeated: the
@@ -614,6 +616,10 @@ boss's own code after its last hit), `sonic123_debugPeek(address, bytes)` (game 
 by the test, with the boss weakened to one hit per phase (`fightBoss`); the Death Egg's final boss and Doomsday use the aid (the
 fights have no S&K-alone branch). With 7 emeralds the test writes them into the slot file and continues the slot, as a player
 would come back to it.
+
+Results: `sk-end` as Sonic and Knuckles with 0 and 7 emeralds, `sk-hpz`, and for regression `s3k-end` (Sonic and Knuckles: the
+"Sonic 3 & Knuckles" logo, slot complete, back to the slots), `sk-slot` and `s3-end` all pass in headless Chrome; screenshots
+`shots/issue38/`.
 
 **Known gaps**: the credits text is A.I.R.'s S3&K + A.I.R. credits, not the S&K cartridge's shorter list; the fights before the endings
 were not played by hand.
