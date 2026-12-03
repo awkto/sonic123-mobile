@@ -5,7 +5,7 @@ var _cacheFiles = [
 	'sonic3air_web.wasm',
 	'loader.js',
 	'manifest.json',
-	'icon.png'
+	'sonic123-icon.png'
 ];
 
 self.addEventListener('install', (e) => {

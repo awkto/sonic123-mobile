@@ -48,7 +48,7 @@ rm -rf "$OUT"; mkdir -p "$OUT"
     data/font@/sonic3air/data/font)
 
 cp "$E/dist/sonic3air_web.js" "$E/dist/sonic3air_web.wasm" "$E/dist/sonic3air_web.html" \
-   "$E/dist/icon.png" "$E/dist/manifest.json" "$E/dist/s3map.js" "$OUT/"
+   "$E/dist/sonic123-icon.png" "$E/dist/manifest.json" "$E/dist/s3map.js" "$OUT/"
 cp "$E/dist/sonic3air_web.html" "$OUT/index.html"
 [[ "${AIR_REMASTER:-1}" == 1 ]] && cp "$M/audioremaster.bin" "$OUT/"
 mkdir -p "$OUT/data/s3"
