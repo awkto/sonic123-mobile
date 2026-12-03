@@ -1132,8 +1132,15 @@ void DrawObjectList(int Layer)
         objectEntityPos = drawListEntries[Layer].entityRefs[i];
         int type        = objectEntityList[objectEntityPos].type;
         if (type) {
-            if (scriptCode[objectScriptList[type].eventDraw.scriptCodePtr] > 0)
+            if (scriptCode[objectScriptList[type].eventDraw.scriptCodePtr] > 0) {
+#if !RETRO_USE_ORIGINAL_CODE
+                int s123Saved = S123_SidekickDrawBegin(type); // sonic123 (#38): the HUD / act results as for Tails after a swap
+#endif
                 ProcessScript(objectScriptList[type].eventDraw.scriptCodePtr, objectScriptList[type].eventDraw.jumpTablePtr, EVENT_DRAW);
+#if !RETRO_USE_ORIGINAL_CODE
+                S123_SidekickDrawEnd(s123Saved);
+#endif
+            }
         }
     }
 }
