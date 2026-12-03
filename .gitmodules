@@ -1,0 +1,3 @@
+[submodule "engines/timeflash"]
+	path = engines/timeflash
+	url = https://github.com/awkto/sonic-cd-timeflash.git

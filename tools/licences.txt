@@ -16,3 +16,8 @@ engines/air/Oxygen/oxygenengine/data/font/ttf/DroidSans_LICENSE.txt             
 engines/rsdkv4/dependencies/all/tinyxml2/LICENSE.txt                            tinyxml2-zlib.txt
 engines/rsdkv4/dependencies/all/stb-image/LICENSE                               stb-image.txt
 engines/rsdkv4/dependencies/all/asio/asio/LICENSE_1_0.txt                       asio-BSL-1.0.txt
+engines/timeflash/engine/LICENSE.md                                             TimeFlash-RSDKv3-decompilation-LICENSE.md
+engines/timeflash/LICENSE                                                       TimeFlash-MIT.txt
+engines/timeflash/NOTICE.md                                                     TimeFlash-NOTICE.md
+engines/timeflash/mod/TimeFlash/Data/Scripts/README.md                          TimeFlash-Sonic-CD-scripts.md
+engines/timeflash/THIRD-PARTY-NOTICES.txt                                       TimeFlash-third-party.txt

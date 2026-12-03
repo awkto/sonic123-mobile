@@ -18,6 +18,8 @@ import java.nio.file.Files;
  *    the game's scripts as you play, exactly as with its own save select.
  *  - Sonic 3 & Knuckles / Sonic 3 / Sonic & Knuckles: A.I.R.'s data select slots (10 bytes each, as A.I.R. keeps them), one
  *    file per game in A.I.R.'s app data (sonic123/slots-<game>.bin, MenuBridge.cpp / scripts/sonic123/menu.lemon).
+ *  - Sonic CD: TimeFlash's 8 slots in the game's SData.bin plus TimeFlashSaves.ini (files/cd/, CdSlots): zone and act, time period,
+ *    time travel mode, time stones, Good Futures, finished once.
  * Next to them, the menu keeps its own small record per slot (files/meta/<game>-<slot>.json: time played, last played,
  * act, character) and a thumbnail (art/thumb/<game>-<slot>.png), written by the game process (GameMenuHost).
  */
@@ -33,6 +35,11 @@ public final class Slots {
         public String zone = "";
         public long playedMs, lastPlayed;
         public String act;             // the act last seen in the game (meta), else null
+        // Sonic CD (CdSlots)
+        public int period = -1;        // 0 Present, 1 Past, 2 Good Future, 3 Bad Future
+        public String mode;            // rings / free / modern / classic, null = not set yet (a save of the 2011 menus)
+        public int stoneBits, goodCount, cdZone = -1, cdAct;
+        public boolean special;
     }
 
     private Slots() {}
@@ -46,14 +53,23 @@ public final class Slots {
         return new File(new File(ext != null ? ext : c.getFilesDir(), "sonic123"), "slots-" + game + ".bin");
     }
 
+    /** Sonic CD's game folder (the engine's base path: Data.rsdk, settings.ini, SData.bin, mods) */
+    public static File cdDir(Context c) {
+        File d = new File(c.getFilesDir(), "cd");
+        d.mkdirs();
+        return d;
+    }
+
     public static Slot[] read(Context c, GameDef g) {
-        Slot[] s = new Slot[COUNT];
-        for (int i = 0; i < COUNT; i++) {
+        int count = g.slotCount();
+        Slot[] s = new Slot[count];
+        for (int i = 0; i < count; i++) {
             s[i] = new Slot();
             s[i].index = i;
         }
         try {
-            if (g.isAir()) readAir(c, g, s);
+            if (g.isCd()) readCd(c, s);
+            else if (g.isAir()) readAir(c, g, s);
             else readRsdk(c, g, s);
         } catch (Exception ignored) {
         }
@@ -101,6 +117,30 @@ public final class Slots {
         }
     }
 
+    private static void readCd(Context c, Slot[] s) {
+        CdSlots cs = CdSlots.read(cdDir(c));
+        for (int i = 0; i < s.length; i++) {
+            CdSlots.Slot v = cs.slot(i + 1);
+            if (!v.used) continue;
+            Slot sl = s[i];
+            sl.empty = false;
+            sl.complete = v.completed;
+            sl.character = v.player;
+            sl.lives = v.lives;
+            sl.score = v.score;
+            sl.emeralds = v.stones;
+            sl.stoneBits = v.stoneBits;
+            sl.goodCount = v.goodCount;
+            sl.mode = v.mode;
+            sl.period = v.zone < 0 ? -1 : (v.act == 3 && v.period < 2 ? 2 : v.period);
+            sl.cdZone = v.zone;
+            sl.cdAct = v.act;
+            sl.special = v.special;
+            sl.zoneKey = Math.max(0, v.zone);
+            sl.zone = v.title();
+        }
+    }
+
     private static void readAir(Context c, GameDef g, Slot[] s) throws Exception {
         File f = airSlots(c, g.id);
         if (!f.isFile()) return;
@@ -133,7 +173,9 @@ public final class Slots {
     // ---------------------------------------------------------------- delete / copy (only while no game runs)
     public static void delete(Context c, GameDef g, int slot) {
         try {
-            if (g.isAir()) {
+            if (g.isCd()) {
+                CdSlots.read(cdDir(c)).delete(slot + 1);
+            } else if (g.isAir()) {
                 File f = airSlots(c, g.id);
                 if (f.isFile()) try (RandomAccessFile r = new RandomAccessFile(f, "rw")) {
                     byte[] z = new byte[10];
@@ -160,7 +202,9 @@ public final class Slots {
 
     public static void copy(Context c, GameDef g, int from, int to) {
         try {
-            if (g.isAir()) {
+            if (g.isCd()) {
+                CdSlots.read(cdDir(c)).copy(from + 1, to + 1);
+            } else if (g.isAir()) {
                 File f = airSlots(c, g.id);
                 if (f.isFile()) try (RandomAccessFile r = new RandomAccessFile(f, "rw")) {
                     byte[] d = new byte[10];

@@ -13,6 +13,8 @@ plugins {
 def prop = { String k -> project.findProperty(k) ?: System.getenv(k) }
 def keystore = prop('S123_KEYSTORE')
 def airAndroid = "${rootDir}/../engines/air/Oxygen/sonic3air/build/_android/app"
+// a personal build with the game data inside (tools/build-apk.sh PERSONAL_DATA=1, android/app/personal-assets, never shared)
+def personalData = (prop('PERSONAL_DATA') ?: '0').toString() == '1'
 
 android {
     namespace 'dev.awkto.sonic123'
@@ -25,13 +27,24 @@ android {
         minSdk 26
         targetSdk 35
         // above everything shipped before the merge (Sonic 1 & 2 app 0.5.0 = 6, Sonic 3 A.I.R. app = 4)
-        versionCode 109
-        versionName '1.0.0-beta9.1'
+        versionCode 110
+        versionName '1.0.0-beta10'
+        // the launcher label and icon (AndroidManifest.xml placeholders); a personal build overrides them below
+        manifestPlaceholders = [appLabel: '@string/app_name', appIcon: '@mipmap/ic_launcher']
+        if (personalData) {
+            // a personal build is its own app, installed next to the public Sonic Classics (dev.awkto.sonic123): its own
+            // applicationId (process names, data folders, task affinities follow it), label and icon (a "CD" badge).
+            // The Java package / namespace and the JNI class names stay the same.
+            applicationId 'dev.awkto.sonic123.cd'
+            manifestPlaceholders = [appLabel: 'Sonic CD Classics', appIcon: '@mipmap/ic_launcher_cd']
+        }
         // #37: extra download sources for A.I.R.'s remastered soundtrack, space separated (from S123_SOUNDTRACK_MIRRORS:
         // tools/deploy.env via tools/build-apk.sh, or a CI secret; kept out of the repository). Empty: sonic3air.org only.
         // where the complete source is (Settings > Licences & source; GPL-3.0 for the A.I.R. part). A fork sets its own:
         // -PS123_SOURCE_URL=... or the environment variable (CI passes the repository it builds).
         buildConfigField 'String', 'SOURCE_URL', '"' + ((prop('S123_SOURCE_URL') ?: 'https://github.com/awkto/sonic123-mobile').trim().replace('"', '')) + '"'
+        // true: the APK carries the game data (personal build); the app installs it on its first start, no import step
+        buildConfigField 'boolean', 'PERSONAL_DATA', personalData ? 'true' : 'false'
         buildConfigField 'String', 'SOUNDTRACK_MIRRORS', '"' + ((prop('S123_SOUNDTRACK_MIRRORS') ?: '').trim().replace('"', '')) + '"'
         externalNativeBuild {
             cmake {
@@ -75,8 +88,8 @@ android {
     }
 
     androidResources {
-        // A.I.R.'s packed data (audioremaster.bin is Ogg already)
-        noCompress 'bin'
+        // A.I.R.'s packed data (audioremaster.bin is Ogg already); a personal build's game data (copied out on the first start)
+        noCompress 'bin', 'rsdk'
     }
 
     sourceSets {
@@ -89,6 +102,11 @@ android {
             // the level map's object groups (#10, web/object-groups.json) and the packed A.I.R. data (tools/build-apk.sh)
             assets.srcDirs += "$buildDir/generated/s123assets"
             assets.srcDirs += 'air-assets'
+            // Sonic CD: TimeFlash's settings template, its mod and the map's object groups (tools/build-apk.sh)
+            assets.srcDirs += 'cd-assets'
+            if (personalData) assets.srcDirs += 'personal-assets'
+            // the personal build's launcher icon (the app's icon with a "CD" badge, drawn here, no game art)
+            if (personalData) res.srcDirs += 'src/personal/res'
         }
     }
 }

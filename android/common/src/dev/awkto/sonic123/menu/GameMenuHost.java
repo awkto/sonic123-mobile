@@ -46,6 +46,10 @@ public final class GameMenuHost {
         void openMap();              // the game is paused by this host; the map takes over and resumes the game when it closes
         void openSettings(Runnable onClosed);
         void applySettings();
+        /** Sonic CD: values for the pause sheet's status card (S123Cd.cpp S123_CdInfo), -1 unknown */
+        default int info(int what) { return -1; }
+        /** the game is about to end (Save and quit, the end of a run): last writes on the engine side */
+        default void leaving() {}
     }
 
     private final Activity act;
@@ -214,7 +218,8 @@ public final class GameMenuHost {
         k.setLineSpacing(ui.dp(2), 1f);
         head.addView(k);
         sheet.body.addView(head);
-        String fam = !game.isAir() && ui.art.extracted(game.data) ? game.data : ui.art.extracted("s1") ? "s1" : "s2";
+        String fam = !game.isAir() && !game.isCd() && ui.art.extracted(game.data) ? game.data : ui.art.extracted("s2") ? "s2" : "s1";
+        if (game.isCd()) cdStatus();
         addButton("Resume", null, true, true, v -> resume());
         boolean canRestart = engine.canRestart();
         addButton("Restart act", fam + "/starpost", false, canRestart, v -> {
@@ -225,6 +230,13 @@ public final class GameMenuHost {
             close();
             engine.openMap();
         });
+        if (game.isCd()) {
+            int m = engine.info(16); // TimeFlash's engine mode: 1 classic, 2 modern, 3 free, 4 rings
+            int idx = m == 4 ? 0 : m == 3 ? 1 : m == 2 ? 2 : 3;
+            addButton("Time travel: " + MenuPrefs.CD_MODE.values[idx], "cd/post-future", false, true, v ->
+                    android.widget.Toast.makeText(act, slot >= 0 ? "This slot's mode; change it on the slot screen (hold the slot)"
+                            : "No save games use the mode in Settings", android.widget.Toast.LENGTH_SHORT).show());
+        }
         addButton("Settings", fam + "/monitor-c", false, true, v -> {
             close();
             settingsOpen = true;
@@ -236,6 +248,61 @@ public final class GameMenuHost {
         });
         addButton(slot >= 0 ? "Save and quit to slots" : "Quit to slots", fam + "/monitor-e", false, true, v -> quit());
         sheet.show();
+    }
+
+    /** Sonic CD: TimeFlash's pause status card (TFPause.cpp) as native rows: period, the Past's machine, the hologram, stones */
+    private void cdStatus() {
+        int zone = engine.info(10), actNo = engine.info(11), period = engine.info(12);
+        if (zone < 0) return;
+        LinearLayout card = ui.column();
+        card.setBackground(ui.roundDp(MenuUi.PANEL2, 12));
+        card.setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(10));
+        String[] names = { "Present", "Past", "Good Future", "Bad Future" };
+        int[] cols = { 0xFF4D8DFF, 0xFFFFC429, 0xFF6BE29A, 0xFFFF6B6B };
+        int p = Math.max(0, Math.min(3, period));
+        statusRow(card, "Time period", null, names[p].toUpperCase(java.util.Locale.ROOT), cols[p]);
+        if (actNo == 3) {
+            statusRow(card, "Act 3: only the Good or the Bad Future", null, null, 0);
+        } else {
+            boolean machine = engine.info(13) == 1, holo = engine.info(14) == 1;
+            statusRow(card, "Robot machine", "in the Past; destroy it for a Good Future", machine ? "Destroyed" : "Still running",
+                    machine ? 0xFF6BE29A : 0xFFFF6B6B);
+            statusRow(card, "Metal Sonic hologram", "in the Past", holo ? "Destroyed" : "Still there", holo ? 0xFF6BE29A : 0xFFFF6B6B);
+        }
+        int bits = Math.max(0, engine.info(15));
+        LinearLayout r = ui.row();
+        r.setPadding(0, ui.dp(6), 0, ui.dp(2));
+        r.addView(ui.text("Time stones", 14, 0xFFFFFFFF, false), new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
+        for (int k = 0; k < 7; k++) {
+            ArtView st = ui.art("cd/stone-" + k, true).mode(ArtView.CONTAIN);
+            if (((bits >> k) & 1) == 0) st.setAlpha(0.25f);
+            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ui.dp(18), ui.dp(18));
+            sp.leftMargin = ui.dp(3);
+            r.addView(st, sp);
+        }
+        card.addView(r);
+        card.setContentDescription("Sonic CD status");
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP);
+        cp.topMargin = ui.dp(4);
+        sheet.body.addView(card, cp);
+    }
+
+    private void statusRow(LinearLayout card, String label, String sub, String value, int color) {
+        LinearLayout r = ui.row();
+        r.setPadding(0, ui.dp(6), 0, ui.dp(6));
+        LinearLayout t = ui.column();
+        t.addView(ui.text(label, 14, 0xFFFFFFFF, false));
+        if (sub != null) t.addView(ui.text(sub, 11.5f, MenuUi.DIM, false));
+        r.addView(t, new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
+        if (value != null) {
+            android.widget.TextView v = ui.text(value, 12, color, true);
+            android.graphics.drawable.GradientDrawable bg = ui.roundDp((color & 0x00FFFFFF) | 0x29000000, 10);
+            bg.setStroke(ui.dp(1), color);
+            v.setBackground(bg);
+            v.setPadding(ui.dp(9), ui.dp(3), ui.dp(9), ui.dp(3));
+            r.addView(v);
+        }
+        card.addView(r);
     }
 
     private void addButton(String label, String icon, boolean gold, boolean enabled, View.OnClickListener l) {
@@ -315,6 +382,10 @@ public final class GameMenuHost {
     private void backToMenu() {
         if (leaving) return;
         leaving = true;
+        try {
+            engine.leaving();
+        } catch (Throwable ignored) {
+        }
         Intent i = new Intent().setComponent(new ComponentName(act.getPackageName(), "dev.awkto.sonic123.LauncherActivity"))
                 .putExtra(intro ? "openTab" : "openSlots", intro ? "extras" : game.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         try {

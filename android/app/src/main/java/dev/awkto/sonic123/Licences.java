@@ -25,8 +25,13 @@ public final class Licences {
             { "NOTICE.md", "How the parts are licensed", "NOTICE.md: the whole app, in short" },
             { "Sonic3AIR-GPL-3.0.txt", "Sonic 3 A.I.R.: GPL-3.0", "Sonic 3 & Knuckles engine (Eukaryot and contributors)" },
             { "RSDKv4-decompilation-LICENSE.md", "RSDKv4 decompilation licence", "Sonic 1 / Sonic 2 engine (non-commercial)" },
+            { "TimeFlash-RSDKv3-decompilation-LICENSE.md", "TimeFlash: RSDKv3 decompilation licence", "Sonic CD engine (non-commercial)" },
+            { "TimeFlash-MIT.txt", "TimeFlash: MIT", "TimeFlash's own code, its mod settings and jump sounds" },
+            { "TimeFlash-NOTICE.md", "TimeFlash: notices and credits", "How TimeFlash's parts are licensed" },
+            { "TimeFlash-Sonic-CD-scripts.md", "Sonic CD scripts (© SEGA)", "TimeFlash's mod: the game's scripts as text, not MIT" },
+            { "TimeFlash-third-party.txt", "TimeFlash: third-party notices", "TinyXML-2, TheoraPlay, libtheora, Inter font, ..." },
             { "sonic123-MIT.txt", "Sonic Classics: MIT", "The menu, controls, map and build scripts" },
-            { "SDL2-zlib.txt", "SDL2: zlib", "Shared by both engines" },
+            { "SDL2-zlib.txt", "SDL2: zlib", "Shared by the three engines" },
             { "libogg-BSD.txt", "libogg: BSD", null },
             { "libvorbis-BSD.txt", "libvorbis: BSD", null },
             { "zlib-minizip.txt", "zlib / minizip", null },
@@ -41,7 +46,10 @@ public final class Licences {
 
     public static final String SUMMARY = "Sonic Classics is free and non-commercial. Sonic 1 and Sonic 2 run on the RSDKv4 decompilation "
             + "(Rubberduckycooly and st×tic; original Retro Engine by Christian \"Taxman\" Whitehead) under its own non-commercial "
-            + "licence. Sonic 3 & Knuckles runs on Sonic 3 A.I.R. (Eukaryot and contributors) under the GNU GPL-3.0. Our own code "
+            + "licence. Sonic 3 & Knuckles runs on Sonic 3 A.I.R. (Eukaryot and contributors) under the GNU GPL-3.0. Sonic CD runs on "
+            + "TimeFlash (awkto), the RSDKv3 decompilation (Rubberduckycooly and st×tic) with instant time travel, under the same "
+            + "non-commercial decompilation licence; its mod carries Sonic CD's scripts as text (© SEGA, decompiled by RSDKModding). "
+            + "Our own code "
             + "is MIT. No game data comes with this app. Sonic the Hedgehog is a trademark of SEGA; this app is not affiliated "
             + "with SEGA.";
 
