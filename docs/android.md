@@ -44,8 +44,8 @@ both engines are skipped.
   a game's start (1.0.0-beta8; beta7 asked once and had the row in Settings).
 - Download (`SoundtrackService`, a foreground service of type dataSync): sources are upstream (sonic3air.org, A.I.R.'s own
   URL) and the build's mirrors. The mirrors are not in the repository: `tools/build-apk.sh` reads `S123_SOUNDTRACK_MIRRORS`
-  ("url1 url2") from the environment or the gitignored `tools/deploy.env` into `BuildConfig.SOUNDTRACK_MIRRORS`; CI uses
-  the repository secret of that name; without it the app uses sonic3air.org only. The UI never names a source and the log
+  ("url1 url2") from the environment or the gitignored `tools/deploy.env` into `BuildConfig.SOUNDTRACK_MIRRORS`; CI builds
+  never set it (mirror addresses would be readable in a public APK), so they use sonic3air.org only. The UI never names a source and the log
   says "upstream" / "mirror n/N". Before downloading, all sources are probed at once (first 512 KB, 3 s); those reporting
   the expected size (131,677,405 bytes) are tried fastest first, an unreachable one is skipped. A failure or a stall (15 s
   without data) moves to the next source, which resumes with an HTTP range. The finished file must have the SHA-256
@@ -114,6 +114,12 @@ The approved game-styled mockup, built natively (`LauncherActivity` + `android/c
 - **Settings**, shared by all games: home screen, orientation, full screen, zoom (Sonic 1 / 2 only: S3&K has no zoom, #22; the
   row is labelled so and left out of an A.I.R. game's settings), button size and opacity, fast-forward speed, skip end of
   act, "Original title and menus" (On starts the games the old way, with their own menus), and Game data.
+- **Settings > About > Licences & source** (#15): which licence covers which part (RSDKv4 decompilation licence,
+  GPL-3.0 for Sonic 3 A.I.R., MIT for our code), where the complete source is (`Licences.SOURCE_URL` =
+  `BuildConfig.SOURCE_URL`, from `S123_SOURCE_URL` at build time; default the public repository; CI passes the repository
+  and, for releases, the tag) with a button that opens it, and the full licence texts. The texts are the APK's assets
+  `licences/`, copied by the Gradle task `s123Licences` from the files listed in `tools/licences.txt` (the web zips get the
+  same files from `tools/ci/add-licences.sh`).
 - Settings changed in the menu while a game runs in the background apply when it comes back (#30): Sonic 1 / 2 read them in
   `RsdkActivity.onResume`; A.I.R.'s `GameActivity.onResume` re-reads the orientation and the controls (`Sonic123Controls.onResume`).
   The `:air` process reads its preferences with `MODE_MULTI_PROCESS`: with `MODE_PRIVATE` the first read stayed in memory for

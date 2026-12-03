@@ -29,6 +29,9 @@ android {
         versionName '1.0.0-beta9'
         // #37: extra download sources for A.I.R.'s remastered soundtrack, space separated (from S123_SOUNDTRACK_MIRRORS:
         // tools/deploy.env via tools/build-apk.sh, or a CI secret; kept out of the repository). Empty: sonic3air.org only.
+        // where the complete source is (Settings > Licences & source; GPL-3.0 for the A.I.R. part). A fork sets its own:
+        // -PS123_SOURCE_URL=... or the environment variable (CI passes the repository it builds).
+        buildConfigField 'String', 'SOURCE_URL', '"' + ((prop('S123_SOURCE_URL') ?: 'https://github.com/awkto/sonic123-mobile').trim().replace('"', '')) + '"'
         buildConfigField 'String', 'SOUNDTRACK_MIRRORS', '"' + ((prop('S123_SOUNDTRACK_MIRRORS') ?: '').trim().replace('"', '')) + '"'
         externalNativeBuild {
             cmake {
@@ -95,3 +98,16 @@ tasks.register('s123MapAssets', Copy) {
     into "$buildDir/generated/s123assets"
 }
 preBuild.dependsOn 's123MapAssets'
+
+// The licence texts (tools/licences.txt) as assets "licences/", shown under Settings > Licences & source (GPL-3.0 for the
+// A.I.R. part: the licence text and where the source is go with every copy of the app)
+tasks.register('s123Licences', Copy) {
+    def list = file("${rootDir}/../tools/licences.txt")
+    inputs.file list
+    list.readLines().collect { it.trim() }.findAll { it && !it.startsWith('#') }.each { line ->
+        def (src, dst) = line.split(/\s+/)
+        from("${rootDir}/../${src}") { rename { dst } }
+    }
+    into "$buildDir/generated/s123assets/licences"
+}
+preBuild.dependsOn 's123Licences'

@@ -2,12 +2,14 @@
 # Build Sonic Classics (one Android app: Sonic 1 / 2 on RSDKv4, Sonic 3 & Knuckles on Sonic 3 A.I.R.) and the two web
 # builds, with the tools/ scripts the build host uses as well.
 #  - push / PR to main, by hand (workflow_dispatch): compile check. The APK and the zipped web builds are kept as
-#    workflow artifacts for 7 days; to keep them small they leave out A.I.R.'s remastered soundtrack (the game then
-#    offers its own download, the web page skips it).
-#  - tag v*: the same builds, signed with the release key, attached to a GitHub Release. The APK is arm64-v8a only and
-#    never has the soundtrack (the game downloads it on request); the S3&K web zip has it.
+#    workflow artifacts for 7 days.
+#  - tag v*: the same builds attached to a GitHub Release. The APK is arm64-v8a only.
+# No build ever contains A.I.R.'s remastered soundtrack: the app downloads it on request (from sonic3air.org; CI builds
+# have no extra mirrors), the web page offers A.I.R.'s own download, else the original music plays.
+# Works on a fork without any secrets: without the signing secrets the APK is signed with the debug key (a warning, for
+# tags too).
 # No game data is used or published: the S3&K scripts are compiled without a ROM (tools/air/pack-data.sh),
-# and tools/ci/guard-no-game-data.sh checks every output.
+# and tools/ci/guard-no-game-data.sh checks the repository and every output.
 name: build
 
 on:
@@ -27,13 +29,23 @@ concurrency:
 
 env:
   EMSDK_VERSION: 4.0.23
-  # SHA-256 of the release signing certificate (public); tag builds must be signed with it
-  RELEASE_CERT_SHA256: 65044503210f0ba61be1f793710f1dea0fb886b92e98ce303c6832416ea2c474
+  # SHA-256 of the release signing certificate (public): tag builds signed with the release secrets must match it.
+  # A fork sets its own in the repository variable S123_RELEASE_CERT_SHA256 (or nothing: then it is only reported).
+  RELEASE_CERT_SHA256: ${{ vars.S123_RELEASE_CERT_SHA256 || (github.repository == 'awkto/sonic123-mobile' && '65044503210f0ba61be1f793710f1dea0fb886b92e98ce303c6832416ea2c474' || '') }}
   # ccache for every CMake build (Linux, emscripten, and the NDK builds under Gradle)
   CMAKE_C_COMPILER_LAUNCHER: ccache
   CMAKE_CXX_COMPILER_LAUNCHER: ccache
 
 jobs:
+  # ---------------------------------------------------------------- no game data or screenshots in the repository
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Guard the repository
+        run: tools/ci/guard-no-game-data.sh --repo
+
   # ---------------------------------------------------------------- Sonic Classics APK (both engines)
   apk:
     needs: air-data
@@ -66,31 +78,40 @@ jobs:
           name: air-data
           path: ${{ runner.temp }}/air-data
       - name: Build APK
+        id: build
         env:
           KS_B64: ${{ secrets.S123_KEYSTORE_B64 }}
           S123_KEYSTORE_PASS: ${{ secrets.S123_KEYSTORE_PASS }}
           S123_KEY_ALIAS: ${{ vars.S123_KEY_ALIAS }}
           S123_KEY_PASS: ${{ secrets.S123_KEY_PASS }}
-          # #37: the soundtrack's extra download sources (kept out of the repository; empty: sonic3air.org only)
-          S123_SOUNDTRACK_MIRRORS: ${{ secrets.S123_SOUNDTRACK_MIRRORS }}
+          # #37: CI builds never get extra soundtrack mirrors (they would be readable in the public APK): sonic3air.org
+          # only. Local builds can still add some with S123_SOUNDTRACK_MIRRORS / tools/deploy.env.
+          S123_SOUNDTRACK_MIRRORS: ''
+          # Settings > Licences & source: where the complete source of this build is (the repository, at the tag for releases)
+          S123_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}${{ github.ref_type == 'tag' && format('/tree/{0}', github.ref_name) || '' }}
         run: |
           set -eu
           if [ -n "$KS_B64" ]; then
             export S123_KEYSTORE="$RUNNER_TEMP/release.jks"
             printf '%s' "$KS_B64" | base64 -d > "$S123_KEYSTORE"
             trap 'rm -f "$S123_KEYSTORE"' EXIT
-          elif [ "$GITHUB_REF_TYPE" = tag ]; then
-            echo "::error::release signing secrets missing"; exit 1
+            echo "signed=1" >> "$GITHUB_OUTPUT"
           else
+            # forks and PRs from forks: no secrets, the debug key signs (installable, not updatable from release builds)
             echo "::warning::no signing secrets: signed with the debug key"
+            echo "signed=0" >> "$GITHUB_OUTPUT"
           fi
           # arm64-v8a (phones), no remastered soundtrack: the defaults of tools/build-apk.sh, for tags too
           VARIANTS=release AIR_PACKED="$RUNNER_TEMP/air-data" AIR_REMASTER=0 ABIS=arm64-v8a tools/build-apk.sh
       - name: Name, verify, guard
+        env:
+          # only a build signed with the release secrets must carry the release certificate
+          S123_SIGNED: ${{ steps.build.outputs.signed }}
         run: |
           set -eu
           ver=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" android/app/build.gradle)
           sfx=; [ "$GITHUB_REF_TYPE" = tag ] || sfx=-${GITHUB_SHA::8}
+          [ "$S123_SIGNED" = 1 ] || sfx=$sfx-debugsigned
           mkdir -p out
           apk=out/sonic-classics-$ver$sfx.apk
           mv "dist/sonic-classics-$ver-release.apk" "$apk"
@@ -126,6 +147,7 @@ jobs:
           ver=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" android/app/build.gradle)
           sfx=; [ "$GITHUB_REF_TYPE" = tag ] || sfx=-${GITHUB_SHA::8}
           name=sonic-classics-s1s2-web-$ver$sfx
+          tools/ci/add-licences.sh dist-web
           tools/ci/guard-no-game-data.sh dist-web
           mkdir -p out && mv dist-web "$name" && zip -qr "out/$name.zip" "$name"
           ls -l out
@@ -161,8 +183,8 @@ jobs:
           set -eu
           tools/air/build-linux.sh
           AIR_ROM=/nonexistent tools/air/pack-data.sh
-          # the remastered soundtrack only goes into release builds
-          [ "$GITHUB_REF_TYPE" = tag ] || rm engines/air/Oxygen/sonic3air/_master_image_template/data/audioremaster.bin
+          # the remastered soundtrack never goes into a build (the app / the page download it on request)
+          rm -f engines/air/Oxygen/sonic3air/_master_image_template/data/audioremaster.bin
           tools/ci/guard-no-game-data.sh engines/air/Oxygen/sonic3air/_master_image_template/data
       - uses: actions/upload-artifact@v7
         with:
@@ -191,15 +213,14 @@ jobs:
           name: air-data
           path: ${{ runner.temp }}/air-data
       - name: Build web
-        run: |
-          remaster=0; [ "$GITHUB_REF_TYPE" = tag ] && remaster=1
-          AIR_PACKED="$RUNNER_TEMP/air-data" AIR_REMASTER=$remaster tools/air/build-web.sh
+        run: AIR_PACKED="$RUNNER_TEMP/air-data" AIR_REMASTER=0 tools/air/build-web.sh
       - name: Zip, guard
         run: |
           set -eu
           ver=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" android/app/build.gradle)
           sfx=; [ "$GITHUB_REF_TYPE" = tag ] || sfx=-${GITHUB_SHA::8}
           name=sonic-classics-s3k-web-$ver$sfx
+          tools/ci/add-licences.sh dist-web
           tools/ci/guard-no-game-data.sh dist-web
           mkdir -p out && mv dist-web "$name" && zip -qr "out/$name.zip" "$name"
           ls -l out
@@ -236,12 +257,16 @@ jobs:
           ls -l out
           pre=; case "$GITHUB_REF_NAME" in *-*) pre=--prerelease;; esac
           cat > notes.md <<'NOTES'
-          **Android**: `sonic-classics-*.apk`, the Sonic Classics app (`dev.awkto.sonic123`) with Sonic 1, Sonic 2 and Sonic 3 & Knuckles. Import your own game data in Settings > Game data: the `Data.rsdk` of Sonic 1 / Sonic 2 and the `Sonic_Knuckles_wSonic3.bin` ROM. The APK is for 64-bit ARM phones (arm64-v8a); Sonic 3 A.I.R.'s remastered soundtrack is not inside it: the game offers its own download, else the original music plays.
+          **Android**: `sonic-classics-*.apk`, the Sonic Classics app (`dev.awkto.sonic123`) with Sonic 1, Sonic 2 and Sonic 3 & Knuckles. Import your own game data in Settings > Game data: the `Data.rsdk` of Sonic 1 / Sonic 2 and the `Sonic_Knuckles_wSonic3.bin` ROM. The APK is for 64-bit ARM phones (arm64-v8a); Sonic 3 A.I.R.'s remastered soundtrack is not inside it: Extras > Remastered soundtrack downloads it, else the original music plays.
 
-          **Web** (`*-web-*.zip`): Sonic 1 / 2 and Sonic 3 & Knuckles as static files; serve them from any web server (`.wasm` as `application/wasm`). The pages ask for your game data.
+          **Web** (`*-web-*.zip`): Sonic 1 / 2 and Sonic 3 & Knuckles as static files; serve them from any web server (`.wasm` as `application/wasm`). The pages ask for your game data. The remastered soundtrack is not included (A.I.R.'s options offer its own download).
 
-          This project contains no game data: you need your own copies of the games.
-          Sonic 3 A.I.R. is GPL-3.0; its source, with our changes, is this repository at this tag.
+          This project contains no game data: you need your own copies of the games. It is free and non-commercial, and not affiliated with SEGA.
+          Licences: Sonic 1 / 2 run on the RSDKv4 decompilation (its own non-commercial licence), Sonic 3 & Knuckles on Sonic 3 A.I.R. (GPL-3.0), our code is MIT; see NOTICE.md (also in the app: Settings > Licences & source, and in each web zip). The complete source, with our changes, is this repository at this tag.
           NOTES
+          if ls out/*-debugsigned.apk >/dev/null 2>&1; then
+            echo "" >> notes.md
+            echo "_This APK is signed with a debug key (a build without the release signing secrets)._" >> notes.md
+          fi
           gh release create "$GITHUB_REF_NAME" out/* -R "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" \
             --notes-file notes.md --generate-notes $pre
