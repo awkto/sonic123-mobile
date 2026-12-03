@@ -11,6 +11,8 @@
 //# address-hook(0x05aaa2) end(0x05aaec)
 function void InitLevelTiles.Outro()
 {
+	Sonic123.onEnding()		// sonic123 (#38)
+
 	if (allocDynamicObjectStd())
 	{
 		objA1.update_address = 0x05d86a
