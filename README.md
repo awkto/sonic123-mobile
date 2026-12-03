@@ -116,20 +116,25 @@ data or screenshots of the games.
   their own licences.
 - Sonic the Hedgehog games by SEGA and Sonic Team; the 2013 remasters by Christian Whitehead and Headcannon.
 
-## Licence
+## Licences
 
-This repository combines three licences; see [NOTICE.md](NOTICE.md) for the details:
+MIT covers our own changes and tools; the engines and libraries we vendor keep their own licences, each in its
+own directory. Nothing here is relicensed. See [NOTICE.md](NOTICE.md) for the details.
 
-- our own code (files marked `SPDX-License-Identifier: MIT`, mostly `android/`, `web/`, `tools/`, `tests/`):
-  [MIT](LICENSE);
-- `engines/rsdkv4`: the [RSDKv3/v4 Decompilation Source Code Licence v2](engines/rsdkv4/LICENSE.md):
-  **non-commercial**, DLC disabled by default, credit the authors, no game assets;
-- `engines/air`: [GPL-3.0](engines/air/LICENSE). Every build that contains it (the APK and the Sonic 3 &
-  Knuckles web build) comes with the licence texts and the source location (in the app: Settings >
-  Licences & source; in the web zips: `licences/`), and its complete source is this repository at the
-  release tag.
+| Part | Licence |
+|---|---|
+| our own code and tools (files marked `SPDX-License-Identifier: MIT`, mostly `android/`, `web/`, `tools/`, `tests/`) | [MIT](LICENSE), Copyright (c) 2026 awkto |
+| `engines/rsdkv4`: RSDKv4 decompilation | [RSDKv3/v4 Decompilation Source Code Licence v2](engines/rsdkv4/LICENSE.md): **non-commercial**, DLC disabled by default, credit the authors, no game assets |
+| `engines/air`: Sonic 3 A.I.R. / Oxygen engine | [GPL-3.0](engines/air/LICENSE) |
+| SDL2 | [zlib](engines/air/framework/external/sdl/SDL2/LICENSE.txt) |
+| other vendored libraries | their own licences, in their folders |
 
-The app and its builds are free: they must not be sold or used for profit.
+The APK and the Sonic 3 & Knuckles web build contain A.I.R., so they are distributed under the GPL-3.0 terms
+for A.I.R. and the code combined with it: the complete corresponding source is this repository at the
+release tag, and every build carries the licence texts and the source link (in the app: Settings > About >
+Licences & source; in the web zips: `licences/`). Sonic 1 / Sonic 2 run on the RSDKv4 decompilation as a
+separate native library in a separate process, under the decompilation's own licence. The app and its builds
+are free: they must not be sold or used for profit.
 
 ## Disclaimer
 

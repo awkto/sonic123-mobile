@@ -1,11 +1,6 @@
 MIT License
 
-Copyright (c) 2026 awkto and the sonic123-mobile contributors
-
-This licence covers the original code of this project: the files marked
-"SPDX-License-Identifier: MIT". It does not cover the vendored engines in
-engines/rsdkv4 and engines/air, which keep their own licences (see NOTICE.md),
-nor any game data, which is not part of this project.
+Copyright (c) 2026 awkto
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
