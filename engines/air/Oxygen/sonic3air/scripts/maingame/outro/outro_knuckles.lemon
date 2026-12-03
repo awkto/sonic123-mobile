@@ -43,6 +43,8 @@ function void fn05e6c0()
 //# address-hook(0x05e70e) end(0x05e804)
 function void fn05e70e()
 {
+	Sonic123.onEnding()		// sonic123 (#38)
+
 	setupObjectAttributesFull(0x0600c2)
 	objA0.countdown_value = 299
 
