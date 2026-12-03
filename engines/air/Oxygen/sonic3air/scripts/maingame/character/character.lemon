@@ -766,6 +766,15 @@ function void Character.UpdateTailsUprightInAir()
 			A2 = 0xfffff73e
 			A1 = 0xffffb000
 			D0.u16 = control.pad1
+		#if STANDALONE
+			// sonic123 (#32): with the sidekick switch, Tails as player 1 carries the CPU Sonic (the sidekick's slot); he
+			// lets go on the player's down + jump
+			if (Sonic123.swapped && A0 == 0xffffb000)
+			{
+				A1 = 0xffffb04a
+				D0.u16 = Sonic123.carriedSonicControl()
+			}
+		#endif
 			Tails.UpdateCarrySonic()
 		}
 	}
@@ -1009,13 +1018,14 @@ function void Tails.UpdateCarrySonic()
 					A2 = backupA2
 				}
 
-				s16[0xffffb000 + 0x18] = char.velocity.x
-				s16[0xffffb000 + 0x1a] = char.velocity.y
+				// sonic123 (#32): the carried character is A1 (was 0xffffb000, which A1 always is without the sidekick switch)
+				s16[A1 + 0x18] = char.velocity.x
+				s16[A1 + 0x1a] = char.velocity.y
 				tails.carried_velocity_x = char.velocity.x
 				tails.carried_velocity_y = char.velocity.y
 
 				pushAll()
-				A0 = 0xffffb000
+				A0 = A1
 				Character.CheckCollision()
 				popAll()
 			}
@@ -1076,6 +1086,14 @@ function void Tails.CheckCatchSonic()
 	}
 
 #if STANDALONE
+	if (A1 == 0xffffb04a)
+	{
+		// sonic123 (#32): Tails as player 1 catching the CPU Sonic: not while his AI presses down
+		if ((Sonic123.sidekickControl >> 8) & CONTROL_DOWN)
+			return
+	}
+	else
+	{
 	// No grabbing while player 1 presses down
 	if (control.pad1.state & CONTROL_DOWN)
 		return
@@ -1083,6 +1101,7 @@ function void Tails.CheckCatchSonic()
 	// Also no grabbing if player 1 is standing on the ground and Tails not manually controlled
 	if ((u8[0xffffb000 + 0x2a] & char.flag.IN_AIR) == 0 && tails.control_counter == 0)
 		return
+	}
 #endif
 
 	u16 dx = objA1.position.x.u16 - char.position.x.u16 + 0x10
@@ -1105,6 +1124,8 @@ function void Tails.CheckDropSonic()
 	{
 		A1 = 0xffffb000
 	#if STANDALONE
+		if (Sonic123.swapped)
+			A1 = 0xffffb04a		// sonic123 (#32): Tails as player 1 carries the CPU Sonic
 		if (char.state == char.state.ROLLING)
 			objA1.state = char.state.ROLLING		// Player 1 should also roll in this case
 	#endif
