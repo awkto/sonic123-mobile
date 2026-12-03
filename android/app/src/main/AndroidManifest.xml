@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Sonic Classics: one app, three processes.
+<!-- Sonic Classics: one app, four processes.
      - LauncherActivity: the menu (games, save slots, extras, settings, data import), main process.
      - RsdkActivity: Sonic 1 / Sonic 2 on RSDKv4 (libRetroEngine.so), process ":rsdk".
      - org.eukaryot.sonic3air.GameActivity: Sonic 3 & Knuckles, Sonic 3, Sonic & Knuckles on Sonic 3 A.I.R. (libmain.so),
        process ":air". Its package and class name are fixed by A.I.R.'s JNI exports.
+     - cd.CdActivity: Sonic CD on TimeFlash's RSDKv3 (libRetroEngineV3.so), process ":cd".
      Each engine keeps static state (and SDL its own), so a game process ends with the game and the next start is fresh;
      the two engines never share a process. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -27,8 +28,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
-        android:label="@string/app_name"
-        android:icon="@mipmap/ic_launcher"
+        android:label="${appLabel}"
+        android:icon="${appIcon}"
         android:allowBackup="true"
         android:hardwareAccelerated="true"
         android:appCategory="game"
@@ -56,7 +57,7 @@
         <activity
             android:name=".RsdkActivity"
             android:process=":rsdk"
-            android:taskAffinity="dev.awkto.sonic123.rsdk"
+            android:taskAffinity="${applicationId}.rsdk"
             android:exported="false"
             android:alwaysRetainTaskState="true"
             android:launchMode="singleTask"
@@ -67,12 +68,23 @@
         <activity
             android:name="org.eukaryot.sonic3air.GameActivity"
             android:process=":air"
-            android:taskAffinity="dev.awkto.sonic123.air"
+            android:taskAffinity="${applicationId}.air"
             android:exported="false"
             android:alwaysRetainTaskState="true"
             android:launchMode="singleTask"
             android:preferMinimalPostProcessing="true"
             android:screenOrientation="sensor"
+            android:theme="@style/GameTheme"
+            android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation" />
+
+        <activity
+            android:name=".cd.CdActivity"
+            android:process=":cd"
+            android:taskAffinity="${applicationId}.cd"
+            android:exported="false"
+            android:alwaysRetainTaskState="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="fullSensor"
             android:theme="@style/GameTheme"
             android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation" />
     </application>

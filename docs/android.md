@@ -249,3 +249,76 @@ and navigation bars visible (no `fullscreen` key stored); beta5 installed and ne
 visible (new default); beta5 with Full screen set on explicitly, then updated: stays on (`fullscreen` 1). Fast-forward:
 Sonic 2 (logcat `fast-forward on` / `off`) and S3&K (game frames per second from logcat: ~60 normal, ~178 while the >>
 button is held) are fast only while held; after a long press (1 s and 9 s) or a double tap the speed is normal again.
+
+## Sonic CD on TimeFlash
+
+A third engine: [TimeFlash](https://github.com/awkto/sonic-cd-timeflash)'s RSDKv3 (Sonic CD 2011 with instant time travel, its
+modes, level map, zoom, fast-forward), run by `dev.awkto.sonic123.cd.CdActivity` in its own process `:cd` (`libRetroEngineV3.so`).
+Sonic CD's fixes and features belong in TimeFlash; this app pins a TimeFlash release and adds only the menu around it.
+
+- **Engine source**: the git submodule `engines/timeflash`, pinned to a TimeFlash release tag (now `v0.9.11`). To update it:
+  `git -C engines/timeflash fetch --tags && git -C engines/timeflash checkout <tag>`, then commit the new submodule commit.
+  CI checks out submodules; `tools/build-apk.sh` runs `git submodule update --init engines/timeflash` if it is missing.
+- **Patches until TimeFlash has them**: `engines/timeflash-patches/*.patch` are applied to the submodule's working tree by
+  `tools/build-apk.sh` (each once: one that is already in, `git apply --reverse --check`, is skipped). Today one patch,
+  `0001-embedding-options.patch`: TimeFlash's generic embedding options (CMake `TF_TARGET`, `TF_DEP_PREFIX`, `TF_*_DIR`,
+  `TF_JNI_GAME_CLASS` / `TF_JNI_MAP_CLASS`, `TF_EXTRA_SOURCES` with the `TF_Embed*` hooks, the native front's `nosave` start
+  and `NativePlayer`, no window resize on Android), proposed to TimeFlash as a pull request. Once a TimeFlash release has
+  it, move the submodule to that release and delete the patch. A build leaves the submodule's working tree modified
+  (`git -C engines/timeflash checkout .` resets it).
+- **Build**: `android/app/jni/CMakeLists.txt` adds `engines/timeflash/engine` after the other two with those options: the target
+  `RetroEngineV3` (static `v3ogg`, `v3vorbis`, `v3theora`, so nothing clashes with RSDKv4), RSDKv4's fetched ogg / vorbis
+  sources and libtheora 1.1.1 (fetched next to them), A.I.R.'s SDL2, JNI classes `dev.awkto.sonic123.cd.CdActivity` and
+  `dev.awkto.sonic123.cd.MapNative`, and the app's bridge `android/app/jni/cd/S123Cd.cpp` (`TF_EXTRA_SOURCES`).
+  `tools/build-apk.sh` stages TimeFlash's `settings.ini` template (`tools/native/settings.native.ini`, its Android values),
+  its mod (`mod/TimeFlash`) and the map's object groups (`web/object-groups.json`) into `android/app/cd-assets/` (gitignored).
+- **Game data**: none in the APK. The player imports Sonic CD's `Data.rsdk` (2011, RSDKv3) like the other games (Settings >
+  Game data, or the CD card's "add your data" state). `DataImporter` checks the file by content, not its name: an RSDKv3
+  pack has no magic, so its folder table is parsed (a header size and folder count, then that many `Data/...` names that
+  fill the header exactly; `isRsdkV3Pack`); an RSDKv4 pack picked for Sonic CD, or an RSDKv3 one for Sonic 1 / 2, is refused
+  with a hint. `tools/ci/guard-no-game-data.sh` finds an RSDKv3 pack the same way under any name, refuses `*.ogv` videos,
+  and allows only TimeFlash's mod files under `mods/TimeFlash/` (its scripts as text, `Game.xml`, the two jump sounds).
+- **Starting a game**: as TimeFlash's own app does, through its native front: `CdFiles` writes `[TimeFlash] NativeStart`
+  (`continue N`, `new N <mode>`, `newlevel N <mode> <folder>`, `level N <folder>`, `nosave <mode> [folder]`, `intro`, or
+  empty with `ClassicMenus=true`), `NativePlayer` (0 Sonic, 1 Tails) and `AppMenu` into `files/cd/settings.ini` with the
+  app's settings, then the engine starts exactly that.
+- **The app's menu around it** (`android/app/jni/cd/S123Cd.cpp`, TimeFlash's `TF_Embed*` hooks): with `AppMenu=true` a pause
+  (Start, the pause button, Back, leaving the app) parks the main loop as the level map does instead of opening the game's
+  pause menu, and the app's pause sheet (GameMenuHost) shows TimeFlash's status card (time period, the Past's machine, the
+  Metal Sonic hologram, time stones), Resume, Restart act, Map, the slot's time travel mode, Settings, Save and quit. Where
+  the native front would quit the engine (game over, the end of the credits, the end of the intro) the loop parks with the
+  state "ended" and the app returns to the slots. `nativeSetScreenWidth` changes the engine's width live (320 = 4:3 in
+  portrait, up to 424 in landscape, following the surface), so the game follows the device rotation.
+- **Controls**: the shared `GamePadView` with TimeFlash's time buttons above JUMP, labelled by the mode the engine reports
+  (Free: PAST / NOW / FUTURE, Rings and Modern: BACK / AHEAD, Classic: none, the classic menus: BACK), with the game's time post
+  sign as icon; fast-forward only while held, zoom (TimeFlash's 1.25x / 1.5x) on the shared zoom setting.
+- **Menu**: the Sonic CD card after Sonic 2 (logo, Sonic & Amy), 8 slots (TimeFlash's: SData.bin + TimeFlashSaves.ini in
+  `files/cd/`, `CdSlots`), each with its zone, a Past / Future badge, mode, time stones, Good Futures, play time and a tick once
+  finished; New game: Sonic, Tails (once a game was finished in any slot), Metal Sonic (locked), drawn with their in-game
+  standing frames at a whole 2x, then Rings / Free / Modern / Classic (Free can start in any zone); holding a slot: Level
+  select (Free slots, or a finished game: zone, act, time period), Change mode, Copy, New game here, Delete. Extras: the
+  Sega logo and title, Sonic CD level maps (the act starts in Free mode without saving and its map opens), the classic menus.
+  Settings: two Sonic CD groups (mode for No save, transitions as chips, transition speed; spindash, soundtrack, jump sound,
+  jump volume, camera). `CdArt` reads the menu's art out of the player's Sonic CD Data.rsdk (RSDKv3 pack + GIF decoder) into
+  `files/art/cd/`.
+- The web builds have no Sonic CD yet.
+
+### Private builds with your own data (PERSONAL_DATA=1)
+
+A local-only build option to pack your own game data into a private build for your own devices. **Never distribute such
+an APK**; CI never sets the flag, and the guard would refuse its output.
+
+`PERSONAL_DATA=1 tools/build-apk.sh` copies the four files named by `S123_DATA_S1`, `S123_DATA_S2`, `S123_DATA_ROM` and
+`S123_DATA_CD` (environment or the gitignored `tools/deploy.env`) into `android/app/personal-assets/bundled/` (gitignored,
+stored uncompressed) and sets `BuildConfig.PERSONAL_DATA`. On its first start (and after an update whose files differ in size
+from the installed ones) the menu copies them into place (`DataImporter.installBundled`): Data.rsdk of Sonic 1 / 2 / CD into
+`files/<game>/`, the ROM where A.I.R. keeps it. Saves, slot records and the menu's art are never touched.
+
+Such a build is a separate app: applicationId `dev.awkto.sonic123.cd` (the Java package, namespace and JNI classes stay
+`dev.awkto.sonic123`), label "Sonic CD Classics", the app's icon with a "CD" badge (`android/app/src/personal/res`, drawn
+here). It installs next to the public Sonic Classics with its own data, saves, processes and tasks: everything keyed to the
+package uses the applicationId (the task affinities `${applicationId}.*`, SDL's USB permission broadcast
+`<applicationId>.USB_PERMISSION`).
+
+Sonic CD used to live only on a local branch with a copied engine; since 1.0.0-beta10 it is part of main, and a private build
+is simply main built with `PERSONAL_DATA=1`.

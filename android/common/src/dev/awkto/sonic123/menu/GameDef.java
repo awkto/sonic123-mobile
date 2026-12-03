@@ -3,10 +3,11 @@ package dev.awkto.sonic123.menu;
 
 /**
  * The five games of the menu: Sonic 1 and Sonic 2 on RSDKv4, and three ways to play the Sonic 3 & Knuckles ROM on Sonic 3
- * A.I.R. (the whole game from Angel Island, Sonic 3 alone which ends after Launch Base, Sonic & Knuckles from Mushroom Hill).
+ * A.I.R. (the whole game from Angel Island, Sonic 3 alone which ends after Launch Base, Sonic & Knuckles from Mushroom Hill),
+ * and Sonic CD on TimeFlash's RSDKv3 (8 save slots, a time travel mode per slot).
  */
 public final class GameDef {
-    public static final int RSDK = 0, AIR = 1;
+    public static final int RSDK = 0, AIR = 1, CD = 2;
 
     /** a "Who's playing?" choice: label, note, the engine's id, the art (null = placeholder) */
     public static final class Char {
@@ -46,6 +47,9 @@ public final class GameDef {
     }
 
     public boolean isAir() { return engine == AIR; }
+    public boolean isCd() { return engine == CD; }
+    /** save slots on the slot screen: 8 for Sonic CD (TimeFlash's: 1-4 the 2011 game's own, 5-8 TimeFlash's), else 4 */
+    public int slotCount() { return isCd() ? 8 : 4; }
     public String firstAct() { return acts[0]; }
 
     // ---------------------------------------------------------------- the stage lists
@@ -57,6 +61,28 @@ public final class GameDef {
         "Aquatic Ruin Zone 1", "Aquatic Ruin Zone 2", "Casino Night Zone 1", "Casino Night Zone 2", "Hill Top Zone 1", "Hill Top Zone 2",
         "Mystic Cave Zone 1", "Mystic Cave Zone 2", "Oil Ocean Zone 1", "Oil Ocean Zone 2", "Metropolis Zone 1", "Metropolis Zone 2",
         "Metropolis Zone 3", "Sky Chase Zone", "Wing Fortress Zone", "Death Egg Zone", "Hidden Palace Zone" };
+
+    /** Sonic CD: the seven zones, their stage folder prefixes and art names; acts 1-2 start in the Present, act 3 in the Good
+     *  Future (TimeFlash's level select) */
+    public static final String[] CD_ZONES = { "Palmtree Panic", "Collision Chaos", "Tidal Tempest", "Quartz Quadrant", "Wacky Workbench",
+        "Stardust Speedway", "Metallic Madness" };
+    public static final String[] CD_ZONE_KEYS = { "pp", "cc", "tt", "qq", "ww", "ss", "mm" };
+    private static final String[] CD_FOLDER = { "R1", "R3", "R4", "R5", "R6", "R7", "R8" };
+    /** the stage folder of an act in a time period (0 Present, 1 Past, 2 Good Future, 3 Bad Future); act 3 has no Present / Past */
+    public static String cdFolder(int zone, int act, int period) {
+        if (act == 3 && period < 2) period = 2;
+        return CD_FOLDER[zone] + act + (char) ('A' + period);
+    }
+    private static final String[][] CD_ACTS = cdActs();
+    private static String[][] cdActs() {
+        String[] n = new String[21], k = new String[21];
+        for (int z = 0; z < 7; z++)
+            for (int a = 1; a <= 3; a++) {
+                n[z * 3 + a - 1] = CD_ZONES[z] + " " + a;
+                k[z * 3 + a - 1] = cdFolder(z, a, a == 3 ? 2 : 0);
+            }
+        return new String[][] { n, k };
+    }
 
     /** A.I.R. zone ids (high byte of zone/act) */
     public static final String[] AIR_ZONES = { "Angel Island", "Hydrocity", "Marble Garden", "Carnival Night", "Flying Battery", "IceCap",
@@ -114,6 +140,9 @@ public final class GameDef {
         new GameDef("s2", RSDK, "s2", "Sonic the Hedgehog 2", "Sonic 2", "2013 remaster · RSDKv4", 0xFFF5A623, 7, S2_ACTS, indices(S2_ACTS.length), -1,
             new Char("Sonic & Tails", "Tails follows", 3, "s2/char-sonic", "s2/char-tails"), new Char("Sonic", "Alone", 0, "s2/char-sonic"),
             new Char("Tails", "Alone", 1, "s2/char-tails"), new Char("Knuckles", "Glides, climbs", 2, "s2/char-knuckles")),
+        // Sonic CD (TimeFlash): after Sonic 2, in release order (the mockup's default); Tails is unlocked by a finished game
+        new GameDef("cd", CD, "cd", "Sonic CD", "Sonic CD", "2011 remaster · RSDKv3 · TimeFlash", 0xFF8E5CF7, 7, CD_ACTS[0], CD_ACTS[1], -1,
+            new Char("Sonic", "The game's hero", 0, "cd/ig-sonic"), new Char("Tails", "Finish the game", 1, "cd/ig-tails")),
         new GameDef("s3k", AIR, "s3", "Sonic 3 & Knuckles", "Sonic 3 & K", "Sonic 3 A.I.R. · from Angel Island", 0xFFE5484D, 7,
             S3K_ACTS[0], S3K_ACTS[1], -1,
             new Char("Sonic & Tails", "Tails follows", 0, "air/char-sonic_tails"), new Char("Sonic", "Alone", 1, "air/char-sonic"),
@@ -140,6 +169,7 @@ public final class GameDef {
     }
 
     public String charName(int engineId) {
+        if (isCd()) return engineId == 1 ? "Tails" : "Sonic";
         if (isAir()) return new String[] { "Sonic & Tails", "Sonic", "Tails", "Knuckles", "Knuckles & Tails" }[Math.max(0, Math.min(4, engineId))];
         return new String[] { "Sonic", "Tails", "Knuckles", "Sonic & Tails" }[Math.max(0, Math.min(3, engineId))];
     }
@@ -158,6 +188,7 @@ public final class GameDef {
 
     /** a zone picture for an act of this game: the act select screenshot (S1 / S2) or a captured frame (S3&K) */
     public String zoneArt(int key) {
+        if (isCd()) return "cd/ta-" + CD_ZONE_KEYS[Math.max(0, Math.min(6, key))];
         if (!isAir()) return data + "/zone-" + key;
         return "s3/zone-" + String.format(java.util.Locale.ROOT, "%04x", key & 0xFF00);
     }

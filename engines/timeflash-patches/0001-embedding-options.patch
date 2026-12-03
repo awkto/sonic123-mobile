@@ -1,0 +1,512 @@
+diff --git a/engine/CMakeLists.txt b/engine/CMakeLists.txt
+index 2b429aa..1be24cd 100644
+--- a/engine/CMakeLists.txt
++++ b/engine/CMakeLists.txt
+@@ -20,6 +20,24 @@ set(RETRO_NAME "RSDKv3")
+ 
+ set(RETRO_OUTPUT_NAME ${RETRO_NAME} CACHE STRING "The exported name of the executable.")
+ 
++# Embedding the engine in another app's CMake build (e.g. next to another RSDK engine in one Android app). The defaults
++# build TimeFlash's own targets and app unchanged.
++#  TF_TARGET          the engine's CMake target (and on Android the library name: lib<TF_TARGET>.so)
++#  TF_DEP_PREFIX      prefix of the ogg / vorbis / theora static targets built from source (<prefix>ogg, ...)
++#  TF_OGG_DIR, TF_VORBIS_DIR, TF_THEORA_DIR   where those sources are (default: dependencies/<platform>/lib*)
++#  TF_JNI_GAME_CLASS, TF_JNI_MAP_CLASS        Android: the Java classes the JNI functions belong to (TFAndroid.cpp,
++#                     TFFast.cpp: the game activity; TFMap.cpp: the level map's native class)
++#  TF_EXTRA_SOURCES   more sources built into the engine: the embedding app's bridge, which implements the TF_Embed*
++#                     hooks (TimeFlash.hpp) for its own pause / end handling; setting it defines TF_EMBED_HOOKS=1
++set(TF_TARGET "RetroEngine" CACHE STRING "The engine's CMake target name.")
++set(TF_DEP_PREFIX "lib" CACHE STRING "Prefix of the ogg / vorbis / theora targets built from source.")
++set(TF_OGG_DIR "" CACHE PATH "${TF_DEP_PREFIX}ogg sources (default dependencies/<platform>/libogg).")
++set(TF_VORBIS_DIR "" CACHE PATH "${TF_DEP_PREFIX}vorbis sources (default dependencies/<platform>/libvorbis).")
++set(TF_THEORA_DIR "" CACHE PATH "${TF_DEP_PREFIX}theora sources (default dependencies/<platform>/libtheora).")
++set(TF_JNI_GAME_CLASS "dev.awkto.timeflash.GameActivity" CACHE STRING "Android: the Java class of the game JNI functions.")
++set(TF_JNI_MAP_CLASS "dev.awkto.timeflash.MapNative" CACHE STRING "Android: the Java class of the level map JNI functions.")
++set(TF_EXTRA_SOURCES "" CACHE STRING "More sources built into the engine (an embedding app's TF_Embed* hooks).")
++
+ set(RETRO_FILES
+     dependencies/all/tinyxml2/tinyxml2.cpp
+     RSDKv3/Animation.cpp
+@@ -76,28 +94,52 @@ endif()
+ 
+ include(platforms/${PLATFORM}.cmake)
+ 
+-set_target_properties(RetroEngine PROPERTIES OUTPUT_NAME ${RETRO_OUTPUT_NAME})
++set_target_properties(${TF_TARGET} PROPERTIES OUTPUT_NAME ${RETRO_OUTPUT_NAME})
++
++if(TF_EXTRA_SOURCES)
++    target_sources(${TF_TARGET} PRIVATE ${TF_EXTRA_SOURCES})
++    target_compile_definitions(${TF_TARGET} PRIVATE TF_EMBED_HOOKS=1)
++endif()
++
++# JNI names: the Java class name mangled (_ -> _1, . -> _)
++string(REPLACE "_" "_1" TF_JNI_GAME_MANGLED "${TF_JNI_GAME_CLASS}")
++string(REPLACE "." "_" TF_JNI_GAME_MANGLED "${TF_JNI_GAME_MANGLED}")
++string(REPLACE "_" "_1" TF_JNI_MAP_MANGLED "${TF_JNI_MAP_CLASS}")
++string(REPLACE "." "_" TF_JNI_MAP_MANGLED "${TF_JNI_MAP_MANGLED}")
++target_compile_definitions(${TF_TARGET} PRIVATE TF_JNI_GAME=${TF_JNI_GAME_MANGLED} TF_JNI_MAP=${TF_JNI_MAP_MANGLED})
+ 
+ if(COMPILE_OGG)
+-    set(OGG_DIR dependencies/${DEP_PATH}/libogg)
++    if(TF_OGG_DIR)
++        set(OGG_DIR ${TF_OGG_DIR})
++    else()
++        set(OGG_DIR dependencies/${DEP_PATH}/libogg)
++    endif()
+     add_library(
+-        libogg
++        ${TF_DEP_PREFIX}ogg
+         STATIC
+         ${OGG_DIR}/src/bitwise.c
+         ${OGG_DIR}/src/framing.c
+     )
+ 
+-    target_compile_options(libogg PRIVATE ${OGG_FLAGS})
++    target_compile_options(${TF_DEP_PREFIX}ogg PRIVATE ${OGG_FLAGS})
+ 
+-    target_include_directories(libogg PRIVATE ${OGG_DIR}/include)
+-    target_include_directories(RetroEngine PRIVATE ${OGG_DIR}/include)
+-    target_link_libraries(RetroEngine libogg)
++    target_include_directories(${TF_DEP_PREFIX}ogg PRIVATE ${OGG_DIR}/include)
++    target_include_directories(${TF_TARGET} PRIVATE ${OGG_DIR}/include)
++    target_link_libraries(${TF_TARGET} ${TF_DEP_PREFIX}ogg)
+ endif()
+ 
+ if(COMPILE_VORBIS)
+-    set(VORBIS_DIR dependencies/${DEP_PATH}/libvorbis)
+-    set(OGG_DIR dependencies/${DEP_PATH}/libogg)
+-    add_library(libvorbis STATIC
++    if(TF_VORBIS_DIR)
++        set(VORBIS_DIR ${TF_VORBIS_DIR})
++    else()
++        set(VORBIS_DIR dependencies/${DEP_PATH}/libvorbis)
++    endif()
++    if(TF_OGG_DIR)
++        set(OGG_DIR ${TF_OGG_DIR})
++    else()
++        set(OGG_DIR dependencies/${DEP_PATH}/libogg)
++    endif()
++    add_library(${TF_DEP_PREFIX}vorbis STATIC
+         ${VORBIS_DIR}/lib/analysis.c
+         ${VORBIS_DIR}/lib/barkmel.c
+         ${VORBIS_DIR}/lib/bitrate.c
+@@ -124,22 +166,26 @@ if(COMPILE_VORBIS)
+         ${VORBIS_DIR}/lib/window.c
+     )
+ 
+-    target_compile_options(libvorbis PRIVATE ${VORBIS_FLAGS})
++    target_compile_options(${TF_DEP_PREFIX}vorbis PRIVATE ${VORBIS_FLAGS})
+ 
+-    target_include_directories(libvorbis
++    target_include_directories(${TF_DEP_PREFIX}vorbis
+     PRIVATE
+     ${VORBIS_DIR}/include
+     ${VORBIS_DIR}/lib
+     ${OGG_DIR}/include
+     )
+-    target_include_directories(RetroEngine PRIVATE ${VORBIS_DIR}/include)
+-    target_link_libraries(RetroEngine libvorbis libogg)
++    target_include_directories(${TF_TARGET} PRIVATE ${VORBIS_DIR}/include)
++    target_link_libraries(${TF_TARGET} ${TF_DEP_PREFIX}vorbis ${TF_DEP_PREFIX}ogg)
+ endif()
+ 
+ if(COMPILE_THEORA)
+-    set(THEORA_DIR dependencies/${DEP_PATH}/libtheora)
++    if(TF_THEORA_DIR)
++        set(THEORA_DIR ${TF_THEORA_DIR})
++    else()
++        set(THEORA_DIR dependencies/${DEP_PATH}/libtheora)
++    endif()
+ 
+-    add_library(libtheora STATIC
++    add_library(${TF_DEP_PREFIX}theora STATIC
+         ${THEORA_DIR}/lib/analyze.c
+         ${THEORA_DIR}/lib/apiwrapper.c
+         ${THEORA_DIR}/lib/bitpack.c
+@@ -169,27 +215,27 @@ if(COMPILE_THEORA)
+         ${THEORA_DIR}/lib/tokenize.c
+     )
+ 
+-    target_compile_options(libtheora PRIVATE ${THEORA_FLAGS})
++    target_compile_options(${TF_DEP_PREFIX}theora PRIVATE ${THEORA_FLAGS})
+ 
+-    target_include_directories(libtheora PRIVATE ${THEORA_DIR}/include ${OGG_DIR}/include)
+-    target_include_directories(RetroEngine PRIVATE ${THEORA_DIR}/include)
+-    target_link_libraries(RetroEngine libtheora)
++    target_include_directories(${TF_DEP_PREFIX}theora PRIVATE ${THEORA_DIR}/include ${OGG_DIR}/include)
++    target_include_directories(${TF_TARGET} PRIVATE ${THEORA_DIR}/include)
++    target_link_libraries(${TF_TARGET} ${TF_DEP_PREFIX}theora)
+ endif()
+ 
+-target_include_directories(RetroEngine PRIVATE
++target_include_directories(${TF_TARGET} PRIVATE
+     RSDKv3/
+     dependencies/all/theoraplay/
+     dependencies/all/tinyxml2/
+ )
+ 
+ if(DEFINED DEP_PATH)
+-    target_include_directories(RetroEngine PRIVATE
++    target_include_directories(${TF_TARGET} PRIVATE
+         dependencies/${DEP_PATH}/
+     )
+ endif()
+ 
+ 
+-target_compile_definitions(RetroEngine PRIVATE
++target_compile_definitions(${TF_TARGET} PRIVATE
+     RETRO_USE_MOD_LOADER=$<BOOL:${RETRO_MOD_LOADER}>
+     RETRO_USING_OPENGL=$<BOOL:${RETRO_USE_HW_RENDER}>
+     RETRO_USE_SDL${RETRO_SDL_VERSION}=1
+diff --git a/engine/RSDKv3/Drawing.cpp b/engine/RSDKv3/Drawing.cpp
+index 020edc5..39b7d86 100644
+--- a/engine/RSDKv3/Drawing.cpp
++++ b/engine/RSDKv3/Drawing.cpp
+@@ -1251,7 +1251,8 @@ void SetFullScreen(bool fs)
+         Engine.useFBTexture = Engine.scalingMode;
+ #if RETRO_USING_SDL2
+         SDL_SetWindowFullscreen(Engine.window, SDL_FALSE);
+-        SDL_SetWindowSize(Engine.window, SCREEN_XSIZE_CONFIG * Engine.windowScale, SCREEN_YSIZE_BASE * Engine.windowScale); // #52: the unzoomed size
++        if (RETRO_PLATFORM != RETRO_ANDROID) // on Android the window is the surface: never resized, it follows the device
++            SDL_SetWindowSize(Engine.window, SCREEN_XSIZE_CONFIG * Engine.windowScale, SCREEN_YSIZE_BASE * Engine.windowScale); // #52: the unzoomed size
+         SDL_SetWindowPosition(Engine.window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+         SDL_RestoreWindow(Engine.window);
+ #if RETRO_USING_OPENGL
+@@ -1449,7 +1450,7 @@ bool TF_ResizeScreen(int width)
+         if (width == TF_ZoomBaseWidth())
+             return false;
+         SCREEN_XSIZE_CONFIG = width;
+-        if (!Engine.isFullScreen)
++        if (!Engine.isFullScreen && RETRO_PLATFORM != RETRO_ANDROID) // Android: see above
+             SDL_SetWindowSize(Engine.window, width * Engine.windowScale, SCREEN_YSIZE_BASE * Engine.windowScale);
+         TF_ZoomBaseChanged(width);
+         printf("TF: screen width %d (zoomed %dx%d)\n", width, SCREEN_XSIZE, SCREEN_YSIZE);
+@@ -1472,7 +1473,7 @@ bool TF_ResizeScreen(int width)
+     Engine.frameBuffer   = nullptr;
+     Engine.frameBuffer2x = nullptr;
+ 
+-    if (!Engine.isFullScreen)
++    if (!Engine.isFullScreen && RETRO_PLATFORM != RETRO_ANDROID) // Android: see above
+         SDL_SetWindowSize(Engine.window, SCREEN_XSIZE * Engine.windowScale, SCREEN_YSIZE * Engine.windowScale);
+     SDL_RenderSetLogicalSize(Engine.renderer, SCREEN_XSIZE, SCREEN_YSIZE);
+     Engine.screenBuffer = SDL_CreateTexture(Engine.renderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING, SCREEN_XSIZE, SCREEN_YSIZE);
+diff --git a/engine/RSDKv3/RetroEngine.cpp b/engine/RSDKv3/RetroEngine.cpp
+index 11230a5..6af5f56 100644
+--- a/engine/RSDKv3/RetroEngine.cpp
++++ b/engine/RSDKv3/RetroEngine.cpp
+@@ -465,6 +465,7 @@ void RetroEngine::Run()
+ #if !RETRO_USE_ORIGINAL_CODE
+         // level map (#26) open: the loop is parked, nothing runs or draws (the map reads the game state meanwhile)
+         if (tfMapPaused) {
++            TF_EmbedParkedFrame(); // an embedding app answers while the loop is parked
+             TF_MapParked();
+ #ifndef __EMSCRIPTEN__
+             SDL_Delay(16);
+@@ -514,6 +515,9 @@ void RetroEngine::Run()
+         EM_ASM({ Module.tfFrames = (Module.tfFrames | 0) + 1; }); // engine frame counter for the page's fps meter
+         TF_TransWebPoll();
+ #endif
++#if !RETRO_USE_ORIGINAL_CODE
++        TF_EmbedFrame(); // an embedding app's per-frame work (TF_EMBED_HOOKS)
++#endif
+ #if RETRO_PLATFORM == RETRO_ANDROID && !RETRO_USE_ORIGINAL_CODE
+         TF_AndroidPoll(); // mode / transition picked on the Android settings page
+ #endif
+@@ -1528,6 +1532,8 @@ void RetroEngine::Callback(int callbackID)
+         case CALLBACK_PAUSE_REQUESTED: // PC/Mobile = Pause Requested (Mobile uses in-game menu, PC does as well if devMenu is active)
+             if (TF_SkipOwnsStart()) // #48: this Start skips the act end
+                 break;
++            if (TF_EmbedPause()) // an embedding app shows its own pause screen
++                break;
+             // I know this is kinda lazy and a copout, buuuuuuut the in-game menu is so much better than the janky PC one
+             stageMode = STAGEMODE_PAUSED;
+             PauseSound();
+diff --git a/engine/RSDKv3/Scene.cpp b/engine/RSDKv3/Scene.cpp
+index 05bc8ca..e60d198 100644
+--- a/engine/RSDKv3/Scene.cpp
++++ b/engine/RSDKv3/Scene.cpp
+@@ -280,7 +280,7 @@ void ProcessStage(void)
+             lastYSize = -1;
+             CheckKeyDown(&keyDown, 0xFF);
+             CheckKeyPress(&keyPress, 0xFF);
+-            if (pauseEnabled && keyPress.start && !TF_SkipOwnsStart()) {
++            if (pauseEnabled && keyPress.start && !TF_SkipOwnsStart() && !TF_EmbedPause()) { // or an embedding app's pause
+                 stageMode = STAGEMODE_PAUSED;
+                 PauseSound();
+             }
+diff --git a/engine/RSDKv3/TFAndroid.cpp b/engine/RSDKv3/TFAndroid.cpp
+index 20c42b3..a2e13f3 100644
+--- a/engine/RSDKv3/TFAndroid.cpp
++++ b/engine/RSDKv3/TFAndroid.cpp
+@@ -156,42 +156,42 @@ void TF_AndroidPoll()
+ 
+ #if RETRO_PLATFORM == RETRO_ANDROID
+ extern "C" {
+-JNIEXPORT void JNICALL Java_dev_awkto_timeflash_GameActivity_nativeSetTouchPad(JNIEnv *, jclass, jint mask)
++JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetTouchPad)(JNIEnv *, jclass, jint mask)
+ {
+     int old = tfTouchMask.exchange(mask);
+     tfTouchLatch.fetch_or(mask & ~old);
+ }
+ // engine order: 0 original, 1 classic, 2 modern, 3 free, 4 rings (TFGameMode)
+-JNIEXPORT void JNICALL Java_dev_awkto_timeflash_GameActivity_nativeSetGameMode(JNIEnv *, jclass, jint mode) { tfReqMode.store(mode); }
++JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetGameMode)(JNIEnv *, jclass, jint mode) { tfReqMode.store(mode); }
+ // #58: what the on-screen face buttons do right now: the play mode (TFGameMode), + 16 in the menus (the presentation stage list,
+ // where B is back). Read from the UI thread a few times a second; plain ints, a stale value only means one late redraw.
+-JNIEXPORT jint JNICALL Java_dev_awkto_timeflash_GameActivity_nativeControlMode(JNIEnv *, jclass)
++JNIEXPORT jint JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeControlMode)(JNIEnv *, jclass)
+ {
+     return tfGameMode | (activeStageList == STAGELIST_PRESENTATION ? 16 : 0);
+ }
+ // engine order: instant tiles sweep wind rip radial dither blinds anchored warpstrip (TFTransStyle)
+-JNIEXPORT void JNICALL Java_dev_awkto_timeflash_GameActivity_nativeSetTransition(JNIEnv *, jclass, jint style) { tfReqStyle.store(style); }
++JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetTransition)(JNIEnv *, jclass, jint style) { tfReqStyle.store(style); }
+ // #44: bit per engine style id; one bit = that style, two or more = a random one of them on every time travel
+-JNIEXPORT void JNICALL Java_dev_awkto_timeflash_GameActivity_nativeSetTransitionPool(JNIEnv *, jclass, jint mask) { tfReqPool.store(mask); }
++JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetTransitionPool)(JNIEnv *, jclass, jint mask) { tfReqPool.store(mask); }
+ // #28: 0 normal, 1 slow, 2 slower
+-JNIEXPORT void JNICALL Java_dev_awkto_timeflash_GameActivity_nativeSetTransitionSpeed(JNIEnv *, jclass, jint speed) { tfReqSpeed.store(speed); }
++JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetTransitionSpeed)(JNIEnv *, jclass, jint speed) { tfReqSpeed.store(speed); }
+ // #28: 0 JP/EU, 1 US
+-JNIEXPORT void JNICALL Java_dev_awkto_timeflash_GameActivity_nativeSetSoundtrack(JNIEnv *, jclass, jint st) { tfReqSoundtrack.store(st); }
++JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetSoundtrack)(JNIEnv *, jclass, jint st) { tfReqSoundtrack.store(st); }
+ // #28: 0 Sonic 2 style (modern), 1 Sega CD style (classic)
+-JNIEXPORT void JNICALL Java_dev_awkto_timeflash_GameActivity_nativeSetSpindash(JNIEnv *, jclass, jint cd) { tfReqSpindash.store(cd); }
++JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetSpindash)(JNIEnv *, jclass, jint cd) { tfReqSpindash.store(cd); }
+ // #28: 1 immersive full screen, 0 system bars visible
+-JNIEXPORT void JNICALL Java_dev_awkto_timeflash_GameActivity_nativeSetFullscreen(JNIEnv *, jclass, jint fs) { tfReqFullscreen.store(fs); }
++JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetFullscreen)(JNIEnv *, jclass, jint fs) { tfReqFullscreen.store(fs); }
+ // #42: 0 classic, 1 mania
+-JNIEXPORT void JNICALL Java_dev_awkto_timeflash_GameActivity_nativeSetCameraStyle(JNIEnv *, jclass, jint cam) { tfReqCamera.store(cam); }
++JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetCameraStyle)(JNIEnv *, jclass, jint cam) { tfReqCamera.store(cam); }
+ // #52: 0 default view, 1 zoom 1 (1.25x), 2 zoom 2 (1.5x)
+-JNIEXPORT void JNICALL Java_dev_awkto_timeflash_GameActivity_nativeSetZoom(JNIEnv *, jclass, jint level) { tfReqZoom.store(level); }
++JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetZoom)(JNIEnv *, jclass, jint level) { tfReqZoom.store(level); }
+ // #60: jump sound 0 Sonic CD, 1 Sonic 3 style (classic), 2 hybrid
+-JNIEXPORT void JNICALL Java_dev_awkto_timeflash_GameActivity_nativeSetJumpSound(JNIEnv *, jclass, jint js) { tfReqJump.store(js); }
++JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetJumpSound)(JNIEnv *, jclass, jint js) { tfReqJump.store(js); }
+ // #69: jump volume, percent (100, 70, 50)
+-JNIEXPORT void JNICALL Java_dev_awkto_timeflash_GameActivity_nativeSetJumpVolume(JNIEnv *, jclass, jint pct) { tfReqJumpVol.store(pct); }
++JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetJumpVolume)(JNIEnv *, jclass, jint pct) { tfReqJumpVol.store(pct); }
+ // the Back key: back in the title menus, quit on the title itself (not from a gamepad), the settings page in a stage (next frame)
+-JNIEXPORT void JNICALL Java_dev_awkto_timeflash_GameActivity_nativeQuit(JNIEnv *, jclass) { tfReqQuit.store(1); }
+-JNIEXPORT void JNICALL Java_dev_awkto_timeflash_GameActivity_nativeBackKey(JNIEnv *, jclass, jboolean mayQuit) { tfReqBack.store(mayQuit ? 2 : 1); }
++JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeQuit)(JNIEnv *, jclass) { tfReqQuit.store(1); }
++JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeBackKey)(JNIEnv *, jclass, jboolean mayQuit) { tfReqBack.store(mayQuit ? 2 : 1); }
+ }
+ #endif
+ 
+diff --git a/engine/RSDKv3/TFFast.cpp b/engine/RSDKv3/TFFast.cpp
+index 7532042..da47179 100644
+--- a/engine/RSDKv3/TFFast.cpp
++++ b/engine/RSDKv3/TFFast.cpp
+@@ -150,9 +150,9 @@ void TF_FastPoll()
+ #if RETRO_PLATFORM == RETRO_ANDROID
+ extern "C" {
+ // #33: 2 / 3 / 4 / 6 (the >> button itself is TF_TOUCH_FF in the touch mask)
+-JNIEXPORT void JNICALL Java_dev_awkto_timeflash_GameActivity_nativeSetFastForwardSpeed(JNIEnv *, jclass, jint speed) { tfReqFFSpeed.store(speed); }
++JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetFastForwardSpeed)(JNIEnv *, jclass, jint speed) { tfReqFFSpeed.store(speed); }
+ // #32: 1 on, 0 off
+-JNIEXPORT void JNICALL Java_dev_awkto_timeflash_GameActivity_nativeSetSkipActEnd(JNIEnv *, jclass, jint on) { tfReqSkip.store(on ? 1 : 0); }
++JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetSkipActEnd)(JNIEnv *, jclass, jint on) { tfReqSkip.store(on ? 1 : 0); }
+ }
+ #endif
+ 
+diff --git a/engine/RSDKv3/TFFront.cpp b/engine/RSDKv3/TFFront.cpp
+index 1a42ce5..5fd6eae 100644
+--- a/engine/RSDKv3/TFFront.cpp
++++ b/engine/RSDKv3/TFFront.cpp
+@@ -36,11 +36,15 @@ extern int viewOffsetX, viewOffsetY, viewWidth, viewHeight;
+ bool tfClassicMenus = false, tfClassicMenusCfg = false;
+ // Native front (the Android app): the platform draws the title and the save slots itself, so this front end is never shown.
+ // [TimeFlash] NativeStart says what one engine run does: "continue N", "new N <mode>", "level N <stage folder>" (a used slot from
+-// that act), "newlevel N <mode> <stage folder>", "intro" (the original Sega logo and title, until it would go on), or empty
+-// (the original menus with ClassicMenus=true; otherwise nothing). Wherever this front end would open (game over, the pause
+-// menu's Exit, the end of the credits), the engine quits instead and the app shows its slot screen again.
++// that act), "newlevel N <mode> <stage folder>", "nosave <mode> [stage folder]" (a game that is never saved, from Palmtree
++// Panic 1 or that act), "intro" (the original Sega logo and title, until it would go on), or empty (the original menus with
++// ClassicMenus=true; otherwise nothing). [TimeFlash] NativePlayer picks a new game's character (0 Sonic, 1 Tails). Wherever
++// this front end would open (game over, the pause menu's Exit, the end of the credits), the engine quits instead and the app
++// shows its slot screen again (or, with an embedding app's hooks, TF_EmbedEnd takes over).
+ bool tfNativeFront = false, tfNativeFrontCfg = false;
+ char tfNativeStartCfg[0x80] = "";
++int tfNativePlayerCfg = 0;
++bool tfAppMenuCfg     = false;
+ static char tfNativeStart[0x80] = "";
+ static bool tfNativeBooted = false, tfNativeIntro = false, tfNativeClassic = false;
+ 
+@@ -635,7 +639,7 @@ static void StartGame(int slot, bool fresh, int mode, const char *folder = NULL)
+         SideRead();
+     int *r = SlotRAM(slot);
+     if (fresh) {
+-        r[0] = 0;     // Sonic
++        r[0] = tfNativeFront && tfNativePlayerCfg == 1 ? 1 : 0; // Sonic, or Tails ([TimeFlash] NativePlayer)
+         r[1] = 3;     // lives
+         r[2] = 0;     // score
+         r[3] = 1;     // stage list position + 1: Palmtree Panic 1 Present
+@@ -1085,10 +1089,56 @@ static void NativeQuit(const char *why)
+         tfActiveSlot = 0;
+     }
+     StopMusic();
++    if (TF_EmbedEnd(why)) // an embedding app takes over (its own menu), the engine is not quit
++        return;
+     printf("TF: native front: %s, quitting to the app\n", why);
+     Engine.gameMode = ENGINE_EXITGAME;
+ }
+ 
++// "nosave <mode> [stage folder]": a game that is never saved (Options.GameMode 0), from Palmtree Panic 1 or that act, with
++// StartGame's new game values and the character of [TimeFlash] NativePlayer
++static void StartNoSave(int mode, const char *folder)
++{
++    TF_TransCancel();
++    TF_SetGameMode(mode, false);
++    SetGlobalVariableByName("Options.GameMode", 0);
++    SetGlobalVariableByName("Options.SaveSlot", 0);
++    SetGlobalVariableByName("Player.Lives", 3);
++    SetGlobalVariableByName("Player.Score", 0);
++    SetGlobalVariableByName("Player.ScoreBonus", 50000);
++    SetGlobalVariableByName("Good_Future_List", 0);
++    SetGlobalVariableByName("Good_Future", 0);
++    SetGlobalVariableByName("Good_Future_Count", 0);
++    SetGlobalVariableByName("MetalSonic_List", 0);
++    SetGlobalVariableByName("Transporter_Destroyed", 0);
++    SetGlobalVariableByName("MetalSonic_Destroyed", 0);
++    SetGlobalVariableByName("SpecialStage.TimeStones", 0);
++    SetGlobalVariableByName("SpecialStage.ListPos", 0);
++    SetGlobalVariableByName("LampPost.Check", 0);
++    SetGlobalVariableByName("Warp.XPos", 0);
++    int pos = 0;
++    if (folder && *folder)
++        for (int s = 0; s < stageListCount[STAGELIST_REGULAR]; ++s)
++            if (!strcasecmp(stageList[STAGELIST_REGULAR][s].folder, folder)) {
++                pos = s;
++                break;
++            }
++    playerListPos = tfNativePlayerCfg == 1 ? 1 : 0;
++    SetGlobalVariableByName("Stage.PlayerListPos", playerListPos);
++    WebCanvas(false);
++    tfActiveSlot       = 0;
++    tfPlayFrames       = 0;
++    tfFrontActive      = false;
++    tfFrontBypass      = false;
++    StopMusic();
++    activeStageList    = STAGELIST_REGULAR;
++    stageListPosition  = pos;
++    stageMode          = STAGEMODE_LOAD;
++    Engine.gameMode    = ENGINE_MAINGAME;
++    Engine.highResMode = false;
++    printf("TF: native front: no save, mode %s -> position %d (%s)\n", TF_GameModeName(mode), pos, stageList[STAGELIST_REGULAR][pos].folder);
++}
++
+ static bool NativeBoot()
+ {
+     char verb[16] = "", a[0x40] = "", b[0x40] = "";
+@@ -1100,6 +1150,13 @@ static bool NativeBoot()
+         printf("TF: native front: original intro\n");
+         return false; // the presentation stage loads as it is
+     }
++    if (n >= 1 && !strcasecmp(verb, "nosave")) {
++        char m[0x40] = "", f[0x40] = "";
++        sscanf(tfNativeStart, "%15s %63s %63s", verb, m, f);
++        int mode = TF_GameModeFromName(m);
++        StartNoSave(mode < 0 ? tfGameMode : mode, f);
++        return true;
++    }
+     if (n < 1 || !verb[0]) {
+         if (tfClassicMenus) {
+             tfNativeClassic = true;
+diff --git a/engine/RSDKv3/TFMap.cpp b/engine/RSDKv3/TFMap.cpp
+index 13239b5..1040c01 100644
+--- a/engine/RSDKv3/TFMap.cpp
++++ b/engine/RSDKv3/TFMap.cpp
+@@ -1323,7 +1323,7 @@ void TF_MapSelfTest(const char *arg)
+ 
+ #if RETRO_PLATFORM == RETRO_ANDROID
+ extern "C" {
+-#define MAPJNI(ret, name) JNIEXPORT ret JNICALL Java_dev_awkto_timeflash_MapNative_##name
++#define MAPJNI(ret, name) JNIEXPORT ret JNICALL TF_JNI_NAME(TF_JNI_MAP, name)
+ MAPJNI(jboolean, nativePause)(JNIEnv *, jclass, jboolean on) { return tf_map_pause(on) ? JNI_TRUE : JNI_FALSE; }
+ MAPJNI(jboolean, nativeInStage)(JNIEnv *, jclass) { return tf_map_in_stage() ? JNI_TRUE : JNI_FALSE; } // #51
+ MAPJNI(jstring, nativeOpen)(JNIEnv *env, jclass) { return env->NewStringUTF(tf_map_open()); }
+diff --git a/engine/RSDKv3/TimeFlash.hpp b/engine/RSDKv3/TimeFlash.hpp
+index ac9ee9a..ff6129b 100644
+--- a/engine/RSDKv3/TimeFlash.hpp
++++ b/engine/RSDKv3/TimeFlash.hpp
+@@ -355,6 +355,32 @@ void TF_FrontOnSaveWrite();      // WriteSaveRAMData succeeded: the sidecar fiel
+ bool TF_FrontSlotActive();       // a game started from a save slot is running (its mode is locked)
+ void TF_FrontBackKey(bool mayQuit); // the Android Back key: the menus' back, quit on the title, settings elsewhere
+ bool TF_AtomicReplace(const char *tmp, const char *path); // rename over (atomic save writes)
++extern int tfNativePlayerCfg;    // [TimeFlash] NativePlayer: the character of a new native front game (0 Sonic, 1 Tails)
++
++// ---- embedding: an app that runs the engine inside its own menu (CMake TF_EXTRA_SOURCES, which defines TF_EMBED_HOOKS=1) ----
++// With [TimeFlash] AppMenu=true the app's bridge (one of TF_EXTRA_SOURCES) implements these; without the hooks they do nothing.
++extern bool tfAppMenuCfg;              // [TimeFlash] AppMenu: the embedding app handles pausing and the end of a run
++#if TF_EMBED_HOOKS
++bool TF_EmbedPause();                  // a pause request (Start, the pause callback): true = the app takes it, no pause menu
++bool TF_EmbedEnd(const char *why);     // the native front would quit the engine: true = the app takes over instead
++void TF_EmbedFrame();                  // once per running frame
++void TF_EmbedParkedFrame();            // once per frame while the loop is parked (level map, tf_map_pause)
++#else
++inline bool TF_EmbedPause() { return false; }
++inline bool TF_EmbedEnd(const char *) { return false; }
++inline void TF_EmbedFrame() {}
++inline void TF_EmbedParkedFrame() {}
++#endif
++
++// Android JNI function names: Java_<class>_<name>; the classes are CMake's TF_JNI_GAME_CLASS / TF_JNI_MAP_CLASS (mangled)
++#ifndef TF_JNI_GAME
++#define TF_JNI_GAME dev_awkto_timeflash_GameActivity
++#endif
++#ifndef TF_JNI_MAP
++#define TF_JNI_MAP dev_awkto_timeflash_MapNative
++#endif
++#define TF_JNI_NAME2(cls, name) Java_##cls##_##name
++#define TF_JNI_NAME(cls, name)  TF_JNI_NAME2(cls, name)
+ 
+ #endif
+ #endif
+diff --git a/engine/RSDKv3/Userdata.cpp b/engine/RSDKv3/Userdata.cpp
+index ab44c44..40f15f5 100644
+--- a/engine/RSDKv3/Userdata.cpp
++++ b/engine/RSDKv3/Userdata.cpp
+@@ -545,6 +545,11 @@ void InitUserdata()
+             tfNativeFrontCfg = false;
+         if (!ini.GetString("TimeFlash", "NativeStart", tfNativeStartCfg))
+             tfNativeStartCfg[0] = 0;
++        if (!ini.GetInteger("TimeFlash", "NativePlayer", &tfNativePlayerCfg))
++            tfNativePlayerCfg = 0;
++        // an embedding app's own pause / end handling (TF_Embed* hooks, TimeFlash.hpp); also written by the app at every start
++        if (!ini.GetBool("TimeFlash", "AppMenu", &tfAppMenuCfg))
++            tfAppMenuCfg = false;
+         if (!ini.GetString("TimeFlash", "TransitionStyle", tfTransStyleCfg))
+             StrCopy(tfTransStyleCfg, "tiles"); // #43, #59 (#50 had a random one of tiles / anchored / sweep)
+         if (!ini.GetInteger("TimeFlash", "TransitionFrames", &tfTransFramesCfg))
+diff --git a/engine/platforms/Android.cmake b/engine/platforms/Android.cmake
+index 83f261f..1a46134 100644
+--- a/engine/platforms/Android.cmake
++++ b/engine/platforms/Android.cmake
+@@ -1,12 +1,12 @@
+-add_library(RetroEngine SHARED ${RETRO_FILES})
++add_library(${TF_TARGET} SHARED ${RETRO_FILES})
+ 
+ # TimeFlash Android app (issue #24, android/ at the repo root, tools/build-android.sh): SDL2 + the software renderer
+ # (SDL_Renderer on GLES), like the web build; the TimeFlash transitions are SW-only. The scripts see a standard (PC) device.
+ set(DEP_PATH android)
+ set(RETRO_SDL_VERSION 2)
+ set(RETRO_USE_HW_RENDER OFF)
+-set(RETRO_OUTPUT_NAME "RetroEngine")
+-target_compile_definitions(RetroEngine PRIVATE TF_ANDROID_STANDARD=1)
++set(RETRO_OUTPUT_NAME ${TF_TARGET}) # lib<TF_TARGET>.so, RetroEngine by default (the app loads it by that name)
++target_compile_definitions(${TF_TARGET} PRIVATE TF_ANDROID_STANDARD=1)
+ 
+ set(COMPILE_OGG TRUE)
+ set(COMPILE_THEORA TRUE)
+@@ -15,7 +15,7 @@ set(OGG_FLAGS -ffast-math -fsigned-char -O2 -fPIC -DPIC -DBYTE_ORDER=LITTLE_ENDI
+ set(THEORA_FLAGS -ffast-math -fsigned-char -O2 -fPIC -DPIC -DBYTE_ORDER=LITTLE_ENDIAN -D_ARM_ASSEM_ -w)
+ set(VORBIS_FLAGS -ffast-math -fsigned-char -O2 -fPIC -DPIC -DBYTE_ORDER=LITTLE_ENDIAN -D_ARM_ASSEM_ -w)
+ 
+-target_link_libraries(RetroEngine
++target_link_libraries(${TF_TARGET}
+     android
+     log
+     z

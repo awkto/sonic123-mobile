@@ -28,6 +28,10 @@ import android.view.View;
  *
  * Contextual: a SKIP pill while the end-of-act sequence can be skipped (host state bit).
  *
+ * Sonic CD (TimeFlash) adds its time buttons in a row above JUMP, following the slot's time travel mode (host.timeButtons()):
+ * Free: PAST / NOW / FUTURE, Rings and Modern: BACK / AHEAD, Classic: none (the time posts travel), the game's menus: BACK. They
+ * carry the game's own time post sprites as icons (host.timeIcon()).
+ *
  * Portrait: the panel under the 4:3 game picture (dark background, opaque). Landscape: a transparent overlay over the
  * full-screen game, the utility row at the top centre (clear of the HUD); touches that hit no control fall through.
  * Multitouch; a finger can slide over the d-pad and between the face buttons. The held game buttons go to the host as a
@@ -36,6 +40,10 @@ import android.view.View;
 public class GamePadView extends View {
     /** game buttons, the same bits as S123TouchBits in the RSDKv4 engine (S123Android.hpp); SUPER only in S3&K */
     public static final int UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, A = 16, B = 32, START = 64, SUPER = 128;
+    /** Sonic CD's time buttons (TimeFlash's X / Y / B) */
+    public static final int PAST = 256, PRESENT = 512, FUTURE = 1024;
+    /** host.timeButtons(): none, Free, Rings, Modern, the game's menus */
+    public static final int TIME_NONE = 0, TIME_FREE = 1, TIME_RINGS = 2, TIME_MODERN = 3, TIME_MENU = 4;
     /** host state bits: fast-forward running / toggled on, a skippable act end runs; zoom level in bits 8..11, fast-forward
      *  speed in bits 12..15 */
     public static final int STATE_FF_ACTIVE = 1, STATE_FF_TOGGLED = 2, STATE_SKIPPABLE = 4;
@@ -61,6 +69,10 @@ public class GamePadView extends View {
         void requestSkip();
         /** S3&K: show the SUPER button */
         boolean hasSuper();
+        /** Sonic CD: which time buttons to show (TIME_*), polled with state() */
+        default int timeButtons() { return TIME_NONE; }
+        /** Sonic CD: the time post sprite for a time button (PAST / FUTURE), or null */
+        default android.graphics.Bitmap timeIcon(int button) { return null; }
     }
 
     private final Host host;
@@ -71,6 +83,13 @@ public class GamePadView extends View {
     private float scale = 1f, overlayOpacity = 0.6f;
     private boolean haptics = true, secondJump = false, hasSuper;
     private int state;
+    private int timeMode = TIME_NONE;
+    private final RectF[] timeRect = { new RectF(), new RectF(), new RectF() };
+    private final int[] timeBit = new int[3];
+    private final String[] timeLabel = new String[3], timeSub = new String[3];
+    private int timeCount;
+    private final android.graphics.Rect src = new android.graphics.Rect();
+    private final RectF dst = new RectF();
 
     // geometry in px
     private float dpadX, dpadY, dpadR;
@@ -101,6 +120,16 @@ public class GamePadView extends View {
                 s = host.state();
             } catch (UnsatisfiedLinkError e) {
                 s = 0;
+            }
+            int tm;
+            try {
+                tm = host.timeButtons();
+            } catch (UnsatisfiedLinkError e) {
+                tm = TIME_NONE;
+            }
+            if (tm != timeMode) {
+                timeMode = tm;
+                relayout();
             }
             if (s != state) {
                 state = s;
@@ -219,10 +248,51 @@ public class GamePadView extends View {
         float startCx = overlay ? x - tbR + tbR * 0.4f + sw : (x - tbR + (w - tbR * 1.6f - tbR)) / 2f;
         startRect.set(startCx - sw, tbY - sh, startCx + sw, tbY + sh);
         ffX = overlay ? startRect.right + tbR * 1.4f : w - tbR * 1.6f;
+        layoutTime();
         // SKIP pill, centred under the utility row
         float kw = u * 0.13f, kh = u * 0.035f, ky = tbY + tbR * (overlay ? 2.7f : 2.9f);
         skipRect.set(w / 2f - kw, ky - kh, w / 2f + kw, ky + kh);
         stroke.setStrokeWidth(Math.max(2f, u * 0.006f));
+    }
+
+    /** Sonic CD's time buttons: a row above JUMP, right-aligned with it */
+    private void layoutTime() {
+        timeCount = 0;
+        switch (timeMode) {
+            case TIME_FREE:
+                setTime(PAST, "PAST", "X");
+                setTime(PRESENT, "NOW", "Y");
+                setTime(FUTURE, "FUTURE", "B");
+                break;
+            case TIME_RINGS:
+                setTime(PAST, "BACK", "10 rings");
+                setTime(FUTURE, "AHEAD", "10 rings");
+                break;
+            case TIME_MODERN:
+                setTime(PAST, "BACK", "arm, run");
+                setTime(FUTURE, "AHEAD", "arm, run");
+                break;
+            case TIME_MENU:
+                setTime(FUTURE, "BACK", null);
+                break;
+            default:
+                break;
+        }
+        if (timeCount == 0) return;
+        float bw = jumpR * 1.0f, bh = jumpR * 0.95f, gap = jumpR * 0.14f;
+        float right = Math.min(getWidth() - jumpR * 0.25f, jumpX + jumpR * 1.1f);
+        float bottom = jumpY - jumpR * 1.35f;
+        for (int i = timeCount - 1, k = 0; i >= 0; i--, k++) {
+            float r = right - k * (bw + gap);
+            timeRect[i].set(r - bw, bottom - bh, r, bottom);
+        }
+    }
+
+    private void setTime(int bit, String label, String sub) {
+        timeBit[timeCount] = bit;
+        timeLabel[timeCount] = label;
+        timeSub[timeCount] = sub;
+        timeCount++;
     }
 
     // ---- hit testing
@@ -276,6 +346,8 @@ public class GamePadView extends View {
         if (near(x, y, ffX, tbY, tr)) return new int[] { CTRL_NONE, FF };
         if (inRect(startRect, x, y, startRect.height() * 0.4f)) return new int[] { CTRL_NONE, START };
         if ((state & STATE_SKIPPABLE) != 0 && inRect(skipRect, x, y, skipRect.height() * 0.4f)) return new int[] { CTRL_NONE, SKIP };
+        for (int i = 0; i < timeCount; i++)
+            if (inRect(timeRect[i], x, y, timeRect[i].height() * 0.08f)) return new int[] { CTRL_NONE, timeBit[i] };
         if (near(x, y, dpadX, dpadY, dpadR * 1.4f)) return new int[] { CTRL_DPAD, dpadMask(x, y) };
         int f = faceMask(x, y);
         if (f != 0) return new int[] { CTRL_FACE, f };
@@ -417,6 +489,9 @@ public class GamePadView extends View {
         fill.setColor(col(BASE, 1f));
         c.drawRect(dpadX - arm, dpadY - arm, dpadX + arm, dpadY + arm, fill);
 
+        // Sonic CD's time buttons
+        for (int i = 0; i < timeCount; i++) drawTime(c, i, (mask & timeBit[i]) != 0);
+
         // face buttons: tinted rings
         drawFace(c, jumpX, jumpY, jumpR, "JUMP", null, TINT_A, (mask & A) != 0);
         if (secondJump) drawFace(c, bX, bY, bR, "B", "JUMP", TINT_B, (mask & B) != 0);
@@ -440,6 +515,50 @@ public class GamePadView extends View {
             text.setTextSize(r * 0.3f);
             text.setColor(col(on ? Color.WHITE : EDGE, 0.9f));
             c.drawText(label, x, y + r * 0.55f, text);
+        }
+    }
+
+    private static final int TIME_TINT = Color.rgb(200, 156, 255);
+
+    private void drawTime(Canvas c, int i, boolean on) {
+        RectF r = timeRect[i];
+        float rad = r.height() * 0.28f;
+        fill.setColor(col(on ? TIME_TINT : BASE, 1f));
+        c.drawRoundRect(r, rad, rad, fill);
+        stroke.setColor(col(TIME_TINT, 0.95f));
+        c.drawRoundRect(r, rad, rad, stroke);
+        android.graphics.Bitmap icon = null;
+        try {
+            icon = timeBit[i] == PAST || timeBit[i] == FUTURE ? host.timeIcon(timeBit[i]) : null;
+        } catch (Exception ignored) {
+        }
+        float labelY = r.top + r.height() * (icon != null ? 0.66f : 0.5f);
+        if (icon != null) { // the time post's sign (the top of the sprite) at a whole multiple, drawn without smoothing
+            float ih = r.height() * 0.42f;
+            int sh = Math.min(icon.getHeight(), Math.max(1, icon.getWidth() * 11 / 20));
+            int k = Math.max(1, (int) (ih / sh));
+            float w = icon.getWidth() * k, h = sh * k;
+            if (w > r.width() * 0.9f) { w = r.width() * 0.9f; h = sh * w / icon.getWidth(); }
+            src.set(0, 0, icon.getWidth(), sh);
+            dst.set(r.centerX() - w / 2, r.top + r.height() * 0.06f, r.centerX() + w / 2, r.top + r.height() * 0.06f + h);
+            Paint p = new Paint();
+            p.setFilterBitmap(false);
+            p.setAlpha((int) (255 * Math.min(1f, opacity)));
+            c.drawBitmap(icon, src, dst, p);
+        }
+        text.setColor(col(on ? Color.WHITE : TIME_TINT, 1f));
+        text.setTextSize(r.height() * (timeLabel[i].length() > 4 ? 0.2f : 0.23f));
+        text.setLetterSpacing(0.04f);
+        c.drawText(timeLabel[i], r.centerX(), labelY - (text.descent() + text.ascent()) / 2, text);
+        text.setLetterSpacing(0f);
+        if (timeSub[i] != null && icon == null) {
+            text.setTextSize(r.height() * 0.14f);
+            text.setColor(col(EDGE, 0.85f));
+            c.drawText(timeSub[i], r.centerX(), r.bottom - r.height() * 0.1f, text);
+        } else if (timeSub[i] != null) {
+            text.setTextSize(r.height() * 0.13f);
+            text.setColor(col(EDGE, 0.8f));
+            c.drawText(timeSub[i], r.centerX(), r.bottom - r.height() * 0.07f, text);
         }
     }
 

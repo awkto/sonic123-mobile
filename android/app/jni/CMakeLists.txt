@@ -2,11 +2,16 @@
 cmake_minimum_required(VERSION 3.10)
 project(SonicClassics)
 
-# One native build for both engines, each loaded only in its own process (RsdkActivity ":rsdk", GameActivity ":air"):
+# One native build for the three engines, each loaded only in its own process (RsdkActivity ":rsdk", GameActivity ":air",
+# CdActivity ":cd"):
 #  - SDL2 once: A.I.R.'s vendored SDL 2.32.10 (its Java glue is the one in the app), shared by both engines -> libSDL2.so
 #  - RSDKv4 (engines/rsdkv4, ogg / vorbis fetched by tools/build-apk.sh) -> libRetroEngine.so
 #  - Sonic 3 A.I.R. (its upstream Android CMakeLists) -> libmain.so, librmxbase.so, librmxmedia.so, liboggvorbis.so, libminizip.so
-# No library name is used twice, so nothing is renamed.
+#  - Sonic CD: TimeFlash's RSDKv3 (the engines/timeflash submodule, plus engines/timeflash-patches until TimeFlash has its
+#    embedding options; ogg / vorbis from RSDKv4's fetched sources, theora fetched by tools/build-apk.sh) -> libRetroEngineV3.so.
+#    TimeFlash's embedding options (docs/platforms.md there) rename its targets (RetroEngineV3, v3ogg, v3vorbis, v3theora) and
+#    put its JNI functions on dev.awkto.sonic123.cd.CdActivity / MapNative, so nothing clashes with RSDKv4; the app's bridge
+#    (cd/S123Cd.cpp, TimeFlash's TF_Embed* hooks) is built into it.
 set(S123_ROOT ${CMAKE_CURRENT_LIST_DIR}/../../..)
 set(SDL_SHARED ON CACHE BOOL "" FORCE)
 set(SDL_STATIC OFF CACHE BOOL "" FORCE)
@@ -17,3 +22,14 @@ add_subdirectory(${S123_ROOT}/engines/rsdkv4 rsdkv4)
 
 set(SONIC123_SHARED_SDL ON)   # the A.I.R. CMakeLists then uses the SDL2 target above instead of adding its own
 add_subdirectory(${S123_ROOT}/engines/air/Oxygen/sonic3air/build/_android/app/jni air)
+
+set(S123_DEPS ${S123_ROOT}/engines/rsdkv4/dependencies/android)
+set(TF_TARGET RetroEngineV3 CACHE STRING "" FORCE)
+set(TF_DEP_PREFIX v3 CACHE STRING "" FORCE)
+set(TF_OGG_DIR ${S123_DEPS}/libogg CACHE PATH "" FORCE)
+set(TF_VORBIS_DIR ${S123_DEPS}/libvorbis CACHE PATH "" FORCE)
+set(TF_THEORA_DIR ${S123_DEPS}/libtheora CACHE PATH "" FORCE)
+set(TF_JNI_GAME_CLASS dev.awkto.sonic123.cd.CdActivity CACHE STRING "" FORCE)
+set(TF_JNI_MAP_CLASS dev.awkto.sonic123.cd.MapNative CACHE STRING "" FORCE)
+set(TF_EXTRA_SOURCES ${CMAKE_CURRENT_LIST_DIR}/cd/S123Cd.cpp CACHE STRING "" FORCE)
+add_subdirectory(${S123_ROOT}/engines/timeflash/engine timeflash)

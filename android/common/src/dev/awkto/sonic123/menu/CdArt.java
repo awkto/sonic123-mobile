@@ -1,0 +1,341 @@
+// SPDX-License-Identifier: MIT
+package dev.awkto.sonic123.menu;
+
+import android.graphics.Bitmap;
+import android.util.Log;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Sonic CD's menu art, read at runtime out of the player's own Sonic CD Data.rsdk (2011 release, RSDKv3) and cached in
+ * files/art/cd/ like the Sonic 1 / 2 art (Art.java). Nothing ships with the app.
+ *
+ * The pack format is RSDKv3's (the engine's Reader.cpp): a header size and a table of folders (names xor-ed with their length),
+ * then per folder its files (name bit-inverted, size, bytes); every file is encrypted with keys derived from its size. The
+ * sprite sheets are GIFs where palette index 0 is transparent (some sheets also use another index for unused space), so this
+ * decodes the GIFs itself to keep the indices. The crops are the approved mockup's (mockup 3, option B for the characters).
+ */
+public final class CdArt {
+    private static final String TAG = "sonic123";
+    private static final int VERSION = 1;
+
+    private CdArt() {}
+
+    public static boolean extracted(Art art) {
+        return new File(art.dir("cd"), ".v" + VERSION).isFile();
+    }
+
+    /** reads the art into files/art/cd/; on a worker thread */
+    public static void extract(Art art, File dataRsdk) {
+        File out = art.dir("cd");
+        long t0 = System.currentTimeMillis();
+        try (Pack p = new Pack(dataRsdk)) {
+            Sheet title = sheet(p, "Title/Title");
+            save(out, "logo", crop(title, 1, 122, 220, 74, true, 0, 175));
+            Sheet amy = sheet(p, "Menu/SonicAmy");
+            save(out, "sonic-amy", crop(amy, 0, 0, 256, 256, true, 0));
+            Sheet m1 = sheet(p, "Menu/MenuGfx1_EN");
+            save(out, "emblem", crop(m1, 154, 235, 132, 113, true, 0, 31));
+            Sheet m2 = sheet(p, "Menu/MenuGfx2_EN");
+            save(out, "face-sonic", crop(m2, 1, 325, 36, 31, true, 0, 255, 31));
+            save(out, "face-tails", crop(m2, 40, 325, 31, 31, true, 0, 255, 31));
+            save(out, "face-lock", crop(m2, 72, 333, 32, 31, true, 0, 255, 31));
+            Sheet ta = sheet(p, "TAttack/TimeAttack");
+            String[] zones = { "pp", "cc", "tt", "qq", "ww", "ss", "mm" };
+            int[][] zxy = { { 0, 0 }, { 256, 0 }, { 384, 0 }, { 0, 144 }, { 128, 144 }, { 256, 144 }, { 384, 144 } };
+            for (int k = 0; k < 7; k++) save(out, "ta-" + zones[k], crop(ta, zxy[k][0], zxy[k][1], 128, 144, false));
+            int[][] xxy = { { 0, 288 }, { 128, 288 }, { 256, 288 }, { 384, 288 }, { 0, 432 }, { 128, 432 }, { 256, 432 }, { 384, 432 } };
+            for (int k = 0; k < 8; k++) save(out, "ta-x" + k, crop(ta, xxy[k][0], xxy[k][1], 128, 144, false));
+            Sheet score = sheet(p, "Special/ScoreScreen");
+            for (int k = 0; k < 7; k++) save(out, "stone-" + k, crop(score, k * 17, 31, 16, 16, false, 0));
+            Sheet disp = sheet(p, "Global/Display");
+            save(out, "hud-past", crop(disp, 90, 67, 32, 16, false));
+            save(out, "hud-future", crop(disp, 123, 67, 32, 16, false));
+            Sheet metal = sheet(p, "Menu/MetalSonic");
+            save(out, "post-past", crop(metal, 196, 52, 31, 64, true, 0, 15));
+            save(out, "post-future", crop(metal, 196, 117, 32, 64, true, 0, 15));
+            // option B: the in-game standing frames ("Stopped", frame 0 of Sonic.ani / Tails.ani), Metal Sonic's from Stardust Speedway
+            save(out, "ig-sonic", crop(sheet(p, "Players/Sonic1"), 1, 1, 28, 39, true, 0));
+            save(out, "ig-tails", crop(sheet(p, "Players/Tails1"), 1, 1, 24, 32, true, 0));
+            save(out, "ig-metal", crop(sheet(p, "R7/Objects3"), 1, 1, 40, 40, true, 0));
+            new FileOutputStream(new File(out, ".v" + VERSION)).close();
+            Log.i(TAG, "art: cd extracted in " + (System.currentTimeMillis() - t0) + " ms");
+        } catch (Exception e) {
+            Log.w(TAG, "art: extracting cd failed", e);
+        }
+        art.forget();
+    }
+
+    // ---------------------------------------------------------------- sheets and crops
+    private static final class Sheet {
+        int w, h;
+        byte[] idx;
+        int[] pal;
+    }
+
+    private static Sheet sheet(Pack p, String name) throws IOException {
+        byte[] b = p.read("Data/Sprites/" + name + ".gif");
+        if (b == null) {
+            Log.w(TAG, "art: cd: no " + name);
+            return null;
+        }
+        return Gif.decode(b);
+    }
+
+    /** crop; bg = palette indices that are transparent (none given: opaque); trim to the visible pixels */
+    private static Bitmap crop(Sheet s, int x, int y, int w, int h, boolean trim, int... bg) {
+        if (s == null) return null;
+        w = Math.min(w, s.w - x);
+        h = Math.min(h, s.h - y);
+        if (w <= 0 || h <= 0) return null;
+        int[] px = new int[w * h];
+        int x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (int j = 0; j < h; j++)
+            for (int i = 0; i < w; i++) {
+                int ix = s.idx[(y + j) * s.w + x + i] & 0xFF;
+                boolean clear = false;
+                for (int b : bg) if (b == ix) clear = true;
+                if (clear) continue;
+                px[j * w + i] = 0xFF000000 | s.pal[ix];
+                if (i < x0) x0 = i;
+                if (i > x1) x1 = i;
+                if (j < y0) y0 = j;
+                if (j > y1) y1 = j;
+            }
+        Bitmap b = Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888);
+        if (!trim || x1 < 0) return b;
+        return Bitmap.createBitmap(b, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+    }
+
+    private static void save(File dir, String name, Bitmap b) throws IOException {
+        if (b == null) return;
+        try (FileOutputStream o = new FileOutputStream(new File(dir, name + ".png"))) {
+            b.compress(Bitmap.CompressFormat.PNG, 100, o);
+        }
+    }
+
+    // ---------------------------------------------------------------- GIF (palette indices kept)
+    static final class Gif {
+        static Sheet decode(byte[] d) throws IOException {
+            if (d.length < 13 || d[0] != 'G' || d[1] != 'I' || d[2] != 'F') throw new IOException("not a GIF");
+            Sheet s = new Sheet();
+            s.w = u16(d, 6);
+            s.h = u16(d, 8);
+            int flags = d[10] & 0xFF, p = 13;
+            int[] global = null;
+            if ((flags & 0x80) != 0) {
+                int n = 2 << (flags & 7);
+                global = palette(d, p, n);
+                p += n * 3;
+            }
+            s.idx = new byte[s.w * s.h];
+            while (p < d.length) {
+                int b = d[p++] & 0xFF;
+                if (b == 0x21) { // extension: skip its sub-blocks
+                    p++;
+                    while (p < d.length && d[p] != 0) p += (d[p] & 0xFF) + 1;
+                    p++;
+                } else if (b == 0x2C) {
+                    int ix = u16(d, p), iy = u16(d, p + 2), iw = u16(d, p + 4), ih = u16(d, p + 6), f = d[p + 8] & 0xFF;
+                    p += 9;
+                    int[] pal = global;
+                    if ((f & 0x80) != 0) {
+                        int n = 2 << (f & 7);
+                        pal = palette(d, p, n);
+                        p += n * 3;
+                    }
+                    s.pal = pal != null ? pal : new int[256];
+                    if (s.pal.length < 256) {
+                        int[] full = new int[256];
+                        System.arraycopy(s.pal, 0, full, 0, s.pal.length);
+                        s.pal = full;
+                    }
+                    int min = d[p++] & 0xFF;
+                    java.io.ByteArrayOutputStream data = new java.io.ByteArrayOutputStream();
+                    while (p < d.length && d[p] != 0) {
+                        int n = d[p] & 0xFF;
+                        data.write(d, p + 1, Math.min(n, d.length - p - 1));
+                        p += n + 1;
+                    }
+                    p++;
+                    byte[] pix = lzw(data.toByteArray(), min, iw * ih);
+                    boolean inter = (f & 0x40) != 0;
+                    int[] rows = new int[ih];
+                    if (inter) {
+                        int r = 0;
+                        for (int y = 0; y < ih; y += 8) rows[r++] = y;
+                        for (int y = 4; y < ih; y += 8) rows[r++] = y;
+                        for (int y = 2; y < ih; y += 4) rows[r++] = y;
+                        for (int y = 1; y < ih; y += 2) rows[r++] = y;
+                    } else for (int y = 0; y < ih; y++) rows[y] = y;
+                    for (int r = 0; r < ih; r++) {
+                        int ty = iy + rows[r];
+                        if (ty < 0 || ty >= s.h) continue;
+                        for (int x = 0; x < iw; x++) {
+                            int tx = ix + x;
+                            if (tx >= 0 && tx < s.w) s.idx[ty * s.w + tx] = pix[r * iw + x];
+                        }
+                    }
+                    return s; // the first image is the sheet
+                } else break;
+            }
+            throw new IOException("GIF without an image");
+        }
+
+        private static int[] palette(byte[] d, int p, int n) {
+            int[] pal = new int[n];
+            for (int i = 0; i < n; i++)
+                pal[i] = (d[p + i * 3] & 0xFF) << 16 | (d[p + i * 3 + 1] & 0xFF) << 8 | (d[p + i * 3 + 2] & 0xFF);
+            return pal;
+        }
+
+        private static int u16(byte[] d, int o) { return (d[o] & 0xFF) | (d[o + 1] & 0xFF) << 8; }
+
+        private static byte[] lzw(byte[] data, int minSize, int count) {
+            byte[] out = new byte[count];
+            int clear = 1 << minSize, end = clear + 1;
+            int[] prefix = new int[4096];
+            byte[] suffix = new byte[4096], stack = new byte[4097];
+            int size = minSize + 1, mask = (1 << size) - 1, next = clear + 2, old = -1, first = 0;
+            int bits = 0, acc = 0, pos = 0, o = 0;
+            for (int i = 0; i < clear; i++) suffix[i] = (byte) i;
+            while (o < count) {
+                while (bits < size) {
+                    if (pos >= data.length) return out;
+                    acc |= (data[pos++] & 0xFF) << bits;
+                    bits += 8;
+                }
+                int code = acc & mask;
+                acc >>>= size;
+                bits -= size;
+                if (code == clear) {
+                    size = minSize + 1;
+                    mask = (1 << size) - 1;
+                    next = clear + 2;
+                    old = -1;
+                    continue;
+                }
+                if (code == end) break;
+                if (old == -1) {
+                    out[o++] = suffix[code];
+                    old = code;
+                    first = code;
+                    continue;
+                }
+                int in = code, sp = 0;
+                if (code >= next) {
+                    stack[sp++] = (byte) first;
+                    code = old;
+                }
+                while (code >= clear) {
+                    stack[sp++] = suffix[code];
+                    code = prefix[code];
+                }
+                first = suffix[code] & 0xFF;
+                stack[sp++] = (byte) first;
+                if (next < 4096) {
+                    prefix[next] = old;
+                    suffix[next] = (byte) first;
+                    next++;
+                    if ((next & mask) == 0 && next < 4096) {
+                        size++;
+                        mask = (1 << size) - 1;
+                    }
+                }
+                old = in;
+                while (sp > 0 && o < count) out[o++] = stack[--sp];
+            }
+            return out;
+        }
+    }
+
+    // ---------------------------------------------------------------- the RSDKv3 data pack
+    static final class Pack implements AutoCloseable {
+        private static final byte[] KA = "4RaS9D7KaEbxcp2o5r6t\0".getBytes(StandardCharsets.ISO_8859_1);
+        private static final byte[] KB = "3tRaUxLmEaSn\0".getBytes(StandardCharsets.ISO_8859_1);
+        private final RandomAccessFile f;
+        private final Map<String, long[]> files = new HashMap<>(); // lower-case name -> offset, size
+
+        Pack(File path) throws IOException {
+            f = new RandomAccessFile(path, "r");
+            long len = f.length();
+            byte[] head = new byte[6];
+            f.readFully(head);
+            long hs = (head[0] & 0xFFL) | (head[1] & 0xFFL) << 8 | (head[2] & 0xFFL) << 16 | (head[3] & 0xFFL) << 24;
+            int dc = (head[4] & 0xFF) | (head[5] & 0xFF) << 8;
+            if (hs <= 0 || hs > len || dc <= 0 || dc > 4096) throw new IOException("not an RSDKv3 data pack");
+            byte[] table = new byte[(int) hs - 6];
+            f.readFully(table);
+            String[] names = new String[dc];
+            long[] offs = new long[dc];
+            int p = 0;
+            for (int i = 0; i < dc; i++) {
+                int n = table[p++] & 0xFF;
+                byte[] nb = new byte[n];
+                for (int k = 0; k < n; k++) nb[k] = (byte) ((table[p + k] ^ (0xFF - n)) & 0xFF);
+                p += n;
+                names[i] = new String(nb, StandardCharsets.ISO_8859_1);
+                offs[i] = (table[p] & 0xFFL) | (table[p + 1] & 0xFFL) << 8 | (table[p + 2] & 0xFFL) << 16 | (table[p + 3] & 0xFFL) << 24;
+                p += 4;
+            }
+            byte[] hdr = new byte[256 + 4];
+            for (int i = 0; i < dc; i++) {
+                long q = offs[i] + hs, end = (i + 1 < dc ? offs[i + 1] : len - hs) + hs;
+                while (q < end) {
+                    f.seek(q);
+                    int n = f.read();
+                    if (n < 0) break;
+                    f.readFully(hdr, 0, n + 4);
+                    byte[] nb = new byte[n];
+                    for (int k = 0; k < n; k++) nb[k] = (byte) (~hdr[k] & 0xFF);
+                    long size = (hdr[n] & 0xFFL) | (hdr[n + 1] & 0xFFL) << 8 | (hdr[n + 2] & 0xFFL) << 16 | (hdr[n + 3] & 0xFFL) << 24;
+                    long data = q + 1 + n + 4;
+                    files.put((names[i] + new String(nb, StandardCharsets.ISO_8859_1)).toLowerCase(Locale.ROOT), new long[] { data, size });
+                    q = data + size;
+                }
+            }
+        }
+
+        byte[] read(String name) throws IOException {
+            long[] e = files.get(name.toLowerCase(Locale.ROOT));
+            if (e == null) return null;
+            byte[] b = new byte[(int) e[1]];
+            f.seek(e[0]);
+            f.readFully(b);
+            return decrypt(b, b.length);
+        }
+
+        private static byte[] decrypt(byte[] buf, int size) {
+            int no = (size & 0x1FC) >> 2, pb = (no % 9) + 1, pa = (no % pb) + 1;
+            boolean sw = false;
+            byte[] out = new byte[buf.length];
+            for (int k = 0; k < buf.length; k++) {
+                int d = (buf[k] & 0xFF) ^ (KB[pb] & 0xFF) ^ no;
+                pb++;
+                if (sw) d = ((d & 0xF) << 4) | (d >> 4);
+                d ^= KA[pa] & 0xFF;
+                pa++;
+                out[k] = (byte) d;
+                if (pa <= 19 || pb <= 11) {
+                    if (pa > 19) { pa = 1; sw = !sw; }
+                    if (pb > 11) { pb = 1; sw = !sw; }
+                } else {
+                    no = (no + 1) & 0x7F;
+                    if (sw) { sw = false; pa = (no % 12) + 6; pb = (no % 5) + 4; }
+                    else { sw = true; pa = (no % 15) + 3; pb = (no % 7) + 1; }
+                }
+            }
+            return out;
+        }
+
+        @Override
+        public void close() throws IOException { f.close(); }
+    }
+}

@@ -27,7 +27,9 @@ import java.util.List;
 
 public class HIDDeviceManager {
     private static final String TAG = "hidapi";
-    private static final String ACTION_USB_PERMISSION = "org.libsdl.app.USB_PERMISSION";
+    // sonic123: per app (the applicationId), so two installs (the public app and the personal Sonic CD one) never see each
+    // other's USB permission results through the exported receiver
+    private final String ACTION_USB_PERMISSION;
 
     private static HIDDeviceManager sManager;
     private static int sManagerRefCount = 0;
@@ -71,7 +73,7 @@ public class HIDDeviceManager {
             } else if (action.equals(UsbManager.ACTION_USB_DEVICE_DETACHED)) {
                 UsbDevice usbDevice = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE);
                 handleUsbDeviceDetached(usbDevice);
-            } else if (action.equals(HIDDeviceManager.ACTION_USB_PERMISSION)) {
+            } else if (action.equals(ACTION_USB_PERMISSION)) {
                 UsbDevice usbDevice = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE);
                 handleUsbDevicePermission(usbDevice, intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false));
             }
@@ -104,6 +106,7 @@ public class HIDDeviceManager {
 
     private HIDDeviceManager(final Context context) {
         mContext = context;
+        ACTION_USB_PERMISSION = context.getPackageName() + ".USB_PERMISSION"; // sonic123
 
         HIDDeviceRegisterCallback();
 
@@ -192,7 +195,7 @@ public class HIDDeviceManager {
         IntentFilter filter = new IntentFilter();
         filter.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
         filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
-        filter.addAction(HIDDeviceManager.ACTION_USB_PERMISSION);
+        filter.addAction(ACTION_USB_PERMISSION);
         // sonic123: targetSdk 34+ needs an explicit export flag (the USB permission result comes as our own action)
         if (Build.VERSION.SDK_INT >= 33) {
             mContext.registerReceiver(mUsbBroadcast, filter, Context.RECEIVER_EXPORTED);
@@ -602,11 +605,11 @@ public class HIDDeviceManager {
                     flags = 0;
                 }
                 if (Build.VERSION.SDK_INT >= 33 /* Android 14.0 (U) */) {
-                   Intent intent = new Intent(HIDDeviceManager.ACTION_USB_PERMISSION);
+                   Intent intent = new Intent(ACTION_USB_PERMISSION);
                    intent.setPackage(mContext.getPackageName());
                    mUsbManager.requestPermission(usbDevice, PendingIntent.getBroadcast(mContext, 0, intent, flags));
                } else {
-                   mUsbManager.requestPermission(usbDevice, PendingIntent.getBroadcast(mContext, 0, new Intent(HIDDeviceManager.ACTION_USB_PERMISSION), flags));
+                   mUsbManager.requestPermission(usbDevice, PendingIntent.getBroadcast(mContext, 0, new Intent(ACTION_USB_PERMISSION), flags));
                }
             } catch (Exception e) {
                 Log.v(TAG, "Couldn't request permission for USB device " + usbDevice);
