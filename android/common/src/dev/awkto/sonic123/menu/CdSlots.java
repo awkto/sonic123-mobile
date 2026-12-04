@@ -215,8 +215,10 @@ public final class CdSlots {
         return writeRam() && writeSide();
     }
 
-    /** sonic123: any slot finished the game once (unlocks Tails, as the 2011 game does) */
+    /** sonic123: the game was finished once (unlocks Tails, as the 2011 game does): a slot marked complete, or the 2011
+     *  game's own "Tails unlocked" flag, SaveRAM[36] (set by the ending even when the slot itself was not updated) */
     public boolean anyCompleted() {
+        if (ram[36] != 0) return true;
         for (int s = 1; s <= SLOTS; s++)
             if (used(s) && slot(s).completed) return true;
         return false;

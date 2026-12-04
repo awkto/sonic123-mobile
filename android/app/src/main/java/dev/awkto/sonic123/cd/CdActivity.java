@@ -120,6 +120,19 @@ public class CdActivity extends SDLActivity {
         boolean portraitStart = o == 1 || (o == 0 && getResources().getConfiguration().orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE);
         CdFiles.prepare(this, start, in.getIntExtra(EXTRA_PLAYER, 0), appMenu, classic, portraitStart ? PORTRAIT_GAME_WIDTH : 424);
         rememberApplied();
+        // test aid (adb as root only: the activity is not exported): TimeFlash's test harness variables for this run, e.g.
+        // --es s123testenv "RSDK_INPUT=<file>" to spawn the ending's FadeScreen (engines/timeflash tests/check_ending.sh)
+        String testEnv = in.getStringExtra("s123testenv");
+        if (testEnv != null && !restored)
+            for (String kv : testEnv.split(";")) {
+                int eq = kv.indexOf('=');
+                if (eq <= 0) continue;
+                try {
+                    android.system.Os.setenv(kv.substring(0, eq), kv.substring(eq + 1), true);
+                } catch (Exception e) {
+                    Log.w(TAG, "cd: test env", e);
+                }
+            }
 
         super.onCreate(savedInstanceState);
         if (SDLActivity.mBrokenLibraries) return;

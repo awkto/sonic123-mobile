@@ -261,7 +261,7 @@ A third engine: [TimeFlash](https://github.com/awkto/sonic-cd-timeflash)'s RSDKv
 modes, level map, zoom, fast-forward), run by `dev.awkto.sonic123.cd.CdActivity` in its own process `:cd` (`libRetroEngineV3.so`).
 Sonic CD's fixes and features belong in TimeFlash; this app pins a TimeFlash release and adds only the menu around it.
 
-- **Engine source**: the git submodule `engines/timeflash`, pinned to a TimeFlash release tag (now `v0.9.11`). To update it:
+- **Engine source**: the git submodule `engines/timeflash`, pinned to a TimeFlash release tag (now `v0.9.12`). To update it:
   `git -C engines/timeflash fetch --tags && git -C engines/timeflash checkout <tag>`, then commit the new submodule commit.
   CI checks out submodules; `tools/build-apk.sh` runs `git submodule update --init engines/timeflash` if it is missing.
 - **Patches until TimeFlash has them**: `engines/timeflash-patches/*.patch` are applied to the submodule's working tree by
@@ -310,6 +310,13 @@ Sonic CD's fixes and features belong in TimeFlash; this app pins a TimeFlash rel
   Settings: two Sonic CD groups (mode for No save, transitions as chips, transition speed; spindash, soundtrack, jump sound,
   jump volume, camera). `CdArt` reads the menu's art out of the player's Sonic CD Data.rsdk (RSDKv3 pack + GIF decoder) into
   `files/art/cd/`.
+- **Videos, bring your own** (1.1.1): the 2011 mobile data has no videos; the Steam release has them as loose files
+  (`videos/Good_Ending.ogv`, `Bad_Ending.ogv`, `Opening.ogv`, `Pencil_Test.ogv`; its Data.rsdk is the same). TimeFlash's
+  `PlayVideoFile` opens `<gamePath>/videos/<name>.ogv`, on Android `files/cd/videos/`. Settings > Game data > Sonic CD videos
+  picks several files at once, copies those with the game's names (any case; Ogg checked) there with progress, shows what is
+  installed ("Ending videos: installed") and removes them again. A personal build bundles them from `S123_DATA_CD_VIDEOS`.
+  The CI guard refuses `.ogv` files in any build.
+- **Tails** unlocks once any slot finished the game, or when the game's own flag (SData.bin SaveRAM[36]) says so.
 - The web builds have no Sonic CD yet.
 
 ## Sonic Mania on Mania Mobile
