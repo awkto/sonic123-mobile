@@ -29,7 +29,7 @@ import dev.awkto.sonic123.menu.GameDef;
 import dev.awkto.sonic123.menu.GameMenuHost;
 import dev.awkto.sonic123.menu.MenuPrefs;
 import dev.awkto.sonic123.ui.FullScreen;
-import dev.awkto.sonic123.ui.GamePadView;
+import dev.awkto.timeflash.TouchControlsView;
 
 /**
  * Sonic CD on TimeFlash's RSDKv3 (libRetroEngineV3.so: instant time travel, its four modes, the level map, zoom, fast-forward),
@@ -40,7 +40,9 @@ import dev.awkto.sonic123.ui.GamePadView;
  * settings before the engine starts (CdFiles). With the menu (AppMenu=true) the engine parks its loop when the game pauses and
  * where it would go back to its title (engines/rsdkv3/RSDKv3/S123Cd.cpp); GameMenuHost shows the pause sheet and returns to the
  * slots. Portrait: the game in a 4:3 (320 x 240) band on top, the controls below; landscape: full screen with the controls
- * over it. Follows the device rotation unless the setting locks it (the engine's screen width follows the surface's shape).
+ * over it. The controls are TimeFlash's own (its TouchControlsView, built from the submodule: the dark round d-pad and the
+ * coloured face buttons, A JUMP, X PAST / BACK, Y PRESENT, B FUTURE / AHEAD, labelled by the time travel mode; Classic shows
+ * only JUMP), with its gear, map, zoom and fast-forward buttons. Follows the device rotation unless the setting locks it (the engine's screen width follows the surface's shape).
  */
 public class CdActivity extends SDLActivity {
     private static final String TAG = "sonic123";
@@ -74,13 +76,11 @@ public class CdActivity extends SDLActivity {
             TF_FUTURE = 128, TF_PRESENT = 256, TF_FF = 512;
 
     static final int PORTRAIT_GAME_WIDTH = 320;
-    private GamePadView padPortrait, padLandscape;
+    private TouchControlsView padPortrait, padLandscape;
     private GameMenuHost menuHost;
     private MapOverlayView mapOverlay;
     private GameRoot root;
     private boolean portraitLayout, layoutKnown, restored, settingsOpen;
-    private int padMask;
-    private volatile boolean ffHeld;
     private int lastWidth = -1;
     private Art art;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -181,10 +181,11 @@ public class CdActivity extends SDLActivity {
     }
 
     private void applyPadStyle() {
-        float size = Prefs.SIZES[Prefs.controlSize(this)], opacity = Prefs.OPACITIES[Prefs.controlOpacity(this)];
-        boolean haptics = Prefs.haptics(this), second = Prefs.secondJump(this);
-        if (padPortrait != null) padPortrait.setStyle(size, opacity, haptics, second);
-        if (padLandscape != null) padLandscape.setStyle(size, opacity, haptics, second);
+        if (padPortrait != null) padPortrait.reloadPrefs();
+        if (padLandscape != null) padLandscape.reloadPrefs();
+        int z = MenuPrefs.get(this, MenuPrefs.ZOOM);
+        if (padPortrait != null) padPortrait.setZoom(z, this::cycleZoom);
+        if (padLandscape != null) padLandscape.setZoom(z, this::cycleZoom);
     }
 
     private void applyOrientation() {
@@ -308,9 +309,10 @@ public class CdActivity extends SDLActivity {
         root.setBackgroundColor(0xFF000000);
         setContentView(root);
         root.addView(sdl);
-        padPortrait = new GamePadView(this, padHost, false);
+        TouchControlsView.setHost(padHost);
+        padPortrait = new TouchControlsView(this, false, () -> openSettings(null));
         root.addView(padPortrait);
-        padLandscape = new GamePadView(this, padHost, true);
+        padLandscape = new TouchControlsView(this, true, () -> openSettings(null));
         root.addView(padLandscape);
         padPortrait.setOpenMap(this::openMap);
         padLandscape.setOpenMap(this::openMap);
@@ -320,72 +322,36 @@ public class CdActivity extends SDLActivity {
     }
 
     // ---------------------------------------------------------------- the controls
-    private final GamePadView.Host padHost = new GamePadView.Host() {
-        @Override public void setButtons(int m) {
-            padMask = m;
-            sendPad();
-        }
-        @Override public void setFastForwardHeld(boolean held) {
-            ffHeld = held; // #34: fast only while held (TimeFlash's >> is a held touch bit)
-            sendPad();
-        }
-        @Override public void toggleFastForward() {}
-        @Override public void cycleZoom() {
-            int z = (MenuPrefs.get(CdActivity.this, MenuPrefs.ZOOM) + 1) % 3;
-            MenuPrefs.set(CdActivity.this, MenuPrefs.ZOOM, z);
+    /** TimeFlash's controls: the engine's play mode and touch bits (TimeFlash.hpp TF_TOUCH_*, the same bits), the app's settings */
+    private final TouchControlsView.Host padHost = new TouchControlsView.Host() {
+        @Override public int controlMode() { return nativeControlMode(); }
+        @Override public void setTouchPad(int mask) {
             try {
-                nativeSetZoom(z);
+                nativeSetTouchPad(mask);
             } catch (UnsatisfiedLinkError ignored) {
             }
-            appliedZoom = z;
         }
-        @Override public int zoomLevels() { return 3; }
-        @Override public void openSettings() { CdActivity.this.openSettings(null); }
-        @Override public void requestSkip() {}
-        @Override public boolean hasSuper() { return false; }
-        @Override public int state() {
-            return (ffHeld ? GamePadView.STATE_FF_ACTIVE : 0) | (MenuPrefs.get(CdActivity.this, MenuPrefs.ZOOM) << 8)
-                    | (MenuPrefs.ffSpeed(CdActivity.this) << 12);
-        }
-        @Override public int timeButtons() {
-            int m = nativeControlMode();
-            if ((m & 16) != 0) return GamePadView.TIME_MENU;
-            switch (m & 15) {
-                case 3: return GamePadView.TIME_FREE;
-                case 4: return GamePadView.TIME_RINGS;
-                case 2: return GamePadView.TIME_MODERN;
-                default: return GamePadView.TIME_NONE; // classic: the time posts travel
-            }
-        }
-        @Override public Bitmap timeIcon(int button) {
-            return art == null ? null : art.get(button == GamePadView.PAST ? "cd/post-past" : "cd/post-future");
-        }
+        @Override public int opacity(Context c) { return Math.round(Prefs.OPACITIES[Prefs.controlOpacity(c)] * 100); }
+        @Override public boolean haptics(Context c) { return Prefs.haptics(c); }
+        @Override public int ffSpeed(Context c) { return MenuPrefs.ffSpeed(c); }
     };
 
-    private void sendPad() {
-        int m = padMask, t = 0;
-        if ((m & GamePadView.UP) != 0) t |= TF_UP;
-        if ((m & GamePadView.DOWN) != 0) t |= TF_DOWN;
-        if ((m & GamePadView.LEFT) != 0) t |= TF_LEFT;
-        if ((m & GamePadView.RIGHT) != 0) t |= TF_RIGHT;
-        if ((m & (GamePadView.A | GamePadView.B)) != 0) t |= TF_JUMP; // the second jump button jumps too
-        if ((m & GamePadView.START) != 0) t |= TF_START;
-        if ((m & GamePadView.PAST) != 0) t |= TF_PAST;
-        if ((m & GamePadView.PRESENT) != 0) t |= TF_PRESENT;
-        if ((m & GamePadView.FUTURE) != 0) t |= TF_FUTURE;
-        if (ffHeld) t |= TF_FF;
+    /** the zoom button on the controls: the next of the three levels, at once and for the next start */
+    private void cycleZoom() {
+        int z = (MenuPrefs.get(this, MenuPrefs.ZOOM) + 1) % 3;
+        MenuPrefs.set(this, MenuPrefs.ZOOM, z);
         try {
-            nativeSetTouchPad(t);
+            nativeSetZoom(z);
         } catch (UnsatisfiedLinkError ignored) {
         }
+        appliedZoom = z;
+        applyPadStyle();
     }
 
     private void releasePads() {
         if (padPortrait != null) padPortrait.release();
         if (padLandscape != null) padLandscape.release();
-        ffHeld = false;
-        padMask = 0;
-        sendPad();
+        padHost.setTouchPad(0);
     }
 
     // ---------------------------------------------------------------- the menu's pause sheet, slots and settings

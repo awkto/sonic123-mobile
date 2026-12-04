@@ -25,6 +25,8 @@ import java.util.List;
 
 import dev.awkto.sonic123.cd.CdActivity;
 import dev.awkto.sonic123.cd.CdFiles;
+import dev.awkto.sonic123.mania.ManiaActivity;
+import dev.awkto.sonic123.mania.ManiaFiles;
 import dev.awkto.sonic123.ui.FullScreen;
 import dev.awkto.sonic123.menu.CdArt;
 import dev.awkto.sonic123.menu.AirArt;
@@ -44,12 +46,14 @@ import dev.awkto.sonic123.menu.Slots;
  * save select (4 slots + No save; an empty slot asks "Who's playing?" and goes straight into the first act), Extras (intro
  * movies, start at any act) and Settings (shared by all games, plus importing the game data). Pictures and fonts come from the
  * player's own game data at runtime (Art, AirArt, CdArt); the games run in their own processes (RsdkActivity ":rsdk",
- * GameActivity ":air", CdActivity ":cd"). Sonic CD (TimeFlash) has its own slot screen with 8 slots, a time travel mode per slot,
- * and its own new game sheet (the approved mockup 3).
+ * GameActivity ":air", CdActivity ":cd"). Sonic CD (TimeFlash) has its own slot screen with 4 or 8 slots, a time travel mode per slot,
+ * and its own new game sheet (the approved mockup 3). Sonic Mania (RSDKv5, ManiaActivity ":mania") has the shared slot screen
+ * on its own Mania Mode save file; a slot starts at once through Mania Mobile's direct start (ManiaFiles.request). Every game
+ * shows 4 or 8 slots (Settings > Save slots per game).
  */
 public class LauncherActivity extends Activity {
-    private static final int REQ_IMPORT = 100; // + 0 s1, 1 s2, 2 s3 (ROM), 3 cd
-    private static final String[] DATA = { "s1", "s2", "s3", "cd" };
+    private static final int REQ_IMPORT = 100; // + 0 s1, 1 s2, 2 s3 (ROM), 3 cd, 4 mania
+    private static final String[] DATA = { "s1", "s2", "s3", "cd", "mania" };
 
     private MenuUi ui;
     private Art art;
@@ -59,7 +63,7 @@ public class LauncherActivity extends Activity {
     private int carousel = 0;
     private int insetTop, insetBottom;
     private Sheet sheet;
-    private final String[] importing = new String[4];
+    private final String[] importing = new String[DATA.length];
     private String bundling; // a personal build installing its bundled game data: the progress line, else null
 
     @Override
@@ -108,6 +112,7 @@ public class LauncherActivity extends Activity {
                 if (error != null) toast(error);
                 extractMissingArt();
                 render();
+                if (ManiaFiles.hasData(LauncherActivity.this) && !MenuPrefs.has(LauncherActivity.this, MANIA_PLUS_ASKED)) maniaImported();
             }
         });
     }
@@ -139,6 +144,7 @@ public class LauncherActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        restoreBanksWhenDone(0);
         art.forget(); // a game may have captured new pictures
         FullScreen.apply(this); // #29: the setting may have changed in a game
         render();
@@ -177,6 +183,7 @@ public class LauncherActivity extends Activity {
 
     private boolean hasData(String data) {
         if (data.equals("cd")) return CdFiles.hasData(this);
+        if (data.equals("mania")) return ManiaFiles.hasData(this);
         return data.equals("s3") ? DataImporter.romFile(this).isFile() : Games.hasData(this, data);
     }
 
@@ -227,7 +234,7 @@ public class LauncherActivity extends Activity {
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         int which = req - REQ_IMPORT;
-        if (which < 0 || which > 3 || res != RESULT_OK || data == null || data.getData() == null) return;
+        if (which < 0 || which >= DATA.length || res != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         killGames();
         importing[which] = "Copying…";
@@ -244,6 +251,7 @@ public class LauncherActivity extends Activity {
                 importing[which] = null;
                 if (error != null) toast(error);
                 else if (which < 2) extractArt(DATA[which]);
+                else if (which == 4) maniaImported();
                 else if (which == 3) {
                     new java.io.File(art.dir("cd"), ".v1").delete();
                     extractCdArt();
@@ -256,8 +264,64 @@ public class LauncherActivity extends Activity {
         });
     }
 
+    // ---------------------------------------------------------------- Sonic Mania: Plus content
+    private static final String MANIA_PLUS_ASKED = "maniaPlusAsked";
+
+    /** a Sonic Mania Data.rsdk was imported: a pack with Plus content asks once whether to turn it on (off by default) */
+    private void maniaImported() {
+        boolean plus = ManiaFiles.isPlusPack(ManiaFiles.dataFile(this));
+        MenuPrefs.putInt(this, MANIA_PLUS_ASKED, 1);
+        if (!plus) {
+            MenuPrefs.putInt(this, MenuPrefs.MANIA_PLUS_KEY, 0);
+            toast("Sonic Mania is ready");
+            return;
+        }
+        maniaPlusSheet(false);
+    }
+
+    /** Plus content Off / On for a Data.rsdk that has it; from Settings also Replace the file */
+    private void maniaPlusSheet(boolean fromSettings) {
+        Sheet s = newSheet(true);
+        s.body.addView(ui.kicker("Sonic Mania · Data.rsdk", MenuUi.MUTE));
+        s.body.addView(ui.bm("Plus content", "label", 26));
+        TextView t = ui.text("This Data.rsdk includes Sonic Mania Plus content (Mighty, Ray, Encore Mode). Turn it on only if you own Plus.",
+                15, MenuUi.MUTE, false);
+        t.setPadding(0, ui.dp(10), 0, ui.dp(10));
+        s.body.addView(t);
+        LinearLayout seg = ui.row();
+        seg.setBackground(ui.roundDp(MenuUi.PANEL2, 12));
+        seg.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
+        TextView off = ui.text("Off", 16, 0xFFFFFFFF, true), on = ui.text("On", 16, 0xFFFFFFFF, true);
+        Runnable paint = () -> {
+            boolean v = MenuPrefs.getInt(this, MenuPrefs.MANIA_PLUS_KEY, 0) == 1;
+            segOn(off, !v);
+            segOn(on, v);
+        };
+        for (TextView b : new TextView[] { off, on }) {
+            b.setGravity(Gravity.CENTER);
+            b.setPadding(0, ui.dp(10), 0, ui.dp(10));
+            b.setContentDescription("Plus content " + b.getText());
+            final int v = b == on ? 1 : 0;
+            MenuUi.pressable(b, x -> {
+                MenuPrefs.putInt(this, MenuPrefs.MANIA_PLUS_KEY, v);
+                paint.run();
+                render();
+            });
+            seg.addView(b, new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
+        }
+        paint.run();
+        s.body.addView(seg, gap(4));
+        if (fromSettings) s.body.addView(menuButton("Replace Data.rsdk…", v -> {
+            closeSheet();
+            pickData(java.util.Arrays.asList(DATA).indexOf("mania"));
+        }), gap(12));
+        s.body.addView(goldButton("Done", v -> closeSheet()), gap(12));
+        s.show();
+    }
+
     private static String dataName(String d) {
         if (d.equals("cd")) return "Sonic CD Data.rsdk";
+        if (d.equals("mania")) return "Sonic Mania Data.rsdk";
         return d.equals("s3") ? "Sonic 3 & Knuckles ROM" : (d.equals("s1") ? "Sonic 1" : "Sonic 2") + " Data.rsdk";
     }
 
@@ -366,6 +430,10 @@ public class LauncherActivity extends Activity {
 
     // ---------------------------------------------------------------- Games
     private String cardBack(GameDef g) {
+        if (g.isMania()) { // the last slot's picture (captured in the game), else the card's colour
+            Slots.Slot s = lastSlot(g);
+            return s != null ? "thumb/mania-" + s.index : "mania/none";
+        }
         if (g.isCd()) { // the last slot's picture (captured in the game), else the Time Attack picture of its zone
             Slots.Slot s = lastSlot(g);
             if (s != null && art.get("thumb/cd-" + s.index) != null) return "thumb/cd-" + s.index;
@@ -470,7 +538,7 @@ public class LauncherActivity extends Activity {
         } catch (Exception e) {
             return null;
         }
-        if (g == null || slot < 0 || slot >= g.slotCount() || !hasData(g)) return null;
+        if (g == null || slot < 0 || slot >= g.slotCount(this) || !hasData(g)) return null;
         Slots.Slot s = Slots.read(this, g)[slot];
         if (s.empty) return null;
         LinearLayout c = ui.row();
@@ -656,7 +724,10 @@ public class LauncherActivity extends Activity {
         Sheet s = newSheet(true);
         s.body.addView(ui.kicker("Game data", MenuUi.MUTE));
         s.body.addView(ui.bm("Import your game", "label", 26));
-        String text = data.equals("cd")
+        String text = data.equals("mania")
+                ? "Sonic Mania runs on RSDKv5 (the Mania Mobile build of the decompilation) from your own copy of the game: pick its "
+                  + "Data.rsdk (e.g. from the Steam release, about 200 MB). It is copied into the app. Plus content stays off unless you turn it on."
+                : data.equals("cd")
                 ? "Sonic CD runs on TimeFlash (RSDKv3) from your own copy of the 2011 release: pick its Data.rsdk. It is copied into the "
                   + "app; the menu's pictures are read from it."
                 : data.equals("s3")
@@ -891,7 +962,8 @@ public class LauncherActivity extends Activity {
         final int[] pick = { 0 };
         LinearLayout grid = ui.column();
         List<FrameLayout> tiles = new ArrayList<>();
-        int n = g.chars.length + 1;
+        final GameDef.Char[] chars = charsFor(g);
+        int n = chars.length + (g.isMania() ? 0 : 1); // + Metal Sonic, later (not in Sonic Mania)
         LinearLayout row = null;
         for (int i = 0; i < n; i++) {
             if (i % 2 == 0) {
@@ -899,9 +971,9 @@ public class LauncherActivity extends Activity {
                 grid.addView(row, gap(i == 0 ? 12 : 10));
             }
             FrameLayout tile;
-            if (i < g.chars.length) {
+            if (i < chars.length) {
                 final int idx = i;
-                tile = charTile(g.chars[i].label, g.chars[i].note, g.chars[i].art, false);
+                tile = charTile(chars[i].label, chars[i].note, chars[i].art, false);
                 tile.setOnClickListener(v -> {
                     pick[0] = idx;
                     for (int k = 0; k < tiles.size(); k++) markTile(tiles.get(k), k == idx);
@@ -921,10 +993,25 @@ public class LauncherActivity extends Activity {
         String start = (g.startZone >= 0 ? g.acts[0] : g.firstAct()).replace(" Zone", "");
         s.body.addView(buttons("Cancel", v -> closeSheet(), "Start " + start, v -> {
             closeSheet();
-            GameDef.Char ch = g.chars[pick[0]];
+            GameDef.Char ch = chars[pick[0]];
             startNew(g, slot, ch);
         }), gap(14));
+        if (g.isMania() && !ManiaFiles.plusOn(this)) {
+            TextView h = ui.text(ManiaFiles.isPlusPack(ManiaFiles.dataFile(this))
+                    ? "Mighty, Ray and Encore Mode are Sonic Mania Plus, turned off (Settings › Game data)" : "Mighty and Ray need Sonic Mania Plus",
+                    12, MenuUi.DIM, false);
+            h.setPadding(ui.dp(2), ui.dp(10), ui.dp(2), 0);
+            s.body.addView(h);
+        }
         s.show();
+    }
+
+    /** the characters of a new game: Sonic Mania adds Mighty and Ray with Plus content on */
+    private GameDef.Char[] charsFor(GameDef g) {
+        if (!g.isMania() || !ManiaFiles.plusOn(this)) return g.chars;
+        GameDef.Char[] all = java.util.Arrays.copyOf(g.chars, g.chars.length + GameDef.MANIA_PLUS_CHARS.length);
+        System.arraycopy(GameDef.MANIA_PLUS_CHARS, 0, all, g.chars.length, GameDef.MANIA_PLUS_CHARS.length);
+        return all;
     }
 
     private FrameLayout charTile(String label, String note, String[] arts, boolean locked) {
@@ -986,7 +1073,7 @@ public class LauncherActivity extends Activity {
     // ---------------------------------------------------------------- Sonic CD (TimeFlash): slots, new game, slot actions
     private static final String[] CD_PERIODS = { "Present", "Past", "Good Future", "Bad Future" };
 
-    /** the 8 slots (each: zone in its time period, Past / Future badge, mode, time stones, Good Futures, finished), No save */
+    /** the slots (4 or 8) (each: zone in its time period, Past / Future badge, mode, time stones, Good Futures, finished), No save */
     private View cdSlotsScreen(GameDef g) {
         LinearLayout col = ui.column();
         FrameLayout band = ui.frame();
@@ -1010,7 +1097,7 @@ public class LauncherActivity extends Activity {
             band.addView(ui.art("cd/logo", true).mode(ArtView.CONTAIN).align(1f, 0.5f), lp);
         }
         LinearLayout ttl = ui.column();
-        ttl.addView(ui.kicker("Save select · 8 slots", 0xFFE6EBFA));
+        ttl.addView(ui.kicker("Save select · " + g.slotCount(this) + " slots", 0xFFE6EBFA));
         ttl.addView(ui.bm(g.title, "label", 30).maxWidth(ui.dp(350)));
         FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(MenuUi.WRAP, MenuUi.WRAP, Gravity.BOTTOM | Gravity.START);
         tp.leftMargin = ui.dp(18);
@@ -1647,6 +1734,8 @@ public class LauncherActivity extends Activity {
                     if (!hasData(cdg)) askImport("cd");
                     else launchClassic(cdg);
                 }), gap(10));
+        list.addView(extraCard("Sonic Mania menus", "The game's own title and menus: Time Attack, Competition, Extras (Blue Spheres, D.A. Garden)",
+                "Ready", true, null, "thumb/mania-0", v -> launchMania(GameDef.byId("mania"))), gap(10));
         list.addView(extraCard("Speedrun mode", "Timer, splits, personal bests, quick reset", "Later", false, null, "monitor-c",
                 v -> toast("Speedrun mode comes later")), gap(10));
         list.addView(extraCard("Ghost races", "Race your best run", "Later", false, null, null, v -> toast("Ghost races come later")), gap(10));
@@ -1702,6 +1791,7 @@ public class LauncherActivity extends Activity {
         s.body.addView(ui.kicker("Start at any act", MenuUi.MUTE));
         s.body.addView(ui.bm("Pick a game", "label", 26));
         for (GameDef g : GameDef.ALL) {
+            if (g.isMania()) continue; // starts at its own menus for now (its level select: Mania's own)
             s.body.addView(menuButton(g.title + (hasData(g) ? "" : " · no data"), v -> {
                 closeSheet();
                 if (!hasData(g)) {
@@ -1768,10 +1858,14 @@ public class LauncherActivity extends Activity {
             }
             r.addView(ui.text(dataName(d), 15, 0xFFFFFFFF, false), new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
             String val = importing[i] != null ? importing[i] : hasData(d) ? (BuildConfig.PERSONAL_DATA ? "Built in · Replace…" : "Imported · Replace…") : "Import…";
+            boolean maniaPlusRow = d.equals("mania") && importing[i] == null && hasData(d) && ManiaFiles.isPlusPack(ManiaFiles.dataFile(this));
+            if (maniaPlusRow) val = (BuildConfig.PERSONAL_DATA ? "Built in" : "Imported") + " · Plus " + (ManiaFiles.plusOn(this) ? "on" : "off");
             r.addView(ui.text(val, 15, MenuUi.GOLD, true));
             r.setContentDescription(dataName(d));
             MenuUi.pressable(r, v -> {
-                if (importing[which] == null) pickData(which);
+                if (importing[which] != null) return;
+                if (maniaPlusRow) maniaPlusSheet(true); // the Plus question again (and Replace)
+                else pickData(which);
             });
             group.addView(r);
         }
@@ -1783,7 +1877,8 @@ public class LauncherActivity extends Activity {
         list.addView(menuButton("Licences & source", v -> licencesSheet()));
         TextView about = ui.text("Sonic Classics " + versionName() + ". Sonic 1 and 2 run on the RSDKv4 decompilation, Sonic 3 & Knuckles on "
                 + "Sonic 3 A.I.R. (GPL-3.0, source: " + Licences.SOURCE_URL.replaceFirst("^https?://", "") + "), Sonic CD on TimeFlash "
-                + "(the RSDKv3 decompilation with instant time travel). "
+                + "(the RSDKv3 decompilation with instant time travel), Sonic Mania on Mania Mobile (the RSDKv5 and Sonic Mania "
+                + "decompilations). "
                 + (BuildConfig.PERSONAL_DATA ? "Private build: your own game data is built in; never share this APK."
                 : "No game data comes with this app: everything you see from the games is read from your own files."), 12, MenuUi.DIM, false);
         about.setPadding(ui.dp(2), ui.dp(16), ui.dp(2), 0);
@@ -2018,6 +2113,21 @@ public class LauncherActivity extends Activity {
             continueGame(g, s.index, s);
             return;
         }
+        if (g.isMania() && s.complete) { // a finished save: pick the zone, as Mania's save select does
+            Sheet sh = newSheet(true);
+            sh.body.addView(ui.kicker("Slot " + (s.index + 1) + " · Clear!", MenuUi.MUTE));
+            sh.body.addView(ui.bm("Pick a zone", "label", 26));
+            for (int z = 0; z < GameDef.MANIA_ZONES.length; z++) {
+                final int zone = z;
+                sh.body.addView(menuButton(GameDef.MANIA_ZONES[z] + " Zone", v -> {
+                    closeSheet();
+                    ManiaFiles.request(this, new int[] { s.index, 0, 0, zone });
+                    launch(g, s.index, new String[0], g.charName(s.character));
+                }), gap(8));
+            }
+            sh.show();
+            return;
+        }
         if (g.isAir() && s.complete) {
             // a finished game: pick the zone to play, as A.I.R.'s data select offers
             int from = g.id.equals("sk") ? 6 : 0, to = g.id.equals("s3") ? 5 : 13;
@@ -2039,7 +2149,7 @@ public class LauncherActivity extends Activity {
 
     private void continueGame(GameDef g, int slot, Slots.Slot s) {
         String key = g.id + ":" + slot;
-        if (key.equals(running()) && processAlive(g.isCd() ? ":cd" : g.isAir() ? ":air" : ":rsdk")) {
+        if (key.equals(running()) && processAlive(g.isMania() ? ":mania" : g.isCd() ? ":cd" : g.isAir() ? ":air" : ":rsdk")) {
             // still running in the background: back to it
             Intent i = new Intent(this, activityFor(g)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
@@ -2049,13 +2159,21 @@ public class LauncherActivity extends Activity {
             cdLaunch(g, slot, "continue " + (slot + 1), s.character, g.charName(s.character), null);
             return;
         }
+        if (g.isMania()) { // Mania Mobile's direct start: continue the slot where its save is
+            ManiaFiles.request(this, new int[] { slot, 0, 0, -1 });
+            launch(g, slot, new String[0], g.charName(s.character));
+            return;
+        }
         String[] args = g.isAir() ? new String[] { "-s123game=" + g.id, "-s123slot=" + slot } : new String[] { "s123slot=" + slot };
         launch(g, slot, args, g.charName(s.character));
     }
 
     private void startNew(GameDef g, int slot, GameDef.Char ch) {
         String[] args;
-        if (g.isAir()) {
+        if (g.isMania()) { // Mania Mobile's direct start: a new game in the slot (or no save) with this character
+            ManiaFiles.request(this, new int[] { slot, 1, ch.id, -1 });
+            args = new String[0];
+        } else if (g.isAir()) {
             List<String> a = new ArrayList<>();
             a.add("-s123game=" + g.id);
             a.add("-s123slot=" + slot);
@@ -2095,6 +2213,10 @@ public class LauncherActivity extends Activity {
             askImport(g.data);
             return;
         }
+        if (g.isMania()) { // the game's own title and intro
+            launchMania(g);
+            return;
+        }
         if (g.isCd()) { // the Sega logo and the title (no movies in the 2011 data); ends where the menu would open, or with Back
             Intent x = new Intent().putExtra(CdActivity.EXTRA_START, "intro");
             launch(g, -1, new String[] { "intro=1" }, null, x);
@@ -2105,6 +2227,10 @@ public class LauncherActivity extends Activity {
     }
 
     private void launchClassic(GameDef g) {
+        if (g.isMania()) {
+            launchMania(g);
+            return;
+        }
         killGames();
         if (g.isCd()) { // the 2011 title and menus (Time Attack, D.A. Garden, Visual Mode, Sound Test), no pause sheet
             setRunning("");
@@ -2124,6 +2250,13 @@ public class LauncherActivity extends Activity {
 
     private void launch(GameDef g, int slot, String[] args, String who, Intent extras) {
         killGames();
+        if (g.engine == GameDef.RSDK && slot >= 4) {
+            // Sonic 1 / 2 slots 5-8: their records go into SData.bin for this run, the engine plays them as its slots 1-4
+            Slots.swapBank(this, g.data);
+            args = args.clone();
+            for (int k = 0; k < args.length; k++)
+                if (args[k].startsWith("s123slot=")) args[k] = "s123slot=" + (slot - 4);
+        }
         Intent i = new Intent(this, activityFor(g))
                 .putExtra(RsdkActivity.EXTRA_GAME, g.data)
                 .putExtra(GameMenuHost.EXTRA_GAME, g.id).putExtra(GameMenuHost.EXTRA_SLOT, slot)
@@ -2135,7 +2268,19 @@ public class LauncherActivity extends Activity {
         startActivity(i);
     }
 
+    /** Sonic Mania's own title and menus (Extras, the intro, Original title and menus): Time Attack, Competition, Encore */
+    private void launchMania(GameDef g) {
+        if (!hasData(g)) {
+            askImport(g.data);
+            return;
+        }
+        killGames();
+        ManiaFiles.request(this, null);
+        launch(g, -1, new String[] { "menus=1" }, null);
+    }
+
     private Class<?> activityFor(GameDef g) {
+        if (g.isMania()) return ManiaActivity.class;
         return g.isCd() ? CdActivity.class : g.isAir() ? GameActivity.class : RsdkActivity.class;
     }
 
@@ -2162,7 +2307,7 @@ public class LauncherActivity extends Activity {
         boolean killed = false;
         for (ActivityManager.RunningAppProcessInfo p : am.getRunningAppProcesses()) {
             if (p.processName.equals(getPackageName() + ":rsdk") || p.processName.equals(getPackageName() + ":air")
-                    || p.processName.equals(getPackageName() + ":cd")) {
+                    || p.processName.equals(getPackageName() + ":cd") || p.processName.equals(getPackageName() + ":mania")) {
                 Process.killProcess(p.pid);
                 killed = true;
             }
@@ -2170,5 +2315,16 @@ public class LauncherActivity extends Activity {
         if (killed) {
             try { Thread.sleep(300); } catch (InterruptedException ignored) {}
         }
+        Slots.restoreBanks(this); // Sonic 1 / 2: slots 1-4 back into SData.bin after a run of slots 5-8
+    }
+
+    /** after a game: Sonic 1 / 2 slots 1-4 back in place once its process has ended (then the slot screen again) */
+    private void restoreBanksWhenDone(int tries) {
+        if (processAlive(":rsdk")) {
+            if (tries < 20) stHandler.postDelayed(() -> restoreBanksWhenDone(tries + 1), 300);
+            return;
+        }
+        Slots.restoreBanks(this);
+        render();
     }
 }

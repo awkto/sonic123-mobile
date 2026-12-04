@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Sonic Classics: one app, four processes.
+<!-- Sonic Classics: one app, five processes.
      - LauncherActivity: the menu (games, save slots, extras, settings, data import), main process.
      - RsdkActivity: Sonic 1 / Sonic 2 on RSDKv4 (libRetroEngine.so), process ":rsdk".
      - org.eukaryot.sonic3air.GameActivity: Sonic 3 & Knuckles, Sonic 3, Sonic & Knuckles on Sonic 3 A.I.R. (libmain.so),
        process ":air". Its package and class name are fixed by A.I.R.'s JNI exports.
      - cd.CdActivity: Sonic CD on TimeFlash's RSDKv3 (libRetroEngineV3.so), process ":cd".
+     - mania.ManiaActivity: Sonic Mania on Mania Mobile's RSDKv5 (libRetroEngineV5.so + libGame.so, GameActivity), process ":mania".
      Each engine keeps static state (and SDL its own), so a game process ends with the game and the next start is fresh;
-     the two engines never share a process. -->
+     no two engines ever share a process. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     android:installLocation="auto">
 
@@ -87,5 +88,19 @@
             android:screenOrientation="fullSensor"
             android:theme="@style/GameTheme"
             android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation" />
+
+        <activity
+            android:name=".mania.ManiaActivity"
+            android:process=":mania"
+            android:taskAffinity="${applicationId}.mania"
+            android:exported="false"
+            android:alwaysRetainTaskState="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="fullSensor"
+            android:theme="@style/ManiaTheme"
+            android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation">
+            <!-- the GameActivity loads the engine library named here -->
+            <meta-data android:name="android.app.lib_name" android:value="RetroEngineV5" />
+        </activity>
     </application>
 </manifest>

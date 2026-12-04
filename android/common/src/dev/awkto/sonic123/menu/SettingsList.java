@@ -43,7 +43,26 @@ public final class SettingsList {
             }
         }
         if (game == null || game.isCd()) addCd(ui, list, inGame, onChange);
+        if (game == null || game.isMania()) addMania(ui, list, inGame, onChange);
         return list;
+    }
+
+    /** Sonic Mania's group (Mania Mobile's settings that the shared rows do not cover) */
+    private static void addMania(MenuUi ui, LinearLayout list, boolean inGame, java.util.function.Consumer<String> onChange) {
+        TextView k = ui.kicker(MenuPrefs.MANIA_GROUP, MenuUi.MUTE);
+        k.setPadding(ui.dp(2), ui.dp(14), 0, ui.dp(8));
+        list.addView(k);
+        LinearLayout group = ui.column();
+        group.setBackground(ui.roundDp(MenuUi.PANEL2, 14));
+        ui.clipRound(group, 14);
+        list.addView(group, new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP));
+        boolean first = true;
+        for (MenuPrefs.Row r : MenuPrefs.MANIA_ROWS) {
+            if (inGame && !r.inGame) continue;
+            if (!first) line(ui, group);
+            first = false;
+            group.addView(row(ui, r, onChange));
+        }
     }
 
     /** sonic123: Sonic CD's groups (TimeFlash's settings page): the time travel mode, transitions, speed; its game options */

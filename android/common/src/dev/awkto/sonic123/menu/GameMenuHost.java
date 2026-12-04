@@ -55,13 +55,15 @@ public final class GameMenuHost {
     private final Activity act;
     private final GameDef game;
     private final int slot;
+    /** where the time played, the act and the picture are kept: the slot */
+    private final int recSlot;
     private final String who;
     private final Engine engine;
     private final SurfaceView surface;
     private final MenuUi ui;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Sheet sheet;
-    private boolean leaving, resumed = true, settingsOpen, intro;
+    private boolean leaving, resumed = true, settingsOpen, intro, menusOnly;
     private long playStart = -1, playedMs;
     private String lastAct;
 
@@ -72,6 +74,7 @@ public final class GameMenuHost {
         GameMenuHost h = new GameMenuHost(a, g, i.getIntExtra(EXTRA_SLOT, -1), i.getStringExtra(EXTRA_WHO), surface, engine);
         for (String arg : arguments(a))
             if (arg.contains("intro=1")) h.intro = true;
+            else if (arg.equals("menus=1")) h.menusOnly = true; // the game's own title and menus (Sonic Mania menus)
         h.handler.post(h.poll);
         return h;
     }
@@ -87,11 +90,12 @@ public final class GameMenuHost {
         act = a;
         game = g;
         this.slot = slot;
+        this.recSlot = slot;
         this.who = who;
         this.engine = engine;
         this.surface = surface;
         ui = new MenuUi(a, new Art(a));
-        JSONObject m = slot >= 0 ? Slots.meta(a, g.id, slot) : null;
+        JSONObject m = recSlot >= 0 ? Slots.meta(a, g.id, recSlot) : null;
         playedMs = m != null ? m.optLong("played") : 0;
         if (slot >= 0) Slots.setLast(a, g.id, slot);
     }
@@ -158,6 +162,16 @@ public final class GameMenuHost {
         return true;
     }
 
+    /** the pause sheet (or its settings) is up */
+    public boolean sheetOpen() {
+        return sheet != null || settingsOpen;
+    }
+
+    /** the game is over without the sheet (Sonic Mania: the engine's loop ended): record the time and go back to the menu */
+    public void quitToMenu() {
+        quit();
+    }
+
     public boolean dispatchKey(KeyEvent e) {
         if (e.getKeyCode() == KeyEvent.KEYCODE_BACK) {
             if (e.getAction() == KeyEvent.ACTION_UP) onBack();
@@ -167,15 +181,15 @@ public final class GameMenuHost {
     }
 
     private void saveMeta() {
-        if (slot < 0) return;
+        if (recSlot < 0) return;
         try {
-            JSONObject m = Slots.meta(act, game.id, slot);
+            JSONObject m = Slots.meta(act, game.id, recSlot);
             if (m == null) m = new JSONObject();
             m.put("played", playedMs);
             m.put("last", System.currentTimeMillis());
             if (lastAct != null) m.put("act", lastAct);
             if (who != null) m.put("who", who);
-            Slots.writeMeta(act, game.id, slot, m);
+            Slots.writeMeta(act, game.id, recSlot, m);
         } catch (Exception ignored) {
         }
     }
@@ -185,6 +199,7 @@ public final class GameMenuHost {
         if (surface == null || surface.getWidth() <= 0 || surface.getHeight() <= 0) return;
         final int key = engine.zoneKey();
         final boolean inStage = (engine.state() & STATE_STAGE) != 0;
+        if (game.isMania() && !inStage) return; // Mania's card shows a picture of the last act, not of its menus
         int w = surface.getWidth(), h = surface.getHeight();
         final Bitmap full = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         try {
@@ -193,7 +208,7 @@ public final class GameMenuHost {
                 new Thread(() -> {
                     int tw = 400, th = Math.max(1, Math.round(tw * h / (float) w));
                     Bitmap small = Bitmap.createScaledBitmap(full, tw, th, true);
-                    if (slot >= 0) ui.art.put("thumb/" + game.id + "-" + slot, small);
+                    if (recSlot >= 0) ui.art.put("thumb/" + game.id + "-" + recSlot, small);
                     if (game.isAir() && inStage && key >= 0) ui.art.put(game.zoneArt(key), small);
                 }).start();
             }, handler);
@@ -212,8 +227,8 @@ public final class GameMenuHost {
         head.setPadding(0, ui.dp(4), 0, ui.dp(6));
         head.addView(ui.bm("Paused", "label", 34), new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
         String where = lastAct != null ? lastAct : game.title;
-        android.widget.TextView k = ui.kicker(where + "\n" + (who != null ? who : "") + (slot >= 0 ? " · Slot " + (slot + 1) : " · No save"),
-                MenuUi.MUTE);
+        String line2 = menusOnly ? "The game's own menus" : (who != null ? who : "") + (slot >= 0 ? " · Slot " + (slot + 1) : " · No save");
+        android.widget.TextView k = ui.kicker(where + "\n" + line2, MenuUi.MUTE);
         k.setGravity(android.view.Gravity.END);
         k.setLineSpacing(ui.dp(2), 1f);
         head.addView(k);
@@ -246,7 +261,8 @@ public final class GameMenuHost {
                 showPause();
             });
         });
-        addButton(slot >= 0 ? "Save and quit to slots" : "Quit to slots", fam + "/monitor-e", false, true, v -> quit());
+        addButton(menusOnly ? "Quit to Sonic Classics" : slot >= 0 ? "Save and quit to slots" : "Quit to slots", fam + "/monitor-e", false,
+                true, v -> quit());
         sheet.show();
     }
 
@@ -386,8 +402,10 @@ public final class GameMenuHost {
             engine.leaving();
         } catch (Throwable ignored) {
         }
+        // back to the slots, or to Extras after an intro or a game's own menus (Sonic Mania menus)
+        boolean toTab = intro || menusOnly;
         Intent i = new Intent().setComponent(new ComponentName(act.getPackageName(), "dev.awkto.sonic123.LauncherActivity"))
-                .putExtra(intro ? "openTab" : "openSlots", intro ? "extras" : game.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+                .putExtra(toTab ? "openTab" : "openSlots", toTab ? "extras" : game.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         try {
             act.startActivity(i);
         } catch (Exception e) {

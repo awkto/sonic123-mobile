@@ -1,6 +1,6 @@
 # Sonic Classics (sonic123-mobile)
 
-Sonic 1, Sonic 2, Sonic 3 & Knuckles and Sonic CD in one Android app, plus web (WebAssembly) builds of
+Sonic 1, Sonic 2, Sonic 3 & Knuckles, Sonic CD and Sonic Mania in one Android app, plus web (WebAssembly) builds of
 Sonic 1 / 2 and Sonic 3 & Knuckles, with mobile-first features. It is an unofficial fan project built on
 community engines:
 
@@ -9,6 +9,7 @@ community engines:
 | Sonic 1 and Sonic 2 (2013 remasters) | [RSDKv4 decompilation](https://github.com/RSDKModding/RSDKv4-Decompilation) |
 | Sonic 3 & Knuckles, Sonic 3 alone, Sonic & Knuckles alone | [Sonic 3 A.I.R.](https://github.com/Eukaryot/sonic3air) (Oxygen engine) |
 | Sonic CD (2011 remaster, Android) | [TimeFlash](https://github.com/awkto/sonic-cd-timeflash): the [RSDKv3 decompilation](https://github.com/RSDKModding/RSDKv3-Decompilation) with instant time travel |
+| Sonic Mania (Android) | [Mania Mobile](https://github.com/awkto/sonicmania-mobile): the [Sonic Mania decompilation](https://github.com/RSDKModding/Sonic-Mania-Decompilation) on the [RSDKv5 decompilation](https://github.com/RSDKModding/RSDKv5-Decompilation) |
 
 **No game files are included, and none are downloaded for you.** You need your own copies of the games
 (see [Supplying your game files](#supplying-your-game-files)).
@@ -24,10 +25,15 @@ community engines:
 - Skip the end-of-act waiting (score tally, sign post, capsule, special stage results).
 - Level map: the whole act with the player's position, on Android and on the web.
 - Sidekick switch: play as Tails with Sonic as the CPU sidekick (Sonic 1, Sonic 2, Sonic 3 & Knuckles).
-- Sonic CD with TimeFlash's instant time travel: 8 save slots, four time travel modes (Rings, Free, Modern,
-  Classic) with on-screen time buttons, a pause card with the time period, time stones and Good Futures, and
+- Sonic CD with TimeFlash's instant time travel: TimeFlash's own touch controls, four time travel modes (Rings,
+  Free, Modern, Classic) with on-screen time buttons, a pause card with the time period, time stones and Good Futures, and
   TimeFlash's level map of all four time periods.
 - Sonic 3 and Sonic & Knuckles also playable on their own, by their own cartridge's rules.
+- Sonic Mania on Mania Mobile: the app's slot screen on the game's own save file (new game with a character,
+  continue at the act reached), Plus content only if you turn it on for a Plus `Data.rsdk` (off by default),
+  Mania Mobile's portrait touch menus, zoom, loose camera and level map, with the app's controls, fast-forward,
+  settings and pause sheet; the game's own menus from Extras.
+- 4 or 8 save slots per game (Settings).
 - Optional download of Sonic 3 A.I.R.'s remastered soundtrack from Extras (from A.I.R.'s own download
   server); otherwise the original music plays.
 - Web builds of the RSDKv4 and A.I.R. engines with the same gameplay features (keyboard / gamepad, wide picture).
@@ -49,11 +55,12 @@ You need these files from games you own:
 | Sonic 2 | `Data.rsdk` | the 2013 mobile remaster of Sonic the Hedgehog 2 (Retro Engine v4) |
 | Sonic 3 & Knuckles | `Sonic_Knuckles_wSonic3.bin` | the Sonic & Knuckles + Sonic 3 locked-on ROM, as Sonic 3 A.I.R. expects it (for example from the Steam release of Sonic 3 & Knuckles) |
 | Sonic CD | `Data.rsdk` | the 2011 remaster of Sonic CD (Retro Engine v3), for example from its Steam release |
+| Sonic Mania | `Data.rsdk` | Sonic Mania (Retro Engine v5), for example from its Steam release |
 
 - **Android:** Settings > Game data > Import… for each game (the system file picker), or tap a game's card
   before its data is there. The files are copied into the app's own storage; nothing leaves the device. The
   app checks each file by its content, not its name: Sonic 1 / 2 need an RSDKv4 `Data.rsdk`, Sonic CD the
-  RSDKv3 one (any file name works).
+  RSDKv3 one, Sonic Mania the RSDKv5 one (any file name works).
 - **Web, Sonic 1 / 2:** the page loads `data/s1/Data.rsdk` or `data/s2/Data.rsdk` next to it if the
   server has them, else it asks you to pick the file and keeps it in the browser (IndexedDB).
 - **Web, Sonic 3 & Knuckles:** the page loads `data/s3/Sonic_Knuckles_wSonic3.bin` next to it (or the URL
@@ -77,7 +84,7 @@ A Linux host with a C/C++ toolchain, CMake and Python 3, plus:
 - for the web builds: [emsdk](https://emscripten.org/docs/getting_started/downloads.html) 4.0.23 (`EMSDK=/path/to/emsdk`).
 
 ```
-tools/build-apk.sh                # Sonic Classics APK (the three engines, no game data) into dist/
+tools/build-apk.sh                # Sonic Classics APK (the four engines, no game data) into dist/
 tools/build-web.sh                # Sonic 1 / Sonic 2 web build (RSDKv4, WebAssembly) into dist-web/
 tools/air/build-web.sh            # Sonic 3 & Knuckles web build (A.I.R., WebAssembly) into dist-web/
 tools/build-linux.sh              # RSDKv4 for Linux (development)
@@ -85,8 +92,9 @@ tools/air/build-linux.sh          # A.I.R. for Linux (development)
 ```
 
 No game files are needed to build. Clone with `--recurse-submodules` (or run `git submodule update --init`):
-Sonic CD's engine is the TimeFlash submodule in `engines/timeflash` (`tools/build-apk.sh` checks it out if
-needed). Sources fetched at build time (not in the repository): libogg, libvorbis and libtheora for the
+Sonic CD's engine is the TimeFlash submodule in `engines/timeflash`, Sonic Mania's engine and game the Mania Mobile
+submodule in `engines/sonicmania` (`tools/build-apk.sh` checks them out if needed). The APK also pulls the Android Game
+Development Kit and Oboe (Sonic Mania's engine) from Google's Maven repository. Sources fetched at build time (not in the repository): libogg, libvorbis and libtheora for the
 Android build, and A.I.R.'s audio data from its pinned upstream tag (`tools/fetch-air-audio.sh`).
 
 Each script lists its options and environment variables at the top. Without a keystore the release APK is
@@ -100,11 +108,13 @@ APK). Engine notes: [docs/rsdkv4.md](docs/rsdkv4.md), [docs/air.md](docs/air.md)
 ## Repository layout
 
 ```
-android/          the Sonic Classics app (menu, data import, the three engines)
+android/          the Sonic Classics app (menu, data import, the four engines)
 engines/rsdkv4/   vendored RSDKv4 decompilation (our changes marked "sonic123")
 engines/air/      vendored Sonic 3 A.I.R. source (our changes marked "sonic123")
 engines/timeflash/          TimeFlash (Sonic CD, RSDKv3), a git submodule at a pinned release
 engines/timeflash-patches/  changes for TimeFlash applied at build time until TimeFlash has them
+engines/sonicmania/         Mania Mobile (Sonic Mania, RSDKv5), a git submodule at a pinned release
+engines/sonicmania-patches/ changes for Mania Mobile applied at build time until it has them
 web/              web pages, level map viewer
 tools/            build, packing, CI and test scripts
 docs/             design and engine notes
@@ -125,6 +135,9 @@ data or screenshots of the games.
 - **TimeFlash** (Sonic CD with instant time travel) by awkto, on the **RSDKv3 decompilation** by
   Rubberduckycooly and st×tic; its mod uses Sonic CD's scripts as decompiled by **RSDKModding**
   (RSDKv3-Script-Decompilation). Sonic CD (2011) by Christian Whitehead; Sonic CD by SEGA and Sonic Team.
+- **Mania Mobile** (Sonic Mania for phones) by awkto, on the **Sonic Mania decompilation** and the **RSDKv5(U)
+  decompilation** by Rubberduckycooly, chuliRMG and the RSDKModding contributors; original RSDK by Evening Star.
+  Sonic Mania by SEGA, Headcannon, PagodaWest Games, Hyperkinetic Studios and Christian "Taxman" Whitehead.
 - **SDL2** (zlib licence), **libogg / libvorbis** (BSD), **zlib / minizip**, **Dear ImGui**, **curl**,
   **JsonCpp**, **TinyXML-2**, **stb_image**, **Asio** and the other libraries vendored by the engines, under
   their own licences.
@@ -143,6 +156,10 @@ own directory. Nothing here is relicensed. See [NOTICE.md](NOTICE.md) for the de
 | `engines/timeflash`: TimeFlash's engine (RSDKv3 decompilation) | RSDKv3/v4 Decompilation Source Code Licence v2 (`engine/LICENSE.md` there): **non-commercial**, DLC disabled by default, credit the authors, no game assets |
 | `engines/timeflash`: TimeFlash's own code, mod settings and jump sounds | MIT (`LICENSE` there) |
 | `engines/timeflash`: the mod's Sonic CD scripts (`mod/TimeFlash/Data/Scripts`) | **not** open source: © SEGA, decompiled by RSDKModding (see the `README.md` there) |
+| `engines/sonicmania`: Mania Mobile's engine (RSDKv5(U) decompilation) | RSDKv5(U) Decompilation Source Code Licence v2.1 (`dependencies/RSDKv5/LICENSE.md` there): **non-commercial**, DLC (Plus) disabled by default, credit the authors, no game assets |
+| `engines/sonicmania`: Mania Mobile's game code (Sonic Mania decompilation) | Sonic Mania Decompilation Source Code Licence v1 (`LICENSE.md` there): **non-commercial**, credit the authors, no game assets |
+| `engines/sonicmania`: Mania Mobile's own new files | MIT (`LICENSE-MIT` there) |
+| Android Game Development Kit, Oboe, AndroidX (Gradle dependencies) | Apache-2.0 |
 | SDL2 | [zlib](engines/air/framework/external/sdl/SDL2/LICENSE.txt) |
 | other vendored libraries | their own licences, in their folders |
 
@@ -150,8 +167,8 @@ The APK and the Sonic 3 & Knuckles web build contain A.I.R., so they are distrib
 for A.I.R. and the code combined with it: the complete corresponding source is this repository at the
 release tag, and every build carries the licence texts and the source link (in the app: Settings > About >
 Licences & source; in the web zips: `licences/`). Sonic 1 / Sonic 2 run on the RSDKv4 decompilation as a
-separate native library in a separate process, under the decompilation's own licence, and so does Sonic CD on
-TimeFlash's RSDKv3. The app and its builds are free: they must not be sold or used for profit.
+separate native library in a separate process, under the decompilation's own licence, and so do Sonic CD on
+TimeFlash's RSDKv3 and Sonic Mania on Mania Mobile's RSDKv5 (Plus content off by default). The app and its builds are free: they must not be sold or used for profit.
 
 ## Disclaimer
 

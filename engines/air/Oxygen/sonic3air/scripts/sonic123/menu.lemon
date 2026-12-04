@@ -107,7 +107,7 @@ function void Sonic123Menu.startGame()
 	if (characters > 4)
 		characters = 0		// Sonic & Tails
 
-	if (slot > 3)
+	if (slot > 7)		// sonic123: the app shows 4 or 8 slots (Settings: Save slots per game), the data select's 8
 	{
 		// No Save, as the data select's "No Save" slot
 		levelselect.characters = characters

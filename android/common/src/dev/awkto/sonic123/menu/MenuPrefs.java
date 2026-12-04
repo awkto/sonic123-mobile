@@ -31,7 +31,7 @@ public final class MenuPrefs {
     /** #29: on hides the status and navigation bars (immersive), off keeps them visible (dev.awkto.sonic123.ui.FullScreen).
      *  Off by default (#34); stored only once the player changes it, so installs that never did get the new default. */
     public static final Row FULLSCREEN = new Row("fullscreen", "Full screen", 0, true, "Off", "On");
-    public static final Row ZOOM = new Row("zoom", "Zoom (Sonic 1 / 2 / CD)", 0, true, "Normal", "Out 1", "Out 2");
+    public static final Row ZOOM = new Row("zoom", "Zoom (all but S3&K)", 0, true, "Normal", "Out 1", "Out 2");
     public static final Row SIZE = new Row("controlSize", "Button size", 1, true, "Small", "Normal", "Large");
     public static final Row OPACITY = new Row("controlOpacity", "Opacity (landscape)", 1, true, "Faint", "Normal", "Solid");
     public static final Row HAPTICS = new Row("haptics", "Vibration", 1, true, "Off", "On");
@@ -40,9 +40,11 @@ public final class MenuPrefs {
     public static final Row SKIP = new Row("skipActEnd", "Skip end of act", 1, true, "Off", "On press", "Automatic");
     public static final Row SIDEKICK = new Row("sidekickMode", "Sidekick when you switch", 0, true, "AI controlled", "Stands still");
     public static final Row CLASSIC = new Row("classic", "Original title and menus", 0, false, "Off", "On");
+    /** every game's save select: 4 slots (default) or 8; saves in slots 5-8 are kept while only 4 are shown */
+    public static final Row SLOTS = new Row("slots8", "Save slots per game", 0, false, "4", "8");
 
     public static final String[] GROUPS = { "Screen", "Controls", "Gameplay" };
-    public static final Row[][] ROWS = { { HOME, ORIENTATION, FULLSCREEN, ZOOM }, { SIZE, OPACITY, HAPTICS, SECOND_JUMP }, { FF, SKIP, SIDEKICK, CLASSIC } };
+    public static final Row[][] ROWS = { { HOME, ORIENTATION, FULLSCREEN, ZOOM }, { SIZE, OPACITY, HAPTICS, SECOND_JUMP }, { FF, SKIP, SIDEKICK, CLASSIC, SLOTS } };
 
     // ---- Sonic CD (TimeFlash's settings page, as two groups; the rows above cover its zoom, fast-forward and act end skip)
     /** the time travel mode of No save games (a save slot keeps its own); TimeFlash's ids */
@@ -68,6 +70,19 @@ public final class MenuPrefs {
     public static final String[] CD_TRANSITIONS = { "tiles", "anchored", "sweep", "wind", "rip", "warpstrip", "radial", "dither", "blinds", "instant" };
     public static final String[] CD_TRANSITION_TITLES = { "Tiles", "Anchored", "Sweep", "Wind", "Rip", "Warp strip", "Radial", "Dither", "Blinds", "Instant" };
     private static final String[] CD_TRANSITIONS_ENGINE = { "instant", "tiles", "sweep", "wind", "rip", "radial", "dither", "blinds", "anchored", "warpstrip" };
+
+    // ---- Sonic Mania (Mania Mobile's own settings; the rows above cover its zoom and fast-forward)
+    /** the camera follows the player less tightly up and down, more so the further out the zoom */
+    public static final Row MANIA_LOOSE = new Row("maniaLooseCamera", "Loose camera", 0, true, "Off", "On");
+    /** portrait: Mania Mobile's full-screen touch menus, or the original menus in the game screen with the controls (next start) */
+    public static final Row MANIA_MENUS = new Row("maniaMenus", "Menus in portrait", 0, false, "Touch", "Original");
+    /** Plus content (Mighty, Ray, Encore Mode): asked when a Data.rsdk with Plus content is imported, off by default; the
+     *  engine's plusContent. Not a settings row: Settings > Game data > Sonic Mania Data.rsdk reopens the question. */
+    public static final String MANIA_PLUS_KEY = "maniaPlus";
+    public static final String MANIA_GROUP = "Sonic Mania";
+    public static final Row[] MANIA_ROWS = { MANIA_LOOSE, MANIA_MENUS };
+    /** zoom level -> lines Mania shows (Mania Mobile's Default, Zoom 1, Zoom 2) */
+    public static final int[] MANIA_ZOOM_LINES = { 240, 288, 352 };
 
     public static final String[] CD_GROUPS = { "Sonic CD · time travel", "Sonic CD · game" };
     public static final Row[][] CD_ROWS = { { CD_MODE, CD_SPEED }, { CD_SPINDASH, CD_SOUNDTRACK, CD_JUMP, CD_JUMP_VOLUME, CD_CAMERA } };
@@ -121,6 +136,11 @@ public final class MenuPrefs {
         // the menu writes, the game processes read: MODE_MULTI_PROCESS reloads on every get
         return c.getSharedPreferences("settings", Context.MODE_MULTI_PROCESS);
     }
+
+    /** a stored value that is not a settings row (e.g. MANIA_PLUS_KEY) */
+    public static int getInt(Context c, String key, int def) { return sp(c).getInt(key, def); }
+    public static void putInt(Context c, String key, int v) { sp(c).edit().putInt(key, v).commit(); }
+    public static boolean has(Context c, String key) { return sp(c).contains(key); }
 
     public static int get(Context c, Row r) {
         int v = sp(c).getInt(r.key, r.def);

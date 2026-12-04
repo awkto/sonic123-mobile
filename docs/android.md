@@ -1,16 +1,19 @@
 # Sonic Classics: the Android app (one APK, #3) and its menu (#9)
 
-One app, `dev.awkto.sonic123` ("Sonic Classics"), runs all five games: Sonic 1 and Sonic 2 on RSDKv4, and Sonic 3 & Knuckles,
-Sonic 3 and Sonic & Knuckles on Sonic 3 A.I.R. Its own portrait menu is the launcher; the original title screens and menus of
+One app, `dev.awkto.sonic123` ("Sonic Classics"), runs all the games: Sonic 1 and Sonic 2 on RSDKv4, Sonic 3 & Knuckles,
+Sonic 3 and Sonic & Knuckles on Sonic 3 A.I.R., Sonic CD on TimeFlash's RSDKv3 and Sonic Mania on Mania Mobile's RSDKv5 (the
+last two: sections below). Its own portrait menu is the launcher; the original title screens and menus of
 both engines are skipped.
 
-## One APK, three processes
+## One APK, one process per engine
 
 | Process | Activity | Native libraries |
 |---|---|---|
 | main | `dev.awkto.sonic123.LauncherActivity` (the menu) | none |
 | `:rsdk` | `dev.awkto.sonic123.RsdkActivity` (Sonic 1 / 2) | `libSDL2.so`, `libRetroEngine.so`, `libc++_shared.so` |
 | `:air` | `org.eukaryot.sonic3air.GameActivity` (S3&K, S3, S&K) | `libSDL2.so`, `libmain.so`, `librmxbase.so`, `librmxmedia.so`, `liboggvorbis.so`, `libminizip.so`, `libc++_shared.so` |
+| `:cd` | `dev.awkto.sonic123.cd.CdActivity` (Sonic CD) | `libSDL2.so`, `libRetroEngineV3.so`, `libc++_shared.so` |
+| `:mania` | `dev.awkto.sonic123.mania.ManiaActivity` (Sonic Mania) | `libRetroEngineV5.so`, `libGame.so`, `liboboe.so`, `libc++_shared.so` |
 
 - **One SDL2.** Both engines use A.I.R.'s vendored SDL 2.32.10 (`engines/air/framework/external/sdl/SDL2`) and its Java glue
   (`org.libsdl.app`, which carries A.I.R.'s targetSdk 35 fixes). RSDKv4 was built against SDL 2.28.3 before; it needs nothing
@@ -289,11 +292,15 @@ Sonic CD's fixes and features belong in TimeFlash; this app pins a TimeFlash rel
   the native front would quit the engine (game over, the end of the credits, the end of the intro) the loop parks with the
   state "ended" and the app returns to the slots. `nativeSetScreenWidth` changes the engine's width live (320 = 4:3 in
   portrait, up to 424 in landscape, following the surface), so the game follows the device rotation.
-- **Controls**: the shared `GamePadView` with TimeFlash's time buttons above JUMP, labelled by the mode the engine reports
-  (Free: PAST / NOW / FUTURE, Rings and Modern: BACK / AHEAD, Classic: none, the classic menus: BACK), with the game's time post
-  sign as icon; fast-forward only while held, zoom (TimeFlash's 1.25x / 1.5x) on the shared zoom setting.
-- **Menu**: the Sonic CD card after Sonic 2 (logo, Sonic & Amy), 8 slots (TimeFlash's: SData.bin + TimeFlashSaves.ini in
-  `files/cd/`, `CdSlots`), each with its zone, a Past / Future badge, mode, time stones, Good Futures, play time and a tick once
+- **Controls** (1.1.0): TimeFlash's own on-screen controls, its `TouchControlsView` and `MapButton` compiled from the submodule
+  (Gradle task `s123TfControls`, with `controls_layout.json` from TimeFlash's assets): the dark round d-pad and the coloured face
+  buttons, A JUMP (green), X PAST / BACK (blue), Y PRESENT (yellow), B FUTURE / AHEAD (red), labelled by the time travel mode the
+  engine reports (Free: PAST / PRESENT / FUTURE, Rings and Modern: BACK / AHEAD, Classic: only JUMP, the menus: OK / BACK), with
+  its gear (the app's settings sheet), map, zoom and fast-forward (held) buttons. The view reaches the engine and the settings
+  through its `Host` hook (in `engines/timeflash-patches`, proposed in TimeFlash's PR); CdActivity's host passes the touch bits
+  to `nativeSetTouchPad` and the app's opacity, vibration and fast-forward speed.
+- **Menu**: the Sonic CD card after Sonic 2 (logo, Sonic & Amy), 4 or 8 slots as Settings > Save slots per game says
+  (TimeFlash's 8: SData.bin + TimeFlashSaves.ini in `files/cd/`, `CdSlots`; with 4, slots 5-8 keep their saves, hidden), each with its zone, a Past / Future badge, mode, time stones, Good Futures, play time and a tick once
   finished; New game: Sonic, Tails (once a game was finished in any slot), Metal Sonic (locked), drawn with their in-game
   standing frames at a whole 2x, then Rings / Free / Modern / Classic (Free can start in any zone); holding a slot: Level
   select (Free slots, or a finished game: zone, act, time period), Change mode, Copy, New game here, Delete. Extras: the
@@ -303,15 +310,81 @@ Sonic CD's fixes and features belong in TimeFlash; this app pins a TimeFlash rel
   `files/art/cd/`.
 - The web builds have no Sonic CD yet.
 
+## Sonic Mania on Mania Mobile
+
+A fourth engine: [Mania Mobile](https://github.com/awkto/sonicmania-mobile)'s RSDKv5(U) and Sonic Mania decompilation (its
+touch menus, zoom, loose camera, level map and save resume), run by `dev.awkto.sonic123.mania.ManiaActivity` in its own process
+`:mania` (`libRetroEngineV5.so`, which loads the game `libGame.so`). As with TimeFlash, Mania's fixes and features belong in
+Mania Mobile; this app pins a release and adds the menu around it. Plus content is off: built with `RETRO_DISABLE_PLUS=ON`
+(the RSDKv5 licence's rule for every shared build) and `plusContent=n` in the engine's Settings.ini.
+
+- **Engine source**: the git submodule `engines/sonicmania`, pinned to a Mania Mobile release tag (now `v0.8.6`). Update it as
+  TimeFlash's (`git -C engines/sonicmania checkout <tag>`, commit the submodule).
+- **Patches until Mania Mobile has them**: `engines/sonicmania-patches/0001-embedding-options.patch`, applied by
+  `tools/build-apk.sh` like TimeFlash's: generic CMake options, all off by default, proposed to Mania Mobile as a pull request:
+  `RETRO_TARGET` (the engine's target and, on Android, library name), `RETRO_DEP_PREFIX` (its ogg / theora targets),
+  `RETRO_EXTRA_SOURCES` (the app's bridge), `RETRO_ANDROID_JNI_CLASS` (the Java class of its JNI functions) and
+  `RETRO_ANDROID_FINISH_ON_EXIT` (the game's Exit closes the activity, and the app returns to its games list); Android
+  builds with NDK 27+ (`ALooper_pollOnce`); and the game's **direct start**: a launcher writes `DirectStart.bin` (32 bytes:
+  magic `DSRT`, version 1, slot 0-7 or -1 = no save, new game, character 0-5, a finished slot's zone) into the game folder,
+  and the game (LogoSetup) starts that Mania Mode slot at once, as its save select does, then clears the request.
+- **Build**: `android/app/jni/CMakeLists.txt` adds the submodule's root (Mania's CMake project, which adds RSDKv5) with the
+  target `RetroEngineV5`, static `v5ogg` / `v5theora` (Mania Mobile's vendored sources), JNI class
+  `dev.awkto.sonic123.mania.ManiaActivity`, and the bridge `android/app/jni/mania/S123Mania.cpp` (the scene name for the pause
+  sheet). No target, library or JNI name clashes with RSDKv4 (`RetroEngine`, `libogg`, `libvorbis`) or TimeFlash
+  (`RetroEngineV3`, `v3*`); the game library `libGame.so` is the only one of that name. RSDKv5 runs on the Android Game
+  Development Kit, not SDL: GameActivity (`androidx.games:games-activity`, an AppCompatActivity, so the activity has the
+  AppCompat theme `ManiaTheme`), Paddleboat, Swappy and Oboe come from Gradle as prefab packages (`buildFeatures.prefab`, the
+  versions Mania Mobile 0.8.6 uses). `tools/build-apk.sh` copies Mania Mobile's map object groups into
+  `android/app/mania-assets/` (gitignored).
+- **Game data**: none in the APK. The player imports Sonic Mania's `Data.rsdk` (an RSDKv5 pack, `RSDKv5` magic, about 200 MB)
+  in Settings > Game data or from the card. **Plus content**: a pack with Plus content (told by its file table: it lists
+  `Data/Sprites/Players/Mighty.bin`, as the MD5 of the lower-case path, `ManiaFiles.isPlusPack`) asks once after the import:
+  "This Data.rsdk includes Sonic Mania Plus content (Mighty, Ray, Encore Mode). Turn it on only if you own Plus." with an
+  Off / On toggle, Off by default. The choice is the engine's `plusContent` in Settings.ini; Off hides Mighty, Ray and Encore
+  Mode. Settings > Game data shows "Imported · Plus off/on" and reopens the question (and Replace). There is no Plus row in
+  the Sonic Mania settings group. The engine is still built with `RETRO_DISABLE_PLUS=ON`: in RSDKv5 that only makes Off the
+  default of `plusContent` (the decompilation licence's rule for shared builds); Plus is not compiled out. `DataImporter` tells it apart from the Sonic 1 / 2 (`RSDKvB`) and Sonic CD (RSDKv3
+  folder table) packs by content and refuses a wrong one with a hint on each row. It lives in `files/mania/` with the
+  engine's `Settings.ini` and the game's own save files (`ManiaFiles`); the engine opens every file through
+  `ManiaActivity.getFD` there. The guard refuses any `RSDKv` pack, so an RSDKv5 one too.
+- **Slots**: the card opens the shared slot screen on the game's own Mania Mode save file (`files/mania/SaveData.bin`,
+  slots 1-4 = its first 4, 1-8 with the 8-slot setting): zone, character, lives, emeralds, "Clear!" for a finished save; hold for
+  copy / delete (the 0x400-byte slot records). An empty slot: "Who's playing?" (Sonic & Tails, Sonic, Tails, Knuckles; Mighty and
+  Ray with Plus on), then the game starts the new game at once (Angel Island's opening, then Green Hill); a used slot continues
+  at its zone (Mania Mobile's save resume: the act it reached); a finished one asks for the zone; No save as in the other games.
+  The run ends (back to the slots) when the game is back at its menus or title (game over, Exit in Mania's pause menu).
+  Extras > Sonic Mania menus starts the game's own title and menus (Time Attack, Competition, Encore Mode, its own save select).
+- **In the game**: portrait, the picture in a 4:3 band with the shared `GamePadView` below; Mania Mobile's portrait touch menus
+  run full screen without the pad, its logos / title in the 4:3 band on its backdrop (Settings > Sonic Mania > Menus in
+  portrait: Touch, or Original for the game's menus in the 4:3 band with the pad). Landscape: full screen, the overlay pad. It
+  follows the device rotation unless the setting locks it. Fast-forward while held (the shared speed), zoom on the shared
+  setting (Mania Mobile's 240 / 288 / 352 lines), loose camera (Sonic Mania group), the map button (Mania Mobile's level map,
+  in a Mania Mode act), the gear (the settings sheet, the game waits). Back in an act or on the title opens the app's pause
+  sheet (the engine's loop parks as for the map, the sound pauses): Resume, Map, Settings, Quit to Sonic Classics; Start opens
+  Mania's own pause menu (Restart, Exit). In Mania's menus Back is the game's back button. Each slot keeps its time played,
+  last act and a picture (`files/meta/mania-<slot>.json`, `art/thumb/mania-<slot>.png`), as in the other games.
+- The web builds have no Sonic Mania (Mania Mobile has its own web build).
+
+## Save slots per game: 4 or 8
+
+Settings > Gameplay > Save slots per game (default 4) sets every game's slot screen to 4 or 8 slots; with 4, saves in slots
+5-8 are kept, only hidden. Sonic 3 & Knuckles, Sonic 3 and Sonic & Knuckles use the data select's 8 (A.I.R.'s slot files had
+room for 8; `-s123slot=` now takes 0-7), Sonic CD TimeFlash's 8, Sonic Mania its save file's 8. Sonic 1 and Sonic 2 have only
+4 save files in SData.bin: slots 5-8 are four more records of the same layout in `files/<game>/SData-5-8.bin`. To play one of
+them the menu swaps the two sets of records for that run (`Slots.swapBank`, a mark file says so) and passes the engine slot
+1-4; after the run (the next menu screen once the `:rsdk` process is gone, or before any other game starts) it swaps them back
+(`Slots.restoreBanks`). The game's own save select (Original title and menus) shows slots 1-4.
+
 ### Private builds with your own data (PERSONAL_DATA=1)
 
 A local-only build option to pack your own game data into a private build for your own devices. **Never distribute such
 an APK**; CI never sets the flag, and the guard would refuse its output.
 
-`PERSONAL_DATA=1 tools/build-apk.sh` copies the four files named by `S123_DATA_S1`, `S123_DATA_S2`, `S123_DATA_ROM` and
-`S123_DATA_CD` (environment or the gitignored `tools/deploy.env`) into `android/app/personal-assets/bundled/` (gitignored,
+`PERSONAL_DATA=1 tools/build-apk.sh` copies the files named by `S123_DATA_S1`, `S123_DATA_S2`, `S123_DATA_ROM`,
+`S123_DATA_CD` and (optional) `S123_DATA_MANIA` (environment or the gitignored `tools/deploy.env`) into `android/app/personal-assets/bundled/` (gitignored,
 stored uncompressed) and sets `BuildConfig.PERSONAL_DATA`. On its first start (and after an update whose files differ in size
-from the installed ones) the menu copies them into place (`DataImporter.installBundled`): Data.rsdk of Sonic 1 / 2 / CD into
+from the installed ones) the menu copies them into place (`DataImporter.installBundled`): Data.rsdk of Sonic 1 / 2 / CD / Mania into
 `files/<game>/`, the ROM where A.I.R. keeps it. Saves, slot records and the menu's art are never touched.
 
 Such a build is a separate app: applicationId `dev.awkto.sonic123.cd` (the Java package, namespace and JNI classes stay
