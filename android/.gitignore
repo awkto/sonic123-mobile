@@ -11,3 +11,5 @@ app/air-assets/
 app/cd-assets/
 # a personal build's game data (PERSONAL_DATA=1); never committed
 app/personal-assets/
+# Sonic Mania's map object groups (tools/build-apk.sh)
+app/mania-assets/

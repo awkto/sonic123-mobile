@@ -4,10 +4,11 @@ package dev.awkto.sonic123.menu;
 /**
  * The five games of the menu: Sonic 1 and Sonic 2 on RSDKv4, and three ways to play the Sonic 3 & Knuckles ROM on Sonic 3
  * A.I.R. (the whole game from Angel Island, Sonic 3 alone which ends after Launch Base, Sonic & Knuckles from Mushroom Hill),
- * and Sonic CD on TimeFlash's RSDKv3 (8 save slots, a time travel mode per slot).
+ * Sonic CD on TimeFlash's RSDKv3 (8 save slots, a time travel mode per slot), and Sonic Mania on RSDKv5 (Mania Mobile's
+ * engine and game; for now it starts at its own title and menus, with its own save files).
  */
 public final class GameDef {
-    public static final int RSDK = 0, AIR = 1, CD = 2;
+    public static final int RSDK = 0, AIR = 1, CD = 2, MANIA = 3;
 
     /** a "Who's playing?" choice: label, note, the engine's id, the art (null = placeholder) */
     public static final class Char {
@@ -48,8 +49,10 @@ public final class GameDef {
 
     public boolean isAir() { return engine == AIR; }
     public boolean isCd() { return engine == CD; }
-    /** save slots on the slot screen: 8 for Sonic CD (TimeFlash's: 1-4 the 2011 game's own, 5-8 TimeFlash's), else 4 */
-    public int slotCount() { return isCd() ? 8 : 4; }
+    public boolean isMania() { return engine == MANIA; }
+    /** save slots on the slot screen: 4 or 8 for every game (Settings > Save slots per game). Sonic CD: TimeFlash's 8 (1-4 the
+     *  2011 game's own, 5-8 TimeFlash's); Sonic Mania: its Mania Mode save file's 8 (slots 1-4 are its first 4) */
+    public int slotCount(android.content.Context c) { return MenuPrefs.get(c, MenuPrefs.SLOTS) == 1 ? 8 : 4; }
     public String firstAct() { return acts[0]; }
 
     // ---------------------------------------------------------------- the stage lists
@@ -80,6 +83,21 @@ public final class GameDef {
             for (int a = 1; a <= 3; a++) {
                 n[z * 3 + a - 1] = CD_ZONES[z] + " " + a;
                 k[z * 3 + a - 1] = cdFolder(z, a, a == 3 ? 2 : 0);
+            }
+        return new String[][] { n, k };
+    }
+
+    /** Sonic Mania: its zones in Mania Mode order (the acts of the "Mania Mode" scene list; not used by the menu yet: the game
+     *  starts at its own title and menus) */
+    public static final String[] MANIA_ZONES = { "Green Hill", "Chemical Plant", "Studiopolis", "Flying Battery", "Press Garden",
+        "Stardust Speedway", "Hydrocity", "Mirage Saloon", "Oil Ocean", "Lava Reef", "Metallic Madness", "Titanic Monarch" };
+    private static final String[][] MANIA_ACTS = maniaActs();
+    private static String[][] maniaActs() {
+        String[] n = new String[MANIA_ZONES.length * 2], k = new String[n.length];
+        for (int z = 0; z < MANIA_ZONES.length; z++)
+            for (int a = 0; a < 2; a++) {
+                n[z * 2 + a] = MANIA_ZONES[z] + " Zone " + (a + 1);
+                k[z * 2 + a] = Integer.toString(z * 2 + a);
             }
         return new String[][] { n, k };
     }
@@ -155,7 +173,16 @@ public final class GameDef {
         new GameDef("sk", AIR, "s3", "Sonic & Knuckles", "Sonic & Knuckles", "Sonic 3 A.I.R. · from Mushroom Hill", 0xFF19A974, 7,
             SK_ACTS[0], SK_ACTS[1], 6,
             new Char("Sonic", "Alone", 1, "air/char-sonic"), new Char("Knuckles", "Own story", 3, "air/char-knuckles")),
+        // Sonic Mania (RSDKv5, Mania Mobile): the card starts the game's own title and menus; Plus content (Mighty, Ray, Encore)
+        // is off, as in Mania Mobile's releases. The characters are Mania's save select choices (for a later menu-side pick).
+        new GameDef("mania", MANIA, "mania", "Sonic Mania", "Sonic Mania", "2017 · RSDKv5 · Mania Mobile", 0xFF1D6FE5, 7,
+            MANIA_ACTS[0], MANIA_ACTS[1], -1,
+            new Char("Sonic & Tails", "Tails follows", 0, "mania/player-3"), new Char("Sonic", "Alone", 1, "mania/player-0"),
+            new Char("Tails", "Flies, swims", 2, "mania/player-1"), new Char("Knuckles", "Glides, climbs", 3, "mania/player-2")),
     };
+
+    /** Sonic Mania's Plus characters (with Plus content on): Mania's save select ids 4 and 5 */
+    public static final Char[] MANIA_PLUS_CHARS = { new Char("Mighty", "Hammer Drop", 4, "mania/player-4"), new Char("Ray", "Glides", 5, "mania/player-5") };
 
     public static GameDef byId(String id) {
         for (GameDef g : ALL)
@@ -169,6 +196,7 @@ public final class GameDef {
     }
 
     public String charName(int engineId) {
+        if (isMania()) return new String[] { "Sonic & Tails", "Sonic", "Tails", "Knuckles", "Mighty", "Ray" }[Math.max(0, Math.min(5, engineId))];
         if (isCd()) return engineId == 1 ? "Tails" : "Sonic";
         if (isAir()) return new String[] { "Sonic & Tails", "Sonic", "Tails", "Knuckles", "Knuckles & Tails" }[Math.max(0, Math.min(4, engineId))];
         return new String[] { "Sonic", "Tails", "Knuckles", "Sonic & Tails" }[Math.max(0, Math.min(3, engineId))];
@@ -189,6 +217,7 @@ public final class GameDef {
     /** a zone picture for an act of this game: the act select screenshot (S1 / S2) or a captured frame (S3&K) */
     public String zoneArt(int key) {
         if (isCd()) return "cd/ta-" + CD_ZONE_KEYS[Math.max(0, Math.min(6, key))];
+        if (isMania()) return "mania/zone-" + Math.max(0, Math.min(12, key)); // the save select's zone pictures
         if (!isAir()) return data + "/zone-" + key;
         return "s3/zone-" + String.format(java.util.Locale.ROOT, "%04x", key & 0xFF00);
     }

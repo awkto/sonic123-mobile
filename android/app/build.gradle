@@ -2,8 +2,10 @@ plugins {
     id 'com.android.application'
 }
 
-// Sonic Classics: the menu (main process), Sonic 1 / Sonic 2 on RSDKv4 (RsdkActivity, process ":rsdk") and Sonic 3 & Knuckles
-// on Sonic 3 A.I.R. (org.eukaryot.sonic3air.GameActivity, process ":air"). Both engines share one SDL2 build (A.I.R.'s
+// Sonic Classics: the menu (main process), Sonic 1 / Sonic 2 on RSDKv4 (RsdkActivity, process ":rsdk"), Sonic 3 & Knuckles
+// on Sonic 3 A.I.R. (org.eukaryot.sonic3air.GameActivity, process ":air"), Sonic CD on TimeFlash's RSDKv3 (cd.CdActivity,
+// process ":cd") and Sonic Mania on Mania Mobile's RSDKv5 (mania.ManiaActivity, process ":mania", on the Android Game
+// Development Kit's GameActivity: the androidx.games prefab packages below). Both engines share one SDL2 build (A.I.R.'s
 // vendored SDL 2.32.10 and its Java glue); the native libraries are libSDL2, libRetroEngine (RSDKv4) and libmain + the rmx /
 // oggvorbis / minizip libraries (A.I.R.). See docs/android.md.
 //
@@ -20,15 +22,16 @@ android {
     namespace 'dev.awkto.sonic123'
     ndkVersion '29.0.14206865'     // A.I.R. needs NDK 29; RSDKv4 builds with it too
     compileSdk 36
-    buildFeatures { buildConfig true }
+    // prefab: Sonic Mania's engine builds against the Android Game Development Kit's native packages (dependencies below)
+    buildFeatures { buildConfig true; prefab true }
 
     defaultConfig {
         applicationId 'dev.awkto.sonic123'
         minSdk 26
         targetSdk 35
         // above everything shipped before the merge (Sonic 1 & 2 app 0.5.0 = 6, Sonic 3 A.I.R. app = 4)
-        versionCode 110
-        versionName '1.0.0-beta10'
+        versionCode 111
+        versionName '1.1.0'
         // the launcher label and icon (AndroidManifest.xml placeholders); a personal build overrides them below
         manifestPlaceholders = [appLabel: '@string/app_name', appIcon: '@mipmap/ic_launcher']
         if (personalData) {
@@ -87,6 +90,12 @@ android {
         checkReleaseBuilds false
     }
 
+    // native libraries compressed in the APK (extracted at install): the download is about 13 MB smaller (1.1.0). The
+    // GameActivity of Sonic Mania finds its library through the class loader either way.
+    packaging {
+        jniLibs { useLegacyPackaging true }
+    }
+
     androidResources {
         // A.I.R.'s packed data (audioremaster.bin is Ogg already); a personal build's game data (copied out on the first start)
         noCompress 'bin', 'rsdk'
@@ -99,17 +108,31 @@ android {
             java.srcDirs += "${airAndroid}/src/main/java"
             // the menu's and the in-game parts shared by both engines' activities: pause sheet, slots (#9), controls, settings (#24)
             java.srcDirs += '../common/src'
+            // Sonic CD's on-screen controls: TimeFlash's own (its TouchControlsView and MapButton, built from the submodule)
+            java.srcDirs += "$buildDir/generated/tfcontrols"
             // the level map's object groups (#10, web/object-groups.json) and the packed A.I.R. data (tools/build-apk.sh)
             assets.srcDirs += "$buildDir/generated/s123assets"
             assets.srcDirs += 'air-assets'
             // Sonic CD: TimeFlash's settings template, its mod and the map's object groups (tools/build-apk.sh)
             assets.srcDirs += 'cd-assets'
+            // Sonic Mania: the level map's object groups (tools/build-apk.sh, from Mania Mobile)
+            assets.srcDirs += 'mania-assets'
             if (personalData) assets.srcDirs += 'personal-assets'
             // the personal build's launcher icon (the app's icon with a "CD" badge, drawn here, no game art)
             if (personalData) res.srcDirs += 'src/personal/res'
         }
     }
 }
+
+// TimeFlash's Android touch controls for Sonic CD (CdActivity), compiled from the engines/timeflash submodule as they are
+// (with engines/timeflash-patches applied by tools/build-apk.sh: the view's Host hook)
+tasks.register('s123TfControls', Copy) {
+    from("${rootDir}/../engines/timeflash/android/app/src/main/java/dev/awkto/timeflash") {
+        include 'TouchControlsView.java', 'MapButton.java'
+    }
+    into "$buildDir/generated/tfcontrols/dev/awkto/timeflash"
+}
+preBuild.dependsOn 's123TfControls'
 
 tasks.register('s123MapAssets', Copy) {
     from "${rootDir}/../web/object-groups.json"
@@ -129,3 +152,13 @@ tasks.register('s123Licences', Copy) {
     into "$buildDir/generated/s123assets/licences"
 }
 preBuild.dependsOn 's123Licences'
+
+// Sonic Mania (RSDKv5 on GameActivity): the versions Mania Mobile 0.8.6 builds with
+dependencies {
+    implementation 'androidx.core:core:1.9.0'
+    implementation 'androidx.appcompat:appcompat:1.5.1'
+    implementation 'androidx.games:games-activity:1.2.1'
+    implementation 'androidx.games:games-controller:1.1.0'
+    implementation 'androidx.games:games-frame-pacing:1.10.1'
+    implementation 'com.google.oboe:oboe:1.6.1'
+}

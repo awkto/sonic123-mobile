@@ -70,7 +70,7 @@ namespace sonic123
 		if (startsWith(parameter, "-s123slot="))
 		{
 			mSlot = atoi(parameter.c_str() + 10);
-			if (mSlot < 0 || mSlot > 3)
+			if (mSlot < 0 || mSlot > 7)	// sonic123: 4 or 8 slots in the app, the data select's 8
 				mSlot = -1;
 			return true;
 		}

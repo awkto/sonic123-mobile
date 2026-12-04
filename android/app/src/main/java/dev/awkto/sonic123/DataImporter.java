@@ -12,7 +12,7 @@ import java.io.OutputStream;
 
 /**
  * Copies a user-picked Data.rsdk or the S3&K ROM (Storage Access Framework) into the app. A shared build never carries game
- * data; a personal build (tools/build-apk.sh PERSONAL_DATA=1, BuildConfig.PERSONAL_DATA) has the player's own four files in its
+ * data; a personal build (tools/build-apk.sh PERSONAL_DATA=1, BuildConfig.PERSONAL_DATA) has the player's own five files in its
  * assets (bundled/) and installs them from there on its first start (installBundled), so no import is needed.
  */
 public final class DataImporter {
@@ -33,7 +33,8 @@ public final class DataImporter {
         new Thread(() -> {
             String err = null;
             boolean rom = "s3".equals(gameId);
-            File dest = rom ? romFile(act) : Games.dataFile(act, gameId);
+            File dest = rom ? romFile(act) : "mania".equals(gameId) ? dev.awkto.sonic123.mania.ManiaFiles.dataFile(act)
+                    : Games.dataFile(act, gameId);
             File tmp = new File(dest.getPath() + ".part");
             try {
                 long total = -1;
@@ -58,16 +59,20 @@ public final class DataImporter {
                             first = false;
                         } else if (first) {
                             first = false;
-                            // by content, not by name: RSDKv4 packs start with "RSDKvB" (v5 is "RSDKv5"); Sonic CD's RSDKv3
-                            // pack has no magic, only its folder table (isRsdkV3Pack)
-                            boolean v4 = n >= 6 && new String(buf, 0, 6, "US-ASCII").equals("RSDKvB");
-                            boolean v3 = !v4 && isRsdkV3Pack(buf, n);
+                            // by content, not by name: RSDKv4 packs (Sonic 1 / 2) start with "RSDKvB", RSDKv5 packs (Sonic
+                            // Mania) with "RSDKv5"; Sonic CD's RSDKv3 pack has no magic, only its folder table (isRsdkV3Pack)
+                            String magic = n >= 6 ? new String(buf, 0, 6, "US-ASCII") : "";
+                            boolean v4 = magic.equals("RSDKvB"), v5 = magic.equals("RSDKv5");
+                            boolean v3 = !v4 && !v5 && isRsdkV3Pack(buf, n);
+                            String other = v4 ? "That is Sonic 1 / 2 data: import it on its own row."
+                                    : v3 ? "That is Sonic CD's Data.rsdk: import it on the Sonic CD row."
+                                    : v5 ? "That is Sonic Mania's Data.rsdk: import it on the Sonic Mania row." : null;
+                            if ("mania".equals(gameId) && !v5)
+                                throw new Exception(other != null ? other : "That is not Sonic Mania's Data.rsdk.");
                             if ("cd".equals(gameId) && !v3)
-                                throw new Exception(v4 ? "That is Sonic 1 / 2 data: import it on its own row."
-                                        : "That is not Sonic CD's Data.rsdk (the 2011 game).");
-                            if (!"cd".equals(gameId) && !v4)
-                                throw new Exception(v3 ? "That is Sonic CD's Data.rsdk: import it on the Sonic CD row."
-                                        : "That is not an RSDKv4 Data.rsdk (Sonic 1 / Sonic 2, 2013).");
+                                throw new Exception(other != null ? other : "That is not Sonic CD's Data.rsdk (the 2011 game).");
+                            if (!"cd".equals(gameId) && !"mania".equals(gameId) && !v4)
+                                throw new Exception(other != null ? other : "That is not an RSDKv4 Data.rsdk (Sonic 1 / Sonic 2, 2013).");
                         }
                         out.write(buf, 0, n);
                         done += n;
@@ -120,9 +125,10 @@ public final class DataImporter {
 
     /** a personal build's bundled data: asset name, game id */
     private static final String[][] BUNDLED = { { "bundled/s1/Data.rsdk", "s1" }, { "bundled/s2/Data.rsdk", "s2" },
-        { "bundled/s3/Sonic_Knuckles_wSonic3.bin", "s3" }, { "bundled/cd/Data.rsdk", "cd" } };
+        { "bundled/s3/Sonic_Knuckles_wSonic3.bin", "s3" }, { "bundled/cd/Data.rsdk", "cd" }, { "bundled/mania/Data.rsdk", "mania" } };
 
     private static File bundledTarget(Activity act, String id) {
+        if ("mania".equals(id)) return dev.awkto.sonic123.mania.ManiaFiles.dataFile(act);
         return "s3".equals(id) ? romFile(act) : Games.dataFile(act, id);
     }
 

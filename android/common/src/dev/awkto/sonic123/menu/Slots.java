@@ -12,10 +12,15 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
 /**
- * The menu's 4 save slots per game, mapped onto each engine's own save system:
+ * The menu's save slots per game (4, or 8 with Settings > Save slots per game; slots 5-8 keep their saves while hidden),
+ * mapped onto each engine's own save system:
  *  - Sonic 1 / 2: the game's own 4 save files in SData.bin (files/<game>/SData.bin, SaveGame.files[0..3] of
  *    engines/rsdkv4/RSDKv4/Userdata.hpp: character, lives, score, score bonus, stage, emeralds, special stage), written by
- *    the game's scripts as you play, exactly as with its own save select.
+ *    the game's scripts as you play, exactly as with its own save select. Slots 5-8 are four more such records in
+ *    files/<game>/SData-5-8.bin: to play one, the menu swaps them into SData.bin for that run (swapBank) and back afterwards
+ *    (restoreBanks), so the engine always plays one of its own 4 files.
+ *  - Sonic Mania: the game's own Mania Mode save file (files/mania/SaveData.bin, slots 0-7 of 0x400 bytes: SaveRAM of
+ *    engines/sonicmania SaveGame.h); slots 1-4 are its first 4.
  *  - Sonic 3 & Knuckles / Sonic 3 / Sonic & Knuckles: A.I.R.'s data select slots (10 bytes each, as A.I.R. keeps them), one
  *    file per game in A.I.R.'s app data (sonic123/slots-<game>.bin, MenuBridge.cpp / scripts/sonic123/menu.lemon).
  *  - Sonic CD: TimeFlash's 8 slots in the game's SData.bin plus TimeFlashSaves.ini (files/cd/, CdSlots): zone and act, time period,
@@ -53,6 +58,108 @@ public final class Slots {
         return new File(new File(ext != null ? ext : c.getFilesDir(), "sonic123"), "slots-" + game + ".bin");
     }
 
+    /** Sonic 1 / 2: the save records of slots 5-8 (4 x 32 bytes, as in SData.bin), and the mark of a swapped run */
+    public static File rsdkExtra(Context c, String game) {
+        return new File(new File(c.getFilesDir(), game), "SData-5-8.bin");
+    }
+
+    private static File rsdkSwapMark(Context c, String game) {
+        return new File(new File(c.getFilesDir(), game), "SData-swapped");
+    }
+
+    /** Sonic 1 / 2, before a run of slot 5-8: their records into SData.bin (and 1-4 out), so the engine plays them as 1-4 */
+    public static void swapBank(Context c, String game) {
+        if (rsdkSwapMark(c, game).isFile()) return;
+        swapRecords(c, game);
+        try {
+            rsdkSwapMark(c, game).createNewFile();
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Sonic 1 / 2: after a swapped run (no game running), slots 1-4 back into SData.bin; called before the menu reads slots */
+    public static void restoreBanks(Context c) {
+        for (String game : new String[] { "s1", "s2" }) {
+            if (!rsdkSwapMark(c, game).isFile()) continue;
+            swapRecords(c, game);
+            rsdkSwapMark(c, game).delete();
+        }
+    }
+
+    private static void swapRecords(Context c, String game) {
+        File f = rsdkSave(c, game), x = rsdkExtra(c, game);
+        try {
+            byte[] a = new byte[128], b = new byte[128];
+            if (f.isFile()) try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
+                r.readFully(a, 0, (int) Math.min(128, r.length()));
+            }
+            if (x.isFile()) try (RandomAccessFile r = new RandomAccessFile(x, "r")) {
+                r.readFully(b, 0, (int) Math.min(128, r.length()));
+            }
+            if (!f.isFile()) { // a fresh game without SData.bin yet: the engine makes it; only 5-8 need a place
+                Files.write(x.toPath(), a);
+                return;
+            }
+            try (RandomAccessFile r = new RandomAccessFile(f, "rw")) {
+                r.seek(0);
+                r.write(b);
+            }
+            Files.write(x.toPath(), a);
+        } catch (Exception e) {
+            android.util.Log.w("sonic123", "slots 5-8 swap", e);
+        }
+    }
+
+    /** Sonic 1 / 2: one 32-byte save record of slot 0-7 (null if none) */
+    private static byte[] rsdkRecord(Context c, String game, int slot) {
+        File f = slot < 4 ? rsdkSave(c, game) : rsdkExtra(c, game);
+        int o = (slot & 3) * 32;
+        if (!f.isFile() || f.length() < o + 32) return null;
+        try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
+            byte[] d = new byte[32];
+            r.seek(o);
+            r.readFully(d);
+            return d;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static void writeRsdkRecord(Context c, String game, int slot, byte[] d) throws Exception {
+        File f = slot < 4 ? rsdkSave(c, game) : rsdkExtra(c, game);
+        if (!f.isFile()) {
+            if (slot < 4) return; // the engine makes SData.bin; nothing to clear before it does
+            Files.write(f.toPath(), new byte[128]);
+        }
+        try (RandomAccessFile r = new RandomAccessFile(f, "rw")) {
+            r.seek((slot & 3) * 32);
+            r.write(d);
+        }
+    }
+
+    /** Sonic Mania: one slot's 0x400 bytes of the save file (null if none) */
+    private static byte[] maniaRecord(Context c, int slot) {
+        File f = new File(new File(c.getFilesDir(), "mania"), "SaveData.bin");
+        if (!f.isFile() || f.length() < (slot + 1) * 0x400L) return null;
+        try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
+            byte[] d = new byte[0x400];
+            r.seek(slot * 0x400L);
+            r.readFully(d);
+            return d;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static void writeManiaRecord(Context c, int slot, byte[] d) throws Exception {
+        File f = new File(new File(c.getFilesDir(), "mania"), "SaveData.bin");
+        if (!f.isFile() || f.length() < (slot + 1) * 0x400L) return;
+        try (RandomAccessFile r = new RandomAccessFile(f, "rw")) {
+            r.seek(slot * 0x400L);
+            r.write(d);
+        }
+    }
+
     /** Sonic CD's game folder (the engine's base path: Data.rsdk, settings.ini, SData.bin, mods) */
     public static File cdDir(Context c) {
         File d = new File(c.getFilesDir(), "cd");
@@ -61,7 +168,7 @@ public final class Slots {
     }
 
     public static Slot[] read(Context c, GameDef g) {
-        int count = g.slotCount();
+        int count = g.slotCount(c);
         Slot[] s = new Slot[count];
         for (int i = 0; i < count; i++) {
             s[i] = new Slot();
@@ -69,6 +176,7 @@ public final class Slots {
         }
         try {
             if (g.isCd()) readCd(c, s);
+            else if (g.isMania()) readMania(c, s);
             else if (g.isAir()) readAir(c, g, s);
             else readRsdk(c, g, s);
         } catch (Exception ignored) {
@@ -88,13 +196,11 @@ public final class Slots {
     }
 
     private static void readRsdk(Context c, GameDef g, Slot[] s) throws Exception {
-        File f = rsdkSave(c, g.id);
-        if (!f.isFile()) return;
-        byte[] b = Files.readAllBytes(f.toPath());
-        if (b.length < 32 * 4) return;
         String[] acts = g.id.equals("s1") ? GameDef.S1_ACTS : GameDef.S2_ACTS;
-        for (int i = 0; i < COUNT; i++) {
-            int o = i * 32;
+        for (int i = 0; i < s.length; i++) {
+            byte[] b = rsdkRecord(c, g.id, i);
+            if (b == null) continue;
+            int o = 0;
             int stage = le32(b, o + 16);
             if (stage <= 0) continue;
             Slot sl = s[i];
@@ -141,12 +247,33 @@ public final class Slots {
         }
     }
 
+    /** Sonic Mania's Mania Mode slots (SaveRAM: saveState 0x58, characterID 0x5C, zoneID 0x60, lives 0x64, score 0x68,
+     *  collectedEmeralds 0x70 as bits) */
+    private static void readMania(Context c, Slot[] s) {
+        for (int i = 0; i < s.length; i++) {
+            byte[] b = maniaRecord(c, i);
+            if (b == null) continue;
+            int state = le32(b, 0x58);
+            if (state != 1 && state != 2) continue;
+            Slot sl = s[i];
+            sl.empty = false;
+            sl.complete = state == 2;
+            sl.character = le32(b, 0x5C);
+            int zone = le32(b, 0x60);
+            sl.lives = le32(b, 0x64);
+            sl.score = le32(b, 0x68);
+            sl.emeralds = Integer.bitCount(le32(b, 0x70) & 0x7F);
+            sl.zoneKey = Math.max(0, Math.min(GameDef.MANIA_ZONES.length - 1, zone));
+            sl.zone = sl.complete ? "Clear!" : zone >= 0 && zone < GameDef.MANIA_ZONES.length ? GameDef.MANIA_ZONES[zone] + " Zone" : "Mania Mode";
+        }
+    }
+
     private static void readAir(Context c, GameDef g, Slot[] s) throws Exception {
         File f = airSlots(c, g.id);
         if (!f.isFile()) return;
         byte[] b = Files.readAllBytes(f.toPath());
         if (b.length < 0x50) return;
-        for (int i = 0; i < COUNT; i++) {
+        for (int i = 0; i < s.length; i++) {
             int o = i * 10;
             int status = b[o] & 0xFF;
             if ((status & 0x80) != 0) continue;
@@ -175,6 +302,8 @@ public final class Slots {
         try {
             if (g.isCd()) {
                 CdSlots.read(cdDir(c)).delete(slot + 1);
+            } else if (g.isMania()) {
+                writeManiaRecord(c, slot, new byte[0x400]);
             } else if (g.isAir()) {
                 File f = airSlots(c, g.id);
                 if (f.isFile()) try (RandomAccessFile r = new RandomAccessFile(f, "rw")) {
@@ -188,11 +317,7 @@ public final class Slots {
                     }
                 }
             } else {
-                File f = rsdkSave(c, g.id);
-                if (f.isFile()) try (RandomAccessFile r = new RandomAccessFile(f, "rw")) {
-                    r.seek(slot * 32);
-                    r.write(new byte[32]);
-                }
+                writeRsdkRecord(c, g.id, slot, new byte[32]);
             }
         } catch (Exception ignored) {
         }
@@ -204,6 +329,9 @@ public final class Slots {
         try {
             if (g.isCd()) {
                 CdSlots.read(cdDir(c)).copy(from + 1, to + 1);
+            } else if (g.isMania()) {
+                byte[] d = maniaRecord(c, from);
+                if (d != null) writeManiaRecord(c, to, d);
             } else if (g.isAir()) {
                 File f = airSlots(c, g.id);
                 if (f.isFile()) try (RandomAccessFile r = new RandomAccessFile(f, "rw")) {
@@ -212,7 +340,7 @@ public final class Slots {
                     r.readFully(d);
                     r.seek(to * 10);
                     r.write(d);
-                    if (r.length() >= 0x50 + COUNT * 0x20) {
+                    if (r.length() >= 0x50 + 8 * 0x20) {
                         byte[] e = new byte[0x20];
                         r.seek(0x50 + from * 0x20);
                         r.readFully(e);
@@ -221,14 +349,8 @@ public final class Slots {
                     }
                 }
             } else {
-                File f = rsdkSave(c, g.id);
-                if (f.isFile()) try (RandomAccessFile r = new RandomAccessFile(f, "rw")) {
-                    byte[] d = new byte[32];
-                    r.seek(from * 32);
-                    r.readFully(d);
-                    r.seek(to * 32);
-                    r.write(d);
-                }
+                byte[] d = rsdkRecord(c, g.id, from);
+                if (d != null) writeRsdkRecord(c, g.id, to, d);
             }
             File m = new File(metaDir(c), g.id + "-" + from + ".json");
             if (m.isFile()) Files.copy(m.toPath(), new File(metaDir(c), g.id + "-" + to + ".json").toPath(),

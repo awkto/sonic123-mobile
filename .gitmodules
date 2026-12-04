@@ -1,3 +1,6 @@
 [submodule "engines/timeflash"]
 	path = engines/timeflash
 	url = https://github.com/awkto/sonic-cd-timeflash.git
+[submodule "engines/sonicmania"]
+	path = engines/sonicmania
+	url = https://github.com/awkto/sonicmania-mobile.git

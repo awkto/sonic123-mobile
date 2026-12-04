@@ -21,3 +21,9 @@ engines/timeflash/LICENSE                                                       
 engines/timeflash/NOTICE.md                                                     TimeFlash-NOTICE.md
 engines/timeflash/mod/TimeFlash/Data/Scripts/README.md                          TimeFlash-Sonic-CD-scripts.md
 engines/timeflash/THIRD-PARTY-NOTICES.txt                                       TimeFlash-third-party.txt
+engines/sonicmania/LICENSE.md                                                   SonicMania-decompilation-LICENSE.md
+engines/sonicmania/dependencies/RSDKv5/LICENSE.md                               RSDKv5-decompilation-LICENSE.md
+engines/sonicmania/LICENSE-MIT                                                  ManiaMobile-MIT.txt
+engines/sonicmania/dependencies/RSDKv5/dependencies/all/iniparser/LICENSE       iniparser-MIT.txt
+engines/sonicmania/dependencies/RSDKv5/dependencies/all/miniz/LICENSE.md        miniz-MIT.md
+engines/sonicmania/dependencies/RSDKv5/dependencies/android/libtheora/COPYING   libtheora-BSD.txt
