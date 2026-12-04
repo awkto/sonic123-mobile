@@ -56,11 +56,14 @@ You need these files from games you own:
 | Sonic 3 & Knuckles | `Sonic_Knuckles_wSonic3.bin` | the Sonic & Knuckles + Sonic 3 locked-on ROM, as Sonic 3 A.I.R. expects it (for example from the Steam release of Sonic 3 & Knuckles) |
 | Sonic CD | `Data.rsdk` | the 2011 remaster of Sonic CD (Retro Engine v3), for example from its Steam release |
 | Sonic Mania | `Data.rsdk` | Sonic Mania (Retro Engine v5), for example from its Steam release |
+| Sonic CD videos (optional) | `videos/*.ogv` | the Steam release of Sonic CD: its `videos` folder (the ending and opening videos the mobile data lacks) |
 
 - **Android:** Settings > Game data > Import… for each game (the system file picker), or tap a game's card
   before its data is there. The files are copied into the app's own storage; nothing leaves the device. The
   app checks each file by its content, not its name: Sonic 1 / 2 need an RSDKv4 `Data.rsdk`, Sonic CD the
-  RSDKv3 one, Sonic Mania the RSDKv5 one (any file name works).
+  RSDKv3 one, Sonic Mania the RSDKv5 one (any file name works). Sonic CD's videos are optional: Settings > Game data > Sonic CD videos
+  takes `Good_Ending.ogv`, `Bad_Ending.ogv`, `Opening.ogv` and `Pencil_Test.ogv` from your Steam copy (about 200 MB; Remove
+  deletes them again); without them the game skips the videos.
 - **Web, Sonic 1 / 2:** the page loads `data/s1/Data.rsdk` or `data/s2/Data.rsdk` next to it if the
   server has them, else it asks you to pick the file and keeps it in the browser (IndexedDB).
 - **Web, Sonic 3 & Knuckles:** the page loads `data/s3/Sonic_Knuckles_wSonic3.bin` next to it (or the URL

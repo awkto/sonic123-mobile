@@ -101,6 +101,85 @@ public final class DataImporter {
     }
 
     /**
+     * Sonic CD's videos from the player's own Steam copy (its loose videos/*.ogv): copies the picked files whose names are the
+     * game's videos (CdFiles.VIDEOS, any case) into the CD folder's videos/; other files are skipped. Each must be an Ogg file.
+     * onDone(null) on success; the error names what went wrong.
+     */
+    public static void importCdVideosAsync(Activity act, java.util.List<Uri> uris, Listener l) {
+        new Thread(() -> {
+            String err = null;
+            int copied = 0, skipped = 0;
+            try {
+                long total = 0, done = 0;
+                java.util.List<Object[]> todo = new java.util.ArrayList<>();
+                for (Uri u : uris) {
+                    String name = displayName(act, u);
+                    File dest = dev.awkto.sonic123.cd.CdFiles.videoFile(act, name);
+                    if (dest == null) {
+                        skipped++;
+                        continue;
+                    }
+                    long len = -1;
+                    try (AssetFileDescriptor afd = act.getContentResolver().openAssetFileDescriptor(u, "r")) {
+                        if (afd != null) len = afd.getLength();
+                    } catch (Exception ignored) {}
+                    if (len > 0) total += len;
+                    todo.add(new Object[] { u, dest });
+                }
+                if (todo.isEmpty())
+                    throw new Exception("None of those are Sonic CD's videos (Good_Ending, Bad_Ending, Opening, Pencil_Test .ogv).");
+                int lastPct = -1;
+                for (Object[] t : todo) {
+                    File dest = (File) t[1], tmp = new File(dest.getPath() + ".part");
+                    dest.getParentFile().mkdirs();
+                    try (InputStream in = act.getContentResolver().openInputStream((Uri) t[0]); OutputStream out = new FileOutputStream(tmp)) {
+                        if (in == null) throw new Exception("Could not open " + dest.getName() + ".");
+                        byte[] buf = new byte[1 << 20];
+                        int n;
+                        boolean first = true;
+                        while ((n = in.read(buf)) > 0) {
+                            if (first) {
+                                first = false;
+                                if (n < 4 || buf[0] != 'O' || buf[1] != 'g' || buf[2] != 'g' || buf[3] != 'S')
+                                    throw new Exception(dest.getName() + " is not an Ogg video.");
+                            }
+                            out.write(buf, 0, n);
+                            done += n;
+                            int pct = total > 0 ? (int) (done * 100 / total) : 0;
+                            if (pct != lastPct) {
+                                lastPct = pct;
+                                final int p = pct;
+                                act.runOnUiThread(() -> l.onProgress(p));
+                            }
+                        }
+                    } catch (Exception e) {
+                        tmp.delete();
+                        throw e;
+                    }
+                    if (dest.exists() && !dest.delete()) throw new Exception("Could not replace " + dest.getName() + ".");
+                    if (!tmp.renameTo(dest)) throw new Exception("Could not move " + dest.getName() + " into place.");
+                    copied++;
+                }
+            } catch (Exception e) {
+                err = e.getMessage() != null ? e.getMessage() : e.toString();
+            }
+            final String fErr = err;
+            android.util.Log.i("sonic123", "cd videos: " + copied + " copied, " + skipped + " skipped");
+            act.runOnUiThread(() -> l.onDone(fErr));
+        }).start();
+    }
+
+    private static String displayName(Activity act, Uri u) {
+        try (android.database.Cursor c = act.getContentResolver().query(u, new String[] { android.provider.OpenableColumns.DISPLAY_NAME },
+                null, null, null)) {
+            if (c != null && c.moveToFirst()) return c.getString(0);
+        } catch (Exception ignored) {
+        }
+        String p = u.getLastPathSegment();
+        return p == null ? null : p.substring(p.lastIndexOf('/') + 1);
+    }
+
+    /**
      * Sonic CD's RSDKv3 data pack (2011 release), which has no magic: a u32 header size and a u16 folder count, then per folder
      * a length byte, the name xor-ed with (0xFF - length) and a u32 offset. The folder table must fill the header exactly and
      * every folder name starts with "Data/" (CdArt.Pack reads the same table). head = the file's first bytes (the table is a
@@ -127,7 +206,16 @@ public final class DataImporter {
     private static final String[][] BUNDLED = { { "bundled/s1/Data.rsdk", "s1" }, { "bundled/s2/Data.rsdk", "s2" },
         { "bundled/s3/Sonic_Knuckles_wSonic3.bin", "s3" }, { "bundled/cd/Data.rsdk", "cd" }, { "bundled/mania/Data.rsdk", "mania" } };
 
+    /** a personal build's bundled data, with Sonic CD's videos if the build has them (bundled/cd/videos/) */
+    private static String[][] bundled(Activity act) {
+        java.util.List<String[]> l = new java.util.ArrayList<>(java.util.Arrays.asList(BUNDLED));
+        for (String v : dev.awkto.sonic123.cd.CdFiles.VIDEOS)
+            if (assetLength(act, "bundled/cd/videos/" + v + ".ogv") > 0) l.add(new String[] { "bundled/cd/videos/" + v + ".ogv", "cdvideo:" + v });
+        return l.toArray(new String[0][]);
+    }
+
     private static File bundledTarget(Activity act, String id) {
+        if (id.startsWith("cdvideo:")) return new File(dev.awkto.sonic123.cd.CdFiles.videosDir(act), id.substring(8) + ".ogv");
         if ("mania".equals(id)) return dev.awkto.sonic123.mania.ManiaFiles.dataFile(act);
         return "s3".equals(id) ? romFile(act) : Games.dataFile(act, id);
     }
@@ -135,7 +223,7 @@ public final class DataImporter {
     /** a personal build: is any bundled file not installed yet (missing, or of another size than the APK's)? */
     public static boolean bundledPending(Activity act) {
         if (!BuildConfig.PERSONAL_DATA) return false;
-        for (String[] b : BUNDLED) {
+        for (String[] b : bundled(act)) {
             long len = assetLength(act, b[0]);
             if (len > 0 && bundledTarget(act, b[1]).length() != len) return true;
         }
@@ -156,12 +244,12 @@ public final class DataImporter {
             String err = null;
             try {
                 long total = 0, done = 0;
-                for (String[] b : BUNDLED) {
+                for (String[] b : bundled(act)) {
                     long len = assetLength(act, b[0]);
                     if (len > 0 && bundledTarget(act, b[1]).length() != len) total += len;
                 }
                 int lastPct = -1;
-                for (String[] b : BUNDLED) {
+                for (String[] b : bundled(act)) {
                     long len = assetLength(act, b[0]);
                     File dest = bundledTarget(act, b[1]);
                     if (len <= 0 || dest.length() == len) continue;

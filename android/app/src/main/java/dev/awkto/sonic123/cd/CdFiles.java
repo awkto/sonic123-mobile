@@ -43,6 +43,46 @@ public final class CdFiles {
         return f.isFile() && f.length() > 4L * 1024 * 1024;
     }
 
+    // ---------------------------------------------------------------- the videos (bring your own: the Steam copy's videos/)
+    /** the video files the game plays (LoadVideo: the 2011 data has none; the Steam release has them as loose files) */
+    public static final String[] VIDEOS = { "Good_Ending", "Bad_Ending", "Opening", "Pencil_Test" };
+
+    /** where the engine opens them: <game folder>/videos/<name>.ogv (TimeFlash's PlayVideoFile, gamePath on Android) */
+    public static File videosDir(Context c) { return new File(dir(c), "videos"); }
+
+    /** the canonical file for a picked file name (case-insensitive, with or without .ogv), or null if it is not one of VIDEOS */
+    public static File videoFile(Context c, String pickedName) {
+        if (pickedName == null) return null;
+        String n = pickedName.trim();
+        if (n.toLowerCase(java.util.Locale.ROOT).endsWith(".ogv")) n = n.substring(0, n.length() - 4);
+        for (String v : VIDEOS)
+            if (v.equalsIgnoreCase(n)) return new File(videosDir(c), v + ".ogv");
+        return null;
+    }
+
+    /** the installed videos, in VIDEOS order */
+    public static java.util.List<String> installedVideos(Context c) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String v : VIDEOS) {
+            File f = new File(videosDir(c), v + ".ogv");
+            if (f.isFile() && f.length() > 0) out.add(v);
+        }
+        return out;
+    }
+
+    /** total size of the installed videos, bytes */
+    public static long videosSize(Context c) {
+        long n = 0;
+        for (String v : installedVideos(c)) n += new File(videosDir(c), v + ".ogv").length();
+        return n;
+    }
+
+    public static void removeVideos(Context c) {
+        File[] fs = videosDir(c).listFiles();
+        if (fs != null) for (File f : fs) f.delete();
+        videosDir(c).delete();
+    }
+
     /** what one engine run starts, see TFFront.cpp NativeStart; player 0 Sonic, 1 Tails; appMenu: the app's pause sheet */
     public static void prepare(Context c, String nativeStart, int player, boolean appMenu, boolean classicMenus, int screenWidth) {
         File dir = dir(c);

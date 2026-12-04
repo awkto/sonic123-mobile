@@ -30,8 +30,8 @@ android {
         minSdk 26
         targetSdk 35
         // above everything shipped before the merge (Sonic 1 & 2 app 0.5.0 = 6, Sonic 3 A.I.R. app = 4)
-        versionCode 111
-        versionName '1.1.0'
+        versionCode 112
+        versionName '1.1.1'
         // the launcher label and icon (AndroidManifest.xml placeholders); a personal build overrides them below
         manifestPlaceholders = [appLabel: '@string/app_name', appIcon: '@mipmap/ic_launcher']
         if (personalData) {
@@ -98,7 +98,7 @@ android {
 
     androidResources {
         // A.I.R.'s packed data (audioremaster.bin is Ogg already); a personal build's game data (copied out on the first start)
-        noCompress 'bin', 'rsdk'
+        noCompress 'bin', 'rsdk', 'ogv'
     }
 
     sourceSets {

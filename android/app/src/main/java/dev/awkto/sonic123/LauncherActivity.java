@@ -53,6 +53,8 @@ import dev.awkto.sonic123.menu.Slots;
  */
 public class LauncherActivity extends Activity {
     private static final int REQ_IMPORT = 100; // + 0 s1, 1 s2, 2 s3 (ROM), 3 cd, 4 mania
+    private static final int REQ_CD_VIDEOS = 120; // Sonic CD's videos from the Steam copy (several files)
+    private String cdVideosCopying; // the progress line while they are copied, else null
     private static final String[] DATA = { "s1", "s2", "s3", "cd", "mania" };
 
     private MenuUi ui;
@@ -242,6 +244,10 @@ public class LauncherActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_CD_VIDEOS) {
+            if (res == RESULT_OK && data != null) importCdVideos(data);
+            return;
+        }
         int which = req - REQ_IMPORT;
         if (which < 0 || which >= DATA.length || res != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
@@ -329,6 +335,79 @@ public class LauncherActivity extends Activity {
             pickData(java.util.Arrays.asList(DATA).indexOf("mania"));
         }), gap(12));
         s.body.addView(goldButton("Done", v -> closeSheet()), gap(12));
+        s.show();
+    }
+
+    // ---------------------------------------------------------------- Sonic CD: the videos (bring your own)
+    /** "Add videos (Steam copy)…", or what is installed */
+    private String cdVideosLine() {
+        java.util.List<String> v = dev.awkto.sonic123.cd.CdFiles.installedVideos(this);
+        if (v.isEmpty()) return "Add videos (Steam copy)…";
+        boolean endings = v.contains("Good_Ending") && v.contains("Bad_Ending");
+        if (endings) return "Ending videos: installed" + (v.contains("Opening") ? " + opening" : "");
+        return v.size() + " video" + (v.size() > 1 ? "s" : "") + " installed";
+    }
+
+    private void pickCdVideos() {
+        Intent pi = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        pi.addCategory(Intent.CATEGORY_OPENABLE);
+        pi.setType("*/*");
+        pi.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        try {
+            startActivityForResult(pi, REQ_CD_VIDEOS);
+        } catch (Exception e) {
+            toast("No file picker on this device");
+        }
+    }
+
+    private void importCdVideos(Intent data) {
+        List<Uri> uris = new ArrayList<>();
+        if (data.getClipData() != null)
+            for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
+        else if (data.getData() != null) uris.add(data.getData());
+        if (uris.isEmpty()) return;
+        killGames();
+        cdVideosCopying = "Copying…";
+        render();
+        DataImporter.importCdVideosAsync(this, uris, new DataImporter.Listener() {
+            @Override
+            public void onProgress(int percent) {
+                cdVideosCopying = "Copying… " + percent + "%";
+                render();
+            }
+
+            @Override
+            public void onDone(String error) {
+                cdVideosCopying = null;
+                toast(error != null ? error : cdVideosLine());
+                render();
+            }
+        });
+    }
+
+    /** the installed videos: which, their size; add more or remove them (they are big) */
+    private void cdVideosSheet() {
+        java.util.List<String> v = dev.awkto.sonic123.cd.CdFiles.installedVideos(this);
+        Sheet s = newSheet(true);
+        s.body.addView(ui.kicker("Sonic CD · videos", MenuUi.MUTE));
+        s.body.addView(ui.bm(cdVideosLine(), "label", 22).maxWidth(ui.dp(340)));
+        TextView t = ui.text("From your own Steam copy of Sonic CD (its videos folder): " + String.join(", ", v).replace('_', ' ') + " · "
+                + mb(dev.awkto.sonic123.cd.CdFiles.videosSize(this)) + " MB. The game plays the endings after the final boss and the "
+                + "opening on the title.", 15, MenuUi.MUTE, false);
+        t.setPadding(0, ui.dp(10), 0, ui.dp(6));
+        s.body.addView(t);
+        s.body.addView(menuButton("Add videos…", x -> {
+            closeSheet();
+            pickCdVideos();
+        }), gap(10));
+        s.body.addView(menuButton("Remove the videos", x -> {
+            closeSheet();
+            killGames();
+            dev.awkto.sonic123.cd.CdFiles.removeVideos(this);
+            toast("Sonic CD videos removed");
+            render();
+        }), gap(10));
+        s.body.addView(goldButton("Done", x -> closeSheet()), gap(12));
         s.show();
     }
 
@@ -1898,6 +1977,23 @@ public class LauncherActivity extends Activity {
                 else pickData(which);
             });
             group.addView(r);
+            if (d.equals("cd") && hasData(d)) { // the optional videos, bring your own (the Steam copy's videos/ folder)
+                View line2 = new View(this);
+                line2.setBackgroundColor(MenuUi.LINE);
+                group.addView(line2, new LinearLayout.LayoutParams(MenuUi.MATCH, Math.max(1, ui.dp(1))));
+                LinearLayout vr = ui.row();
+                vr.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
+                vr.setMinimumHeight(ui.dp(50));
+                vr.addView(ui.text("Sonic CD videos", 15, 0xFFFFFFFF, false), new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
+                vr.addView(ui.text(cdVideosCopying != null ? cdVideosCopying : cdVideosLine(), 15, MenuUi.GOLD, true));
+                vr.setContentDescription("Sonic CD videos");
+                MenuUi.pressable(vr, v -> {
+                    if (cdVideosCopying != null) return;
+                    if (dev.awkto.sonic123.cd.CdFiles.installedVideos(this).isEmpty()) pickCdVideos();
+                    else cdVideosSheet();
+                });
+                group.addView(vr);
+            }
         }
         list.addView(group);
         // #15: licences and where the source is (GPL-3.0 for the A.I.R. part)

@@ -15,7 +15,8 @@
 #      PERSONAL_DATA=1: a private build for your own devices that packs your own game data into the APK. Never distribute
 #        such an APK; CI never builds one. The files named by S123_DATA_S1, S123_DATA_S2 (Data.rsdk of Sonic 1 / 2),
 #        S123_DATA_ROM (Sonic_Knuckles_wSonic3.bin), S123_DATA_CD (Sonic CD's Data.rsdk) and S123_DATA_MANIA (Sonic Mania's
-#        Data.rsdk; optional: left out when unset), from the environment or the
+#        Data.rsdk; optional: left out when unset) and S123_DATA_CD_VIDEOS (optional: a folder with Sonic CD's videos from the
+#        Steam copy, Good_Ending.ogv Bad_Ending.ogv Opening.ogv Pencil_Test.ogv), from the environment or the
 #        gitignored tools/deploy.env, are copied into android/app/personal-assets/ (gitignored, stored uncompressed) and the
 #        app installs them on its first start. It is a separate app (applicationId dev.awkto.sonic123.cd), named
 #        sonic-classics-<version>-personal-<variant>.apk.
@@ -145,12 +146,17 @@ PD="$APP/personal-assets"
 rm -rf "$PD"
 PERSONAL="${PERSONAL_DATA:-0}"
 if [ "$PERSONAL" = 1 ]; then
-  for k in S123_DATA_S1 S123_DATA_S2 S123_DATA_ROM S123_DATA_CD S123_DATA_MANIA; do
+  for k in S123_DATA_S1 S123_DATA_S2 S123_DATA_ROM S123_DATA_CD S123_DATA_MANIA S123_DATA_CD_VIDEOS; do
     if [ -z "${!k:-}" ] && [ -f "$ROOT/tools/deploy.env" ]; then
       v=$(sed -n "s/^$k=[\"']\{0,1\}\([^\"']*\).*/\1/p" "$ROOT/tools/deploy.env" | head -n1)
       [ -n "$v" ] && printf -v "$k" '%s' "$v"
     fi
     [ "$k" = S123_DATA_MANIA ] && [ -z "${!k:-}" ] && { echo "personal build: no S123_DATA_MANIA, Sonic Mania is imported in the app"; continue; }
+    if [ "$k" = S123_DATA_CD_VIDEOS ]; then
+      [ -z "${!k:-}" ] && { echo "personal build: no S123_DATA_CD_VIDEOS, Sonic CD's videos are added in the app"; continue; }
+      [ -d "${!k}" ] || { echo "ERROR: S123_DATA_CD_VIDEOS must be a folder" >&2; exit 1; }
+      continue
+    fi
     [ -f "${!k:-}" ] || { echo "ERROR: PERSONAL_DATA=1 needs $k (a file)" >&2; exit 1; }
   done
   mkdir -p "$PD/bundled/s1" "$PD/bundled/s2" "$PD/bundled/s3" "$PD/bundled/cd"
@@ -159,6 +165,14 @@ if [ "$PERSONAL" = 1 ]; then
   cp "$S123_DATA_ROM" "$PD/bundled/s3/Sonic_Knuckles_wSonic3.bin"
   cp "$S123_DATA_CD" "$PD/bundled/cd/Data.rsdk"
   if [ -n "${S123_DATA_MANIA:-}" ]; then mkdir -p "$PD/bundled/mania"; cp "$S123_DATA_MANIA" "$PD/bundled/mania/Data.rsdk"; fi
+  if [ -n "${S123_DATA_CD_VIDEOS:-}" ]; then # the game's own names only (the app installs them into the CD folder's videos/)
+    mkdir -p "$PD/bundled/cd/videos"
+    for v in Good_Ending Bad_Ending Opening Pencil_Test; do
+      f=$(find "$S123_DATA_CD_VIDEOS" -maxdepth 1 -iname "$v.ogv" | head -n1)
+      [ -n "$f" ] && cp "$f" "$PD/bundled/cd/videos/$v.ogv"
+    done
+    echo "personal build: Sonic CD videos $(ls "$PD/bundled/cd/videos" | tr '\n' ' ')"
+  fi
   echo "personal build: game data bundled ($(du -sh "$PD" | cut -f1))"
 fi
 
