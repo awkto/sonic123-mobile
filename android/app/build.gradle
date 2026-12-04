@@ -90,6 +90,12 @@ android {
         checkReleaseBuilds false
     }
 
+    // native libraries compressed in the APK (extracted at install): the download is about 13 MB smaller (1.1.0). The
+    // GameActivity of Sonic Mania finds its library through the class loader either way.
+    packaging {
+        jniLibs { useLegacyPackaging true }
+    }
+
     androidResources {
         // A.I.R.'s packed data (audioremaster.bin is Ogg already); a personal build's game data (copied out on the first start)
         noCompress 'bin', 'rsdk'

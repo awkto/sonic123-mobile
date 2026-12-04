@@ -38,7 +38,9 @@ both engines are skipped.
   `dist/sonic-classics-<version>-{debug,release}.apk`. Defaults (from 1.0.0-beta6, CI tags too): arm64-v8a only (phones)
   and without A.I.R.'s remastered soundtrack. `ABIS=x86_64` builds for the emulator (`ABIS="arm64-v8a;x86_64"` both);
   `AIR_REMASTER=1` puts the soundtrack (126 MB) into the APK.
-- Size: about 20 MB (1.0.0-beta6, arm64-v8a, no soundtrack; ~21 MB for x86_64). With the soundtrack it was ~158 MB.
+- Size: about 20 MB (1.0.0-beta6, arm64-v8a, no soundtrack; ~21 MB for x86_64). From 1.1.0 the native libraries are stored
+  compressed (`packaging.jniLibs.useLegacyPackaging`, extracted at install): with Sonic Mania's engine the APK is about 19 MB
+  instead of 33 MB. With the soundtrack it was ~158 MB.
 - Soundtrack (#37): without it S3&K plays the original (emulated) music. The Extras tab's "Remastered soundtrack" card (section
   Sound) shows Not downloaded / Downloading n% (x of 132 MB) / Downloaded (132 MB) with Download / Stop / Delete (Delete
   asks first). While a download runs, the Games tab shows "Soundtrack downloading n%" on the S3&K, Sonic 3 and S&K cards
@@ -364,6 +366,11 @@ Mania Mobile; this app pins a release and adds the menu around it. Plus content 
   sheet (the engine's loop parks as for the map, the sound pauses): Resume, Map, Settings, Quit to Sonic Classics; Start opens
   Mania's own pause menu (Restart, Exit). In Mania's menus Back is the game's back button. Each slot keeps its time played,
   last act and a picture (`files/meta/mania-<slot>.json`, `art/thumb/mania-<slot>.png`), as in the other games.
+- **Menu art** (`ManiaArt`, ported from mockup 3's extractor): read out of the player's own Data.rsdk into `files/art/mania/`
+  (own marker `.mania1`, so the slot icons of the other games keep coming from Sonic 1 / 2): the title logo (the emblem put
+  together as the title screen draws it), the title screen's Sonic (the card's hero), and from the save select the character
+  pictures ("Who's playing?"), life icons and emeralds (Mania's slot rows), and the zone pictures (the card's background before
+  a slot has a captured picture). Existing installs extract it on their next start; a new import extracts it again.
 - The web builds have no Sonic Mania (Mania Mobile has its own web build).
 
 ## Save slots per game: 4 or 8

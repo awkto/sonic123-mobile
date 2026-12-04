@@ -177,12 +177,12 @@ public final class GameDef {
         // is off, as in Mania Mobile's releases. The characters are Mania's save select choices (for a later menu-side pick).
         new GameDef("mania", MANIA, "mania", "Sonic Mania", "Sonic Mania", "2017 · RSDKv5 · Mania Mobile", 0xFF1D6FE5, 7,
             MANIA_ACTS[0], MANIA_ACTS[1], -1,
-            new Char("Sonic & Tails", "Tails follows", 0), new Char("Sonic", "Alone", 1),
-            new Char("Tails", "Flies, swims", 2), new Char("Knuckles", "Glides, climbs", 3)),
+            new Char("Sonic & Tails", "Tails follows", 0, "mania/player-3"), new Char("Sonic", "Alone", 1, "mania/player-0"),
+            new Char("Tails", "Flies, swims", 2, "mania/player-1"), new Char("Knuckles", "Glides, climbs", 3, "mania/player-2")),
     };
 
     /** Sonic Mania's Plus characters (with Plus content on): Mania's save select ids 4 and 5 */
-    public static final Char[] MANIA_PLUS_CHARS = { new Char("Mighty", "Hammer Drop", 4), new Char("Ray", "Glides", 5) };
+    public static final Char[] MANIA_PLUS_CHARS = { new Char("Mighty", "Hammer Drop", 4, "mania/player-4"), new Char("Ray", "Glides", 5, "mania/player-5") };
 
     public static GameDef byId(String id) {
         for (GameDef g : ALL)
@@ -217,6 +217,7 @@ public final class GameDef {
     /** a zone picture for an act of this game: the act select screenshot (S1 / S2) or a captured frame (S3&K) */
     public String zoneArt(int key) {
         if (isCd()) return "cd/ta-" + CD_ZONE_KEYS[Math.max(0, Math.min(6, key))];
+        if (isMania()) return "mania/zone-" + Math.max(0, Math.min(12, key)); // the save select's zone pictures
         if (!isAir()) return data + "/zone-" + key;
         return "s3/zone-" + String.format(java.util.Locale.ROOT, "%04x", key & 0xFF00);
     }

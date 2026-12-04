@@ -74,7 +74,7 @@ public final class CdArt {
     }
 
     // ---------------------------------------------------------------- sheets and crops
-    private static final class Sheet {
+    static final class Sheet {
         int w, h;
         byte[] idx;
         int[] pal;

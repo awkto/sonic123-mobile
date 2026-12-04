@@ -194,6 +194,15 @@ public class LauncherActivity extends Activity {
         boolean rom = DataImporter.romFile(this).isFile();
         if (!AirArt.dataExtracted(art) || (rom && !AirArt.romExtracted(art))) extractAirArt();
         if (CdFiles.hasData(this) && !CdArt.extracted(art)) extractCdArt();
+        if (ManiaFiles.hasData(this) && !dev.awkto.sonic123.menu.ManiaArt.extracted(art)) extractManiaArt();
+    }
+
+    /** Sonic Mania's menu art out of its Data.rsdk (ManiaArt) */
+    private void extractManiaArt() {
+        new Thread(() -> {
+            dev.awkto.sonic123.menu.ManiaArt.extract(art, ManiaFiles.dataFile(this));
+            runOnUiThread(this::render);
+        }).start();
     }
 
     /** Sonic CD's menu art out of its Data.rsdk (CdArt) */
@@ -251,7 +260,11 @@ public class LauncherActivity extends Activity {
                 importing[which] = null;
                 if (error != null) toast(error);
                 else if (which < 2) extractArt(DATA[which]);
-                else if (which == 4) maniaImported();
+                else if (which == 4) {
+                    dev.awkto.sonic123.menu.ManiaArt.forget(art);
+                    extractManiaArt();
+                    maniaImported();
+                }
                 else if (which == 3) {
                     new java.io.File(art.dir("cd"), ".v1").delete();
                     extractCdArt();
@@ -430,9 +443,10 @@ public class LauncherActivity extends Activity {
 
     // ---------------------------------------------------------------- Games
     private String cardBack(GameDef g) {
-        if (g.isMania()) { // the last slot's picture (captured in the game), else the card's colour
+        if (g.isMania()) { // the last slot's picture (captured in the game), else its zone's save select picture
             Slots.Slot s = lastSlot(g);
-            return s != null ? "thumb/mania-" + s.index : "mania/none";
+            if (s != null && art.get("thumb/mania-" + s.index) != null) return "thumb/mania-" + s.index;
+            return g.zoneArt(s != null && s.zoneKey >= 0 ? s.zoneKey : 0);
         }
         if (g.isCd()) { // the last slot's picture (captured in the game), else the Time Attack picture of its zone
             Slots.Slot s = lastSlot(g);
@@ -461,6 +475,7 @@ public class LauncherActivity extends Activity {
 
     private String hero(GameDef g) {
         if (g.isCd()) return "cd/sonic-amy"; // the 2011 menu art (the mockup's choice)
+        if (g.isMania()) return "mania/title-sonic"; // the title screen's Sonic (the mockup's choice)
         if (g.isAir()) { // #33: A.I.R.'s data-select sprite of the last slot's character
             Slots.Slot s = lastSlot(g);
             int c = s != null ? s.character : g.airDefaultChar();
@@ -472,12 +487,13 @@ public class LauncherActivity extends Activity {
     /** the card's logo, from the game's own data (A.I.R. games: read from the ROM, AirArt) */
     private String logo(GameDef g) {
         if (g.isCd()) return "cd/logo";
+        if (g.isMania()) return "mania/logo";
         return g.isAir() ? g.airLogo() : g.data + "/logo";
     }
 
     /** the A.I.R. art is pixel art at its own size: drawn without smoothing */
     private static boolean pixelArt(String name) {
-        return name != null && (name.startsWith("air/") || name.startsWith("cd/"));
+        return name != null && (name.startsWith("air/") || name.startsWith("cd/") || name.startsWith("mania/"));
     }
 
     /** the slot played last, or null */
@@ -576,7 +592,11 @@ public class LauncherActivity extends Activity {
         if (h != null && art.get(h) != null) {
             ArtView hero = ui.art(h, pixelArt(h)).mode(ArtView.CONTAIN).align(1f, 1f);
             FrameLayout.LayoutParams hp;
-            if (g.isCd()) { // Sonic & Amy, the 2011 menu art (256 px)
+            if (g.isMania()) { // the title screen's Sonic (110 x 120 px)
+                hp = new FrameLayout.LayoutParams(ui.dp(124), ui.dp(136), Gravity.END | Gravity.BOTTOM);
+                hp.rightMargin = ui.dp(10);
+                hp.bottomMargin = -ui.dp(2);
+            } else if (g.isCd()) { // Sonic & Amy, the 2011 menu art (256 px)
                 hp = new FrameLayout.LayoutParams(ui.dp(138), ui.dp(138), Gravity.END | Gravity.BOTTOM);
                 hp.rightMargin = -ui.dp(6);
                 hp.bottomMargin = -ui.dp(10);
@@ -594,11 +614,13 @@ public class LauncherActivity extends Activity {
         }
         String lg = logo(g);
         if (lg != null && art.get(lg) != null) {
-            boolean px = pixelArt(lg) && !g.isCd(); // A.I.R. games: the ROM's logos, top-left aligned, a little larger
-            ArtView logo = ui.art(lg, px).mode(ArtView.CONTAIN).align(0f, px ? 0f : 0.5f);
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ui.dp(px ? 170 : 150), ui.dp(px ? 52 : 50), Gravity.TOP | Gravity.START);
+            boolean px = pixelArt(lg) && !g.isCd() && !g.isMania(); // A.I.R. games: the ROM's logos, top-left aligned, a little larger
+            ArtView logo = ui.art(lg, pixelArt(lg)).mode(ArtView.CONTAIN).align(0f, px || g.isMania() ? 0f : 0.5f);
+            FrameLayout.LayoutParams lp = g.isMania() // the Mania emblem is tall: a bit more height, it sits above the title
+                    ? new FrameLayout.LayoutParams(ui.dp(116), ui.dp(54), Gravity.TOP | Gravity.START)
+                    : new FrameLayout.LayoutParams(ui.dp(px ? 170 : 150), ui.dp(px ? 52 : 50), Gravity.TOP | Gravity.START);
             lp.leftMargin = ui.dp(18);
-            lp.topMargin = ui.dp(px ? 10 : 12);
+            lp.topMargin = ui.dp(px ? 10 : g.isMania() ? 8 : 12);
             f.addView(logo, lp);
         }
         LinearLayout info = ui.column();
@@ -752,6 +774,13 @@ public class LauncherActivity extends Activity {
         return s.zoneKey >= 0 ? g.zoneArt(s.zoneKey) : cardBack(g);
     }
 
+    /** Sonic Mania: the save select's life icon of a character (0 Sonic & Tails / 1 Sonic: Sonic, 2 Tails, 3 Knuckles,
+     *  4 Mighty, 5 Ray) */
+    private static String maniaLife(int character) {
+        int[] life = { 0, 0, 1, 2, 3, 4 };
+        return "mania/life-" + life[Math.max(0, Math.min(5, character))];
+    }
+
     private String iconFamily(GameDef g) {
         if (!g.isAir() && !g.isCd() && art.extracted(g.data)) return g.data;
         return art.extracted("s2") ? "s2" : "s1";
@@ -845,7 +874,7 @@ public class LauncherActivity extends Activity {
         LinearLayout mid = ui.row();
         mid.setPadding(0, ui.dp(4), 0, ui.dp(4));
         String fam = iconFamily(g);
-        String sprite = fam + "/px-" + g.charSprite(s.character);
+        String sprite = g.isMania() ? maniaLife(s.character) : fam + "/px-" + g.charSprite(s.character);
         if (art.get(sprite) != null) {
             ArtView px = ui.art(sprite, true).mode(ArtView.CONTAIN);
             LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(ui.dp(18), ui.dp(26));
@@ -875,7 +904,8 @@ public class LauncherActivity extends Activity {
         String fam = iconFamily(g);
         for (int k = 0; k < g.emeralds; k++) {
             boolean got = k < s.emeralds;
-            String name = got ? (k < 6 ? fam + "/emerald-" + k : fam + "/gem-white") : fam + "/gem-off";
+            String name = g.isMania() ? "mania/em-" + (got ? k : 7) // Sonic Mania: its own save select emeralds (7 = not yet)
+                    : got ? (k < 6 ? fam + "/emerald-" + k : fam + "/gem-white") : fam + "/gem-off";
             ArtView a = ui.art(name, true).mode(ArtView.CONTAIN);
             if (!a.has()) {
                 View dot = new View(this);
