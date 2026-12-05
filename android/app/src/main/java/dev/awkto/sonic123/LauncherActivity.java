@@ -1845,6 +1845,8 @@ public class LauncherActivity extends Activity {
                 }), gap(10));
         list.addView(extraCard("Sonic Mania menus", "The game's own title and menus: Time Attack, Competition, Extras (Blue Spheres, D.A. Garden)",
                 "Ready", true, null, "thumb/mania-0", v -> launchMania(GameDef.byId("mania"))), gap(10));
+        list.addView(extraCard("Sonic Mania level maps", "Every act's map, objects drawn by the game's own code (Mania Mobile's map)",
+                "Ready", true, null, "mania/zone-2", v -> launchMania(GameDef.byId("mania"), true)), gap(10));
         list.addView(extraCard("Speedrun mode", "Timer, splits, personal bests, quick reset", "Later", false, null, "monitor-c",
                 v -> toast("Speedrun mode comes later")), gap(10));
         list.addView(extraCard("Ghost races", "Race your best run", "Later", false, null, null, v -> toast("Ghost races come later")), gap(10));
@@ -2396,13 +2398,18 @@ public class LauncherActivity extends Activity {
 
     /** Sonic Mania's own title and menus (Extras, the intro, Original title and menus): Time Attack, Competition, Encore */
     private void launchMania(GameDef g) {
+        launchMania(g, false);
+    }
+
+    /** maps: Extras > Sonic Mania level maps (the menus start with every act's map open; closing it ends the run) */
+    private void launchMania(GameDef g, boolean maps) {
         if (!hasData(g)) {
             askImport(g.data);
             return;
         }
         killGames();
         ManiaFiles.request(this, null);
-        launch(g, -1, new String[] { "menus=1" }, null);
+        launch(g, -1, new String[] { "menus=1" }, null, maps ? new Intent().putExtra(ManiaActivity.EXTRA_MAPS, true) : null);
     }
 
     private Class<?> activityFor(GameDef g) {

@@ -75,9 +75,8 @@ git submodule pinned to a Mania Mobile release; its `README.md` and `LICENSE-MIT
   Decompilation Source Code Licence v2.1**: no commercial use; every pre-built executable must have the **DLC (Plus)
   disabled by default** (our builds use `RETRO_DISABLE_PLUS=ON`, and the app keeps Plus content off unless the player turns it on for a Data.rsdk that has it); the developers of the
   original and of the decompilation must be credited (original RSDK by Evening Star; decompilation by Rubberduckycooly and
-  chuliRMG); no game assets; the licence stays with every copy and fork. The patch in `engines/sonicmania-patches/`
-  (Mania Mobile's embedding options, applied at build time until a Mania Mobile release has them) and the app's bridge
-  `android/app/jni/mania/S123Mania.cpp` are built into it and are under the same licence.
+  chuliRMG); no game assets; the licence stays with every copy and fork. The app's bridge
+  `android/app/jni/mania/S123Mania.cpp` is built into it and are under the same licence.
 - The game code (`SonicMania/`) is the Sonic Mania decompilation, under the **Sonic Mania Decompilation Source Code Licence
   v1**: the same conditions (non-commercial, credit, no assets, the licence stays with every copy). Sonic Mania by SEGA,
   Headcannon, PagodaWest Games, Hyperkinetic Studios and Christian "Taxman" Whitehead; decompilation by Rubberduckycooly,

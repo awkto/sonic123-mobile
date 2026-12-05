@@ -327,10 +327,11 @@ touch menus, zoom, loose camera, level map and save resume), run by `dev.awkto.s
 Mania Mobile; this app pins a release and adds the menu around it. Plus content is off: built with `RETRO_DISABLE_PLUS=ON`
 (the RSDKv5 licence's rule for every shared build) and `plusContent=n` in the engine's Settings.ini.
 
-- **Engine source**: the git submodule `engines/sonicmania`, pinned to a Mania Mobile release tag (now `v0.8.6`). Update it as
-  TimeFlash's (`git -C engines/sonicmania checkout <tag>`, commit the submodule).
-- **Patches until Mania Mobile has them**: `engines/sonicmania-patches/0001-embedding-options.patch`, applied by
-  `tools/build-apk.sh` like TimeFlash's: generic CMake options, all off by default, proposed to Mania Mobile as a pull request:
+- **Engine source**: the git submodule `engines/sonicmania`, pinned to a Mania Mobile commit (1.1.2: main `34258a7`, after
+  v0.8.6, no newer tag yet). Update it as TimeFlash's (`git -C engines/sonicmania checkout <tag or commit>`, commit the
+  submodule).
+- **Embedding options** (upstream in Mania Mobile since its PR #1; the app carried them as a patch until 1.1.1): generic CMake
+  options, all off by default:
   `RETRO_TARGET` (the engine's target and, on Android, library name), `RETRO_DEP_PREFIX` (its ogg / theora targets),
   `RETRO_EXTRA_SOURCES` (the app's bridge), `RETRO_ANDROID_JNI_CLASS` (the Java class of its JNI functions) and
   `RETRO_ANDROID_FINISH_ON_EXIT` (the game's Exit closes the activity, and the app returns to its games list); Android
