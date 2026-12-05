@@ -12,8 +12,8 @@ project(SonicClassics)
 #    TimeFlash's embedding options (docs/platforms.md there) rename its targets (RetroEngineV3, v3ogg, v3vorbis, v3theora) and
 #    put its JNI functions on dev.awkto.sonic123.cd.CdActivity / MapNative, so nothing clashes with RSDKv4; the app's bridge
 #    (cd/S123Cd.cpp, TimeFlash's TF_Embed* hooks) is built into it.
-#  - Sonic Mania: Mania Mobile's RSDKv5 and the Mania decompilation (the engines/sonicmania submodule, plus
-#    engines/sonicmania-patches until it has its embedding options) -> libRetroEngineV5.so (on the Android Game Development
+#  - Sonic Mania: Mania Mobile's RSDKv5 and the Mania decompilation (the engines/sonicmania submodule, with its embedding
+#    options) -> libRetroEngineV5.so (on the Android Game Development
 #    Kit: GameActivity, Paddleboat, Swappy, Oboe, from Gradle's prefab packages) and libGame.so (the game, loaded by the
 #    engine). Its options rename its targets (RetroEngineV5, v5ogg, v5theora) and put its JNI functions on
 #    dev.awkto.sonic123.mania.ManiaActivity, so nothing clashes with RSDKv4 / RSDKv3; the app's bridge (mania/S123Mania.cpp)

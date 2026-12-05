@@ -40,3 +40,16 @@ JNIEXPORT jstring JNICALL Java_dev_awkto_sonic123_mania_ManiaActivity_nativeScen
 }
 
 } // extern "C"
+
+extern "C" {
+
+// a second player (the buddy) is in the act: slot 1 holds the same object as player 1 (Mania's SLOT_PLAYER2); the app shows its
+// swap button then (the game swaps on Y, Mania Mobile's play setup)
+JNIEXPORT jboolean JNICALL Java_dev_awkto_sonic123_mania_ManiaActivity_nativeBuddy(JNIEnv *, jclass)
+{
+    if (!smInLevel)
+        return JNI_FALSE;
+    return objectEntityList[0].classID != 0 && objectEntityList[1].classID == objectEntityList[0].classID ? JNI_TRUE : JNI_FALSE;
+}
+
+} // extern "C"

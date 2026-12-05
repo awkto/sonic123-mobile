@@ -117,7 +117,6 @@ engines/air/      vendored Sonic 3 A.I.R. source (our changes marked "sonic123")
 engines/timeflash/          TimeFlash (Sonic CD, RSDKv3), a git submodule at a pinned release
 engines/timeflash-patches/  changes for TimeFlash applied at build time until TimeFlash has them
 engines/sonicmania/         Mania Mobile (Sonic Mania, RSDKv5), a git submodule at a pinned release
-engines/sonicmania-patches/ changes for Mania Mobile applied at build time until it has them
 web/              web pages, level map viewer
 tools/            build, packing, CI and test scripts
 docs/             design and engine notes
