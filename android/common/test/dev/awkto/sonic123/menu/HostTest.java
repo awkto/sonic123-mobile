@@ -61,7 +61,7 @@ public final class HostTest {
                     c.mode = mode.id;
                     c.character = mode.chars != null ? mode.chars[0] : 1;
                     if (card.equals("mania")) c.buddy = c.character == 0 ? -1 : 2;
-                    for (PlayModes.Rule r : PlayModes.rules(card, mode.id)) c.set(r.key, r.ids[r.ids.length - 1]);
+                    for (PlayModes.Rule r : PlayModes.rules(card, mode.id, c.character, c.buddy)) c.set(r.key, r.ids[r.ids.length - 1]);
                     if (card.equals("s3k")) S3kSlots.setOwner(meta, Math.max(idx, 0), mode.id);
                     if (idx >= 0) { // the record already has the game's keys
                         File f = new File(meta, c.fileBase() + ".json");
@@ -133,16 +133,18 @@ public final class HostTest {
         // rules add arguments only when set to a non-default
         SlotConfig r = plain("s2", 0, "normal", 0);
         r.set(PlayModes.JUMP_VOL, "20");
-        r.set(PlayModes.NO_FLIGHT, "1");
-        eq(Arrays.asList(EngineStart.continueSlot(r, 0).argv()), Arrays.asList("s123slot=0", "s123jumpvol=20", "s123noflight=1"), "rsdk rules");
+        r.set(PlayModes.FLIGHT_ASSIST, "0");
+        eq(Arrays.asList(EngineStart.continueSlot(r, 0).argv()), Arrays.asList("s123slot=0", "s123jumpvol=20"), "rsdk: a Tails-less slot has no assist rule");
+        r.character = 3; // Sonic & Tails
+        eq(Arrays.asList(EngineStart.continueSlot(r, 0).argv()), Arrays.asList("s123slot=0", "s123jumpvol=20", "s123noflightassist=1"), "rsdk rules");
         SlotConfig a = plain("s3k", 0, "s3k", 0);
         a.set(PlayModes.JUMP_VOL, "50");
-        a.set(PlayModes.NO_FLIGHT, "1");
+        a.set(PlayModes.FLIGHT_ASSIST, "0");
         eq(Arrays.asList(EngineStart.continueSlot(a, 0).argv()),
-                Arrays.asList("-s123game=s3k", "-s123slot=0", "-s123jumpvol=50", "-s123opt=noflight"), "air rules");
+                Arrays.asList("-s123game=s3k", "-s123slot=0", "-s123jumpvol=50", "-s123opt=noflightassist"), "air rules");
         SlotConfig k = plain("s3k", 0, "sk", 3);
-        k.set(PlayModes.NO_FLIGHT, "1");
-        eq(Arrays.asList(EngineStart.continueSlot(k, 0).argv()), Arrays.asList("-s123game=sk", "-s123slot=0"), "no Tails in Sonic & Knuckles");
+        k.set(PlayModes.FLIGHT_ASSIST, "0");
+        eq(Arrays.asList(EngineStart.continueSlot(k, 0).argv()), Arrays.asList("-s123game=sk", "-s123slot=0"), "no Tails sidekick in Sonic & Knuckles");
         SlotConfig cd = plain("cd", 0, "rings", 0);
         cd.set(PlayModes.JUMP_VOL, "20");
         cd.set(PlayModes.JUMP_SOUND, "hybrid");
@@ -150,12 +152,12 @@ public final class HostTest {
         eq(EngineStart.continueSlot(cd, 0).cdSettings.get("JumpVolume"), "20", "cd jump volume");
         eq(EngineStart.continueSlot(cd, 0).cdSettings.get("JumpSound"), "hybrid", "cd jump sound");
         eq(EngineStart.continueSlot(cd, 0).cdSettings.get("NoBoss"), "1", "cd no boss");
-        // Mania setup word, as SAVEGAME_SETUP_PACK: Knuckles lead, Ray buddy, free swap, no Tails flight
+        // Mania setup word, as SAVEGAME_SETUP_PACK: Knuckles lead, Tails buddy, free swap, no sidekick flight assist
         SlotConfig m = plain("mania", 0, "mania", 3);
-        m.buddy = 5;
+        m.buddy = 2;
         m.set(PlayModes.SWAP, "free");
-        m.set(PlayModes.NO_FLIGHT, "1");
-        eq(EngineStart.maniaSetup(m), 0x5E000000 | 4 | 16 << 8 | 1 << 16 | 1 << 21, "mania setup word");
+        m.set(PlayModes.FLIGHT_ASSIST, "0");
+        eq(EngineStart.maniaSetup(m), 0x5E000000 | 4 | 2 << 8 | 1 << 16 | 1 << 21, "mania setup word");
         SlotConfig e = plain("mania", 0, "encore", 0);
         e.set(PlayModes.SWAP, "encore");
         eq(EngineStart.maniaSetup(e), 0x5E000000 | 1 | 2 << 8 | 2 << 16 | 1 << 20, "encore setup word");

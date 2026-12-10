@@ -1128,7 +1128,7 @@ public class LauncherActivity extends Activity {
         TextView note = ui.text("These apply to this slot only. A new slot starts with the values you chose last.", 12.5f, MenuUi.MUTE, false);
         note.setPadding(0, ui.dp(4), 0, ui.dp(4));
         sh.body.addView(note);
-        for (PlayModes.Rule r : PlayModes.rules(g.card(), sc.mode)) {
+        for (PlayModes.Rule r : PlayModes.rules(g.card(), sc.mode, sc.character >= 0 ? sc.character : s.character, sc.buddy)) {
             LinearLayout box = ui.column();
             box.setPadding(0, ui.dp(10), 0, 0);
             box.addView(ui.text(r.label, 15, 0xFFFFFFFF, true));

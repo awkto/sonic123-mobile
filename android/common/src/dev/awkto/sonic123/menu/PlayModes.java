@@ -70,15 +70,16 @@ public final class PlayModes {
         }
     }
 
-    public static final String JUMP_VOL = "jumpVol", JUMP_SOUND = "jumpSound", NO_FLIGHT = "noFlight", NO_BOSS = "noBoss", SWAP = "swap";
+    public static final String JUMP_VOL = "jumpVol", JUMP_SOUND = "jumpSound", FLIGHT_ASSIST = "flightAssist", NO_BOSS = "noBoss", SWAP = "swap";
 
     public static final Rule[] RULES = {
         new Rule(JUMP_VOL, "Jump volume", "How loud the jump sound is, against everything else", 0, null,
                 new String[] { "100", "50", "20" }, new String[] { "Full", "50%", "20%" }),
         new Rule(JUMP_SOUND, "Jump sound", "Sonic CD's own, the Sonic 3 style, or both mixed", 0, new String[] { "cd" },
                 new String[] { "cd", "classic", "hybrid" }, new String[] { "Sonic CD", "Sonic 3 style", "Hybrid" }),
-        new Rule(NO_FLIGHT, "Tails flight", "Off: Tails cannot fly when you play him", 0, null,
-                new String[] { "0", "1" }, new String[] { "Allowed", "Off" }),
+        // only the sidekick: off = the Tails who follows you does not help you fly (a Tails you play flies as always)
+        new Rule(FLIGHT_ASSIST, "Sidekick flight assist", "Off: Tails does not lift you when he follows you", 0, new String[] { "s2", "s3k", "mania" },
+                new String[] { "1", "0" }, new String[] { "On", "Off" }),
         new Rule(NO_BOSS, "Bosses", "Off: each zone's last act and its boss are skipped", 0, new String[] { "cd" },
                 new String[] { "0", "1" }, new String[] { "Play them", "No bosses" }),
         new Rule(SWAP, "Swap style", "Who you can switch to while playing", 0, new String[] { "mania" },
@@ -140,14 +141,25 @@ public final class PlayModes {
     public static String defaultMode(String card) { return modes(card)[0].id; }
 
     /** the rows an Options page shows for a card and mode (in the card's order) */
-    public static Rule[] rules(String card, String mode) {
+    public static Rule[] rules(String card, String mode, int character, int buddy) {
         java.util.ArrayList<Rule> l = new java.util.ArrayList<>();
         for (Rule r : RULES) {
             if (!r.has(card)) continue;
-            if (r.key.equals(NO_FLIGHT) && card.equals("s3k") && mode.equals("sk")) continue; // no Tails in Sonic & Knuckles
+            if (r.key.equals(FLIGHT_ASSIST) && !hasTailsSidekick(card, mode, character, buddy)) continue;
             l.add(r);
         }
         return l.toArray(new Rule[0]);
+    }
+
+    /** the slot has a Tails who follows the player (never a Tails lead alone): Sonic 2 "Sonic & Tails", A.I.R. "Sonic & Tails" and
+     *  "Knuckles & Tails" (not in Sonic &amp; Knuckles), Mania "Sonic & Tails" or a Tails buddy (Mania ids: 0 S&amp;T, 2 Tails) */
+    public static boolean hasTailsSidekick(String card, String mode, int character, int buddy) {
+        switch (card) {
+            case "s2": return character == 3;
+            case "s3k": return !mode.equals("sk") && (character == 0 || character == 4);
+            case "mania": return character == 0 || (character >= 0 && buddy == 2 && character != 2);
+            default: return false;
+        }
     }
 
     public static Rule rule(String key) {

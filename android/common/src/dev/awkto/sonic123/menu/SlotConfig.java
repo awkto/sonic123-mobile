@@ -14,7 +14,7 @@ import java.util.Map;
  * <pre>
  *   "v":1  schema          "mode":"rings"   play mode (PlayModes ids; Sonic CD's lives in TimeFlash's sidecar, not here)
  *   "char":3  lead (engine id)   "buddy":2  Mania's second character (-1 none)
- *   "o.jumpVol":"50" "o.jumpSound":"hybrid" "o.noFlight":"1" "o.noBoss":"1" "o.swap":"free"   rules (PlayModes.RULES)
+ *   "o.jumpVol":"50" "o.jumpSound":"hybrid" "o.flightAssist":"0" "o.noBoss":"1" "o.swap":"free"   rules (PlayModes.RULES)
  * </pre>
  * The engine's own save still wins for progress and character; this holds what the engine cannot (rules, mode, buddy).
  * A card's No save draft lives in meta/&lt;card&gt;-nosave.json; "defaults-&lt;card&gt;.json" keeps the last values chosen,

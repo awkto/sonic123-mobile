@@ -133,15 +133,16 @@ public final class EngineStart {
     /** engine arguments of the slot's rules: only the ones a record sets (existing saves with no record add nothing) */
     private static void rules(SlotConfig c, Launch l, boolean existing) {
         boolean vol = c.isSet(PlayModes.JUMP_VOL) && !c.get(PlayModes.JUMP_VOL).equals("100");
-        boolean noFlight = c.on(PlayModes.NO_FLIGHT) && !(c.card.equals("s3k") && c.mode.equals("sk"));
+        boolean noAssist = c.isSet(PlayModes.FLIGHT_ASSIST) && c.get(PlayModes.FLIGHT_ASSIST).equals("0")
+                && PlayModes.hasTailsSidekick(c.card, c.mode, c.character, c.buddy);
         switch (c.card) {
             case "cd":
                 if (!CD_RULES) break;
                 if (c.isSet(PlayModes.JUMP_VOL)) l.cdSettings.put("JumpVolume", c.get(PlayModes.JUMP_VOL));
                 if (c.isSet(PlayModes.JUMP_SOUND)) l.cdSettings.put("JumpSound", c.get(PlayModes.JUMP_SOUND));
-                // TODO(T0): [TimeFlash] NoBoss / NoFlight and the sidecar keys of the slot
+                // TODO(T0): [TimeFlash] NoBoss and the sidecar keys of the slot
                 l.cdSettings.put("NoBoss", c.on(PlayModes.NO_BOSS) ? "1" : "0");
-                l.cdSettings.put("NoFlight", noFlight ? "1" : "0");
+                // no Tails sidekick in Sonic CD: no flight assist rule
                 break;
             case "mania":
                 // Mania: jump volume goes through Settings.ini (TODO M2), the rest through the setup word
@@ -149,16 +150,21 @@ public final class EngineStart {
             case "s3k":
                 if (!AIR_RULES) break;
                 if (vol) l.args.add("-s123jumpvol=" + c.get(PlayModes.JUMP_VOL));
-                if (noFlight) l.args.add("-s123opt=noflight"); // TODO(A2): a comma list when more rules come
+                if (noAssist) l.args.add("-s123opt=noflightassist"); // TODO(A2): engine arg names are changing to the flightassist forms; a comma list later
                 break;
             default:
                 if (!RSDK_RULES) break;
                 if (vol) l.args.add("s123jumpvol=" + c.get(PlayModes.JUMP_VOL));
-                if (noFlight) l.args.add("s123noflight=1");
+                if (noAssist) l.args.add("s123noflightassist=1"); // TODO(R2)
         }
     }
 
     // ---------------------------------------------------------------- Mania
+    private static boolean noAssist(SlotConfig c) {
+        return c.isSet(PlayModes.FLIGHT_ASSIST) && c.get(PlayModes.FLIGHT_ASSIST).equals("0")
+                && PlayModes.hasTailsSidekick(c.card, c.mode, c.character, c.buddy);
+    }
+
     /** Mania's character flags (ID_*): the menu's ids 0 Sonic &amp; Tails, 1 Sonic, 2 Tails, 3 Knuckles, 4 Mighty, 5 Ray */
     public static int maniaFlag(int menuId) {
         return new int[] { 1, 1, 2, 4, 8, 16 }[Math.max(0, Math.min(5, menuId))];
@@ -166,13 +172,13 @@ public final class EngineStart {
 
     /** SAVEGAME_SETUP_PACK(lead, buddy, swap, encoreLevels) | SAVEGAME_OPT_NOFLIGHT; 0 = the slot has no setup (a v1 start) */
     public static int maniaSetup(SlotConfig c) {
-        if (!c.isSet(PlayModes.SWAP) && !c.isSet(PlayModes.NO_FLIGHT) && c.buddy < 0 && !c.mode.equals("encore")) return 0;
+        if (!c.isSet(PlayModes.SWAP) && !c.isSet(PlayModes.FLIGHT_ASSIST) && c.buddy < 0 && !c.mode.equals("encore")) return 0;
         int ch = Math.max(0, c.character);
         int lead = maniaFlag(ch);
         int buddy = ch == 0 ? 2 : c.buddy >= 0 ? maniaFlag(c.buddy) : 0;
         int swap = c.get(PlayModes.SWAP).equals("free") ? 1 : c.get(PlayModes.SWAP).equals("encore") ? 2 : 0;
         int word = 0x5E000000 | lead | buddy << 8 | (swap & 0xF) << 16 | (c.mode.equals("encore") ? 1 : 0) << 20;
-        if (c.on(PlayModes.NO_FLIGHT)) word |= 1 << 21;
+        if (noAssist(c)) word |= 1 << 21; // SAVEGAME_OPT_NOFLIGHT, now the sidekick flight assist
         return word;
     }
 }
