@@ -69,14 +69,36 @@ public final class ManiaArt {
     private static Bitmap logo(Pack p) throws IOException {
         Anim a = anim(p, "Title/Logo.bin");
         if (a == null) return null;
-        // P16: the card's logo is just the "SONIC MANIA" title text (no emblem, wings, ring or ribbon): drawn larger by the menu
-        int[] f = a.frame("Game Title", 0);
-        if (f == null) return null;
-        Bitmap title = frameBitmap(p, a, f);
-        if (title == null) return null;
-        int w = title.getWidth(), h = title.getHeight();
+        // P16: the card's logo is just the "SONIC MANIA" lettering: the ribbon with SONIC and the MANIA title, without the emblem,
+        // wings and ring the characters appear in (offsets from Title's scene, as the title screen draws them)
+        int[][] f = { a.frame("Ribbon Center", 0), a.frame("Game Title", 0) };
+        int[] dy = { 46, 84 };
+        Bitmap[] im = new Bitmap[2];
+        int[] px = new int[2], py = new int[2];
+        int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE;
+        for (int k = 0; k < 2; k++) {
+            if (f[k] == null) return null;
+            im[k] = frameBitmap(p, a, f[k]);
+            if (im[k] == null) return null;
+            px[k] = f[k][7];
+            py[k] = f[k][8] + dy[k];
+            x0 = Math.min(x0, px[k]);
+            y0 = Math.min(y0, py[k]);
+            x1 = Math.max(x1, px[k] + im[k].getWidth());
+            y1 = Math.max(y1, py[k] + im[k].getHeight());
+        }
+        int w = x1 - x0, h = y1 - y0;
         int[] out = new int[w * h];
-        title.getPixels(out, 0, w, 0, 0, w, h);
+        for (int k = 0; k < 2; k++) {
+            int iw = im[k].getWidth(), ih = im[k].getHeight();
+            int[] src = new int[iw * ih];
+            im[k].getPixels(src, 0, iw, 0, 0, iw, ih);
+            for (int j = 0; j < ih; j++)
+                for (int i = 0; i < iw; i++) {
+                    int c = src[j * iw + i];
+                    if ((c >>> 24) != 0) out[(py[k] - y0 + j) * w + px[k] - x0 + i] = c;
+                }
+        }
         // trim to the visible pixels
         int bx0 = w, by0 = h, bx1 = -1, by1 = -1;
         for (int j = 0; j < h; j++)
