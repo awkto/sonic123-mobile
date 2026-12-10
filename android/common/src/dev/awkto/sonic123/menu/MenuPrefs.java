@@ -48,14 +48,15 @@ public final class MenuPrefs {
 
     // ---- Sonic CD (TimeFlash's settings page, as two groups; the rows above cover its zoom, fast-forward and act end skip)
     /** the time travel mode of No save games (a save slot keeps its own); TimeFlash's ids */
-    public static final Row CD_MODE = new Row("cdMode", "Mode for No save", 0, false, "Rings", "Free", "Modern", "Classic", "Future");
-    public static final String[] CD_MODE_IDS = { "rings", "free", "modern", "classic", "future" };
-    public static final String[] CD_MODE_CAPS = { "10 rings", "no cost", "post credits", "vanilla", "Good Future only" };
+    public static final Row CD_MODE = new Row("cdMode", "Mode for No save", 0, false, "Rings", "Free", "Modern", "Classic", "Good Future", "Past", "Present", "Bad Future");
+    public static final String[] CD_MODE_IDS = { "rings", "free", "modern", "classic", "future", "past", "present", "badfuture" };
+    public static final String[] CD_MODE_CAPS = { "10 rings", "no cost", "post credits", "vanilla", "Good Future only", "Past only", "Present only", "Bad Future only" };
     public static final String[] CD_MODE_HINTS = { "BACK one period back, AHEAD one forward, 10 rings a trip",
         "PAST, NOW, FUTURE: go to that period, as often as you like", "Time posts give credits; BACK / AHEAD arm a trip, then run",
         "The original time posts: hit one, keep running at top speed",
-        "Every act in its Good Future: no time travel, no Past, no Bad Future" };
-    public static final int[] CD_MODE_COLORS = { 0xFFFFC429, 0xFF6BE29A, 0xFF4D8DFF, 0xFFC89CFF, 0xFF4DD0E1 };
+        "Every act in its Good Future: no time travel, no Past, no Bad Future",
+        "Every act in the Past: no time travel", "Every act in the Present: no time travel", "Every act in the Bad Future: no time travel" };
+    public static final int[] CD_MODE_COLORS = { 0xFFFFC429, 0xFF6BE29A, 0xFF4D8DFF, 0xFFC89CFF, 0xFF4DD0E1, 0xFFFFC429, 0xFF4D8DFF, 0xFFFF6B6B };
     public static final Row CD_SPEED = new Row("cdSpeed", "Transition speed", 0, true, "Slow (1.3 s)", "Normal (0.7 s)", "Slower (2 s)");
     public static final String[] CD_SPEED_IDS = { "slow", "normal", "slower" };
     public static final int[] CD_SPEED_ENGINE = { 1, 0, 2 };
@@ -122,6 +123,9 @@ public final class MenuPrefs {
         if ("modern".equals(mode)) return 2;
         if ("free".equals(mode)) return 3;
         if ("future".equals(mode)) return 5;
+        if ("past".equals(mode)) return 6;
+        if ("present".equals(mode)) return 7;
+        if ("badfuture".equals(mode)) return 8;
         return 4;
     }
 

@@ -1608,10 +1608,15 @@ public class LauncherActivity extends Activity {
 
     /** New game: Sonic / Tails / Metal Sonic (locked) with their in-game standing frames, then one of the four time travel modes */
     private void cdNewGame(GameDef g, int slot) {
+        cdNewGame(g, slot, 0, 0);
+    }
+
+    /** initialMode: an index of MenuPrefs.CD_MODE_IDS (a one-period mode comes from the One time period chips) */
+    private void cdNewGame(GameDef g, int slot, int initialMode, int initialPick) {
         Sheet s = newSheet(true);
         s.body.addView(ui.kicker("New game · Slot " + (slot + 1), MenuUi.MUTE));
         s.body.addView(ui.bm("Who's playing?", "label", 30).maxWidth(ui.dp(340)));
-        final int[] pick = { 0 }, mode = { 0 }, start = { 0 };
+        final int[] pick = { initialPick }, mode = { initialMode }, start = { 0 };
         final SlotConfig sc = SlotConfig.defaults("cd", Slots.metaDir(this), slot);
         if (!sc.isSet(PlayModes.SOUNDTRACK)) sc.set(PlayModes.SOUNDTRACK, MenuPrefs.get(this, MenuPrefs.CD_SOUNDTRACK) == 1 ? "us" : "jp");
         boolean tails = cdTailsUnlocked();
@@ -1656,11 +1661,11 @@ public class LauncherActivity extends Activity {
         LinearLayout startAt = ui.row();
         TextView goText = ui.text("", 16, MenuUi.INK, true);
         Runnable[] refresh = new Runnable[1];
-        for (int r = 0; r < 3; r++) {
+        for (int r = 0; r < 2; r++) {
             LinearLayout mr = ui.row();
             for (int c = 0; c < 2; c++) {
                 final int mi = r * 2 + c;
-                if (mi >= MenuPrefs.CD_MODE_IDS.length) { // an odd number of modes: the last row has one
+                if (mi >= 4) { // the travel modes; the one-period modes have their own chips below
                     mr.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
                     continue;
                 }
@@ -1669,7 +1674,15 @@ public class LauncherActivity extends Activity {
                 m.addView(ui.text(MenuPrefs.CD_MODE.values[mi], 17, MenuPrefs.CD_MODE_COLORS[mi], true));
                 m.addView(ui.text(MenuPrefs.CD_MODE_CAPS[mi], 12, MenuUi.MUTE, true));
                 m.setContentDescription("Mode " + MenuPrefs.CD_MODE.values[mi]);
-                MenuUi.pressable(m, v -> { mode[0] = mi; refresh[0].run(); });
+                MenuUi.pressable(m, v -> {
+                    if (mode[0] >= 4) { // leaving a one-period mode: the period chips repaint
+                        closeSheet();
+                        cdNewGame(g, slot, mi, pick[0]);
+                        return;
+                    }
+                    mode[0] = mi;
+                    refresh[0].run();
+                });
                 modeViews.add(m);
                 LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f);
                 if (c > 0) mp.leftMargin = ui.dp(8);
@@ -1678,6 +1691,14 @@ public class LauncherActivity extends Activity {
             modes.addView(mr, gap(r == 0 ? 0 : 8));
         }
         s.body.addView(modes);
+        // One time period: Past / Present / Good Future / Bad Future, no time travel
+        int periodSel = -1;
+        for (int i = 0; i < PlayModes.CD_PERIOD_MODES.length; i++) if (PlayModes.CD_PERIOD_MODES[i].equals(MenuPrefs.CD_MODE_IDS[mode[0]])) periodSel = i;
+        final int[] periodColors = { 0xFFFFC429, 0xFF4D8DFF, 0xFF4DD0E1, 0xFFFF6B6B };
+        s.body.addView(chipRow("One time period", PlayModes.CD_PERIOD_LABELS, periodSel, periodColors, "Time period", i -> {
+            closeSheet();
+            cdNewGame(g, slot, MenuPrefs.cdModeIndex(PlayModes.CD_PERIOD_MODES[i]), pick[0]);
+        }));
         s.body.addView(hint);
         // Free mode can start in any zone (TimeFlash's front: Free also picks the act to start in)
         startAt.setBackground(ui.roundDp(MenuUi.PANEL2, 12));
@@ -1885,8 +1906,9 @@ public class LauncherActivity extends Activity {
         Sheet sh = newSheet(true);
         sh.body.addView(ui.kicker("Level select · slot " + (s.index + 1), MenuUi.MUTE));
         sh.body.addView(ui.bm("Pick a zone", "label", 26));
-        final boolean futureOnly = "future".equals(s.mode); // Future mode: the Good Future only
-        final int[] sel = { Math.max(0, s.cdZone), 0, futureOnly ? 2 : 0 }; // zone, act index, period
+        // a one-period mode stays in its period; in Past and Present act 3 has none of its own: the Good or the Bad Future
+        final int lock = PlayModes.periodOf(s.mode);
+        final int[] sel = { Math.max(0, s.cdZone), 0, lock >= 0 ? lock : 0 }; // zone, act index, period
         List<View> zoneViews = new ArrayList<>();
         LinearLayout grid = ui.column();
         LinearLayout row = null;
@@ -1923,6 +1945,7 @@ public class LauncherActivity extends Activity {
                 if (ai == 2 && s.noBoss) { toast("No bosses: act 3 is skipped in this slot"); return; }
                 sel[1] = ai;
                 if (ai == 2 && sel[2] < 2) sel[2] = 2;
+                if (ai < 2 && lock >= 0) sel[2] = lock;
                 paint[0].run();
             });
             actViews.add(t);
@@ -1935,8 +1958,8 @@ public class LauncherActivity extends Activity {
                     toast("Act 3: only the Good and the Bad Future");
                     return;
                 }
-                if (futureOnly && pi != 2) {
-                    toast("Future mode: the Good Future only");
+                if (lock >= 0 && pi != lock && !(sel[1] == 2 && lock < 2 && pi >= 2)) {
+                    toast("This slot plays the " + CD_PERIODS[lock] + " only");
                     return;
                 }
                 sel[2] = pi;
@@ -1955,7 +1978,8 @@ public class LauncherActivity extends Activity {
             for (int i = 0; i < 3; i++) segOn(actViews.get(i), i == sel[1]);
             for (int i = 0; i < 4; i++) {
                 segOn(periodViews.get(i), i == sel[2]);
-                periodViews.get(i).setAlpha(sel[1] == 2 && i < 2 ? 0.35f : 1f);
+                boolean allowed = lock < 0 ? !(sel[1] == 2 && i < 2) : (sel[1] == 2 && lock < 2 ? i >= 2 : i == lock);
+                periodViews.get(i).setAlpha(allowed ? 1f : 0.35f);
             }
             go.setText("Play " + GameDef.CD_ZONES[sel[0]] + " " + (sel[1] + 1));
         };
