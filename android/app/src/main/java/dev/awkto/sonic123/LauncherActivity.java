@@ -1356,6 +1356,7 @@ public class LauncherActivity extends Activity {
     private FrameLayout charTile(String label, String note, String[] arts, boolean locked) {
         FrameLayout t = ui.frame();
         ui.clipRound(t, 14);
+        t.setContentDescription(locked ? label + ", coming later" : "Play as " + label);
         List<String> have = new ArrayList<>();
         for (String a : arts)
             if (art.get(a) != null) have.add(a);

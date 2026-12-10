@@ -82,7 +82,7 @@ public final class PlayModes {
                 new String[] { "1", "0" }, new String[] { "On", "Off" }),
         new Rule(SOUNDTRACK, "Soundtrack", "Sonic CD's Japanese / European or US music", 0, new String[] { "cd" },
                 new String[] { "jp", "us" }, new String[] { "JP / EU", "US" }),
-        new Rule(NO_BOSS, "Bosses", "Off: each zone's last act and its boss are skipped", 0, new String[] { "cd" },
+        new Rule(NO_BOSS, "Bosses", "No bosses skips each zone's last act and its boss", 0, new String[] { "cd" },
                 new String[] { "0", "1" }, new String[] { "Play them", "No bosses" }),
         new Rule(SWAP, "Swap style", "Who you can switch to while playing", 0, new String[] { "mania" },
                 new String[] { "none", "free", "encore" }, new String[] { "None", "Free swap", "Encore swap" }),
