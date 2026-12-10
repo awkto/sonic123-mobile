@@ -95,7 +95,10 @@ public final class PlayModes {
         new Mode("free", "Free", "PAST, NOW, FUTURE: go to that period, as often as you like", 0xFF6BE29A, false),
         new Mode("modern", "Modern", "Time posts give credits; BACK / AHEAD arm a trip, then run", 0xFF4D8DFF, false),
         new Mode("classic", "Classic", "The original time posts: hit one, keep running at top speed", 0xFFC89CFF, false),
-        new Mode("future", "Future", "Good Future zones only, no time travel", 0xFF4DD0E1, false),
+        new Mode("future", "Good Future", "Good Future only, no time travel", 0xFF4DD0E1, false),
+        new Mode("past", "Past", "Past only, no time travel", 0xFFFFC429, false),
+        new Mode("present", "Present", "Present only, no time travel", 0xFF4D8DFF, false),
+        new Mode("badfuture", "Bad Future", "Bad Future only, no time travel", 0xFFFF6B6B, false),
     };
 
     // A.I.R. character ids: 0 Sonic & Tails, 1 Sonic, 2 Tails, 3 Knuckles, 4 Knuckles & Tails
@@ -116,7 +119,18 @@ public final class PlayModes {
 
     /** Sonic CD modes that play one time period only (Past / Present / Good Future / Bad Future, no travel): the New game sheet adds a
      *  period row for them. TODO(TimeFlash lane): the mode ids and the setting key, once TimeFlash has them. */
-    public static boolean isPeriodMode(String cdMode) { return false; }
+    public static boolean isPeriodMode(String cdMode) {
+        return "future".equals(cdMode) || "past".equals(cdMode) || "present".equals(cdMode) || "badfuture".equals(cdMode);
+    }
+
+    /** the period (0 Present, 1 Past, 2 Good Future, 3 Bad Future) a one-period mode plays, -1 for the travel modes */
+    public static int periodOf(String cdMode) {
+        return "present".equals(cdMode) ? 0 : "past".equals(cdMode) ? 1 : "future".equals(cdMode) ? 2 : "badfuture".equals(cdMode) ? 3 : -1;
+    }
+
+    /** the One time period choice, in display order: the CD mode ids */
+    public static final String[] CD_PERIOD_MODES = { "past", "present", "future", "badfuture" };
+    public static final String[] CD_PERIOD_LABELS = { "Past", "Present", "Good Future", "Bad Future" };
 
     public static Mode[] modes(String card) {
         switch (card) {

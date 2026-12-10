@@ -155,6 +155,15 @@ public final class HostTest {
         eq(EngineStart.continueSlot(cd, 0).cdSettings.get("JumpVolume"), "20", "cd jump volume");
         eq(EngineStart.continueSlot(cd, 0).cdSettings.get("JumpSound"), "hybrid", "cd jump sound");
         eq(EngineStart.continueSlot(cd, 0).cdSettings.get("NoBoss"), "true", "cd no boss");
+        for (String pm : new String[] { "past", "present", "future", "badfuture" }) {
+            eq(EngineStart.newGame(plain("cd", 1, pm, 0), 1, -1, null).nativeStart, "new 2 " + pm, "cd one-period new " + pm);
+            ok(PlayModes.isPeriodMode(pm), "period mode " + pm);
+        }
+        ok(!PlayModes.isPeriodMode("free"), "free is not a period mode");
+        eq(PlayModes.periodOf("badfuture"), 3, "bad future period");
+        eq(CdSlots.modeName("goodfuture"), "future", "alias goodfuture");
+        eq(CdSlots.modeName("bad"), "badfuture", "alias bad");
+        eq(CdSlots.modeName("6"), "past", "engine id 6");
         // volumes: the sliders are 100% = the engine's own level
         EngineStart.Launch vl = EngineStart.continueSlot(plain("s2", 0, "normal", 0), 0);
         EngineStart.volumes(vl, "s2", 70, null);
