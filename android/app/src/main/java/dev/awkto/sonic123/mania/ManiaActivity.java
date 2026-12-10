@@ -48,7 +48,7 @@ import dev.awkto.sonic123.ui.GamePadView;
  * menus and keeps its own save files (files/mania/, ManiaFiles); Plus content is off.
  *
  * The engine runs on the Android Game Development Kit's GameActivity (native_app_glue). Its JNI functions are built for this
- * class (CMake RETRO_ANDROID_JNI_CLASS, engines/sonicmania-patches), and it calls back the methods Mania Mobile's activity has
+ * class (CMake RETRO_ANDROID_JNI_CLASS, Mania Mobile's embedding options), and it calls back the methods Mania Mobile's activity has
  * for it (getFD, writeLog, the loading icon, setPixSize, the fs* file walk), here on the app's game folder.
  *
  * Portrait: the game in a 4:3 band on top with the controls below; Mania Mobile's touch menus run full screen (no controls) and
@@ -84,12 +84,22 @@ public class ManiaActivity extends GameActivity {
     public static native void nativeMapBackdrop(int camX, int camY, int w, int h, int[] out);
     public static native void nativeMapPlayer(int[] out);
     public static native boolean nativeMapAvailable();
+    public static native boolean nativeMenuTouch(); // the menu or title scene is up
+    // level maps from the menus (Mania Mobile #9): every act, loaded frozen one at a time, then back to the menu
+    public static native String nativeMapScenes();
+    public static native void nativeMapLoad(int category, int pos);
+    public static native int nativeMapStatus(); // 1 = the act is loaded and parked
+    public static native void nativeMapCurrent(int[] out); // {category, pos} of the running scene
+    public static native void nativeMapReturn(int category, int pos);
     // the app's bridge (jni/mania/S123Mania.cpp)
     public static native String nativeSceneName();
     public static native String nativeSceneFolder();
+    public static native boolean nativeBuddy(); // a second player (the buddy) is in the act
 
     /** the engine's touch pad bits (TouchPadInputDevice.hpp TOUCHPAD_*) */
-    private static final int TP_UP = 1, TP_DOWN = 2, TP_LEFT = 4, TP_RIGHT = 8, TP_A = 16, TP_B = 32, TP_START = 256;
+    private static final int TP_UP = 1, TP_DOWN = 2, TP_LEFT = 4, TP_RIGHT = 8, TP_A = 16, TP_B = 32, TP_Y = 128, TP_START = 256;
+    /** Extras > Sonic Mania level maps: the game's menus with the level maps open; closing them ends the run */
+    public static final String EXTRA_MAPS = "maniaMaps";
     private static final int SCREEN_GAME = 0, SCREEN_MENU = 1, SCREEN_INTRO = 2, SCREEN_INTRO_VIDEO = 3; // nativeMenuActive()
     /** Mania Mobile's portrait menu width (the engine's lines follow the screen's shape) */
     private static final int MENU_W = 320;
@@ -106,7 +116,7 @@ public class ManiaActivity extends GameActivity {
     private boolean portraitLayout, layoutKnown, touchMenus, settingsOpen;
     private volatile boolean menuPaused;
     /** started from a save slot or No save (not the game's own menus): the run ends when the game is back at its menus */
-    private boolean slotRun, seenLevel;
+    private boolean slotRun, seenLevel, mapsRun, mapsOpened, swapShown;
     private int padMask, screenState = SCREEN_GAME, lastMenuW = -1, lastMenuH = -1;
     private boolean ffHeld, videoPlaying;
     private long menuStartUntil;
@@ -138,6 +148,7 @@ public class ManiaActivity extends GameActivity {
         for (int d : new int[] { 300, 1200, 3000 }) handler.postDelayed(this::applyFullScreen, d);
         menuHost = GameMenuHost.attach(this, mSurfaceView, new MenuEngine());
         slotRun = menuHost != null && !java.util.Arrays.asList(GameMenuHost.arguments(this)).contains("menus=1");
+        mapsRun = getIntent().getBooleanExtra(EXTRA_MAPS, false) && savedInstanceState == null;
     }
 
     // ---------------------------------------------------------------- layout
@@ -321,6 +332,11 @@ public class ManiaActivity extends GameActivity {
                     updatePads();
                     root.requestLayout();
                 }
+            }
+            updateSwap();
+            if (mapsRun && mapOverlay == null && !mapsOpened && atMenus()) { // Extras > level maps: once the menus are up
+                mapsOpened = true;
+                handler.postDelayed(ManiaActivity.this::openMap, 600);
             }
             handler.postDelayed(this, 100);
         }
@@ -517,7 +533,7 @@ public class ManiaActivity extends GameActivity {
         @Override public boolean canRestart() { return false; } // Mania's own pause menu (Start) restarts
         @Override public boolean hasMap() {
             try {
-                return nativeMapAvailable();
+                return nativeMapAvailable() || nativeMenuTouch(); // in the menus / on the title: every act's map
             } catch (UnsatisfiedLinkError e) {
                 return false;
             }
@@ -534,19 +550,38 @@ public class ManiaActivity extends GameActivity {
         }
     }
 
-    /** the level map (Mania Mobile's): over everything, the engine's loop parked while it is open. Only in a Mania Mode act. */
+    /** the swap button on the pad while the act has a buddy (Mania Mobile's play setup: the game swaps on its Y button) */
+    private void updateSwap() {
+        boolean on = false;
+        try {
+            on = nativeBuddy();
+        } catch (UnsatisfiedLinkError ignored) {
+        }
+        if (on == swapShown || padPortrait == null) return;
+        swapShown = on;
+        Runnable swap = on ? () -> tapButton(TP_Y) : null;
+        padPortrait.setSwap(swap);
+        padLandscape.setSwap(swap);
+    }
+
+    /** the level map (Mania Mobile's): over everything, the engine's loop parked while it is open. In a Mania Mode act its
+     *  map; in the game's menus or on its title every act's map (Mania Mobile #9), back to the menu when it closes */
     void openMap() {
         if (mapOverlay != null || settingsOpen || menuPaused) return;
+        boolean inAct, browse;
         try {
-            if (!nativeMapAvailable()) return;
+            inAct = nativeMapAvailable();
+            browse = !inAct && nativeMenuTouch();
         } catch (UnsatisfiedLinkError e) {
             return;
         }
+        if (!inAct && !browse) return;
         releasePads();
         mapOverlay = new MapOverlayView(this, () -> {
             mapOverlay = null;
             mSurfaceView.requestFocus();
-        });
+            if (mapsRun && menuHost != null) menuHost.quitToMenu(); // Extras > level maps: back to Extras
+        }, browse);
         ((ViewGroup) getWindow().getDecorView()).addView(mapOverlay,
                 new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         mapOverlay.requestFocus();

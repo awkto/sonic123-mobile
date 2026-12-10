@@ -80,7 +80,7 @@ public final class ManiaFiles {
     }
 
     /**
-     * Ask the game to start a Mania Mode slot at once (Mania Mobile's direct start, engines/sonicmania-patches: DirectStart.bin
+     * Ask the game to start a Mania Mode slot at once (Mania Mobile's direct start: DirectStart.bin
      * in the game folder, used once): slot 0-7 or -1 = no save, a new game with a character (0 Sonic & Tails, 1 Sonic,
      * 2 Tails, 3 Knuckles, 4 Mighty, 5 Ray), a finished slot's zone (-1 = its own). null = no request (the title and menus).
      */
