@@ -7,6 +7,7 @@
 */
 
 #include "oxygen/pch.h"
+#include <atomic>
 #include "oxygen/application/audio/AudioPlayer.h"
 #include "oxygen/application/audio/EmulationAudioSource.h"
 
@@ -92,6 +93,19 @@ void AudioPlayer::clearPlayback()
 {
 	stopAllSounds(true);
 	mAudioSourceManager.clear();
+}
+
+namespace
+{
+	// sonic123 (#48): see AudioPlayer::setKeyVolumeScale
+	std::atomic<uint64> mScaledKeyId { 0 };
+	std::atomic<float> mScaledKeyVolume { 1.0f };
+}
+
+void AudioPlayer::setKeyVolumeScale(uint64 keyId, float scale)
+{
+	mScaledKeyVolume = scale;
+	mScaledKeyId = keyId;
 }
 
 bool AudioPlayer::playAudio(uint64 sfxId, int contextId)
@@ -577,7 +591,9 @@ AudioPlayer::PlayingSound* AudioPlayer::playAudioInternal(SourceRegistration* so
 
 	// Check for channel overrides
 	const bool isOverridden = isChannelOverridden(channelId, contextId);
-	const float volume = isOverridden ? 0.0f : sourceReg->mVolume;
+	float volume = isOverridden ? 0.0f : sourceReg->mVolume;
+	if (sourceReg->mAudioDefinition->mKeyId == mScaledKeyId.load())	// sonic123 (#48): jump volume
+		volume *= mScaledKeyVolume.load();
 
 	// Start playing that sound
 	PlayingSound* playingSound = nullptr;

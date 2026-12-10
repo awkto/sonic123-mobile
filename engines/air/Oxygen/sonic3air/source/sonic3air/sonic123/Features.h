@@ -48,6 +48,7 @@ namespace sonic123
 		// Settings (saved in settings.json, object "Sonic123"; also in the Options menu, Tweaks tab)
 		int mFastForwardSpeed = 3;		// 2, 3 or 4
 		int mSkipWaiting = 1;			// 0 = off, 1 = on button press, 2 = automatic
+		int mJumpVolume = 100;			// #48: volume of the jump sound only, percent of the sound effect volume (0..100)
 		int mSidekickMode = 0;			// #12: what Sonic does while you play Tails: 0 = follows you (AI), 1 = stands still
 
 		// Requests from other threads (Android UI thread via JNI, web page) -- applied in "update"
@@ -56,6 +57,11 @@ namespace sonic123
 		std::atomic<int> mRequestedSpeed { -1 };
 		std::atomic<int> mRequestedSkipWaiting { -1 };
 		std::atomic<int> mRequestedShape { -1 };
+		std::atomic<int> mRequestedJumpVolume { -1 };
+		std::atomic<int> mRequestedMusicVolume { -1 };	// #60: 0..100, A.I.R.'s own Music volume option (settings.json Audio.MusicVolume)
+		std::atomic<int> mRequestedSoundVolume { -1 };	// #60: 0..100, A.I.R.'s Sound volume option (Audio.SoundVolume)
+		int mArgMusicVolume = -1, mArgSoundVolume = -1;	// #60: -s123musicvol= / -s123sfxvol= (this run only, not saved)
+		int mArgJumpVolume = -1;					// #48: -s123jumpvol= (this run only, not saved)
 		std::atomic<int> mSkipRequest { 0 };		// On-screen Skip button pressed (#24), taken by the scripts
 		int mSkippableFrames = 0;					// > 0 while a skippable wait runs (set by the scripts each frame)	// SHAPE_WIDE / SHAPE_4_3 (not saved: the platform layer sets it)
 		std::atomic<int> mDebugAction { 0 };		// Test hook, see sonic123_debugAction
@@ -85,6 +91,7 @@ namespace sonic123
 		void updateInput();
 		void updateFastForward();
 		void applyScreenSize();
+		void applyJumpVolume();
 		void publishState();
 
 	private:
@@ -119,7 +126,13 @@ extern "C"
 	void sonic123_setScreenShape(int shape);
 	void sonic123_resumeFromFocusLoss();				// #30: leave the "Tap to continue" pause (any thread)
 	void sonic123_requestSkip();						// As pressing a button during a skippable wait (on-screen Skip, #24)			// 0 wide (default), 1 4:3 (Android portrait)
-	void sonic123_setSkipWaiting(int mode);			// 0 off, 1 on press, 2 automatic
+	void sonic123_setSkipWaiting(int mode);
+	void sonic123_setJumpVolume(int percent);			// #48: 0..100, the jump sound only (saved)
+	int  sonic123_getJumpVolume();
+	void sonic123_setMusicVolume(int percent);		// #60: 0..100 (saved)
+	void sonic123_setSoundVolume(int percent);		// #60: 0..100 (saved); the jump volume scales on top
+	int  sonic123_getMusicVolume();
+	int  sonic123_getSoundVolume();			// 0 off, 1 on press, 2 automatic
 	int  sonic123_getState();							// See Features::mPublishedState (bit 2: map available, bit 3: map open)
 	int  sonic123_getSkipWaiting();
 	void sonic123_debugAction(int action);				// For tests: 1 act end like after a boss, 3 Launch Base 2 finished (#28), 4 leave a bonus stage (#35),

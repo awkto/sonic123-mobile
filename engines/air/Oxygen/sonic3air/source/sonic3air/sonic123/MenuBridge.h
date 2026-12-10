@@ -11,6 +11,11 @@
 //                         2 Tails, 3 Knuckles, 4 Knuckles & Tails); without it the slot is continued
 //   -s123zone=<index>     start zone (data select zone index, 0 = Angel Island .. 13 = Doomsday): for a cleared slot,
 //                         and Sonic & Knuckles' new games (6 = Mushroom Hill)
+//   -s123opt=<name>[:<name>...]  per-slot options (#49), 'noflightassist' = the CPU Tails never flies (no Tails Assist, no fly-in when he respawns) (Sonic123Menu.getOption(0));
+//                         ':' separates (the web page's ?args= list uses ','), unknown names are ignored; without it all off
+//   -s123musicvol=0..100, -s123sfxvol=0..100   music / sound effect volume (#60), A.I.R.'s own Music / Sound volume options; this run only
+//   -s123jumpvol=0..100   volume of the jump sound only, percent of the sound effect volume (#48); this run only, the saved
+//                         setting (settings.json Sonic123.JumpVolume, Sonic123Native.setJumpVolume) is the default
 //   -s123intro=1          play the original intro and title screen only; ends when it would open the main menu
 //   -s123rules=s3|sk      only the rules of Sonic 3 alone / Sonic & Knuckles alone, without the app's slots and menu (web
 //                         page's ?game=; -s123game= sets them too)
@@ -72,6 +77,7 @@ namespace sonic123
 		int mSlot = -1;
 		int mChars = -1;
 		int mStartZone = -1;
+		uint32_t mOptions = 0;		// -s123opt=, bit per option name (#49)
 
 	private:
 		std::wstring slotFilePath() const;
@@ -84,6 +90,7 @@ namespace sonic123
 		static uint8_t scriptGetGame();
 		static uint8_t scriptGetSlot();
 		static uint8_t scriptGetChars();
+		static uint8_t scriptGetOption(uint8_t option);
 		static uint8_t scriptGetStartZone();
 		static void scriptLoadSlots(uint32_t slotsAddress, uint32_t extAddress);
 		static void scriptSaveSlots(uint32_t slotsAddress, uint32_t extAddress);

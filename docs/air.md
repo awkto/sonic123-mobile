@@ -669,3 +669,8 @@ must be offered under GPL-3.0 terms as a whole for that part:
 - No extra restrictions on recipients (no DRM / anti-modification clauses in the A.I.R. part).
 - Game data (ROM) is never distributed; users supply their own.
 - We use our own app id and label so the build is not mistaken for the official Sonic 3 A.I.R. app.
+
+## Per-slot options and volumes (wave 2: #48, #49, #60)
+
+Jump volume, music / sound volume and the option list (`-s123opt=noflightassist`) are described in [engine-options.md](engine-options.md);
+`tests/air-modes-test.mjs` scenarios `noflightassist` and `jumpvol` cover them in the web build.

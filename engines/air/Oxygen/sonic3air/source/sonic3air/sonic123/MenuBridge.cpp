@@ -16,6 +16,7 @@
 #include <lemon/program/Module.h>
 #include <lemon/program/ModuleBindingsBuilder.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
@@ -35,6 +36,9 @@ namespace sonic123
 		const uint32_t SLOTS_SIZE = 0x50;		// 8 slots x 10 bytes
 		const uint32_t EXT_SIZE = 0x100;		// 8 slots x 0x20 bytes (score at +0)
 		const uint32_t ADDRESS_GAME_MODE = 0xfffff600;
+
+		const char* const OPTION_NAMES[] = { "noflightassist" };		// Ids of Sonic123Menu.getOption (scripts/sonic123/menu.lemon)
+		const int OPTION_COUNT = 1;
 
 		bool startsWith(const std::string& text, const char* prefix)	{ return text.rfind(prefix, 0) == 0; }
 	}
@@ -86,6 +90,43 @@ namespace sonic123
 			mStartZone = atoi(parameter.c_str() + 10);
 			if (mStartZone < 0 || mStartZone > 13)
 				mStartZone = -1;
+			return true;
+		}
+		if (startsWith(parameter, "-s123opt="))
+		{
+			// #49: options of the app's slot, names separated by ':' (or '+'), unknown names are ignored
+			std::string list = parameter.substr(9);
+			mOptions = 0;
+			size_t pos = 0;
+			while (pos <= list.size())
+			{
+				size_t end = list.find_first_of(":+", pos);
+				if (end == std::string::npos)
+					end = list.size();
+				const std::string name = list.substr(pos, end - pos);
+				for (int i = 0; i < OPTION_COUNT; ++i)
+				{
+					if (name == OPTION_NAMES[i])
+						mOptions |= (1 << i);
+				}
+				pos = end + 1;
+			}
+			return true;
+		}
+		if (startsWith(parameter, "-s123musicvol="))
+		{
+			Features::instance().mArgMusicVolume = std::max(0, std::min(100, atoi(parameter.c_str() + 14)));	// #60
+			return true;
+		}
+		if (startsWith(parameter, "-s123sfxvol="))
+		{
+			Features::instance().mArgSoundVolume = std::max(0, std::min(100, atoi(parameter.c_str() + 12)));	// #60
+			return true;
+		}
+		if (startsWith(parameter, "-s123jumpvol="))
+		{
+			// #48: volume of the jump sound only, 0..100 (percent of the sound effect volume); this run only
+			Features::instance().mArgJumpVolume = std::max(0, std::min(100, atoi(parameter.c_str() + 13)));
 			return true;
 		}
 		if (startsWith(parameter, "-s123intro="))
@@ -155,6 +196,7 @@ namespace sonic123
 	uint8_t MenuBridge::scriptGetGame()					{ return (uint8_t)instance().mGame; }
 	uint8_t MenuBridge::scriptGetSlot()					{ return (instance().mSlot < 0) ? 0xff : (uint8_t)instance().mSlot; }
 	uint8_t MenuBridge::scriptGetChars()				{ return (instance().mChars < 0) ? 0xff : (uint8_t)instance().mChars; }
+	uint8_t MenuBridge::scriptGetOption(uint8_t option)	{ return (option < OPTION_COUNT && (instance().mOptions & (1 << option))) ? 1 : 0; }
 	uint8_t MenuBridge::scriptGetStartZone()			{ return (instance().mStartZone < 0) ? 0xff : (uint8_t)instance().mStartZone; }
 	void MenuBridge::scriptLoadSlots(uint32_t slotsAddress, uint32_t extAddress)	{ instance().loadSlots(slotsAddress, extAddress); }
 	void MenuBridge::scriptSaveSlots(uint32_t slotsAddress, uint32_t extAddress)	{ instance().saveSlots(slotsAddress, extAddress); }
@@ -195,6 +237,8 @@ namespace sonic123
 		builder.addNativeFunction("Sonic123Menu.getGame", lemon::wrap(&scriptGetGame), defaultFlags);
 		builder.addNativeFunction("Sonic123Menu.getSlot", lemon::wrap(&scriptGetSlot), defaultFlags);
 		builder.addNativeFunction("Sonic123Menu.getCharacters", lemon::wrap(&scriptGetChars), defaultFlags);
+		builder.addNativeFunction("Sonic123Menu.getOption", lemon::wrap(&scriptGetOption), defaultFlags)
+			.setParameters("option");
 		builder.addNativeFunction("Sonic123Menu.getStartZone", lemon::wrap(&scriptGetStartZone), defaultFlags);
 		builder.addNativeFunction("Sonic123Menu.loadSlots", lemon::wrap(&scriptLoadSlots), defaultFlags)
 			.setParameters("slotsAddress", "extAddress");

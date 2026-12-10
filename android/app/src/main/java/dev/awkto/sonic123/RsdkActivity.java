@@ -62,6 +62,10 @@ public class RsdkActivity extends SDLActivity {
     // sidekick switch (#12, engines/rsdkv4/RSDKv4/S123Sidekick.cpp): Sonic & Tails, swap who the player controls
     public static native void nativeSwapCharacter(); // ignored while a swap is not possible (see STATE_SWAP_READY)
     public static native void nativeSetSidekickMode(int mode); // what Sonic does while you play Tails: 0 follows (AI), 1 stands still
+    public static native void nativeSetMusicVolume(int percent); // #60: engine music volume 0..100 (saved in settings.ini)
+    public static native void nativeSetSfxVolume(int percent); // #60: engine sound effect volume 0..100 (the jump volume scales on top)
+    public static native void nativeSetJumpVolume(int percent); // #46: volume of the jump sound only, 0..100 (applies to the next jump)
+    public static native void nativeSetNoFlight(int on); // #47: 1 = Tails as player 1 cannot start his flight
     /** nativeGetState() bits for a swap button: show it while STATE_SWAP_AVAILABLE, dim it without STATE_SWAP_READY */
     public static final int STATE_SWAP_AVAILABLE = 1 << 5; // playing Sonic & Tails in a zone
     public static final int STATE_SWAP_READY = 1 << 6;     // a swap would happen now (not: title card, act end, tubes, ...)

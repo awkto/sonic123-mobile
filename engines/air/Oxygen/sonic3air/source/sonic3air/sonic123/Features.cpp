@@ -8,6 +8,7 @@
 #include "sonic3air/Game.h"
 
 #include "oxygen/application/Application.h"
+#include "oxygen/application/audio/AudioPlayer.h"
 #include "oxygen/application/input/InputManager.h"
 #include "oxygen/application/video/VideoOut.h"
 #include "oxygen/helper/JsonSerializer.h"
@@ -36,6 +37,7 @@ namespace sonic123
 	namespace
 	{
 		int clampSpeed(int speed)		{ return (speed < 2) ? 2 : (speed > 4) ? 4 : speed; }
+		int clampPercent(int v)			{ return (v < 0) ? 0 : (v > 100) ? 100 : v; }
 		int clampSkip(int mode)			{ return (mode < 0) ? 0 : (mode > 2) ? 2 : mode; }
 
 		// Script bindings
@@ -86,6 +88,40 @@ namespace sonic123
 			if (sidekick >= 0 && (sidekick ? 1 : 0) != mSidekickMode)
 			{
 				mSidekickMode = sidekick ? 1 : 0;
+				mSettingsChanged = true;
+			}
+			if (mArgJumpVolume >= 0)		// -s123jumpvol=, after settings.json was read
+			{
+				mJumpVolume = mArgJumpVolume;
+				mArgJumpVolume = -1;
+				applyJumpVolume();
+			}
+			Configuration& config = Configuration::instance();
+			if (mArgMusicVolume >= 0 || mArgSoundVolume >= 0)		// -s123musicvol= / -s123sfxvol=, after settings.json was read
+			{
+				if (mArgMusicVolume >= 0)
+					config.mAudio.mMusicVolume = (float)mArgMusicVolume / 100.0f;
+				if (mArgSoundVolume >= 0)
+					config.mAudio.mSoundVolume = (float)mArgSoundVolume / 100.0f;
+				mArgMusicVolume = mArgSoundVolume = -1;
+			}
+			const int musicVolume = mRequestedMusicVolume.exchange(-1);
+			if (musicVolume >= 0)
+			{
+				config.mAudio.mMusicVolume = (float)clampPercent(musicVolume) / 100.0f;
+				mSettingsChanged = true;
+			}
+			const int soundVolume = mRequestedSoundVolume.exchange(-1);
+			if (soundVolume >= 0)
+			{
+				config.mAudio.mSoundVolume = (float)clampPercent(soundVolume) / 100.0f;
+				mSettingsChanged = true;
+			}
+			const int jumpVolume = mRequestedJumpVolume.exchange(-1);
+			if (jumpVolume >= 0 && clampPercent(jumpVolume) != mJumpVolume)
+			{
+				mJumpVolume = clampPercent(jumpVolume);
+				applyJumpVolume();
 				mSettingsChanged = true;
 			}
 			const int skip = mRequestedSkipWaiting.exchange(-1);
@@ -322,6 +358,11 @@ namespace sonic123
 		mPublishedState.store(state);
 	}
 
+	void Features::applyJumpVolume()
+	{
+		AudioPlayer::setKeyVolumeScale(0x62, (float)mJumpVolume / 100.0f);		// 0x62 = SFX_JUMP
+	}
+
 	void Features::serialize(JsonSerializer& serializer)
 	{
 		if (serializer.beginObject("Sonic123"))
@@ -329,6 +370,7 @@ namespace sonic123
 			serializer.serialize("FastForwardSpeed", mFastForwardSpeed);
 			serializer.serialize("SkipWaiting", mSkipWaiting);
 			serializer.serialize("SidekickMode", mSidekickMode);
+			serializer.serialize("JumpVolume", mJumpVolume);
 			serializer.endObject();
 		}
 		if (serializer.isReading())
@@ -336,6 +378,8 @@ namespace sonic123
 			mFastForwardSpeed = clampSpeed(mFastForwardSpeed);
 			mSkipWaiting = clampSkip(mSkipWaiting);
 			mSidekickMode = (mSidekickMode == 1) ? 1 : 0;
+			mJumpVolume = clampPercent(mJumpVolume);
+			applyJumpVolume();
 		}
 		publishState();
 	}
@@ -369,6 +413,12 @@ extern "C"
 	SONIC123_EXPORT void sonic123_setFastForwardHeld(int held)	{ sonic123::Features::instance().mExternalHold.store(held ? 1 : 0); }
 	SONIC123_EXPORT void sonic123_toggleFastForward()			{ ++sonic123::Features::instance().mToggleRequests; }
 	SONIC123_EXPORT void sonic123_setFastForwardSpeed(int speed)	{ sonic123::Features::instance().mRequestedSpeed.store(speed); }
+	SONIC123_EXPORT void sonic123_setJumpVolume(int percent)	{ sonic123::Features::instance().mRequestedJumpVolume.store(percent); }
+	SONIC123_EXPORT void sonic123_setMusicVolume(int percent)	{ sonic123::Features::instance().mRequestedMusicVolume.store(percent); }
+	SONIC123_EXPORT void sonic123_setSoundVolume(int percent)	{ sonic123::Features::instance().mRequestedSoundVolume.store(percent); }
+	SONIC123_EXPORT int sonic123_getMusicVolume()				{ return (int)(Configuration::instance().mAudio.mMusicVolume * 100.0f + 0.5f); }
+	SONIC123_EXPORT int sonic123_getSoundVolume()				{ return (int)(Configuration::instance().mAudio.mSoundVolume * 100.0f + 0.5f); }
+	SONIC123_EXPORT int sonic123_getJumpVolume()				{ return sonic123::Features::instance().mJumpVolume; }
 	SONIC123_EXPORT void sonic123_setSkipWaiting(int mode)		{ sonic123::Features::instance().mRequestedSkipWaiting.store(mode); }
 	SONIC123_EXPORT void sonic123_requestSkip()					{ sonic123::Features::instance().mSkipRequest.store(1); }
 	SONIC123_EXPORT void sonic123_setScreenShape(int shape)		{ sonic123::Features::instance().mRequestedShape.store(shape); }
@@ -496,6 +546,9 @@ extern "C"
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_toggleFastForward(JNIEnv*, jclass)					{ sonic123_toggleFastForward(); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setFastForwardSpeed(JNIEnv*, jclass, jint speed)		{ sonic123_setFastForwardSpeed(speed); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setSkipWaiting(JNIEnv*, jclass, jint mode)			{ sonic123_setSkipWaiting(mode); }
+		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setMusicVolume(JNIEnv*, jclass, jint percent)			{ sonic123_setMusicVolume(percent); }
+		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setSoundVolume(JNIEnv*, jclass, jint percent)			{ sonic123_setSoundVolume(percent); }
+		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setJumpVolume(JNIEnv*, jclass, jint percent)			{ sonic123_setJumpVolume(percent); }
 		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_getState(JNIEnv*, jclass)							{ return sonic123_getState(); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_swapCharacter(JNIEnv*, jclass)						{ sonic123_swapCharacter(); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setSidekickMode(JNIEnv*, jclass, jint mode)		{ sonic123_setSidekickMode(mode); }

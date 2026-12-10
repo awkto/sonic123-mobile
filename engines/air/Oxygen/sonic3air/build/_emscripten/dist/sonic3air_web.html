@@ -254,7 +254,7 @@ function sonic123QuickStartArgs(){
 	var args = [];
 	var stage = sonic123Params.get('stage'), chr = sonic123Params.get('char'), game = sonic123Params.get('game');
 	// Test aid: ?args=-s123game=sk,-s123slot=0,... passes the app's engine arguments (sonic3air/sonic123/MenuBridge.h)
-	var extra = (sonic123Params.get('args') || '').split(',').filter(function(a){ return /^-s123[a-z]+=[-0-9a-z]+$/i.test(a); });
+	var extra = (sonic123Params.get('args') || '').split(',').filter(function(a){ return /^-s123[a-z]+=[-0-9a-z:+_]+$/i.test(a); });
 	args = args.concat(extra);
 	if(extra.length) return args;
 	if(game == 's3' || game == 'sk'){
