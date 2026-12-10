@@ -179,6 +179,7 @@ public final class SlotConfig {
         if (buddy >= 0 || m.containsKey("buddy")) m.put("buddy", buddy);
         for (PlayModes.Rule r : PlayModes.RULES) { // the config is the truth: a rule that is not set leaves the record
             String v = rules.get(r.key);
+            if (card.equals("cd") && index >= 0 && r.key.equals(PlayModes.NO_BOSS)) v = null; // Sonic CD: a save's sidecar keeps it, never copied here
             if (v != null) m.put(PREFIX + r.key, v);
             else m.remove(PREFIX + r.key);
         }

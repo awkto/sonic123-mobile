@@ -252,7 +252,7 @@ public final class GameMenuHost {
         });
         if (game.isCd()) {
             int m = engine.info(16); // TimeFlash's engine mode: 1 classic, 2 modern, 3 free, 4 rings
-            int idx = m == 4 ? 0 : m == 3 ? 1 : m == 2 ? 2 : 3;
+            int idx = m == 5 ? 4 : m == 4 ? 0 : m == 3 ? 1 : m == 2 ? 2 : 3;
             addButton("Time travel: " + MenuPrefs.CD_MODE.values[idx], "cd/post-future", false, true, v ->
                     android.widget.Toast.makeText(act, slot >= 0 ? "This slot's mode; change it on the slot screen (hold the slot)"
                             : "No save games use the mode in Settings", android.widget.Toast.LENGTH_SHORT).show());

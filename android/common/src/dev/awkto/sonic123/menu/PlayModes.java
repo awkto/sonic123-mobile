@@ -95,8 +95,7 @@ public final class PlayModes {
         new Mode("free", "Free", "PAST, NOW, FUTURE: go to that period, as often as you like", 0xFF6BE29A, false),
         new Mode("modern", "Modern", "Time posts give credits; BACK / AHEAD arm a trip, then run", 0xFF4D8DFF, false),
         new Mode("classic", "Classic", "The original time posts: hit one, keep running at top speed", 0xFFC89CFF, false),
-        // TODO(P5): TimeFlash TF_GM_FUTURE (plan section A.2); shown once the pinned TimeFlash has it
-        new Mode("future", "Future only", "Good Future zones only, no time travel", 0xFF6BE29A, true),
+        new Mode("future", "Future", "Good Future zones only, no time travel", 0xFF4DD0E1, false),
     };
 
     // A.I.R. character ids: 0 Sonic & Tails, 1 Sonic, 2 Tails, 3 Knuckles, 4 Knuckles & Tails

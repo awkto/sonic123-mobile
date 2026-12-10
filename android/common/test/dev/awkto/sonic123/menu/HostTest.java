@@ -69,7 +69,10 @@ public final class HostTest {
                     }
                     c.write(meta);
                     SlotConfig back = SlotConfig.read(card, idx, meta);
-                    if (card.equals("cd")) back.mode = c.mode; // lives in TimeFlash's sidecar
+                    if (card.equals("cd")) { // the mode and a save's no-boss rule live in TimeFlash's sidecar
+                        back.mode = c.mode;
+                        if (idx >= 0) back.set(PlayModes.NO_BOSS, c.get(PlayModes.NO_BOSS));
+                    }
                     eq(back, c, "roundtrip " + c);
                     if (idx >= 0) {
                         Map<String, Object> raw = SlotConfig.readMap(new File(meta, c.fileBase() + ".json"));
@@ -151,7 +154,7 @@ public final class HostTest {
         cd.set(PlayModes.NO_BOSS, "1");
         eq(EngineStart.continueSlot(cd, 0).cdSettings.get("JumpVolume"), "20", "cd jump volume");
         eq(EngineStart.continueSlot(cd, 0).cdSettings.get("JumpSound"), "hybrid", "cd jump sound");
-        eq(EngineStart.continueSlot(cd, 0).cdSettings.get("NoBoss"), "1", "cd no boss");
+        eq(EngineStart.continueSlot(cd, 0).cdSettings.get("NoBoss"), "true", "cd no boss");
         // volumes: the sliders are 100% = the engine's own level
         EngineStart.Launch vl = EngineStart.continueSlot(plain("s2", 0, "normal", 0), 0);
         EngineStart.volumes(vl, "s2", 70, null);

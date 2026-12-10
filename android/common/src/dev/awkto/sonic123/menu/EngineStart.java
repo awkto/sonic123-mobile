@@ -74,7 +74,7 @@ public final class EngineStart {
                 l.nativeStart = "continue " + (slot + 1);
                 break;
             case "mania":
-                l.mania = new int[] { slot, 0, 0, -1, 0, 0 };
+                l.mania = new int[] { slot, 0, 0, -1, c.mode.equals("encore") ? 1 : 0, 0 };
                 break;
             case "s3k":
                 l.args.add("-s123game=" + c.variant());
@@ -159,7 +159,7 @@ public final class EngineStart {
                 if (c.isSet(PlayModes.JUMP_SOUND)) l.cdSettings.put("JumpSound", c.get(PlayModes.JUMP_SOUND));
                 if (c.isSet(PlayModes.SOUNDTRACK)) l.cdSettings.put("Soundtrack", c.get(PlayModes.SOUNDTRACK)); // jp | us, live: nativeSetSoundtrack
                 // TODO(T0): [TimeFlash] NoBoss and the sidecar keys of the slot
-                l.cdSettings.put("NoBoss", c.on(PlayModes.NO_BOSS) ? "1" : "0");
+                l.cdSettings.put("NoBoss", c.on(PlayModes.NO_BOSS) ? "true" : "false"); // [TimeFlash] NoBoss: a new game starts with it
                 // no Tails sidekick in Sonic CD: no flight assist rule
                 break;
             case "mania":

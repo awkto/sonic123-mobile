@@ -1103,7 +1103,7 @@ public class LauncherActivity extends Activity {
         sh.body.addView(menuButton("Done", v -> {
             closeSheet();
             sc.remember(Slots.metaDir(this));
-            whoIsPlaying(card, slot, sc.mode);
+            newGameSheet(card, slot, sc, 0);
         }), gap(16));
         sh.show();
     }
@@ -1152,6 +1152,7 @@ public class LauncherActivity extends Activity {
         sh.body.addView(OptionsPage.build(ui, g, sc, Slots.metaDir(this), null, new OptionsPage.Listener() {
             @Override
             public void rule(PlayModes.Rule r, String id) {
+                if (g.isCd() && r.key.equals(PlayModes.NO_BOSS)) Slots.setCdNoBoss(LauncherActivity.this, s.index, "1".equals(id));
                 if ((g.id + ":" + s.index).equals(running())) { killGames(); setRunning(""); } // the next run has the new rule
             }
 
@@ -1172,6 +1173,39 @@ public class LauncherActivity extends Activity {
     private void whoIsPlaying(GameDef card, int slot, String modeId) {
         final SlotConfig sc = SlotConfig.defaults(card.card(), Slots.metaDir(this), slot);
         if (modeId != null) sc.mode = modeId;
+        if (card.isMania() && (sc.mode.equals("encore") && (!ManiaFiles.plusOn(this) || slot >= 3))) sc.mode = "mania"; // 3 Encore saves, Plus only
+        newGameSheet(card, slot, sc, 0);
+    }
+
+    /** a row of chips with a kicker: labels, the selected one, content descriptions "<prefix> <label>" */
+    private View chipRow(String kicker, String[] labels, int sel, int[] colors, String prefix, java.util.function.IntConsumer onPick) {
+        LinearLayout box = ui.column();
+        TextView k = ui.kicker(kicker, MenuUi.MUTE);
+        k.setPadding(0, ui.dp(12), 0, ui.dp(6));
+        box.addView(k);
+        LinearLayout row = ui.row();
+        for (int i = 0; i < labels.length; i++) {
+            final int idx = i;
+            boolean on = i == sel;
+            int col = colors != null ? colors[i] : MenuUi.GOLD;
+            LinearLayout chip = ui.column();
+            chip.setGravity(Gravity.CENTER);
+            chip.setPadding(ui.dp(4), ui.dp(10), ui.dp(4), ui.dp(10));
+            GradientDrawable d = ui.roundDp(on ? 0xFF1D2650 : MenuUi.PANEL2, 12);
+            d.setStroke(ui.dp(on ? 2.5f : 1), on ? col : MenuUi.LINE2);
+            chip.setBackground(d);
+            chip.addView(ui.text(labels[i], 13, on ? col : 0xFFFFFFFF, true));
+            chip.setContentDescription(prefix + " " + labels[i] + (on ? ", selected" : ""));
+            MenuUi.pressable(chip, v -> onPick.accept(idx));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f);
+            if (i > 0) cp.leftMargin = ui.dp(6);
+            row.addView(chip, cp);
+        }
+        box.addView(row);
+        return box;
+    }
+
+    private void newGameSheet(GameDef card, int slot, SlotConfig sc, int pickIdx) {
         final GameDef g = card.hasVariants() && GameDef.byId(sc.mode) != null ? GameDef.byId(sc.mode) : card;
         Sheet s = newSheet(true);
         s.body.addView(ui.kicker(slot >= 0 ? "New game · Slot " + (slot + 1) : "No save · " + card.shortName, MenuUi.MUTE));
@@ -1206,8 +1240,23 @@ public class LauncherActivity extends Activity {
             TextView mh = ui.text(PlayModes.mode("s3k", g.id).hint, 12.5f, 0xFFDDE3F6, false);
             mh.setPadding(0, ui.dp(8), 0, 0);
             s.body.addView(mh);
+        } else if (card.isMania()) { // Mania / Encore (Plus only, and only 3 Encore saves)
+            PlayModes.Mode[] ms = slot >= 3 ? new PlayModes.Mode[] { PlayModes.mode("mania", "mania") } : PlayModes.offered("mania", ManiaFiles.plusOn(this));
+            if (ms.length > 1) {
+                String[] labels = new String[ms.length];
+                int sel = 0;
+                for (int i = 0; i < ms.length; i++) {
+                    labels[i] = ms[i].label;
+                    if (ms[i].id.equals(sc.mode)) sel = i;
+                }
+                s.body.addView(chipRow("Play mode", labels, sel, null, "Play mode", i -> {
+                    sc.mode = ms[i].id;
+                    closeSheet();
+                    newGameSheet(card, slot, sc, pickIdx);
+                }));
+            }
         }
-        final int[] pick = { 0 };
+        final int[] pick = { pickIdx };
         LinearLayout grid = ui.column();
         List<FrameLayout> tiles = new ArrayList<>();
         final GameDef.Char[] chars = charsFor(g);
@@ -1224,6 +1273,12 @@ public class LauncherActivity extends Activity {
                 tile = charTile(chars[i].label, chars[i].note, chars[i].art, false);
                 tile.setOnClickListener(v -> {
                     pick[0] = idx;
+                    if (card.isMania()) { // the buddy and swap rows follow the lead
+                        sc.character = chars[idx].id;
+                        closeSheet();
+                        newGameSheet(card, slot, sc, idx);
+                        return;
+                    }
                     for (int k = 0; k < tiles.size(); k++) markTile(tiles.get(k), k == idx);
                 });
                 tiles.add(tile);
@@ -1236,8 +1291,38 @@ public class LauncherActivity extends Activity {
             row.addView(tile, tp);
             if (i == n - 1 && i % 2 == 0) row.addView(new View(this), new LinearLayout.LayoutParams(0, ui.dp(132), 1f));
         }
-        markTile(tiles.get(0), true);
+        markTile(tiles.get(Math.min(pick[0], tiles.size() - 1)), true);
         s.body.addView(grid);
+        if (card.isMania()) { // buddy and swap style
+            int lead = chars[Math.min(pick[0], chars.length - 1)].id;
+            sc.character = lead;
+            boolean encore = sc.mode.equals("encore");
+            if (lead != 0) {
+                java.util.ArrayList<Integer> ids = new java.util.ArrayList<>();
+                java.util.ArrayList<String> labels = new java.util.ArrayList<>();
+                if (!encore) { ids.add(-1); labels.add("None"); }
+                for (GameDef.Char c : chars)
+                    if (c.id != 0 && c.id != lead) { ids.add(c.id); labels.add(c.label); }
+                if (sc.buddy == lead || !ids.contains(sc.buddy)) sc.buddy = ids.get(0);
+                s.body.addView(chipRow("Buddy", labels.toArray(new String[0]), ids.indexOf(sc.buddy), null, "Buddy", i -> {
+                    sc.buddy = ids.get(i);
+                    closeSheet();
+                    newGameSheet(card, slot, sc, pick[0]);
+                }));
+            } else sc.buddy = -1; // Sonic & Tails: Tails is the buddy
+            boolean hasBuddy = lead == 0 || sc.buddy >= 0;
+            java.util.ArrayList<String> sids = new java.util.ArrayList<>();
+            for (String id : PlayModes.swapChoices(sc.mode)) if (!id.equals("free") || hasBuddy) sids.add(id);
+            if (!sids.contains(sc.get(PlayModes.SWAP))) sc.set(PlayModes.SWAP, "none");
+            PlayModes.Rule sr = PlayModes.rule(PlayModes.SWAP);
+            String[] slabels = new String[sids.size()];
+            for (int i = 0; i < slabels.length; i++) slabels[i] = sr.labels[sr.indexOf(sids.get(i))];
+            s.body.addView(chipRow("Swap style", slabels, sids.indexOf(sc.get(PlayModes.SWAP)), null, "Swap style", i -> {
+                sc.set(PlayModes.SWAP, sids.get(i));
+                closeSheet();
+                newGameSheet(card, slot, sc, pick[0]);
+            }));
+        }
         String start = (g.startZone >= 0 ? g.acts[0] : g.firstAct()).replace(" Zone", "");
         s.body.addView(menuButton("Options", v -> {
             closeSheet();
@@ -1458,6 +1543,16 @@ public class LauncherActivity extends Activity {
             mp.leftMargin = ui.dp(6);
             top.addView(cdModeChip(s.mode), mp);
         }
+        if (s.noBoss) { // the slot's rule, as a chip beside its mode
+            TextView nb = ui.text("NO BOSS", 9.5f, 0xFFFF7B7B, true);
+            GradientDrawable nd = ui.roundDp(0, 6);
+            nd.setStroke(Math.max(1, ui.dp(1)), 0xFFFF7B7B);
+            nb.setBackground(nd);
+            nb.setPadding(ui.dp(5), 0, ui.dp(5), 0);
+            LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(MenuUi.WRAP, MenuUi.WRAP);
+            np.leftMargin = ui.dp(4);
+            top.addView(nb, np);
+        }
         top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
         String played = s.playedMs > 0 ? Slots.played(s.playedMs).replace(" played", "") : "";
         top.addView(ui.text(played + (s.complete ? (played.isEmpty() ? "✓" : " · ✓") : ""), 12, MenuUi.MUTE, true));
@@ -1554,10 +1649,14 @@ public class LauncherActivity extends Activity {
         LinearLayout startAt = ui.row();
         TextView goText = ui.text("", 16, MenuUi.INK, true);
         Runnable[] refresh = new Runnable[1];
-        for (int r = 0; r < 2; r++) {
+        for (int r = 0; r < 3; r++) {
             LinearLayout mr = ui.row();
             for (int c = 0; c < 2; c++) {
                 final int mi = r * 2 + c;
+                if (mi >= MenuPrefs.CD_MODE_IDS.length) { // an odd number of modes: the last row has one
+                    mr.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+                    continue;
+                }
                 LinearLayout m = ui.column();
                 m.setPadding(ui.dp(12), ui.dp(9), ui.dp(12), ui.dp(9));
                 m.addView(ui.text(MenuPrefs.CD_MODE.values[mi], 17, MenuPrefs.CD_MODE_COLORS[mi], true));
@@ -1881,7 +1980,7 @@ public class LauncherActivity extends Activity {
         sh.body.addView(ui.kicker("Change mode · slot " + (s.index + 1), MenuUi.MUTE));
         sh.body.addView(ui.bm("Time travel", "label", 26));
         int cur = s.mode != null ? MenuPrefs.cdModeIndex(s.mode) : -1;
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < MenuPrefs.CD_MODE_IDS.length; i++) {
             final int mi = i;
             LinearLayout m = ui.column();
             m.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10));

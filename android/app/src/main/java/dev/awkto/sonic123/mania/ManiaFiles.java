@@ -91,7 +91,7 @@ public final class ManiaFiles {
      */
     /** DirectStart.bin version 2 (Mania Mobile wave2-mania; README): reserved[0] = mode 0 Mania / 1 Encore (+ the Encore bank 0-2
      *  in bits 8-15), reserved[1] = the setup word. Off until the pinned engine reads it: an older engine ignores a v2 file. */
-    public static final boolean DIRECTSTART_V2 = false;
+    public static final boolean DIRECTSTART_V2 = true;
 
     /** req: slot, new game, character, zone, mode, setup word (EngineStart.Launch.mania) */
     public static void requestFull(Context c, int[] req) {
