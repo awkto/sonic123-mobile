@@ -50,6 +50,11 @@ public final class GameMenuHost {
         default int info(int what) { return -1; }
         /** the game is about to end (Save and quit, the end of a run): last writes on the engine side */
         default void leaving() {}
+        /** the slot's rules that can change while the game runs (Options in the pause sheet): the others wait for the next start */
+        default boolean liveRule(String key) { return false; }
+        default void applyRule(String key, String id) {}
+        /** music / SFX volume of all games changed (percent); TODO(engines): RSDKv4, A.I.R., TimeFlash and Mania live setters */
+        default void applyVolume(String key, int pct) {}
     }
 
     private final Activity act;
@@ -247,11 +252,16 @@ public final class GameMenuHost {
         });
         if (game.isCd()) {
             int m = engine.info(16); // TimeFlash's engine mode: 1 classic, 2 modern, 3 free, 4 rings
-            int idx = m == 4 ? 0 : m == 3 ? 1 : m == 2 ? 2 : 3;
+            int idx = m == 5 ? 4 : m == 4 ? 0 : m == 3 ? 1 : m == 2 ? 2 : 3;
             addButton("Time travel: " + MenuPrefs.CD_MODE.values[idx], "cd/post-future", false, true, v ->
                     android.widget.Toast.makeText(act, slot >= 0 ? "This slot's mode; change it on the slot screen (hold the slot)"
                             : "No save games use the mode in Settings", android.widget.Toast.LENGTH_SHORT).show());
         }
+        addButton("Options", fam + "/monitor-a", false, true, v -> {
+            close();
+            settingsOpen = true;
+            showOptions();
+        });
         addButton("Settings", fam + "/monitor-c", false, true, v -> {
             close();
             settingsOpen = true;
@@ -264,6 +274,52 @@ public final class GameMenuHost {
         addButton(menusOnly ? "Quit to Sonic Classics" : slot >= 0 ? "Save and quit to slots" : "Quit to slots", fam + "/monitor-e", false,
                 true, v -> quit());
         sheet.show();
+    }
+
+    /** the Options page of the pause sheet: this slot's rules (live where the engine can) and the sound sliders of all games */
+    private void showOptions() {
+        ViewGroup root = (ViewGroup) act.getWindow().getDecorView();
+        Runnable back = () -> {
+            settingsOpen = false;
+            showPause();
+        };
+        Sheet s = new Sheet(ui, root, true).onDismiss(back);
+        s.body.addView(ui.bm("Options", "label", 30));
+        SlotConfig sc = Slots.config(act, game, slot);
+        if (sc.character < 0 && slot >= 0) {
+            Slots.Slot[] all = Slots.read(act, GameDef.cardOf(game));
+            if (slot < all.length) sc.character = all[slot].character;
+        }
+        s.body.addView(OptionsPage.build(ui, game, sc, Slots.metaDir(act), engine::liveRule, new OptionsPage.Listener() {
+            @Override
+            public void rule(PlayModes.Rule r, String id) {
+                try {
+                    engine.applyRule(r.key, id);
+                } catch (Throwable t) {
+                    Log.w(TAG, "rule " + r.key, t);
+                }
+            }
+
+            @Override
+            public void volume(String key, int pct) {
+                try {
+                    engine.applyVolume(key, pct);
+                } catch (Throwable t) {
+                    Log.w(TAG, "volume " + key, t);
+                }
+            }
+        }, true));
+        LinearLayout b = ui.row();
+        b.setGravity(android.view.Gravity.CENTER);
+        b.setMinimumHeight(ui.dp(50));
+        b.setBackground(ui.goldFace(12));
+        b.addView(ui.text("Back to the pause menu", 16, MenuUi.INK, true));
+        b.setContentDescription("Back to the pause menu");
+        MenuUi.pressable(b, v -> s.dismiss());
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP);
+        p.topMargin = ui.dp(16);
+        s.body.addView(b, p);
+        s.show();
     }
 
     /** Sonic CD: TimeFlash's pause status card (TFPause.cpp) as native rows: period, the Past's machine, the hologram, stones */

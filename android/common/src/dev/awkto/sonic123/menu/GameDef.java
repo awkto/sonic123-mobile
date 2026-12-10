@@ -161,7 +161,7 @@ public final class GameDef {
         // Sonic CD (TimeFlash): after Sonic 2, in release order (the mockup's default); Tails is unlocked by a finished game
         new GameDef("cd", CD, "cd", "Sonic CD", "Sonic CD", "2011 remaster · RSDKv3 · TimeFlash", 0xFF8E5CF7, 7, CD_ACTS[0], CD_ACTS[1], -1,
             new Char("Sonic", "The game's hero", 0, "cd/ig-sonic"), new Char("Tails", "Finish the game", 1, "cd/ig-tails")),
-        new GameDef("s3k", AIR, "s3", "Sonic 3 & Knuckles", "Sonic 3 & K", "Sonic 3 A.I.R. · from Angel Island", 0xFFE5484D, 7,
+        new GameDef("s3k", AIR, "s3", "Sonic 3 & Knuckles", "Sonic 3 & K", "Sonic 3 A.I.R. · three ways to play", 0xFFE5484D, 7,
             S3K_ACTS[0], S3K_ACTS[1], -1,
             new Char("Sonic & Tails", "Tails follows", 0, "air/char-sonic_tails"), new Char("Sonic", "Alone", 1, "air/char-sonic"),
             new Char("Tails", "Alone", 2, "air/char-tails"), new Char("Knuckles", "Own route", 3, "air/char-knuckles")),
@@ -183,6 +183,28 @@ public final class GameDef {
 
     /** Sonic Mania's Plus characters (with Plus content on): Mania's save select ids 4 and 5 */
     public static final Char[] MANIA_PLUS_CHARS = { new Char("Mighty", "Hammer Drop", 4, "mania/player-4"), new Char("Ray", "Glides", 5, "mania/player-5") };
+
+    /** the five cards of the menu (home, carousel, Extras, soundtrack lines): the three A.I.R. cartridges are variants of the
+     *  s3k card. ALL keeps every id: the :air process, meta files, thumbnails, last.txt and the running key use the variant's id. */
+    public static final GameDef[] CARDS = cards();
+
+    private static GameDef[] cards() {
+        java.util.ArrayList<GameDef> l = new java.util.ArrayList<>();
+        for (GameDef g : ALL)
+            if (!g.id.equals("s3") && !g.id.equals("sk")) l.add(g);
+        return l.toArray(new GameDef[0]);
+    }
+
+    /** the card a game id belongs to (s3 and sk: the s3k card) */
+    public static GameDef cardOf(GameDef g) {
+        return g != null && (g.id.equals("s3") || g.id.equals("sk")) ? byId("s3k") : g;
+    }
+
+    /** the card has play modes that are separate A.I.R. cartridges (one list of places, a slot map) */
+    public boolean hasVariants() { return id.equals("s3k"); }
+
+    /** the PlayModes card id (the same as the id of a card) */
+    public String card() { return cardOf(this).id; }
 
     public static GameDef byId(String id) {
         for (GameDef g : ALL)

@@ -42,9 +42,14 @@ public final class Slots {
         public String act;             // the act last seen in the game (meta), else null
         // Sonic CD (CdSlots)
         public int period = -1;        // 0 Present, 1 Past, 2 Good Future, 3 Bad Future
+        public boolean noBoss;         // Sonic CD: the slot's no-boss rule
         public String mode;            // rings / free / modern / classic, null = not set yet (a save of the 2011 menus)
         public int stoneBits, goodCount, cdZone = -1, cdAct;
         public boolean special;
+        // Sonic 3 & Knuckles card: the cartridge (GameDef id: s3k, s3, sk) this place plays; an "earlier save" has no place
+        public String variant;
+        public boolean earlier;
+        public boolean encoreSave;     // Sonic Mania: this slot is an Encore Mode save (record 10 + slot)
     }
 
     private Slots() {}
@@ -138,6 +143,13 @@ public final class Slots {
     }
 
     /** Sonic Mania: one slot's 0x400 bytes of the save file (null if none) */
+    private static boolean maniaUsed(Context c, int rec) {
+        byte[] b = maniaRecord(c, rec);
+        if (b == null) return false;
+        int st = le32(b, 0x58);
+        return st == 1 || st == 2;
+    }
+
     private static byte[] maniaRecord(Context c, int slot) {
         File f = new File(new File(c.getFilesDir(), "mania"), "SaveData.bin");
         if (!f.isFile() || f.length() < (slot + 1) * 0x400L) return null;
@@ -167,7 +179,76 @@ public final class Slots {
         return d;
     }
 
+    public static File airDir(Context c) {
+        File ext = c.getExternalFilesDir(null);
+        return new File(ext != null ? ext : c.getFilesDir(), "sonic123");
+    }
+
+    public static File thumbDir(Context c) {
+        return new File(c.getFilesDir(), "art/thumb");
+    }
+
+    /** Sonic 3 & Knuckles card: build the slot map on the first start after the update (nothing is deleted) and show 8 places when
+     *  a save needs one beyond the fourth */
+    public static S3kSlots.Result migrate(Context c) {
+        S3kSlots.Result r = S3kSlots.ensure(airDir(c), metaDir(c), thumbDir(c));
+        if (r.needs8 && MenuPrefs.get(c, MenuPrefs.SLOTS) != 1) MenuPrefs.set(c, MenuPrefs.SLOTS, 1);
+        return r;
+    }
+
+    /** the saves of the Sonic 3 & Knuckles card that have no place in the list (more than 8 old saves) */
+    public static java.util.List<Slot> earlierSaves(Context c, GameDef g) {
+        java.util.ArrayList<Slot> out = new java.util.ArrayList<>();
+        if (!g.hasVariants()) return out;
+        for (S3kSlots.Earlier e : S3kSlots.earlier(airDir(c), metaDir(c))) {
+            Slot sl = new Slot();
+            sl.index = e.index;
+            sl.variant = e.variant;
+            sl.earlier = true;
+            readAirOne(c, e.variant, sl);
+            JSONObject m = meta(c, e.variant, e.index);
+            if (m != null) {
+                sl.playedMs = m.optLong("played");
+                sl.lastPlayed = m.optLong("last");
+                sl.act = m.optString("act", null);
+            }
+            out.add(sl);
+        }
+        return out;
+    }
+
+    /** the GameDef that plays a slot: the cartridge of a Sonic 3 & Knuckles place, else the game itself */
+    public static GameDef gameOf(GameDef g, Slot s) {
+        return g.hasVariants() && s.variant != null ? GameDef.byId(s.variant) : g;
+    }
+
+    /** the slot's setup record (SlotConfig); Sonic CD's mode comes from TimeFlash's sidecar */
+    public static SlotConfig config(Context c, GameDef g, int slot) {
+        SlotConfig sc = SlotConfig.read(g.card(), slot, metaDir(c), g.isAir() && slot >= 0 ? g.id : null);
+        if (g.isCd() && slot >= 0) {
+            try {
+                CdSlots.Slot cs = CdSlots.read(cdDir(c)).slot(slot + 1);
+                if (cs.mode != null) sc.mode = cs.mode;
+                if (cs.used) sc.set(PlayModes.NO_BOSS, cs.noBoss ? "1" : "0"); // TimeFlash's sidecar is the truth for the rule
+            } catch (Exception ignored) {
+            }
+        }
+        if (g.isCd()) { // Sonic CD rules the slot has no value for yet start from the app's settings (the soundtrack, the jump sound)
+            if (!sc.isSet(PlayModes.SOUNDTRACK)) sc.set(PlayModes.SOUNDTRACK, MenuPrefs.get(c, MenuPrefs.CD_SOUNDTRACK) == 1 ? "us" : "jp");
+            if (!sc.isSet(PlayModes.JUMP_SOUND)) sc.set(PlayModes.JUMP_SOUND, MenuPrefs.CD_JUMP_IDS[MenuPrefs.get(c, MenuPrefs.CD_JUMP)]);
+        }
+        return sc;
+    }
+
+    /** Sonic CD: a slot's no-boss rule goes to TimeFlash's sidecar (the engine reads it at the continue) */
+    public static void setCdNoBoss(Context c, int slot, boolean on) {
+        CdSlots cs = CdSlots.read(cdDir(c));
+        CdSlots.Slot v = cs.slot(slot + 1);
+        if (v.used) cs.setRules(slot + 1, on, v.noFlightAssist);
+    }
+
     public static Slot[] read(Context c, GameDef g) {
+        if (g.hasVariants()) migrate(c);
         int count = g.slotCount(c);
         Slot[] s = new Slot[count];
         for (int i = 0; i < count; i++) {
@@ -177,12 +258,14 @@ public final class Slots {
         try {
             if (g.isCd()) readCd(c, s);
             else if (g.isMania()) readMania(c, s);
+            else if (g.hasVariants()) readS3k(c, s);
             else if (g.isAir()) readAir(c, g, s);
             else readRsdk(c, g, s);
         } catch (Exception ignored) {
         }
         for (Slot sl : s) {
-            JSONObject m = meta(c, g.id, sl.index);
+            String id = g.hasVariants() ? sl.variant : g.id;
+            JSONObject m = id != null ? meta(c, id, sl.index) : null;
             if (m == null) continue;
             sl.playedMs = m.optLong("played");
             sl.lastPlayed = m.optLong("last");
@@ -238,6 +321,7 @@ public final class Slots {
             sl.stoneBits = v.stoneBits;
             sl.goodCount = v.goodCount;
             sl.mode = v.mode;
+            sl.noBoss = v.noBoss;
             sl.period = v.zone < 0 ? -1 : (v.act == 3 && v.period < 2 ? 2 : v.period);
             sl.cdZone = v.zone;
             sl.cdAct = v.act;
@@ -251,10 +335,13 @@ public final class Slots {
      *  collectedEmeralds 0x70 as bits) */
     private static void readMania(Context c, Slot[] s) {
         for (int i = 0; i < s.length; i++) {
-            byte[] b = maniaRecord(c, i);
+            // Encore Mode keeps its 3 saves after the Mania Mode ones (records 10-12): a slot the menu started in Encore reads its own
+            boolean encore = i < 3 && "encore".equals(SlotConfig.read("mania", i, metaDir(c)).mode) && maniaUsed(c, 10 + i);
+            byte[] b = maniaRecord(c, encore ? 10 + i : i);
             if (b == null) continue;
             int state = le32(b, 0x58);
             if (state != 1 && state != 2) continue;
+            s[i].encoreSave = encore;
             Slot sl = s[i];
             sl.empty = false;
             sl.complete = state == 2;
@@ -269,15 +356,31 @@ public final class Slots {
     }
 
     private static void readAir(Context c, GameDef g, Slot[] s) throws Exception {
-        File f = airSlots(c, g.id);
-        if (!f.isFile()) return;
-        byte[] b = Files.readAllBytes(f.toPath());
-        if (b.length < 0x50) return;
-        for (int i = 0; i < s.length; i++) {
+        for (Slot sl : s) readAirOne(c, g.id, sl);
+    }
+
+    /** the slot map's places: each plays the cartridge that owns it */
+    private static void readS3k(Context c, Slot[] s) {
+        for (Slot sl : s) {
+            String v = S3kSlots.owner(metaDir(c), sl.index);
+            if (v == null) continue;
+            readAirOne(c, v, sl);
+            if (!sl.empty) sl.variant = v;
+        }
+    }
+
+    /** one record of a cartridge's slot file (sl.index) into sl; stays empty when there is none */
+    private static void readAirOne(Context c, String variant, Slot sl) {
+        try {
+            File f = airSlots(c, variant);
+            if (!f.isFile()) return;
+            byte[] b = Files.readAllBytes(f.toPath());
+            int i = sl.index;
+            if (b.length < 0x50 || i < 0 || i >= 8) return;
             int o = i * 10;
             int status = b[o] & 0xFF;
-            if ((status & 0x80) != 0) continue;
-            Slot sl = s[i];
+            if ((status & 0x80) != 0) return;
+            sl.variant = variant;
             sl.empty = false;
             sl.complete = (status & 0x03) != 0;
             sl.character = (b[o + 2] & 0xF0) >> 4;
@@ -294,6 +397,7 @@ public final class Slots {
             int e = 0x50 + i * 0x20;
             if (b.length >= e + 4)
                 sl.score = (b[e] & 0xFF) << 24 | (b[e + 1] & 0xFF) << 16 | (b[e + 2] & 0xFF) << 8 | (b[e + 3] & 0xFF);
+        } catch (Exception ignored) {
         }
     }
 
@@ -303,19 +407,12 @@ public final class Slots {
             if (g.isCd()) {
                 CdSlots.read(cdDir(c)).delete(slot + 1);
             } else if (g.isMania()) {
-                writeManiaRecord(c, slot, new byte[0x400]);
+                if (slot < 3 && maniaUsed(c, 10 + slot) && "encore".equals(SlotConfig.read("mania", slot, metaDir(c)).mode))
+                    writeManiaRecord(c, 10 + slot, new byte[0x400]);
+                else writeManiaRecord(c, slot, new byte[0x400]);
             } else if (g.isAir()) {
-                File f = airSlots(c, g.id);
-                if (f.isFile()) try (RandomAccessFile r = new RandomAccessFile(f, "rw")) {
-                    byte[] z = new byte[10];
-                    z[0] = (byte) 0x80;
-                    r.seek(slot * 10);
-                    r.write(z);
-                    if (r.length() >= 0x50 + (slot + 1) * 0x20) {
-                        r.seek(0x50 + slot * 0x20);
-                        r.write(new byte[0x20]);
-                    }
-                }
+                AirSlotFile.clear(airSlots(c, g.id), slot);
+                S3kSlots.clearOwnerIf(metaDir(c), slot, g.id);
             } else {
                 writeRsdkRecord(c, g.id, slot, new byte[32]);
             }
@@ -334,19 +431,13 @@ public final class Slots {
                 if (d != null) writeManiaRecord(c, to, d);
             } else if (g.isAir()) {
                 File f = airSlots(c, g.id);
-                if (f.isFile()) try (RandomAccessFile r = new RandomAccessFile(f, "rw")) {
-                    byte[] d = new byte[10];
-                    r.seek(from * 10);
-                    r.readFully(d);
-                    r.seek(to * 10);
-                    r.write(d);
-                    if (r.length() >= 0x50 + 8 * 0x20) {
-                        byte[] e = new byte[0x20];
-                        r.seek(0x50 + from * 0x20);
-                        r.readFully(e);
-                        r.seek(0x50 + to * 0x20);
-                        r.write(e);
-                    }
+                byte[] d = AirSlotFile.read(f, from);
+                if (d != null && S3kSlots.canPlace(airDir(c), metaDir(c), g.id, -1, to)) {
+                    String old = S3kSlots.owner(metaDir(c), to);
+                    if (old != null && !old.equals(g.id)) // the save in that place is replaced: a cartridge of its own
+                        S3kSlots.clearPlace(airDir(c), metaDir(c), thumbDir(c), old, to);
+                    AirSlotFile.write(f, to, d);
+                    S3kSlots.setOwner(metaDir(c), to, g.id);
                 }
             } else {
                 byte[] d = rsdkRecord(c, g.id, from);
@@ -363,7 +454,7 @@ public final class Slots {
     }
 
     // ---------------------------------------------------------------- the menu's own record per slot
-    static File metaDir(Context c) {
+    public static File metaDir(Context c) {
         File d = new File(c.getFilesDir(), "meta");
         d.mkdirs();
         return d;

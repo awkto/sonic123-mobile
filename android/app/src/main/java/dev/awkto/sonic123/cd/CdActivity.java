@@ -118,7 +118,8 @@ public class CdActivity extends SDLActivity {
         boolean appMenu = !classic && in.getStringExtra(GameMenuHost.EXTRA_GAME) != null;
         int o = Prefs.orientation(this);
         boolean portraitStart = o == 1 || (o == 0 && getResources().getConfiguration().orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE);
-        CdFiles.prepare(this, start, in.getIntExtra(EXTRA_PLAYER, 0), appMenu, classic, portraitStart ? PORTRAIT_GAME_WIDTH : 424);
+        CdFiles.prepare(this, start, in.getIntExtra(EXTRA_PLAYER, 0), appMenu, classic, portraitStart ? PORTRAIT_GAME_WIDTH : 424,
+                GameMenuHost.arguments(this));
         rememberApplied();
         // test aid (adb as root only: the activity is not exported): TimeFlash's test harness variables for this run, e.g.
         // --es s123testenv "RSDK_INPUT=<file>" to spawn the ending's FadeScreen (engines/timeflash tests/check_ending.sh)
@@ -394,6 +395,19 @@ public class CdActivity extends SDLActivity {
         }
         @Override public int info(int what) { return nativeMenuInfo(what); }
         @Override public void leaving() { nativeMenuRequest(5); }
+        @Override public boolean liveRule(String key) {
+            return key.equals("soundtrack") || key.equals("jumpVol") || key.equals("jumpSound");
+        }
+        @Override public void applyRule(String key, String id) {
+            try {
+                if (key.equals("soundtrack")) nativeSetSoundtrack("us".equals(id) ? 1 : 0);
+                else if (key.equals("jumpVol")) nativeSetJumpVolume(Integer.parseInt(id));
+                else if (key.equals("jumpSound")) nativeSetJumpSound(java.util.Arrays.asList(MenuPrefs.CD_JUMP_IDS).indexOf(id));
+            } catch (UnsatisfiedLinkError | NumberFormatException e) {
+                Log.e(TAG, "cd: rule " + key, e);
+            }
+        }
+        // TODO(TimeFlash): applyVolume once the pinned engine has live music / SFX setters (settings.ini BGMVolume / SFXVolume at start)
     }
 
     /** the gear and the pause sheet's Settings: the shared settings sheet (with Sonic CD's groups) over the paused game */

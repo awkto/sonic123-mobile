@@ -85,6 +85,12 @@ public final class CdFiles {
 
     /** what one engine run starts, see TFFront.cpp NativeStart; player 0 Sonic, 1 Tails; appMenu: the app's pause sheet */
     public static void prepare(Context c, String nativeStart, int player, boolean appMenu, boolean classicMenus, int screenWidth) {
+        prepare(c, nativeStart, player, appMenu, classicMenus, screenWidth, new String[0]);
+    }
+
+    /** overrides: "cdset:Key=value" launch arguments, a slot's own rules (EngineStart.Launch.cdSettings) over the app's settings */
+    public static void prepare(Context c, String nativeStart, int player, boolean appMenu, boolean classicMenus, int screenWidth,
+                               String[] overrides) {
         File dir = dir(c);
         try {
             installMod(c, dir);
@@ -92,7 +98,7 @@ public final class CdFiles {
             Log.e(TAG, "cd: mod install failed", e);
         }
         try {
-            writeSettings(c, new File(dir, "settings.ini"), nativeStart, player, appMenu, classicMenus, screenWidth);
+            writeSettings(c, new File(dir, "settings.ini"), nativeStart, player, appMenu, classicMenus, screenWidth, overrides);
         } catch (Exception e) {
             Log.e(TAG, "cd: settings.ini failed", e);
         }
@@ -166,7 +172,8 @@ public final class CdFiles {
         return m.find() ? m.group(1).trim() : null;
     }
 
-    static void writeSettings(Context c, File out, String nativeStart, int player, boolean appMenu, boolean classicMenus, int screenWidth)
+    static void writeSettings(Context c, File out, String nativeStart, int player, boolean appMenu, boolean classicMenus, int screenWidth,
+                              String[] overrides)
             throws Exception {
         String ini = readAll(c.getAssets().open("game/settings.ini"));
         if (out.isFile()) {
@@ -194,7 +201,14 @@ public final class CdFiles {
         set.put("NativeStart", nativeStart == null ? "" : nativeStart);
         set.put("NativePlayer", String.valueOf(player));
         set.put("AppMenu", appMenu ? "true" : "false");
+        for (String o : overrides) {
+            int eq = o.indexOf('=');
+            if (o.startsWith("cdset:") && eq > 6) set.put(o.substring(6, eq), o.substring(eq + 1));
+        }
         for (Map.Entry<String, String> e : set.entrySet()) ini = setKey(ini, "TimeFlash", e.getKey(), e.getValue());
+        // music / SFX volume of all games (P11), the start value; TODO(TimeFlash): the live setters nativeSetMusicVolume / SFX
+        if (MenuPrefs.volumeSet(c, MenuPrefs.MUSIC_VOLUME)) ini = setKey(ini, "Audio", "BGMVolume", String.format(java.util.Locale.ROOT, "%.2f", MenuPrefs.volume(c, MenuPrefs.MUSIC_VOLUME) / 100f));
+        if (MenuPrefs.volumeSet(c, MenuPrefs.SFX_VOLUME)) ini = setKey(ini, "Audio", "SFXVolume", String.format(java.util.Locale.ROOT, "%.2f", MenuPrefs.volume(c, MenuPrefs.SFX_VOLUME) / 100f));
         ini = setKey(ini, "Window", "ScreenWidth", String.valueOf(screenWidth));
         ini = setKey(ini, "Window", "FullScreen", dev.awkto.sonic123.ui.FullScreen.on(c) ? "true" : "false");
         File tmp = new File(out.getPath() + ".tmp");

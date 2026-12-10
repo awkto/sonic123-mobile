@@ -74,6 +74,10 @@ public class ManiaActivity extends GameActivity {
     public static native void nativeSetGameSpeed(int speed);
     public static native void nativeSetZoom(int lines);
     public static native void nativeSetLooseCamera(int on);
+    // Mania Mobile wave2-mania (PR 5): live volumes, percent 0-100, 100 = full; an older engine lacks them (UnsatisfiedLinkError is caught)
+    public static native void nativeSetMusicVolume(int percent);
+    public static native void nativeSetSfxVolume(int percent);
+    public static native void nativeSetJumpVolume(int percent);
     public static native void nativeSetMenuScreen(int w, int h);
     public static native int nativeMenuActive(); // 0 level, 1 menu, 2 logos / title, 3 title video
     public static native boolean nativeInLevel();
@@ -530,6 +534,23 @@ public class ManiaActivity extends GameActivity {
             }
         }
         @Override public int zoneKey() { return -1; }
+        @Override public boolean liveRule(String key) { return key.equals("jumpVol"); }
+        @Override public void applyRule(String key, String id) {
+            try {
+                if (key.equals("jumpVol")) nativeSetJumpVolume(Integer.parseInt(id));
+            } catch (UnsatisfiedLinkError | NumberFormatException e) {
+                android.util.Log.w("sonic123", "mania rule " + key, e);
+            }
+        }
+        /** the sliders are percent of Mania's own default levels (music 0.8, effects 1.0) */
+        @Override public void applyVolume(String key, int pct) {
+            try {
+                if (key.equals(dev.awkto.sonic123.menu.MenuPrefs.MUSIC_VOLUME)) nativeSetMusicVolume(Math.round(pct * 0.8f));
+                else if (key.equals(dev.awkto.sonic123.menu.MenuPrefs.SFX_VOLUME)) nativeSetSfxVolume(pct);
+            } catch (UnsatisfiedLinkError e) {
+                android.util.Log.w("sonic123", "mania volume " + key, e);
+            }
+        }
         @Override public boolean canRestart() { return false; } // Mania's own pause menu (Start) restarts
         @Override public boolean hasMap() {
             try {
