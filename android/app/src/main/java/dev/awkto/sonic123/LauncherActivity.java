@@ -1089,6 +1089,20 @@ public class LauncherActivity extends Activity {
         sh.show();
     }
 
+    /** the Options of a New game, before it exists: the rules of the draft (kept as the starting values of the next new slot) */
+    private void newGameOptions(GameDef card, GameDef g, int slot, SlotConfig sc) {
+        Sheet sh = newSheet(true);
+        sh.body.addView(ui.kicker((slot >= 0 ? "New game · Slot " + (slot + 1) : "No save") + " · " + g.shortName + " · Options", MenuUi.MUTE));
+        sh.body.addView(ui.bm("Options", "label", 30));
+        sh.body.addView(OptionsPage.build(ui, g, sc, null, Slots.metaDir(this), null, null, true));
+        sh.body.addView(menuButton("Done", v -> {
+            closeSheet();
+            sc.remember(Slots.metaDir(this));
+            whoIsPlaying(card, slot, sc.mode);
+        }), gap(16));
+        sh.show();
+    }
+
     /** an earlier save of the Sonic 3 & Knuckles card: put it in a slot (replacing what is there) or delete it */
     private void earlierActions(GameDef g, Slots.Slot s, Slots.Slot[] places) {
         Sheet sh = newSheet(true);
@@ -1220,12 +1234,17 @@ public class LauncherActivity extends Activity {
         markTile(tiles.get(0), true);
         s.body.addView(grid);
         String start = (g.startZone >= 0 ? g.acts[0] : g.firstAct()).replace(" Zone", "");
+        s.body.addView(menuButton("Options", v -> {
+            closeSheet();
+            sc.character = chars[pick[0]].id;
+            newGameOptions(card, g, slot, sc);
+        }), gap(14));
         s.body.addView(buttons("Cancel", v -> closeSheet(), "Start " + start, v -> {
             closeSheet();
             GameDef.Char ch = chars[pick[0]];
             sc.character = ch.id;
             startNew(g, slot, ch, sc);
-        }), gap(14));
+        }), gap(10));
         if (card.isMania() && !ManiaFiles.plusOn(this)) {
             TextView h = ui.text(ManiaFiles.isPlusPack(ManiaFiles.dataFile(this))
                     ? "Mighty, Ray and Encore Mode are Sonic Mania Plus, turned off (Settings › Game data)" : "Mighty and Ray need Sonic Mania Plus",
@@ -1486,6 +1505,8 @@ public class LauncherActivity extends Activity {
         s.body.addView(ui.kicker("New game · Slot " + (slot + 1), MenuUi.MUTE));
         s.body.addView(ui.bm("Who's playing?", "label", 30).maxWidth(ui.dp(340)));
         final int[] pick = { 0 }, mode = { 0 }, start = { 0 };
+        final SlotConfig sc = SlotConfig.defaults("cd", Slots.metaDir(this), slot);
+        if (!sc.isSet(PlayModes.SOUNDTRACK)) sc.set(PlayModes.SOUNDTRACK, MenuPrefs.get(this, MenuPrefs.CD_SOUNDTRACK) == 1 ? "us" : "jp");
         boolean tails = cdTailsUnlocked();
         LinearLayout chars = ui.row();
         List<FrameLayout> tiles = new ArrayList<>();
@@ -1580,6 +1601,21 @@ public class LauncherActivity extends Activity {
             goText.setText("Start " + GameDef.CD_ZONES[z] + " 1");
         };
         refresh[0].run();
+        s.body.addView(menuButton("Options", v -> {
+            closeSheet();
+            sc.character = pick[0];
+            sc.mode = MenuPrefs.CD_MODE_IDS[mode[0]];
+            Sheet os = newSheet(true);
+            os.body.addView(ui.kicker("New game · Slot " + (slot + 1) + " · Sonic CD · Options", MenuUi.MUTE));
+            os.body.addView(ui.bm("Options", "label", 30));
+            os.body.addView(OptionsPage.build(ui, g, sc, null, Slots.metaDir(this), null, null, true));
+            os.body.addView(menuButton("Done", v2 -> {
+                closeSheet();
+                sc.remember(Slots.metaDir(this));
+                cdNewGame(g, slot);
+            }), gap(16));
+            os.show();
+        }), gap(14));
         LinearLayout btns = ui.row();
         LinearLayout cb = ui.row();
         cb.setGravity(Gravity.CENTER);
@@ -1602,10 +1638,13 @@ public class LauncherActivity extends Activity {
             closeSheet();
             String m = MenuPrefs.CD_MODE_IDS[mode[0]];
             boolean free = mode[0] == 1 && start[0] > 0;
-            String ns = free ? "newlevel " + (slot + 1) + " " + m + " " + GameDef.cdFolder(start[0], 1, 0) : "new " + (slot + 1) + " " + m;
-            Slots.writeMeta(this, g.id, slot, new org.json.JSONObject()); // a new game: the old slot's record and picture go
+            sc.mode = m;
+            sc.character = pick[0];
+            EngineStart.Launch l = EngineStart.newGame(sc, slot, -1, free ? GameDef.cdFolder(start[0], 1, 0) : null);
+            sc.writeNew(Slots.metaDir(this)); // a new game: the old slot's record and picture go; the setup is kept
+            sc.remember(Slots.metaDir(this));
             new java.io.File(art.dir("thumb"), g.id + "-" + slot + ".png").delete();
-            cdLaunch(g, slot, ns, pick[0], defs[pick[0]][0], null);
+            run(g, slot, l, pick[0], defs[pick[0]][0], null);
         });
         btns.addView(go, new LinearLayout.LayoutParams(0, MenuUi.WRAP, 2f));
         s.body.addView(btns, gap(14));

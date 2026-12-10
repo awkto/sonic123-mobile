@@ -29,6 +29,12 @@ public final class OptionsPage {
     /** editable: which rules can change now (null = all) */
     public static LinearLayout build(MenuUi ui, GameDef g, SlotConfig sc, File metaDir, java.util.function.Predicate<String> editable,
                                      Listener l, boolean sound) {
+        return build(ui, g, sc, metaDir, metaDir, editable, l, sound);
+    }
+
+    /** recordDir: where the slot's record is written (null: a draft of a New game, only remembered as the next defaults) */
+    public static LinearLayout build(MenuUi ui, GameDef g, SlotConfig sc, File recordDir, File metaDir,
+                                     java.util.function.Predicate<String> editable, Listener l, boolean sound) {
         LinearLayout page = ui.column();
         PlayModes.Rule[] rules = PlayModes.rules(g.card(), sc.mode, sc.character, sc.buddy);
         if (rules.length > 0) {
@@ -56,7 +62,7 @@ public final class OptionsPage {
                 chip.setContentDescription(r.label + " " + label);
                 if (ok) MenuUi.pressable(chip, v -> {
                     sc.set(r.key, id);
-                    sc.write(metaDir);
+                    if (recordDir != null) sc.write(recordDir);
                     sc.remember(metaDir);
                     for (LinearLayout c : views) paint(ui, c, c.getTag().equals(sc.get(r.key)));
                     if (l != null) l.rule(r, id);
