@@ -8,6 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.SurfaceView;
 
+import dev.awkto.sonic123.menu.EngineStart;
 import dev.awkto.sonic123.menu.GameDef;
 import dev.awkto.sonic123.menu.GameMenuHost;
 import dev.awkto.sonic123.menu.MenuPrefs;
@@ -58,6 +59,36 @@ public final class Sonic123Menu implements GameMenuHost.Engine
 	@Override public void openSettings(Runnable onClosed)
 	{
 		mActivity.sonic123OpenSettings(onClosed);
+	}
+
+	@Override public boolean liveRule(String key)	{ return key.equals("jumpVol"); }
+
+	@Override public void applyRule(String key, String id)
+	{
+		try
+		{
+			if (key.equals("jumpVol"))
+				Sonic123Native.setJumpVolume(Integer.parseInt(id));
+		}
+		catch (UnsatisfiedLinkError | NumberFormatException ignored)
+		{
+		}
+	}
+
+	/** the sliders are percent of A.I.R.'s own default level (80) */
+	@Override public void applyVolume(String key, int pct)
+	{
+		try
+		{
+			int v = EngineStart.engineVolume("s3k", pct);
+			if (key.equals(MenuPrefs.MUSIC_VOLUME))
+				Sonic123Native.setMusicVolume(v);
+			else if (key.equals(MenuPrefs.SFX_VOLUME))
+				Sonic123Native.setSoundVolume(v);
+		}
+		catch (UnsatisfiedLinkError ignored)
+		{
+		}
 	}
 
 	/** after the in-game settings: they are shared with the menu and the other games */

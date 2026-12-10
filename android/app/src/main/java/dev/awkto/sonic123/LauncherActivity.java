@@ -2450,6 +2450,8 @@ public class LauncherActivity extends Activity {
 
     /** start what EngineStart worked out (the one place that turns a slot's setup into a launch) */
     private void run(GameDef g, int slot, EngineStart.Launch l, int character, String who, Intent extra) {
+        EngineStart.volumes(l, g.card(), MenuPrefs.volumeSet(this, MenuPrefs.MUSIC_VOLUME) ? MenuPrefs.volume(this, MenuPrefs.MUSIC_VOLUME) : null,
+                MenuPrefs.volumeSet(this, MenuPrefs.SFX_VOLUME) ? MenuPrefs.volume(this, MenuPrefs.SFX_VOLUME) : null);
         if (g.isCd()) {
             ArrayList<String> a = new ArrayList<>();
             for (java.util.Map.Entry<String, String> e : l.cdSettings.entrySet()) a.add("cdset:" + e.getKey() + "=" + e.getValue());

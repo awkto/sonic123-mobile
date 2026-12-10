@@ -152,6 +152,16 @@ public final class HostTest {
         eq(EngineStart.continueSlot(cd, 0).cdSettings.get("JumpVolume"), "20", "cd jump volume");
         eq(EngineStart.continueSlot(cd, 0).cdSettings.get("JumpSound"), "hybrid", "cd jump sound");
         eq(EngineStart.continueSlot(cd, 0).cdSettings.get("NoBoss"), "1", "cd no boss");
+        // volumes: the sliders are 100% = the engine's own level
+        EngineStart.Launch vl = EngineStart.continueSlot(plain("s2", 0, "normal", 0), 0);
+        EngineStart.volumes(vl, "s2", 70, null);
+        eq(Arrays.asList(vl.argv()), Arrays.asList("s123slot=0", "s123musicvol=70"), "rsdk music volume");
+        EngineStart.Launch va = EngineStart.continueSlot(plain("s3k", 0, "s3k", 0), 0);
+        EngineStart.volumes(va, "s3k", 100, 50);
+        eq(Arrays.asList(va.argv()), Arrays.asList("-s123game=s3k", "-s123slot=0", "-s123musicvol=80", "-s123sfxvol=40"), "air volumes normalised");
+        EngineStart.Launch vn = EngineStart.continueSlot(plain("s1", 0, "normal", 0), 0);
+        EngineStart.volumes(vn, "s1", null, null);
+        eq(Arrays.asList(vn.argv()), Arrays.asList("s123slot=0"), "no slider moved, no argument");
         // Mania setup word, as SAVEGAME_SETUP_PACK: Knuckles lead, Tails buddy, free swap, no sidekick flight assist
         SlotConfig m = plain("mania", 0, "mania", 3);
         m.buddy = 2;

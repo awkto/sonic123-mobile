@@ -7,7 +7,7 @@
 # ANDROID_SERIAL picks the emulator (default emulator-5554). Game data: GAME_DIR (default ~/game: s1/Data.rsdk, s2/Data.rsdk,
 # s3/Sonic_Knuckles_wSonic3.bin), pushed to the emulator's Download folder for the file picker. Steps (any order, repeatable):
 #   install            fresh install of the APK (uninstalls first), pushes the game data to Download
-#   import <s1|s2|s3>  Settings > Game data > the game > system file picker > the file
+#   import <s1|s2|s3|cd|mania>  Settings > Game data > the game > system file picker > the file
 #   shot <name>        screenshot <out>/<name>.png
 #   tap <regex>        tap the view whose "text|content description" matches (tools/emu.sh tap-text)
 #   wait <regex> [s]   wait for such a view
@@ -37,7 +37,8 @@ while [ $# -gt 0 ]; do
       adb uninstall $PKG >/dev/null 2>&1 || true
       adb install -r "$APK" >/dev/null
       adb shell mkdir -p /sdcard/Download
-      for f in s1/Data.rsdk:S1-Data.rsdk s2/Data.rsdk:S2-Data.rsdk s3/Sonic_Knuckles_wSonic3.bin:Sonic_Knuckles_wSonic3.bin; do
+      for f in s1/Data.rsdk:S1-Data.rsdk s2/Data.rsdk:S2-Data.rsdk s3/Sonic_Knuckles_wSonic3.bin:Sonic_Knuckles_wSonic3.bin cd/Data.rsdk:CD-Data.rsdk mania/Data.rsdk:Mania-Data.rsdk; do
+        [ -f "$GAME_DIR/${f%%:*}" ] || continue
         adb shell ls "/sdcard/Download/${f#*:}" >/dev/null 2>&1 || adb push "$GAME_DIR/${f%%:*}" "/sdcard/Download/${f#*:}" >/dev/null
       done
       adb shell am start -W -n $PKG/.LauncherActivity >/dev/null
@@ -45,13 +46,17 @@ while [ $# -gt 0 ]; do
     import)
       g=$1; shift
       case $g in s1) row='Sonic 1 Data.rsdk'; file='S1-Data.rsdk' ;; s2) row='Sonic 2 Data.rsdk'; file='S2-Data.rsdk' ;;
-                  s3) row='Sonic 3 .* Knuckles ROM'; file='Sonic_Knuckles_wSonic3.bin' ;; esac
+                  s3) row='Sonic 3 .* Knuckles ROM'; file='Sonic_Knuckles_wSonic3.bin' ;;
+                  cd) row='Sonic CD Data.rsdk'; file='CD-Data.rsdk' ;; mania) row='Sonic Mania Data.rsdk'; file='Mania-Data.rsdk' ;; esac
       "$EMU" tap-text '\|Settings$'; sleep 2
-      adb shell input swipe 540 1800 540 600 300; sleep 1
+      for _ in 1 2 3 4 5 6 7 8; do # the Settings list is long (it grows with every wave): scroll until the row is on screen
+        "$EMU" wait-text "\\|$row\$" 1 >/dev/null 2>&1 && break
+        adb shell input swipe 540 1900 540 500 300; sleep 1
+      done
       "$EMU" tap-text "\\|$row\$"; sleep 4
       # the system picker: open Downloads if it starts elsewhere, then the file
-      "$EMU" wait-text "$file" 10 || { "$EMU" tap-text 'Show roots|Open navigation drawer' || true; sleep 2; "$EMU" tap-text '^Downloads$' || true; sleep 3; }
-      TAP_MS=60 "$EMU" tap-text "$file"; sleep 2
+      "$EMU" wait-text "$file" 10 || { "$EMU" tap-text 'Show roots|Open navigation drawer' || true; sleep 2; "$EMU" tap-text '^Downloads\|' || true; sleep 3; }
+      TAP_MS=60 "$EMU" tap-text "^$file\\|"; sleep 2
       "$EMU" tap-text '^Select\|' 2>/dev/null || true # a long press selects instead of opening
       sleep 20 ;;
     upgrade) adb install -r "$APK" >/dev/null; adb shell am start -W -n $PKG/.LauncherActivity >/dev/null; sleep 3 ;;
@@ -77,6 +82,11 @@ PY
       adb shell mkdir -p /sdcard/Android/data/$PKG/files/sonic123
       for v in s3k s3 sk; do adb push "$T/slots-$v.bin" /sdcard/Android/data/$PKG/files/sonic123/ >/dev/null; done
       rm -rf "$T"
+      # the menu's records (debug build: run-as): who was played last, so the collision has a winner; last.txt names an old slot
+      for m in s3k-0:100 s3-0:300 sk-0:200 s3k-1:500 s3-1:400; do
+        adb shell "run-as $PKG sh -c 'mkdir -p files/meta; echo \"{\\\"played\\\":60000,\\\"last\\\":${m#*:}}\" > files/meta/${m%%:*}.json'"
+      done
+      adb shell "run-as $PKG sh -c 'echo -n sk:0 > files/meta/last.txt'"
       echo "seeded: s3k {1,2}  s3 {1,2,6}  sk {1,3}: after the update 7 saves must be reachable" ;;
     shot) "$EMU" shot "$OUT/$1.png"; echo "shot $1"; shift ;;
     tap) "$EMU" tap-text "$1"; shift; sleep 1.5 ;;

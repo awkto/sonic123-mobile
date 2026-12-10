@@ -7,6 +7,7 @@ import android.content.pm.ActivityInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
+import android.util.Log;
 import android.view.DisplayCutout;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -17,6 +18,7 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
+import dev.awkto.sonic123.menu.MenuPrefs;
 import dev.awkto.sonic123.ui.FullScreen;
 import dev.awkto.sonic123.ui.GamePadView;
 import dev.awkto.sonic123.ui.SettingsPanel;
@@ -65,7 +67,7 @@ public class RsdkActivity extends SDLActivity {
     public static native void nativeSetMusicVolume(int percent); // #60: engine music volume 0..100 (saved in settings.ini)
     public static native void nativeSetSfxVolume(int percent); // #60: engine sound effect volume 0..100 (the jump volume scales on top)
     public static native void nativeSetJumpVolume(int percent); // #46: volume of the jump sound only, 0..100 (applies to the next jump)
-    public static native void nativeSetNoFlight(int on); // #47: 1 = Tails as player 1 cannot start his flight
+    public static native void nativeSetNoFlightAssist(int on); // #47: 1 = the CPU Tails does not fly / carry
     /** nativeGetState() bits for a swap button: show it while STATE_SWAP_AVAILABLE, dim it without STATE_SWAP_READY */
     public static final int STATE_SWAP_AVAILABLE = 1 << 5; // playing Sonic & Tails in a zone
     public static final int STATE_SWAP_READY = 1 << 6;     // a swap would happen now (not: title card, act end, tubes, ...)
@@ -274,6 +276,23 @@ public class RsdkActivity extends SDLActivity {
             new android.os.Handler(getMainLooper()).postDelayed(RsdkActivity.this::openMap, 50);
         }
         @Override public void openSettings(Runnable onClosed) { RsdkActivity.this.openSettings(onClosed); }
+        @Override public boolean liveRule(String key) { return key.equals("jumpVol") || key.equals("flightAssist"); }
+        @Override public void applyRule(String key, String id) {
+            try {
+                if (key.equals("jumpVol")) nativeSetJumpVolume(Integer.parseInt(id));
+                else if (key.equals("flightAssist")) nativeSetNoFlightAssist("0".equals(id) ? 1 : 0);
+            } catch (UnsatisfiedLinkError | NumberFormatException e) {
+                Log.w("sonic123", "rule " + key, e);
+            }
+        }
+        @Override public void applyVolume(String key, int pct) {
+            try {
+                if (key.equals(MenuPrefs.MUSIC_VOLUME)) nativeSetMusicVolume(pct);
+                else if (key.equals(MenuPrefs.SFX_VOLUME)) nativeSetSfxVolume(pct);
+            } catch (UnsatisfiedLinkError e) {
+                Log.w("sonic123", "volume " + key, e);
+            }
+        }
         @Override public void applySettings() {
             applyFeaturePrefs();
             applyOrientation();

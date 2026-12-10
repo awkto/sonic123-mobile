@@ -36,11 +36,28 @@ public final class EngineStart {
         public String[] argv() { return args.toArray(new String[0]); }
     }
 
-    // TODO(engine lanes): turn these on in the launch once the pinned engines read them (wave 2 plan A.3, A.6, A.4)
-    /** RSDKv4: s123jumpvol= (R1) and s123noflight= (R2) */
+    // The engines read these since wave 2 (docs/engine-options.md): RSDKv4 s123jumpvol= s123noflightassist=1 s123musicvol= s123sfxvol=,
+    // A.I.R. -s123jumpvol= -s123opt=noflightassist -s123musicvol= -s123sfxvol=
     public static final boolean RSDK_RULES = true;
-    /** A.I.R.: -s123jumpvol= (A1) and -s123opt= (A2) */
     public static final boolean AIR_RULES = true;
+    /** A.I.R.'s own default music and sound effect volume is 80, RSDKv4's 100: the app's sliders are normalised so that 100% is
+     *  what each engine does on its own (A.I.R.: the argument is 80 at 100%) */
+    public static final int AIR_DEFAULT_VOLUME = 80;
+
+    /** a slider percent (100 = the engine's own level) as the engine's value */
+    public static int engineVolume(String card, int pct) {
+        int p = Math.max(0, Math.min(100, pct));
+        return card.equals("s3k") ? Math.round(p * AIR_DEFAULT_VOLUME / 100f) : p;
+    }
+
+    /** the music / SFX volume arguments of RSDKv4 and A.I.R. (the sliders of all games); null percent = not moved, no argument */
+    public static void volumes(Launch l, String card, Integer musicPct, Integer sfxPct) {
+        boolean air = card.equals("s3k"), rsdk = card.equals("s1") || card.equals("s2");
+        if (!air && !rsdk) return;
+        String pre = air ? "-s123" : "s123";
+        if (musicPct != null) l.args.add(pre + "musicvol=" + engineVolume(card, musicPct));
+        if (sfxPct != null) l.args.add(pre + "sfxvol=" + engineVolume(card, sfxPct));
+    }
     /** Mania Mobile: DirectStart.bin version 2 (M1); until then the app writes version 1 and drops mode / setup */
     public static final boolean MANIA_DIRECTSTART_V2 = false;
     /** TimeFlash: NoBoss / NoFlight (T0, T2, T3); unknown keys in settings.ini are ignored by the pinned v0.9.12 */
@@ -151,12 +168,12 @@ public final class EngineStart {
             case "s3k":
                 if (!AIR_RULES) break;
                 if (vol) l.args.add("-s123jumpvol=" + c.get(PlayModes.JUMP_VOL));
-                if (noAssist) l.args.add("-s123opt=noflightassist"); // TODO(A2): engine arg names are changing to the flightassist forms; a comma list later
+                if (noAssist) l.args.add("-s123opt=noflightassist"); // more names would be joined by ":"
                 break;
             default:
                 if (!RSDK_RULES) break;
                 if (vol) l.args.add("s123jumpvol=" + c.get(PlayModes.JUMP_VOL));
-                if (noAssist) l.args.add("s123noflightassist=1"); // TODO(R2)
+                if (noAssist) l.args.add("s123noflightassist=1");
         }
     }
 
