@@ -1878,7 +1878,8 @@ public class LauncherActivity extends Activity {
         Sheet sh = newSheet(true);
         sh.body.addView(ui.kicker("Level select · slot " + (s.index + 1), MenuUi.MUTE));
         sh.body.addView(ui.bm("Pick a zone", "label", 26));
-        final int[] sel = { Math.max(0, s.cdZone), 0, 0 }; // zone, act index, period
+        final boolean futureOnly = "future".equals(s.mode); // Future mode: the Good Future only
+        final int[] sel = { Math.max(0, s.cdZone), 0, futureOnly ? 2 : 0 }; // zone, act index, period
         List<View> zoneViews = new ArrayList<>();
         LinearLayout grid = ui.column();
         LinearLayout row = null;
@@ -1911,7 +1912,12 @@ public class LauncherActivity extends Activity {
         Runnable[] paint = new Runnable[1];
         for (int a = 0; a < 3; a++) {
             final int ai = a;
-            TextView t = segment("Act " + (a + 1), v -> { sel[1] = ai; if (ai == 2 && sel[2] < 2) sel[2] = 2; paint[0].run(); });
+            TextView t = segment("Act " + (a + 1), v -> {
+                if (ai == 2 && s.noBoss) { toast("No bosses: act 3 is skipped in this slot"); return; }
+                sel[1] = ai;
+                if (ai == 2 && sel[2] < 2) sel[2] = 2;
+                paint[0].run();
+            });
             actViews.add(t);
             acts.addView(t, new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
         }
@@ -1920,6 +1926,10 @@ public class LauncherActivity extends Activity {
             TextView t = segment(CD_PERIODS[p], v -> {
                 if (sel[1] == 2 && pi < 2) {
                     toast("Act 3: only the Good and the Bad Future");
+                    return;
+                }
+                if (futureOnly && pi != 2) {
+                    toast("Future mode: the Good Future only");
                     return;
                 }
                 sel[2] = pi;
