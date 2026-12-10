@@ -2885,7 +2885,8 @@ function bool onCharacterPressedJumpInMidAir(u8 input_state, u8 input_pressed)
 	if (A0 == 0xffffb000 && isSecondCharacter(CHARACTER_TAILS))
 	{
 		// Start Tails Assist flight?
-		if (Game.getSetting(SETTING_TAILS_ASSIST_MODE) != 0 && (input_state & CONTROL_UP))
+		// sonic123 (#49): not with the slot's option "no flight assist" (-s123opt=noflightassist)
+		if (Game.getSetting(SETTING_TAILS_ASSIST_MODE) != 0 && (input_state & CONTROL_UP) && !Sonic123Menu.optionOn(SONIC123_OPTION_NOFLIGHTASSIST))
 		{
 			// Tails must be AI controlled and not too far away
 			s16 dx = s16[0xffffb04a + 0x10] - s16[0xffffb000 + 0x10]
