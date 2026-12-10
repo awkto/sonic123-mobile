@@ -54,6 +54,7 @@ bool getControllerButton(byte buttonID); // Input.cpp
 static int ffSpeed  = 3;
 static int skipMode = S123_SKIP_PRESS;
 static int zoomCfg  = 0;
+static std::atomic<int> jumpVol(100); // #46: percent of the sound effect volume for Jump.wav
 // keyboard (SDL scancodes) and gamepad (SDL game controller buttons, see Input.hpp for ZL / ZR) bindings; -1 = none
 static int keyFF       = 43; // SDL_SCANCODE_TAB, hold
 #if RETRO_PLATFORM == RETRO_ANDROID
@@ -82,6 +83,8 @@ void S123_ReadSettings(IniParser *ini)
         skipMode = Clamp(v, S123_SKIP_OFF, S123_SKIP_AUTO);
     if (ini->GetInteger("sonic123", "Zoom", &v))
         zoomCfg = Clamp(v, 0, S123_ZOOM_COUNT - 1);
+    if (ini->GetInteger("sonic123", "JumpVolume", &v))
+        jumpVol.store(Clamp(v, 0, 100));
     ini->GetInteger("sonic123", "KeyFastForward", &keyFF);
     ini->GetInteger("sonic123", "KeyFastForwardToggle", &keyFFToggle);
     ini->GetInteger("sonic123", "KeyZoom", &keyZoom);
@@ -104,6 +107,8 @@ void S123_WriteSettings(IniParser *ini)
     ini->SetInteger("sonic123", "SkipActEnd", skipMode);
     ini->SetComment("sonic123", "ZoomComment", "Zoom out in zone stages: 0 default, 1 = 1.25x, 2 = 1.5x (V / gamepad L1 cycles)");
     ini->SetInteger("sonic123", "Zoom", zoomCfg);
+    ini->SetComment("sonic123", "JumpVolumeComment", "Volume of the jump sound only, percent of the sound effect volume (0-100)");
+    ini->SetInteger("sonic123", "JumpVolume", jumpVol.load());
     ini->SetComment("sonic123", "BindComment", "Bindings: SDL scancodes (keys) and SDL game controller buttons (pads), -1 = none");
     ini->SetInteger("sonic123", "KeyFastForward", keyFF);
     ini->SetInteger("sonic123", "KeyFastForwardToggle", keyFFToggle);
@@ -123,6 +128,8 @@ static std::atomic<int> reqSkipMode(-1);
 static std::atomic<int> reqSkip(0);
 static std::atomic<int> reqZoom(-1);
 static std::atomic<int> reqZoomCycle(0);
+static std::atomic<int> reqMusicVol(-1), reqSfxVol(-1); // #60
+static int argMusicVol = -1, argSfxVol = -1;             // #60: s123musicvol= / s123sfxvol=, applied after settings.ini
 static std::atomic<int> stateBits(0);
 
 void S123_SetFastForwardHeld(bool held) { reqFFHeld.store(held ? 1 : 0); }
@@ -131,6 +138,19 @@ void S123_SetFastForwardSpeed(int speed) { reqFFSpeed.store(Clamp(speed, S123_FF
 void S123_SetSkipMode(int mode) { reqSkipMode.store(Clamp(mode, S123_SKIP_OFF, S123_SKIP_AUTO)); }
 void S123_RequestSkip() { reqSkip.store(1); }
 void S123_SetZoom(int level) { reqZoom.store(Clamp(level, 0, S123_ZOOM_COUNT - 1)); }
+void S123_SetJumpVolume(int percent) { jumpVol.store(Clamp(percent, 0, 100)); }
+int S123_JumpVolume() { return jumpVol.load(); }
+bool S123_IsJumpSfx(const char *f, const char *name)
+{
+    // the file name is only kept where the sound needed no conversion, the script's name (SfxName[Jump]) is always set
+    const char *b = f;
+    for (const char *c = f; *c; ++c)
+        if (*c == '/' || *c == '\\')
+            b = c + 1;
+    return !strcasecmp(b, "Jump.wav") || !strcasecmp(name, "Jump");
+}
+void S123_SetMusicVolume(int percent) { reqMusicVol.store(Clamp(percent, 0, 100)); }
+void S123_SetSfxVolume(int percent) { reqSfxVol.store(Clamp(percent, 0, 100)); }
 void S123_CycleZoom(int dir) { reqZoomCycle.fetch_add(dir < 0 ? -1 : 1); }
 int S123_GetState() { return stateBits.load(); }
 
@@ -157,6 +177,12 @@ bool S123_ParseArgument(const char *a)
         argSkip = Clamp(atoi(a + 9), S123_SKIP_OFF, S123_SKIP_AUTO);
     else if (!strncmp(a, "s123zoom=", 9))
         argZoom = Clamp(atoi(a + 9), 0, S123_ZOOM_COUNT - 1);
+    else if (!strncmp(a, "s123jumpvol=", 12)) // #46: this run only, overrides settings.ini
+        jumpVol.store(Clamp(atoi(a + 12), 0, 100));
+    else if (!strncmp(a, "s123musicvol=", 13)) // #60: this run's music volume, 0..100
+        argMusicVol = Clamp(atoi(a + 13), 0, 100);
+    else if (!strncmp(a, "s123sfxvol=", 11)) // #60: this run's sound effect volume, 0..100
+        argSfxVol = Clamp(atoi(a + 11), 0, 100);
     else if (!strncmp(a, "s123list=", 9))
         s123QuickList = atoi(a + 9);
     else if (!strncmp(a, "s123warp=", 9)) {
@@ -477,6 +503,22 @@ static void ApplyRequests()
         zoomLevel = zoomCfg = v;
         printf("sonic123: zoom level %d\n", zoomLevel);
     }
+    {
+        // #60: the volumes the app wants (argument, then live changes). The game sets its own from the save RAM at startup, so they are
+        // kept: whenever the engine's value differs it is set again
+        int m = reqMusicVol.exchange(-1), f = reqSfxVol.exchange(-1);
+        if (m >= 0)
+            argMusicVol = m;
+        if (f >= 0)
+            argSfxVol = f;
+        if ((argMusicVol >= 0 && argMusicVol != bgmVolume) || (argSfxVol >= 0 && argSfxVol != sfxVolume)) {
+            SetGameVolumes(argMusicVol >= 0 ? argMusicVol : bgmVolume, argSfxVol >= 0 ? argSfxVol : sfxVolume);
+            if (m >= 0 || f >= 0) {
+                WriteSettings(); // saved at once
+                printf("sonic123: music volume %d, sfx volume %d\n", bgmVolume, sfxVolume);
+            }
+        }
+    }
     if ((v = reqZoomCycle.exchange(0)) != 0) {
         zoomLevel = zoomCfg = ((zoomLevel + v) % S123_ZOOM_COUNT + S123_ZOOM_COUNT) % S123_ZOOM_COUNT;
         printf("sonic123: zoom level %d\n", zoomLevel);
@@ -680,6 +722,12 @@ EMSCRIPTEN_KEEPALIVE void s123_set_skip_mode(int mode) { S123_SetSkipMode(mode);
 EMSCRIPTEN_KEEPALIVE void s123_request_skip() { S123_RequestSkip(); }
 EMSCRIPTEN_KEEPALIVE void s123_set_zoom(int level) { S123_SetZoom(level); }
 EMSCRIPTEN_KEEPALIVE void s123_cycle_zoom(int dir) { S123_CycleZoom(dir); }
+EMSCRIPTEN_KEEPALIVE void s123_set_music_volume(int percent) { S123_SetMusicVolume(percent); }
+EMSCRIPTEN_KEEPALIVE void s123_set_sfx_volume(int percent) { S123_SetSfxVolume(percent); }
+EMSCRIPTEN_KEEPALIVE int s123_music_volume() { return bgmVolume; }
+EMSCRIPTEN_KEEPALIVE int s123_sfx_volume() { return sfxVolume; }
+EMSCRIPTEN_KEEPALIVE void s123_set_jump_volume(int percent) { S123_SetJumpVolume(percent); }
+EMSCRIPTEN_KEEPALIVE int s123_jump_volume() { return S123_JumpVolume(); }
 EMSCRIPTEN_KEEPALIVE int s123_state() { return S123_GetState(); }
 // test probe: 0 engine steps, 1 shown frames, 2 score, 3 lives, 4 stage list, 5 stage position, 6 skipping, 7 zoom applied,
 // 8 screen width, 9 screen height, 10 continues, 11 stage mode, 12 player x, 13 player y, 14 active objects, 15 game mode,
@@ -748,6 +796,9 @@ JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetSkipMode(JN
 JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeRequestSkip(JNIEnv *, jclass) { S123_RequestSkip(); }
 JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetZoom(JNIEnv *, jclass, jint level) { S123_SetZoom(level); }
 JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeCycleZoom(JNIEnv *, jclass, jint dir) { S123_CycleZoom(dir); }
+JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetMusicVolume(JNIEnv *, jclass, jint percent) { S123_SetMusicVolume(percent); }
+JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetSfxVolume(JNIEnv *, jclass, jint percent) { S123_SetSfxVolume(percent); }
+JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetJumpVolume(JNIEnv *, jclass, jint percent) { S123_SetJumpVolume(percent); }
 JNIEXPORT jint JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeGetState(JNIEnv *, jclass) { return S123_GetState(); }
 }
 #endif

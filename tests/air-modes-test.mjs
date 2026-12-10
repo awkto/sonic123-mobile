@@ -22,6 +22,10 @@
 //   sk-hpz       "?args=-s123game=sk,-s123slot=0,-s123chars=1,-s123zone=6"  (#38) the first giant ring of Mushroom Hill 1 (Hidden Palace
 //                shrine) lies behind S&K alone's left border at the start: it cannot be reached, as on the cartridge
 //   s3k-end      same as sk-end (CHAR, EMERALDS) for the app's S3&K entry ("-s123game=s3k"): the S3&K logo, the run ends without "complete"
+//   noflightassist  (#49) "?args=-s123game=s3k,-s123slot=0,-s123chars=0,-s123opt=noflightassist"  Sonic & Tails: the CPU Tails sent off screen
+//                comes back without his fly-in (flight states never seen, he is next to Sonic), and Tails as the lead (T swaps)
+//                still starts his flight. Env EXPECT_ASSIST=1 for the control run without the option: the fly-in (flight states) happens
+//   jumpvol      (#48, #60) "?args=-s123game=s3k,-s123slot=-1,-s123chars=1,-s123jumpvol=N"  (WANT_VOL=N) settings read back (sonic123_getJumpVolume) and live changes
 // Probe: Module._sonic123_debugInfo(n) (sonic3air/sonic123/Features.cpp), _sonic123_debugPoke / _debugWarp / _debugAction.
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
@@ -422,6 +426,61 @@ else if (SCENARIO === 'sk-end' || SCENARIO === 's3k-end') {
   const f = await slotFile();
   const st = f ? f.data[slotNo * 10] : null;
   check(st === (SEVEN ? 2 : 1), `slot ${slotNo} saved as complete (status ${SEVEN ? 2 : 1})`, f && { status: st, zone: f.data[slotNo * 10 + 3], emeralds: hex((f.data[slotNo * 10 + 6] << 8) | f.data[slotNo * 10 + 7]) });
+  check(errors.length === 0, 'no console errors', errors.slice(0, 5));
+}
+
+else if (SCENARIO === 'noflightassist') {
+  // #49: -s123opt=noflightassist. The CPU Tails' respawn (fn013b26 -> AI routine 4, fn013bf8 flying in) ends at once, the Tails Assist
+  // flight is not offered; Tails as the lead (TailsPressedJumpInMidAir) is not touched.
+  const EXPECT = process.env.EXPECT_ASSIST === '1';
+  const FLY = [0x20, 0x21, 0x26, 0x25];
+  const state1 = () => engine('debugInfo', [42]), state2 = () => engine('debugInfo', [41]), flags1 = () => engine('debugInfo', [29]);
+  const tap = async (k, ms = 100) => { await focus(); await page.keyboard.down(k); await sleep(ms); await page.keyboard.up(k); };
+  const t = await waitFor(async () => inLevel(0x0000), 120000, 100);
+  check(t >= 0, 'Angel Island 1 started', await infos(['zoneact', 'chars']));
+  await levelReady();
+  await sleep(1500);
+  await shot('noflightassist-00-start');
+  // CPU Tails off screen: the respawn
+  const seen = new Set();
+  await poke(0xb05a, 2, 0x0010); await poke(0xb05e, 2, 0x0010);
+  for (let i = 0; i < 300; i++) { const st = await state2(); if (FLY.includes(st)) seen.add(hex(st)); await sleep(50); }
+  const px = await info('x'), tx = await engine('debugInfo', [17]);
+  const flewIn = seen.size > 0;
+  await shot('noflightassist-01-respawn');
+  check(flewIn === EXPECT, EXPECT ? 'control run: the CPU Tails flies in (flight states seen)' : 'the CPU Tails returns without a fly-in (flight states never seen)', [...seen]);
+  check(Math.abs(px - tx) < 0x200, 'he is back next to Sonic', { playerX: px, tailsX: tx });
+  // the lead Tails still flies
+  await focus(); await tap('t', 120); await sleep(800);
+  check((await engine('debugInfo', [21])) === 1, 'swapped: Tails is the lead', await engine('debugInfo', [21]));
+  await focus();
+  await page.keyboard.down('ArrowRight'); await sleep(500);
+  await tap('s', 120);
+  await waitFor(async () => ((await flags1()) & 2) !== 0, 2000, 30);
+  await sleep(250); await tap('s', 80);
+  const lead = [];
+  for (let i = 0; i < 40; i++) { lead.push(await state1()); await sleep(50); if (i === 10) await tap('s', 60); }
+  await page.keyboard.up('ArrowRight');
+  check(lead.some((v) => FLY.includes(v)), 'Tails as the lead still starts his flight', [...new Set(lead)].map((v) => hex(v)));
+  check(errors.length === 0, 'no console errors', errors.slice(0, 5));
+}
+
+else if (SCENARIO === 'jumpvol') {
+  // #48: the saved setting and the argument
+  const t = await waitFor(async () => inLevel(), 120000, 100);
+  check(t >= 0, 'in a level', await infos(['zoneact', 'chars']));
+  const want = parseInt(process.env.WANT_VOL || '50');
+  check((await engine('getJumpVolume')) === want, `jump volume from -s123jumpvol= is ${want}`, await engine('getJumpVolume'));
+  await engine('setJumpVolume', [20]);
+  await sleep(500);
+  check((await engine('getJumpVolume')) === 20, 'live change to 20', await engine('getJumpVolume'));
+  // #60: music / sound effect volumes (A.I.R.'s own options)
+  await engine('setMusicVolume', [30]); await engine('setSoundVolume', [60]);
+  await sleep(500);
+  check((await engine('getMusicVolume')) === 30 && (await engine('getSoundVolume')) === 60, 'live music 30 / sound 60', [await engine('getMusicVolume'), await engine('getSoundVolume')]);
+  await engine('setJumpVolume', [150]);
+  await sleep(300);
+  check((await engine('getJumpVolume')) === 100, 'values above 100 are clamped', await engine('getJumpVolume'));
   check(errors.length === 0, 'no console errors', errors.slice(0, 5));
 }
 

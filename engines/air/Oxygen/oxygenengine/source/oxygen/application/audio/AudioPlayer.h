@@ -20,6 +20,9 @@ class AudioPlayer
 public:
 	using SourceRegistration = AudioCollection::SourceRegistration;
 
+	// sonic123 (#48): volume scale for one sound id (the jump sound), applied when a sound starts; any thread
+	static void setKeyVolumeScale(uint64 keyId, float scale);
+
 	struct SavedAudioState
 	{
 		uint64 mSfxId = 0;

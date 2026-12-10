@@ -373,7 +373,7 @@ void ProcessAudioPlayback(void *userdata, Uint8 *stream, int len)
                 }
 
 #if RETRO_USING_SDL1 || RETRO_USING_SDL2
-                ProcessAudioMixing(mix_buffer, buffer, (int)samples_done, sfxVolume, sfx->pan);
+                ProcessAudioMixing(mix_buffer, buffer, (int)samples_done, sfx->s123Jump ? (sfxVolume * S123_JumpVolume()) / 100 : sfxVolume, sfx->pan);
 #endif
             }
         }
@@ -814,6 +814,7 @@ void PlaySfx(int sfx, bool loop)
     sfxInfo->sampleLength = sfxList[sfx].length;
     sfxInfo->loopSFX      = loop;
     sfxInfo->pan          = 0;
+    sfxInfo->s123Jump     = S123_IsJumpSfx(sfxList[sfx].name, sfxNames[sfx]); // sonic123 (#46)
 
     UnlockAudioDevice();
 }

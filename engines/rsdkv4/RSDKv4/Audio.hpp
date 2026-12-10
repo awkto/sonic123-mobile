@@ -67,6 +67,7 @@ struct ChannelInfo {
     int sfxID;
     byte loopSFX;
     sbyte pan;
+    byte s123Jump; // sonic123 (#46): the jump sound, scaled by S123_JumpVolume()
 };
 
 struct StreamFile {

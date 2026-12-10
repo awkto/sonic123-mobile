@@ -27,6 +27,15 @@ public final class Sonic123Native
 	/** On-screen Skip button (#24): skips the running end-of-level wait, as a button press does (mode "on press"). */
 	public static native void requestSkip();
 
+	/** #60: music volume 0..100 (A.I.R.'s Music volume option, saved in settings.json). */
+	public static native void setMusicVolume(int percent);
+
+	/** #60: sound effect volume 0..100 (A.I.R.'s Sound volume option, saved; the jump volume scales on top). */
+	public static native void setSoundVolume(int percent);
+
+	/** #48: volume of the jump sound only, 0..100 percent of the sound effect volume (saved in settings.json, applies to the next jump). */
+	public static native void setJumpVolume(int percent);
+
 	/** Skip end-of-level waiting: 0 = off, 1 = on button press, 2 = automatic. */
 	public static native void setSkipWaiting(int mode);
 
