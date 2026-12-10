@@ -11,7 +11,7 @@
 //                         2 Tails, 3 Knuckles, 4 Knuckles & Tails); without it the slot is continued
 //   -s123zone=<index>     start zone (data select zone index, 0 = Angel Island .. 13 = Doomsday): for a cleared slot,
 //                         and Sonic & Knuckles' new games (6 = Mushroom Hill)
-//   -s123opt=<name>[:<name>...]  per-slot options (#49), 'noflightassist' = the CPU Tails never flies (no Tails Assist, no fly-in when he respawns) (Sonic123Menu.getOption(0));
+//   -s123opt=<name>[:<name>...]  per-slot options (#49), 'noflightassist' = the CPU Tails does not fly or carry in play (no Tails Assist); his respawn fly-in stays (Sonic123Menu.getOption(0));
 //                         ':' separates (the web page's ?args= list uses ','), unknown names are ignored; without it all off
 //   -s123musicvol=0..100, -s123sfxvol=0..100   music / sound effect volume (#60), A.I.R.'s own Music / Sound volume options; this run only
 //   -s123jumpvol=0..100   volume of the jump sound only, percent of the sound effect volume (#48); this run only, the saved

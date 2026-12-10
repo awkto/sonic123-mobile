@@ -45,7 +45,7 @@ function bool Sonic123Menu.isSonic3Alone()
 }
 
 // sonic123 (#49): the app's per-slot options (engine argument -s123opt=<name>[:<name>...], MenuBridge.h). Ids as in
-// MenuBridge::OPTIONS: 0 = noflightassist (the CPU Tails never flies in: Tails Assist is off and his respawn has no fly-in; scripted flights stay)
+// MenuBridge::OPTIONS: 0 = noflightassist (Tails Assist is off: the CPU Tails does not fly or carry in play; his respawn fly-in and scripted flights stay)
 constant u8 SONIC123_OPTION_NOFLIGHTASSIST = 0
 
 function bool Sonic123Menu.optionOn(u8 option)
