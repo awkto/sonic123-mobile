@@ -60,6 +60,8 @@ public class CdActivity extends SDLActivity {
     public static native void nativeSetCameraStyle(int mania);
     public static native void nativeSetJumpVolume(int percent);
     public static native void nativeSetJumpSound(int sound);
+    public static native void nativeSetMusicVolume(int percent); // 0-100, live (TimeFlash wave 2)
+    public static native void nativeSetSfxVolume(int percent);
     public static native void nativeSetFastForwardSpeed(int speed);
     public static native void nativeSetSkipActEnd(int on);
     public static native void nativeSetZoom(int level);
@@ -185,6 +187,7 @@ public class CdActivity extends SDLActivity {
             if (cam != appliedCam) nativeSetCameraStyle(cam);
             int js = MenuPrefs.get(this, MenuPrefs.CD_JUMP);
             if (js != appliedJump) nativeSetJumpSound(js);
+            applyVolumes();
             int jv = MenuPrefs.get(this, MenuPrefs.CD_JUMP_VOLUME);
             if (jv != appliedJumpVol) nativeSetJumpVolume(MenuPrefs.CD_JUMP_VOLUMES[jv]);
         } catch (UnsatisfiedLinkError e) {
@@ -192,6 +195,16 @@ public class CdActivity extends SDLActivity {
         }
         rememberApplied();
         applyPadStyle();
+    }
+
+    /** the sliders of all games (music / SFX volume, percent): only once the player has moved them */
+    private void applyVolumes() {
+        try {
+            if (MenuPrefs.volumeSet(this, MenuPrefs.MUSIC_VOLUME)) nativeSetMusicVolume(MenuPrefs.volume(this, MenuPrefs.MUSIC_VOLUME));
+            if (MenuPrefs.volumeSet(this, MenuPrefs.SFX_VOLUME)) nativeSetSfxVolume(MenuPrefs.volume(this, MenuPrefs.SFX_VOLUME));
+        } catch (UnsatisfiedLinkError e) {
+            Log.e(TAG, "cd: volume bridge missing", e);
+        }
     }
 
     private void applyPadStyle() {
@@ -407,7 +420,7 @@ public class CdActivity extends SDLActivity {
                 Log.e(TAG, "cd: rule " + key, e);
             }
         }
-        // TODO(TimeFlash): applyVolume once the pinned engine has live music / SFX setters (settings.ini BGMVolume / SFXVolume at start)
+        @Override public void applyVolume(String key, int pct) { applyVolumes(); }
     }
 
     /** the gear and the pause sheet's Settings: the shared settings sheet (with Sonic CD's groups) over the paused game */
