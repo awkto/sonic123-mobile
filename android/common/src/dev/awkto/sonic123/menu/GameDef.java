@@ -161,7 +161,7 @@ public final class GameDef {
         // Sonic CD (TimeFlash): after Sonic 2, in release order (the mockup's default); Tails is unlocked by a finished game
         new GameDef("cd", CD, "cd", "Sonic CD", "Sonic CD", "2011 remaster · RSDKv3 · TimeFlash", 0xFF8E5CF7, 7, CD_ACTS[0], CD_ACTS[1], -1,
             new Char("Sonic", "The game's hero", 0, "cd/ig-sonic"), new Char("Tails", "Finish the game", 1, "cd/ig-tails")),
-        new GameDef("s3k", AIR, "s3", "Sonic 3 & Knuckles", "Sonic 3 & K", "Sonic 3 A.I.R. · Sonic 3, Sonic & Knuckles or both", 0xFFE5484D, 7,
+        new GameDef("s3k", AIR, "s3", "Sonic 3 & Knuckles", "Sonic 3 & K", "Sonic 3 A.I.R. · three ways to play", 0xFFE5484D, 7,
             S3K_ACTS[0], S3K_ACTS[1], -1,
             new Char("Sonic & Tails", "Tails follows", 0, "air/char-sonic_tails"), new Char("Sonic", "Alone", 1, "air/char-sonic"),
             new Char("Tails", "Alone", 2, "air/char-tails"), new Char("Knuckles", "Own route", 3, "air/char-knuckles")),

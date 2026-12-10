@@ -952,19 +952,24 @@ public class LauncherActivity extends Activity {
         return scroll(col);
     }
 
+    /** the play mode of a Sonic 3 & Knuckles place, short: S3&K, S3 or S&K */
+    private static String variantTag(GameDef g) {
+        return g.id.equals("s3") ? "SONIC 3" : g.id.equals("sk") ? "S&K" : "S3&K";
+    }
+
     private View usedSlot(GameDef g, Slots.Slot s, Slots.Slot[] all) {
         LinearLayout row = ui.row();
         row.setBackground(ui.roundDp(MenuUi.PANEL, 14));
         row.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
         row.setGravity(Gravity.TOP);
         ArtView thumb = ui.art(slotThumb(g, s), true).radius(8).border(2, g.color);
-        if (!thumb.has()) thumb.placeholder(g.shortName.toUpperCase());
+        if (!thumb.has()) thumb.placeholder(g.isAir() ? variantTag(g) : g.shortName.toUpperCase());
         row.addView(thumb, new LinearLayout.LayoutParams(ui.dp(104), ui.dp(78)));
         LinearLayout body = ui.column();
         body.setPadding(ui.dp(12), 0, 0, 0);
         LinearLayout top = ui.row();
         String slotTag = (s.earlier ? "EARLIER SAVE" : "SLOT " + (s.index + 1))
-                + (g.isAir() ? " · " + PlayModes.mode("s3k", g.id).label.toUpperCase(java.util.Locale.ROOT) : "");
+                + (g.isAir() ? " · " + variantTag(g) : "");
         top.addView(ui.text(slotTag, 12, MenuUi.MUTE, true), new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
         top.addView(ui.text(s.playedMs > 0 ? Slots.played(s.playedMs) : "", 12, MenuUi.MUTE, true));
         body.addView(top);
