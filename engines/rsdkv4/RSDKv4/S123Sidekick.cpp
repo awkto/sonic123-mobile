@@ -672,14 +672,16 @@ void S123_SidekickStep()
     if (noAssist.load() && ids.valid && objectEntityList[1].values[32] == ids.fnTailsAIJump)
         objectEntityList[1].values[32] = ids.fnNone;
     if (ids.valid && getenv("S123_TRACE_FLIGHT")) { // test aid: player 1's flight / jump ability and the CPU sidekick's fly-in and flight, on every change
-        static int lastFly = -1, lastAbility = -2, lastFlyIn = -1;
+        static int lastFly = -1, lastAbility = -2, lastFlyIn = -1, lastAbility2 = -2;
         int fly = TailsFlying(&objectEntityList[0]), ability = objectEntityList[0].values[32], flyIn = (objectEntityList[1].state == ids.stFlyIn) | (objectEntityList[1].state == ids.stFly) << 1;
-        if (fly != lastFly || ability != lastAbility || flyIn != lastFlyIn)
-            printf("sonic123: flight trace: flying %d, jump ability %d (flight %d, none %d), y %d, type %d; sidekick fly-in/flying bits %d\n", fly, ability, ids.fnDblJumpTails,
-                   ids.fnNone, objectEntityList[0].ypos >> 16, objectEntityList[0].type, flyIn);
+        int ability2 = objectEntityList[1].values[32];
+        if (fly != lastFly || ability != lastAbility || flyIn != lastFlyIn || ability2 != lastAbility2)
+            printf("sonic123: flight trace: flying %d, jump ability %d (flight %d, none %d), y %d, type %d; sidekick fly-in/flying bits %d, sidekick ability %d (CPU flight %d)\n", fly, ability, ids.fnDblJumpTails,
+                   ids.fnNone, objectEntityList[0].ypos >> 16, objectEntityList[0].type, flyIn, ability2, ids.fnTailsAIJump);
         lastFly = fly;
         lastAbility = ability;
         lastFlyIn = flyIn;
+        lastAbility2 = ability2;
     }
 }
 
