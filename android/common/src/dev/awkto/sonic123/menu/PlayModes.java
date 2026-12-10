@@ -70,7 +70,7 @@ public final class PlayModes {
         }
     }
 
-    public static final String JUMP_VOL = "jumpVol", JUMP_SOUND = "jumpSound", FLIGHT_ASSIST = "flightAssist", NO_BOSS = "noBoss", SWAP = "swap";
+    public static final String JUMP_VOL = "jumpVol", JUMP_SOUND = "jumpSound", FLIGHT_ASSIST = "flightAssist", NO_BOSS = "noBoss", SWAP = "swap", SOUNDTRACK = "soundtrack";
 
     public static final Rule[] RULES = {
         new Rule(JUMP_VOL, "Jump volume", "How loud the jump sound is, against everything else", 0, null,
@@ -80,6 +80,8 @@ public final class PlayModes {
         // only the sidekick: off = the Tails who follows you does not help you fly (a Tails you play flies as always)
         new Rule(FLIGHT_ASSIST, "Sidekick flight assist", "Off: Tails does not lift you when he follows you", 0, new String[] { "s2", "s3k", "mania" },
                 new String[] { "1", "0" }, new String[] { "On", "Off" }),
+        new Rule(SOUNDTRACK, "Soundtrack", "Sonic CD's Japanese / European or US music", 0, new String[] { "cd" },
+                new String[] { "jp", "us" }, new String[] { "JP / EU", "US" }),
         new Rule(NO_BOSS, "Bosses", "Off: each zone's last act and its boss are skipped", 0, new String[] { "cd" },
                 new String[] { "0", "1" }, new String[] { "Play them", "No bosses" }),
         new Rule(SWAP, "Swap style", "Who you can switch to while playing", 0, new String[] { "mania" },

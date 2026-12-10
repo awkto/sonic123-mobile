@@ -223,6 +223,10 @@ public final class Slots {
             } catch (Exception ignored) {
             }
         }
+        if (g.isCd()) { // Sonic CD rules the slot has no value for yet start from the app's settings (the soundtrack, the jump sound)
+            if (!sc.isSet(PlayModes.SOUNDTRACK)) sc.set(PlayModes.SOUNDTRACK, MenuPrefs.get(c, MenuPrefs.CD_SOUNDTRACK) == 1 ? "us" : "jp");
+            if (!sc.isSet(PlayModes.JUMP_SOUND)) sc.set(PlayModes.JUMP_SOUND, MenuPrefs.CD_JUMP_IDS[MenuPrefs.get(c, MenuPrefs.CD_JUMP)]);
+        }
         return sc;
     }
 

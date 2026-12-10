@@ -140,6 +140,7 @@ public final class EngineStart {
                 if (!CD_RULES) break;
                 if (c.isSet(PlayModes.JUMP_VOL)) l.cdSettings.put("JumpVolume", c.get(PlayModes.JUMP_VOL));
                 if (c.isSet(PlayModes.JUMP_SOUND)) l.cdSettings.put("JumpSound", c.get(PlayModes.JUMP_SOUND));
+                if (c.isSet(PlayModes.SOUNDTRACK)) l.cdSettings.put("Soundtrack", c.get(PlayModes.SOUNDTRACK)); // jp | us, live: nativeSetSoundtrack
                 // TODO(T0): [TimeFlash] NoBoss and the sidecar keys of the slot
                 l.cdSettings.put("NoBoss", c.on(PlayModes.NO_BOSS) ? "1" : "0");
                 // no Tails sidekick in Sonic CD: no flight assist rule

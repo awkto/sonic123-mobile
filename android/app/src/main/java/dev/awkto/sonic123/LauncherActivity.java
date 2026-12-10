@@ -30,6 +30,7 @@ import dev.awkto.sonic123.mania.ManiaFiles;
 import dev.awkto.sonic123.ui.FullScreen;
 import dev.awkto.sonic123.menu.CdArt;
 import dev.awkto.sonic123.menu.EngineStart;
+import dev.awkto.sonic123.menu.OptionsPage;
 import dev.awkto.sonic123.menu.PlayModes;
 import dev.awkto.sonic123.menu.S3kSlots;
 import dev.awkto.sonic123.menu.SlotConfig;
@@ -1128,47 +1129,18 @@ public class LauncherActivity extends Activity {
         TextView note = ui.text("These apply to this slot only. A new slot starts with the values you chose last.", 12.5f, MenuUi.MUTE, false);
         note.setPadding(0, ui.dp(4), 0, ui.dp(4));
         sh.body.addView(note);
-        for (PlayModes.Rule r : PlayModes.rules(g.card(), sc.mode, sc.character >= 0 ? sc.character : s.character, sc.buddy)) {
-            LinearLayout box = ui.column();
-            box.setPadding(0, ui.dp(10), 0, 0);
-            box.addView(ui.text(r.label, 15, 0xFFFFFFFF, true));
-            box.addView(ui.text(r.hint, 12, MenuUi.MUTE, false));
-            LinearLayout chips = ui.row();
-            List<LinearLayout> views = new ArrayList<>();
-            String[] ids = r.key.equals(PlayModes.SWAP) ? PlayModes.swapChoices(sc.mode) : r.ids;
-            for (int i = 0; i < ids.length; i++) {
-                final String id = ids[i];
-                LinearLayout chip = ui.column();
-                chip.setGravity(Gravity.CENTER);
-                chip.setPadding(ui.dp(6), ui.dp(9), ui.dp(6), ui.dp(9));
-                String label = r.labels[r.indexOf(id)];
-                chip.addView(ui.text(label, 13.5f, 0xFFFFFFFF, true));
-                chip.setTag(id);
-                chip.setContentDescription(r.label + " " + label);
-                MenuUi.pressable(chip, v -> {
-                    sc.set(r.key, id);
-                    sc.write(Slots.metaDir(this));
-                    sc.remember(Slots.metaDir(this));
-                    if ((g.id + ":" + s.index).equals(running())) { killGames(); setRunning(""); } // the next run has the new rule
-                    for (LinearLayout c : views) paintChip(c, c.getTag().equals(sc.get(r.key)));
-                });
-                views.add(chip);
-                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f);
-                if (i > 0) cp.leftMargin = ui.dp(8);
-                chips.addView(chip, cp);
-                paintChip(chip, id.equals(sc.get(r.key)));
+        if (sc.character < 0) sc.character = s.character;
+        sh.body.addView(OptionsPage.build(ui, g, sc, Slots.metaDir(this), null, new OptionsPage.Listener() {
+            @Override
+            public void rule(PlayModes.Rule r, String id) {
+                if ((g.id + ":" + s.index).equals(running())) { killGames(); setRunning(""); } // the next run has the new rule
             }
-            box.addView(chips, gap(6));
-            sh.body.addView(box);
-        }
+
+            @Override
+            public void volume(String key, int pct) {}
+        }, true));
         sh.body.addView(menuButton("Done", v -> closeSheet()), gap(16));
         sh.show();
-    }
-
-    private void paintChip(LinearLayout chip, boolean on) {
-        GradientDrawable d = ui.roundDp(on ? 0xFF1D2650 : MenuUi.PANEL2, 12);
-        d.setStroke(ui.dp(on ? 2.5f : 1), on ? MenuUi.GOLD : MenuUi.LINE2);
-        chip.setBackground(d);
     }
 
     // ---------------------------------------------------------------- Who's playing?

@@ -182,5 +182,16 @@ public final class MenuPrefs {
         e.commit();
     }
 
+    // ---- sound, all games (P11): percent, 100 = the game's own level; only stored once the player moves a slider
+    public static final String MUSIC_VOLUME = "musicVolume", SFX_VOLUME = "sfxVolume";
+
+    public static int volume(Context c, String key) {
+        return Math.max(0, Math.min(100, sp(c).getInt(key, 100)));
+    }
+
+    public static void setVolume(Context c, String key, int pct) { sp(c).edit().putInt(key, Math.max(0, Math.min(100, pct))).commit(); }
+
+    public static boolean volumeSet(Context c, String key) { return sp(c).contains(key); }
+
     public static int ffSpeed(Context c) { return 2 + get(c, FF); }
 }

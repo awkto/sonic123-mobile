@@ -41,6 +41,11 @@ public final class ManiaFiles {
         int zoom = Math.max(0, Math.min(2, MenuPrefs.get(c, MenuPrefs.ZOOM)));
         setIni(c, "Video", "pixHeight", String.valueOf(MenuPrefs.MANIA_ZOOM_LINES[zoom]));
         setIni(c, "Game", "plusContent", plusOn(c) ? "y" : "n");
+        // music / SFX volume of all games (P11; the start value, TODO: live JNI setters): 100% is Mania's own default levels
+        if (MenuPrefs.volumeSet(c, MenuPrefs.MUSIC_VOLUME))
+            setIni(c, "Audio", "streamVolume", String.format(java.util.Locale.ROOT, "%.3f", 0.8 * MenuPrefs.volume(c, MenuPrefs.MUSIC_VOLUME) / 100));
+        if (MenuPrefs.volumeSet(c, MenuPrefs.SFX_VOLUME))
+            setIni(c, "Audio", "sfxVolume", String.format(java.util.Locale.ROOT, "%.3f", MenuPrefs.volume(c, MenuPrefs.SFX_VOLUME) / 100.0));
     }
 
     /** Plus content in the game: the player's choice, and only for a Data.rsdk that has it */

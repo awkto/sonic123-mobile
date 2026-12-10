@@ -206,6 +206,9 @@ public final class CdFiles {
             if (o.startsWith("cdset:") && eq > 6) set.put(o.substring(6, eq), o.substring(eq + 1));
         }
         for (Map.Entry<String, String> e : set.entrySet()) ini = setKey(ini, "TimeFlash", e.getKey(), e.getValue());
+        // music / SFX volume of all games (P11), the start value; TODO(TimeFlash): the live setters nativeSetMusicVolume / SFX
+        if (MenuPrefs.volumeSet(c, MenuPrefs.MUSIC_VOLUME)) ini = setKey(ini, "Audio", "BGMVolume", String.format(java.util.Locale.ROOT, "%.2f", MenuPrefs.volume(c, MenuPrefs.MUSIC_VOLUME) / 100f));
+        if (MenuPrefs.volumeSet(c, MenuPrefs.SFX_VOLUME)) ini = setKey(ini, "Audio", "SFXVolume", String.format(java.util.Locale.ROOT, "%.2f", MenuPrefs.volume(c, MenuPrefs.SFX_VOLUME) / 100f));
         ini = setKey(ini, "Window", "ScreenWidth", String.valueOf(screenWidth));
         ini = setKey(ini, "Window", "FullScreen", dev.awkto.sonic123.ui.FullScreen.on(c) ? "true" : "false");
         File tmp = new File(out.getPath() + ".tmp");

@@ -42,6 +42,15 @@ public final class SettingsList {
                 group.addView(row(ui, r, onChange));
             }
         }
+        list.addView(OptionsPage.soundGroup(ui, new OptionsPage.Listener() {
+            @Override
+            public void rule(PlayModes.Rule r, String id) {}
+
+            @Override
+            public void volume(String key, int pct) {
+                if (onChange != null) onChange.accept(key);
+            }
+        }));
         if (game == null || game.isCd()) addCd(ui, list, inGame, onChange);
         if (game == null || game.isMania()) addMania(ui, list, inGame, onChange);
         return list;
