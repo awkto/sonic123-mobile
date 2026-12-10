@@ -114,6 +114,10 @@ public final class PlayModes {
 
     private PlayModes() {}
 
+    /** Sonic CD modes that play one time period only (Past / Present / Good Future / Bad Future, no travel): the New game sheet adds a
+     *  period row for them. TODO(TimeFlash lane): the mode ids and the setting key, once TimeFlash has them. */
+    public static boolean isPeriodMode(String cdMode) { return false; }
+
     public static Mode[] modes(String card) {
         switch (card) {
             case "cd": return CD;

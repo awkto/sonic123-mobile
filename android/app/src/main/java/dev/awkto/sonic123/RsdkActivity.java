@@ -336,6 +336,8 @@ public class RsdkActivity extends SDLActivity {
             nativeSetSkipMode(Prefs.skipActEnd(this));
             nativeSetZoom(Prefs.zoom(this));
             nativeSetSidekickMode(Prefs.sidekickMode(this)); // #12
+            if (dev.awkto.sonic123.menu.MenuPrefs.volumeSet(this, MenuPrefs.MUSIC_VOLUME)) nativeSetMusicVolume(MenuPrefs.volume(this, MenuPrefs.MUSIC_VOLUME));
+            if (dev.awkto.sonic123.menu.MenuPrefs.volumeSet(this, MenuPrefs.SFX_VOLUME)) nativeSetSfxVolume(MenuPrefs.volume(this, MenuPrefs.SFX_VOLUME));
         } catch (UnsatisfiedLinkError ignored) {
         }
         applyPadStyle();

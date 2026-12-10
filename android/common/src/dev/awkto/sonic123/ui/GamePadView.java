@@ -95,7 +95,7 @@ public class GamePadView extends View {
     private float dpadX, dpadY, dpadR;
     private float jumpX, jumpY, jumpR, bX, bY, bR, superX, superY, superR;
     private final RectF startRect = new RectF(), skipRect = new RectF();
-    private float tbY, tbR, gearX, mapX, zoomX, swapX, ffX;
+    private float tbY, tbR, gearX, mapX, zoomX, swapX, swapY, swapR, ffX;
     private float opacity = 1f;
 
     private final SparseArray<int[]> pointers = new SparseArray<>(); // pointer id -> {control, mask}
@@ -232,10 +232,15 @@ public class GamePadView extends View {
         superX = jumpX - jumpR * 1.2f;
         superY = jumpY - jumpR * 1.35f;
         if (!secondJump) superX = jumpX - jumpR * 1.05f;
+        // the character swap sits at the Y position (above and left of JUMP), as in Sonic Mania; SUPER (S3&K) moves to its left
+        swapR = superR * 1.1f;
+        swapX = superX - jumpR * 0.12f;
+        swapY = superY - jumpR * 0.12f;
+        if (swap != null) superX = swapX - swapR * 2.4f;
 
-        // utility row: gear, map, zoom, swap, START pill, fast-forward
+        // utility row: gear, map, zoom, START pill, fast-forward (the swap button is by JUMP, at the Y position)
         float step = tbR * 2.45f, sw = u * (overlay ? 0.075f : 0.095f), sh = u * 0.03f;
-        float rowW = step * (1 + (openMap != null ? 1 : 0) + (hasZoom() ? 1 : 0) + (swap != null ? 1 : 0)) + tbR * 1.4f + sw * 2 + tbR * 1.4f + tbR;
+        float rowW = step * (1 + (openMap != null ? 1 : 0) + (hasZoom() ? 1 : 0)) + tbR * 1.4f + sw * 2 + tbR * 1.4f + tbR;
         float x = overlay ? w / 2f - rowW / 2f + tbR : tbR * 1.6f;
         gearX = x;
         x += step;
@@ -243,8 +248,6 @@ public class GamePadView extends View {
         if (openMap != null) x += step;
         zoomX = x;
         if (hasZoom()) x += step;
-        swapX = x;
-        if (swap != null) x += step;
         float startCx = overlay ? x - tbR + tbR * 0.4f + sw : (x - tbR + (w - tbR * 1.6f - tbR)) / 2f;
         startRect.set(startCx - sw, tbY - sh, startCx + sw, tbY + sh);
         ffX = overlay ? startRect.right + tbR * 1.4f : w - tbR * 1.6f;
@@ -342,7 +345,7 @@ public class GamePadView extends View {
         if (near(x, y, gearX, tbY, tr)) return new int[] { CTRL_NONE, GEAR };
         if (openMap != null && near(x, y, mapX, tbY, tr)) return new int[] { CTRL_NONE, MAP };
         if (hasZoom() && near(x, y, zoomX, tbY, tr)) return new int[] { CTRL_NONE, ZOOM };
-        if (swap != null && near(x, y, swapX, tbY, tr)) return new int[] { CTRL_NONE, SWAP };
+        if (swap != null && near(x, y, swapX, swapY, swapR * 1.3f)) return new int[] { CTRL_NONE, SWAP };
         if (near(x, y, ffX, tbY, tr)) return new int[] { CTRL_NONE, FF };
         if (inRect(startRect, x, y, startRect.height() * 0.4f)) return new int[] { CTRL_NONE, START };
         if ((state & STATE_SKIPPABLE) != 0 && inRect(skipRect, x, y, skipRect.height() * 0.4f)) return new int[] { CTRL_NONE, SKIP };
@@ -625,24 +628,26 @@ public class GamePadView extends View {
     /** two arrows in a circle (character swap) */
     private void drawSwap(Canvas c, boolean on) {
         fill.setColor(col(on ? LIT : BASE, 1f));
-        c.drawCircle(swapX, tbY, tbR, fill);
-        float sw = stroke.getStrokeWidth();
-        stroke.setStrokeWidth(Math.max(2f, tbR * 0.12f));
+        c.drawCircle(swapX, swapY, swapR, fill);
         stroke.setColor(col(EDGE, 0.95f));
-        float r = tbR * 0.45f;
-        c.drawArc(swapX - r, tbY - r, swapX + r, tbY + r, 200, 140, false, stroke);
-        c.drawArc(swapX - r, tbY - r, swapX + r, tbY + r, 20, 140, false, stroke);
+        float sw = stroke.getStrokeWidth();
+        stroke.setStrokeWidth(Math.max(2f, swapR * 0.07f));
+        c.drawCircle(swapX, swapY, swapR, stroke);
+        stroke.setStrokeWidth(Math.max(2f, swapR * 0.12f));
+        float r = swapR * 0.45f;
+        c.drawArc(swapX - r, swapY - r, swapX + r, swapY + r, 200, 140, false, stroke);
+        c.drawArc(swapX - r, swapY - r, swapX + r, swapY + r, 20, 140, false, stroke);
         stroke.setStrokeWidth(sw);
         fill.setColor(col(EDGE, 0.95f));
-        float s = tbR * 0.2f;
+        float s = swapR * 0.2f;
         path.reset(); // arrow heads at the arcs' ends
-        path.moveTo(swapX + r + s, tbY - s * 0.2f);
-        path.lineTo(swapX + r - s, tbY - s * 0.2f);
-        path.lineTo(swapX + r, tbY + s);
+        path.moveTo(swapX + r + s, swapY - s * 0.2f);
+        path.lineTo(swapX + r - s, swapY - s * 0.2f);
+        path.lineTo(swapX + r, swapY + s);
         path.close();
-        path.moveTo(swapX - r - s, tbY + s * 0.2f);
-        path.lineTo(swapX - r + s, tbY + s * 0.2f);
-        path.lineTo(swapX - r, tbY - s);
+        path.moveTo(swapX - r - s, swapY + s * 0.2f);
+        path.lineTo(swapX - r + s, swapY + s * 0.2f);
+        path.lineTo(swapX - r, swapY - s);
         path.close();
         c.drawPath(path, fill);
     }

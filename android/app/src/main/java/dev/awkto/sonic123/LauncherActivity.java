@@ -704,7 +704,7 @@ public class LauncherActivity extends Activity {
             boolean px = pixelArt(lg) && !g.isCd() && !g.isMania(); // A.I.R. games: the ROM's logos, top-left aligned, a little larger
             ArtView logo = ui.art(lg, pixelArt(lg)).mode(ArtView.CONTAIN).align(0f, px || g.isMania() ? 0f : 0.5f);
             FrameLayout.LayoutParams lp = g.isMania() // the Mania emblem is tall: a bit more height, it sits above the title
-                    ? new FrameLayout.LayoutParams(ui.dp(116), ui.dp(54), Gravity.TOP | Gravity.START)
+                    ? new FrameLayout.LayoutParams(ui.dp(230), ui.dp(60), Gravity.TOP | Gravity.START)
                     : new FrameLayout.LayoutParams(ui.dp(px ? 170 : 150), ui.dp(px ? 52 : 50), Gravity.TOP | Gravity.START);
             lp.leftMargin = ui.dp(18);
             lp.topMargin = ui.dp(px ? 10 : g.isMania() ? 8 : 12);
@@ -1174,6 +1174,10 @@ public class LauncherActivity extends Activity {
         final SlotConfig sc = SlotConfig.defaults(card.card(), Slots.metaDir(this), slot);
         if (modeId != null) sc.mode = modeId;
         if (card.isMania() && (sc.mode.equals("encore") && (!ManiaFiles.plusOn(this) || slot >= 3))) sc.mode = "mania"; // 3 Encore saves, Plus only
+        if (card.isMania()) { // the familiar start: Sonic with Tails
+            sc.character = 1;
+            sc.buddy = 2;
+        }
         newGameSheet(card, slot, sc, 0);
     }
 
@@ -1297,20 +1301,19 @@ public class LauncherActivity extends Activity {
             int lead = chars[Math.min(pick[0], chars.length - 1)].id;
             sc.character = lead;
             boolean encore = sc.mode.equals("encore");
-            if (lead != 0) {
-                java.util.ArrayList<Integer> ids = new java.util.ArrayList<>();
-                java.util.ArrayList<String> labels = new java.util.ArrayList<>();
-                if (!encore) { ids.add(-1); labels.add("None"); }
-                for (GameDef.Char c : chars)
-                    if (c.id != 0 && c.id != lead) { ids.add(c.id); labels.add(c.label); }
-                if (sc.buddy == lead || !ids.contains(sc.buddy)) sc.buddy = ids.get(0);
-                s.body.addView(chipRow("Buddy", labels.toArray(new String[0]), ids.indexOf(sc.buddy), null, "Buddy", i -> {
-                    sc.buddy = ids.get(i);
-                    closeSheet();
-                    newGameSheet(card, slot, sc, pick[0]);
-                }));
-            } else sc.buddy = -1; // Sonic & Tails: Tails is the buddy
-            boolean hasBuddy = lead == 0 || sc.buddy >= 0;
+            // any two characters, in Mania and in Encore, as Mania Mobile's own menus (Mighty and Ray need Plus: charsFor)
+            java.util.ArrayList<Integer> ids = new java.util.ArrayList<>();
+            java.util.ArrayList<String> labels = new java.util.ArrayList<>();
+            if (!encore) { ids.add(-1); labels.add("None"); } // Encore plays with two
+            for (GameDef.Char c : chars)
+                if (c.id != lead) { ids.add(c.id); labels.add(c.label); }
+            if (sc.buddy == lead || !ids.contains(sc.buddy)) sc.buddy = ids.get(0);
+            s.body.addView(chipRow("Buddy", labels.toArray(new String[0]), ids.indexOf(sc.buddy), null, "Buddy", i -> {
+                sc.buddy = ids.get(i);
+                closeSheet();
+                newGameSheet(card, slot, sc, pick[0]);
+            }));
+            boolean hasBuddy = sc.buddy >= 0;
             java.util.ArrayList<String> sids = new java.util.ArrayList<>();
             for (String id : PlayModes.swapChoices(sc.mode)) if (!id.equals("free") || hasBuddy) sids.add(id);
             if (!sids.contains(sc.get(PlayModes.SWAP))) sc.set(PlayModes.SWAP, "none");
@@ -1347,10 +1350,13 @@ public class LauncherActivity extends Activity {
 
     /** the characters of a new game: Sonic Mania adds Mighty and Ray with Plus content on */
     private GameDef.Char[] charsFor(GameDef g) {
-        if (!g.isMania() || !ManiaFiles.plusOn(this)) return g.chars;
-        GameDef.Char[] all = java.util.Arrays.copyOf(g.chars, g.chars.length + GameDef.MANIA_PLUS_CHARS.length);
-        System.arraycopy(GameDef.MANIA_PLUS_CHARS, 0, all, g.chars.length, GameDef.MANIA_PLUS_CHARS.length);
-        return all;
+        if (!g.isMania()) return g.chars;
+        // Mania: single characters (the combined "Sonic & Tails" is a lead Sonic with Tails as the buddy, which is the default);
+        // Mighty and Ray with Plus content on
+        java.util.ArrayList<GameDef.Char> l = new java.util.ArrayList<>();
+        for (GameDef.Char c : g.chars) if (c.id != 0) l.add(c);
+        if (ManiaFiles.plusOn(this)) l.addAll(java.util.Arrays.asList(GameDef.MANIA_PLUS_CHARS));
+        return l.toArray(new GameDef.Char[0]);
     }
 
     private FrameLayout charTile(String label, String note, String[] arts, boolean locked) {

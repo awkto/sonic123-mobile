@@ -27,7 +27,7 @@ import java.util.Map;
  */
 public final class ManiaArt {
     private static final String TAG = "sonic123";
-    private static final int VERSION = 1;
+    private static final int VERSION = 2; // 2: the logo is the title text only (P16)
 
     private ManiaArt() {}
 
@@ -69,26 +69,19 @@ public final class ManiaArt {
     private static Bitmap logo(Pack p) throws IOException {
         Anim a = anim(p, "Title/Logo.bin");
         if (a == null) return null;
-        int[][] f = { a.frame("Logo Wings", 0), a.frame("Ring Bottom", 0), a.frame("Ribbon Center", 0), a.frame("Game Title", 0) };
-        int[] dy = { 0, 58, 46, 84 };
-        for (int[] x : f) if (x == null) return null;
-        // parts: bitmap, x, y
-        Bitmap[] im = new Bitmap[5];
-        int[] px = new int[5], py = new int[5];
-        im[0] = frameBitmap(p, a, f[0]);
-        px[0] = f[0][7];
-        py[0] = f[0][8];
-        im[1] = mirror(im[0]);
-        px[1] = -f[0][7] - im[0].getWidth();
-        py[1] = f[0][8];
-        for (int k = 1; k < 4; k++) {
-            im[k + 1] = frameBitmap(p, a, f[k]);
-            px[k + 1] = f[k][7];
-            py[k + 1] = f[k][8] + dy[k];
-        }
+        // P16: the card's logo is just the "SONIC MANIA" lettering: the ribbon with SONIC and the MANIA title, without the emblem,
+        // wings and ring the characters appear in (offsets from Title's scene, as the title screen draws them)
+        int[][] f = { a.frame("Ribbon Center", 0), a.frame("Game Title", 0) };
+        int[] dy = { 46, 84 };
+        Bitmap[] im = new Bitmap[2];
+        int[] px = new int[2], py = new int[2];
         int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE;
-        for (int k = 0; k < 5; k++) {
+        for (int k = 0; k < 2; k++) {
+            if (f[k] == null) return null;
+            im[k] = frameBitmap(p, a, f[k]);
             if (im[k] == null) return null;
+            px[k] = f[k][7];
+            py[k] = f[k][8] + dy[k];
             x0 = Math.min(x0, px[k]);
             y0 = Math.min(y0, py[k]);
             x1 = Math.max(x1, px[k] + im[k].getWidth());
@@ -96,7 +89,7 @@ public final class ManiaArt {
         }
         int w = x1 - x0, h = y1 - y0;
         int[] out = new int[w * h];
-        for (int k = 0; k < 5; k++) {
+        for (int k = 0; k < 2; k++) {
             int iw = im[k].getWidth(), ih = im[k].getHeight();
             int[] src = new int[iw * ih];
             im[k].getPixels(src, 0, iw, 0, 0, iw, ih);

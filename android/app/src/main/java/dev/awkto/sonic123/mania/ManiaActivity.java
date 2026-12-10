@@ -369,6 +369,16 @@ public class ManiaActivity extends GameActivity {
     }
 
     /** the shared settings the engine takes live: zoom (lines), loose camera; the controls' look */
+    /** the sliders of all games (percent of Mania's own levels: music 0.8, effects 1.0), once the player has moved them */
+    private void applyVolumes() {
+        try {
+            if (MenuPrefs.volumeSet(this, MenuPrefs.MUSIC_VOLUME)) nativeSetMusicVolume(Math.round(MenuPrefs.volume(this, MenuPrefs.MUSIC_VOLUME) * 0.8f));
+            if (MenuPrefs.volumeSet(this, MenuPrefs.SFX_VOLUME)) nativeSetSfxVolume(MenuPrefs.volume(this, MenuPrefs.SFX_VOLUME));
+        } catch (UnsatisfiedLinkError e) {
+            Log.e(TAG, "mania: volume bridge missing", e);
+        }
+    }
+
     private void applyFeaturePrefs() {
         int z = Math.max(0, Math.min(2, MenuPrefs.get(this, MenuPrefs.ZOOM)));
         int loose = MenuPrefs.get(this, MenuPrefs.MANIA_LOOSE);
@@ -380,6 +390,7 @@ public class ManiaActivity extends GameActivity {
         } catch (UnsatisfiedLinkError e) {
             Log.e(TAG, "mania: engine bridge missing", e);
         }
+        applyVolumes();
         ManiaFiles.prepare(this); // the zoom for the next start too
         applyPadStyle();
     }
