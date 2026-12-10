@@ -665,28 +665,12 @@ void S123_SidekickStep()
     else if (req) {
         printf("sonic123: sidekick switch not possible now (%d)\n", notReady);
     }
-    // sonic123 (#47): no flight assist. The CPU Tails (slot 1) flies by his own jump ability (Player2_Action_DblJumpTailsAI), which is what
-    // lets him follow in the air and carry player 1; the do-nothing function replaces it, so he walks and jumps only. His respawn
-    // (the script's fly-in after being left behind) is cut short: he reappears at player 1 and falls with the game's own air state.
+    // sonic123 (#47): no flight assist. The CPU Tails (slot 1) flies in play by his own jump ability (Player2_Action_DblJumpTailsAI), which is
+    // what lets him follow in the air and carry player 1; the do-nothing function replaces it, so he walks and jumps only. His respawn
+    // (the script's fly-in state after being left behind) is a state of its own and stays as the game has it.
     // Tails as player 1 (alone, or after the switch) has another ability and is not touched.
-    if (noAssist.load() && ids.valid) {
-        Entity *a = &objectEntityList[0], *b = &objectEntityList[1];
-        if (b->values[32] == ids.fnTailsAIJump)
-            b->values[32] = ids.fnNone;
-        if (b->state == ids.stFlyIn && !fallIn) {
-            b->state = ids.stAir;
-            b->xpos = a->xpos;
-            b->ypos = a->ypos;
-            b->xvel = b->yvel = b->speed = 0;
-            b->gravity = 1;
-            b->controlLock = 0;
-            b->angle = b->rotation = 0;
-            b->collisionPlane = a->collisionPlane;
-            b->direction = a->direction;
-            b->values[43] = 0;
-            printf("sonic123: no flight assist: the sidekick reappears at player 1\n");
-        }
-    }
+    if (noAssist.load() && ids.valid && objectEntityList[1].values[32] == ids.fnTailsAIJump)
+        objectEntityList[1].values[32] = ids.fnNone;
     if (ids.valid && getenv("S123_TRACE_FLIGHT")) { // test aid: player 1's flight / jump ability and the CPU sidekick's fly-in and flight, on every change
         static int lastFly = -1, lastAbility = -2, lastFlyIn = -1;
         int fly = TailsFlying(&objectEntityList[0]), ability = objectEntityList[0].values[32], flyIn = (objectEntityList[1].state == ids.stFlyIn) | (objectEntityList[1].state == ids.stFly) << 1;
