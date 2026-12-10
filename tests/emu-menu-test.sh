@@ -13,6 +13,9 @@
 #   wait <regex> [s]   wait for such a view
 #   back | home        Back key / the home tab
 #   sleep <s>
+#   upgrade            install the APK over the current one (keeps the app's files: an update from 1.1.2)
+#   seed-s3k-old       1.1.2 saves in all three old Sonic 3 & Knuckles cards: slot 1 in all three, slot 2 in two, slot 3 in one, and
+#                      a slot 6 save (slot 1 collides in all three). Run after "install", before "upgrade".
 #   state              print the files the menu and the engines keep (slot files, records)
 # e.g. a new game: tap 'Sonic the Hedgehog 2' tap 'Slot 1, new game' tap 'Knuckles' tap 'Start' sleep 40 shot s2-new
 set -euo pipefail
@@ -51,6 +54,30 @@ while [ $# -gt 0 ]; do
       TAP_MS=60 "$EMU" tap-text "$file"; sleep 2
       "$EMU" tap-text '^Select\|' 2>/dev/null || true # a long press selects instead of opening
       sleep 20 ;;
+    upgrade) adb install -r "$APK" >/dev/null; adb shell am start -W -n $PKG/.LauncherActivity >/dev/null; sleep 3 ;;
+    seed-s3k-old)
+      T=$(mktemp -d)
+      python3 - "$T" <<'PY'
+import sys, os
+t = sys.argv[1]
+def rec(zone, ch, lives):  # 10 bytes: status, ?, char << 4, zone index, ..., lives; then a 0x20 score block
+    d = bytearray(10); d[2] = ch << 4; d[3] = zone; d[8] = lives
+    return bytes(d)
+def f(name, used):
+    b = bytearray(0x150)
+    for i in range(8): b[i*10] = 0x80
+    for i, (zone, ch, lives) in used.items():
+        b[i*10:i*10+10] = rec(zone, ch, lives)
+        b[0x50+i*0x20:0x50+i*0x20+4] = (1000*(i+1)).to_bytes(4, 'big')
+    open(os.path.join(t, 'slots-%s.bin' % name), 'wb').write(b)
+f('s3k', {0: (0, 0, 3), 1: (1, 1, 4)})
+f('s3',  {0: (3, 1, 5), 1: (2, 0, 6), 5: (5, 2, 7)})
+f('sk',  {0: (7, 3, 8), 2: (8, 1, 9)})
+PY
+      adb shell mkdir -p /sdcard/Android/data/$PKG/files/sonic123
+      for v in s3k s3 sk; do adb push "$T/slots-$v.bin" /sdcard/Android/data/$PKG/files/sonic123/ >/dev/null; done
+      rm -rf "$T"
+      echo "seeded: s3k {1,2}  s3 {1,2,6}  sk {1,3}: after the update 7 saves must be reachable" ;;
     shot) "$EMU" shot "$OUT/$1.png"; echo "shot $1"; shift ;;
     tap) "$EMU" tap-text "$1"; shift; sleep 1.5 ;;
     wait) "$EMU" wait-text "$1" "${2:-60}"; shift; [ $# -gt 0 ] && [[ "$1" =~ ^[0-9]+$ ]] && shift || true ;;

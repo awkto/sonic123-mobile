@@ -29,6 +29,10 @@ import dev.awkto.sonic123.mania.ManiaActivity;
 import dev.awkto.sonic123.mania.ManiaFiles;
 import dev.awkto.sonic123.ui.FullScreen;
 import dev.awkto.sonic123.menu.CdArt;
+import dev.awkto.sonic123.menu.EngineStart;
+import dev.awkto.sonic123.menu.PlayModes;
+import dev.awkto.sonic123.menu.S3kSlots;
+import dev.awkto.sonic123.menu.SlotConfig;
 import dev.awkto.sonic123.menu.AirArt;
 import dev.awkto.sonic123.menu.Art;
 import dev.awkto.sonic123.menu.ArtView;
@@ -91,6 +95,7 @@ public class LauncherActivity extends Activity {
         getWindow().setStatusBarColor(0x00000000);
         FullScreen.apply(this); // #29: the bars hidden or shown, edge to edge either way
         setContentView(root);
+        Slots.migrate(this); // the one Sonic 3 & Knuckles card: slot map of the three old cards' saves (nothing is deleted)
         handleIntent(getIntent());
         if (DataImporter.bundledPending(this)) installBundled();
         else extractMissingArt();
@@ -136,7 +141,7 @@ public class LauncherActivity extends Activity {
         }
         String g = i != null ? i.getStringExtra("openSlots") : null;
         if (g != null && GameDef.byId(g) != null) {
-            slotsGame = GameDef.byId(g);
+            slotsGame = GameDef.cardOf(GameDef.byId(g));
             current = "slots";
             closeSheet();
             i.removeExtra("openSlots");
@@ -611,7 +616,7 @@ public class LauncherActivity extends Activity {
         if (MenuPrefs.get(this, MenuPrefs.HOME) == 1) {
             list.addView(carouselView(), gap(cont != null ? 12 : 0));
         } else {
-            for (GameDef g : GameDef.ALL) list.addView(gameCard(g), gap(12));
+            for (GameDef g : GameDef.CARDS) list.addView(gameCard(g), gap(12));
         }
         col.addView(list);
         return scroll(col);
@@ -634,8 +639,10 @@ public class LauncherActivity extends Activity {
             return null;
         }
         if (g == null || slot < 0 || slot >= g.slotCount(this) || !hasData(g)) return null;
-        Slots.Slot s = Slots.read(this, g)[slot];
+        Slots.Slot s = Slots.read(this, GameDef.cardOf(g))[slot];
         if (s.empty) return null;
+        g = Slots.gameOf(GameDef.cardOf(g), s); // Sonic 3 & Knuckles: the cartridge that plays this place now
+        final GameDef cg = g;
         LinearLayout c = ui.row();
         c.setBackground(ui.goldFace(16));
         c.setPadding(ui.dp(10), ui.dp(10), ui.dp(14), ui.dp(13));
@@ -650,7 +657,7 @@ public class LauncherActivity extends Activity {
         c.addView(txt, new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
         c.addView(ui.playIcon(MenuUi.INK, MenuUi.GOLD), new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)));
         c.setContentDescription("Continue " + g.shortName + " slot " + (slot + 1));
-        MenuUi.pressable(c, v -> continueGame(g, slot, s));
+        MenuUi.pressable(c, v -> continueGame(cg, slot, s));
         return c;
     }
 
@@ -725,8 +732,8 @@ public class LauncherActivity extends Activity {
     }
 
     private View carouselView() {
-        int n = GameDef.ALL.length, i = ((carousel % n) + n) % n;
-        GameDef g = GameDef.ALL[i];
+        int n = GameDef.CARDS.length, i = ((carousel % n) + n) % n;
+        GameDef g = GameDef.CARDS[i];
         LinearLayout col = ui.column();
         FrameLayout card = ui.frame();
         card.setBackground(ui.roundDp(MenuUi.PANEL, 20));
@@ -866,7 +873,7 @@ public class LauncherActivity extends Activity {
     }
 
     private View slotsScreen(GameDef g) {
-        if (g == null) g = GameDef.ALL[0];
+        if (g == null) g = GameDef.CARDS[0];
         if (g.isCd()) return cdSlotsScreen(g);
         final GameDef game = g;
         LinearLayout col = ui.column();
@@ -909,7 +916,19 @@ public class LauncherActivity extends Activity {
         LinearLayout list = ui.column();
         list.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(18) + insetBottom);
         Slots.Slot[] slots = Slots.read(this, g);
-        for (Slots.Slot s : slots) list.addView(s.empty ? emptySlot(g, s) : usedSlot(g, s, slots), gap(s.index == 0 ? 0 : 10));
+        for (Slots.Slot s : slots) list.addView(s.empty ? emptySlot(g, s) : usedSlot(Slots.gameOf(g, s), s, slots), gap(s.index == 0 ? 0 : 10));
+        // Sonic 3 & Knuckles: saves of the three old cards that have no place of their own (more than 8)
+        List<Slots.Slot> earlier = Slots.earlierSaves(this, g);
+        if (!earlier.isEmpty()) {
+            TextView ek = ui.kicker("Earlier saves", MenuUi.MUTE);
+            ek.setPadding(0, ui.dp(6), 0, 0);
+            list.addView(ek, gap(16));
+            TextView eh = ui.text("These did not fit the " + slots.length + " slots. Play one from here, or hold it to put it in a slot or delete it.",
+                    13, MenuUi.MUTE, false);
+            eh.setPadding(0, ui.dp(2), 0, ui.dp(2));
+            list.addView(eh, gap(2));
+            for (Slots.Slot e : earlier) list.addView(usedSlot(GameDef.byId(e.variant), e, slots), gap(10));
+        }
         // No save
         LinearLayout ns = ui.row();
         ns.setBackground(ui.roundDp(MenuUi.PANEL2, 14));
@@ -943,7 +962,9 @@ public class LauncherActivity extends Activity {
         LinearLayout body = ui.column();
         body.setPadding(ui.dp(12), 0, 0, 0);
         LinearLayout top = ui.row();
-        top.addView(ui.text("SLOT " + (s.index + 1), 12, MenuUi.MUTE, true), new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
+        String slotTag = (s.earlier ? "EARLIER SAVE" : "SLOT " + (s.index + 1))
+                + (g.isAir() ? " · " + PlayModes.mode("s3k", g.id).label.toUpperCase(java.util.Locale.ROOT) : "");
+        top.addView(ui.text(slotTag, 12, MenuUi.MUTE, true), new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
         top.addView(ui.text(s.playedMs > 0 ? Slots.played(s.playedMs) : "", 12, MenuUi.MUTE, true));
         body.addView(top);
         BmText zone = ui.bm(slotZone(g, s), "label", 18).maxWidth(ui.dp(220));
@@ -969,10 +990,11 @@ public class LauncherActivity extends Activity {
         body.addView(mid);
         body.addView(gems(g, s));
         row.addView(body, new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
-        row.setContentDescription("Slot " + (s.index + 1) + ", " + slotZone(g, s));
+        row.setContentDescription((s.earlier ? "Earlier save, " + g.shortName + " slot " : "Slot ") + (s.index + 1) + ", " + slotZone(g, s));
         MenuUi.pressable(row, v -> playSlot(g, s));
         row.setOnLongClickListener(v -> {
-            slotActions(g, s, all);
+            if (s.earlier) earlierActions(g, s, all);
+            else slotActions(g, s, all);
             return true;
         });
         return row;
@@ -1028,12 +1050,15 @@ public class LauncherActivity extends Activity {
     private void slotActions(GameDef g, Slots.Slot s, Slots.Slot[] all) {
         Sheet sh = newSheet(true);
         sh.body.addView(ui.kicker("Slot " + (s.index + 1), MenuUi.MUTE));
+        sh.body.addView(menuButton("Options", v -> slotOptions(g, s)), gap(10));
         sh.body.addView(menuButton("Copy to another slot", v -> {
             closeSheet();
             Sheet t = newSheet(true);
             t.body.addView(ui.kicker("Copy slot " + (s.index + 1) + " to", MenuUi.MUTE));
             for (Slots.Slot o : all) {
                 if (o.index == s.index) continue;
+                // Sonic 3 & Knuckles: not over another save of this cartridge that has no place (an earlier save)
+                if (g.isAir() && !S3kSlots.canPlace(Slots.airDir(this), Slots.metaDir(this), g.id, -1, o.index)) continue;
                 t.body.addView(menuButton("Slot " + (o.index + 1) + (o.empty ? " · empty" : " · " + slotZone(g, o) + " (replaced)"), v2 -> {
                     closeSheet();
                     killGames();
@@ -1063,11 +1088,134 @@ public class LauncherActivity extends Activity {
         sh.show();
     }
 
+    /** an earlier save of the Sonic 3 & Knuckles card: put it in a slot (replacing what is there) or delete it */
+    private void earlierActions(GameDef g, Slots.Slot s, Slots.Slot[] places) {
+        Sheet sh = newSheet(true);
+        sh.body.addView(ui.kicker("Earlier save · " + g.shortName, MenuUi.MUTE));
+        sh.body.addView(menuButton("Put in a slot", v -> {
+            closeSheet();
+            Sheet t = newSheet(true);
+            t.body.addView(ui.kicker("Put this save in", MenuUi.MUTE));
+            for (Slots.Slot o : places) {
+                if (!S3kSlots.canPlace(Slots.airDir(this), Slots.metaDir(this), g.id, s.index, o.index)) continue;
+                t.body.addView(menuButton("Slot " + (o.index + 1) + (o.empty ? " · empty" : " · " + slotZone(Slots.gameOf(GameDef.cardOf(g), o), o) + " (replaced)"), v2 -> {
+                    closeSheet();
+                    killGames();
+                    S3kSlots.adopt(Slots.airDir(this), Slots.metaDir(this), Slots.thumbDir(this), g.id, s.index, o.index);
+                    toast("Put in slot " + (o.index + 1));
+                    render();
+                }), gap(10));
+            }
+            t.show();
+        }), gap(10));
+        sh.body.addView(menuButton("Delete", v -> {
+            closeSheet();
+            killGames();
+            S3kSlots.clearPlace(Slots.airDir(this), Slots.metaDir(this), Slots.thumbDir(this), g.id, s.index);
+            toast("Deleted");
+            render();
+        }), gap(10));
+        sh.show();
+    }
+
+    /** a slot's Options page: the rules of its card, kept in the slot's own record (SlotConfig). A game running in the background
+     *  is ended first: rules apply when the run starts. */
+    private void slotOptions(GameDef g, Slots.Slot s) {
+        final SlotConfig sc = Slots.config(this, g, s.index);
+        Sheet sh = newSheet(true);
+        sh.body.addView(ui.kicker("Slot " + (s.index + 1) + " · " + g.shortName + " · Options", MenuUi.MUTE));
+        sh.body.addView(ui.bm("Options", "label", 30));
+        TextView note = ui.text("These apply to this slot only. A new slot starts with the values you chose last.", 12.5f, MenuUi.MUTE, false);
+        note.setPadding(0, ui.dp(4), 0, ui.dp(4));
+        sh.body.addView(note);
+        for (PlayModes.Rule r : PlayModes.rules(g.card(), sc.mode)) {
+            LinearLayout box = ui.column();
+            box.setPadding(0, ui.dp(10), 0, 0);
+            box.addView(ui.text(r.label, 15, 0xFFFFFFFF, true));
+            box.addView(ui.text(r.hint, 12, MenuUi.MUTE, false));
+            LinearLayout chips = ui.row();
+            List<LinearLayout> views = new ArrayList<>();
+            String[] ids = r.key.equals(PlayModes.SWAP) ? PlayModes.swapChoices(sc.mode) : r.ids;
+            for (int i = 0; i < ids.length; i++) {
+                final String id = ids[i];
+                LinearLayout chip = ui.column();
+                chip.setGravity(Gravity.CENTER);
+                chip.setPadding(ui.dp(6), ui.dp(9), ui.dp(6), ui.dp(9));
+                String label = r.labels[r.indexOf(id)];
+                chip.addView(ui.text(label, 13.5f, 0xFFFFFFFF, true));
+                chip.setTag(id);
+                chip.setContentDescription(r.label + " " + label);
+                MenuUi.pressable(chip, v -> {
+                    sc.set(r.key, id);
+                    sc.write(Slots.metaDir(this));
+                    sc.remember(Slots.metaDir(this));
+                    if ((g.id + ":" + s.index).equals(running())) { killGames(); setRunning(""); } // the next run has the new rule
+                    for (LinearLayout c : views) paintChip(c, c.getTag().equals(sc.get(r.key)));
+                });
+                views.add(chip);
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f);
+                if (i > 0) cp.leftMargin = ui.dp(8);
+                chips.addView(chip, cp);
+                paintChip(chip, id.equals(sc.get(r.key)));
+            }
+            box.addView(chips, gap(6));
+            sh.body.addView(box);
+        }
+        sh.body.addView(menuButton("Done", v -> closeSheet()), gap(16));
+        sh.show();
+    }
+
+    private void paintChip(LinearLayout chip, boolean on) {
+        GradientDrawable d = ui.roundDp(on ? 0xFF1D2650 : MenuUi.PANEL2, 12);
+        d.setStroke(ui.dp(on ? 2.5f : 1), on ? MenuUi.GOLD : MenuUi.LINE2);
+        chip.setBackground(d);
+    }
+
     // ---------------------------------------------------------------- Who's playing?
-    private void whoIsPlaying(GameDef g, int slot) {
+    private void whoIsPlaying(GameDef card, int slot) {
+        whoIsPlaying(card, slot, null);
+    }
+
+    /** New game. The Sonic 3 & Knuckles card first picks its play mode (the cartridge: Sonic 3 & Knuckles, Sonic 3, Sonic & Knuckles);
+     *  the characters follow the mode. The other rules start from the values last chosen on the card. */
+    private void whoIsPlaying(GameDef card, int slot, String modeId) {
+        final SlotConfig sc = SlotConfig.defaults(card.card(), Slots.metaDir(this), slot);
+        if (modeId != null) sc.mode = modeId;
+        final GameDef g = card.hasVariants() && GameDef.byId(sc.mode) != null ? GameDef.byId(sc.mode) : card;
         Sheet s = newSheet(true);
-        s.body.addView(ui.kicker(slot >= 0 ? "New game · Slot " + (slot + 1) : "No save · " + g.shortName, MenuUi.MUTE));
+        s.body.addView(ui.kicker(slot >= 0 ? "New game · Slot " + (slot + 1) : "No save · " + card.shortName, MenuUi.MUTE));
         s.body.addView(ui.bm("Who's playing?", "label", 30).maxWidth(ui.dp(340)));
+        if (card.hasVariants()) {
+            TextView mk = ui.kicker("Play mode", MenuUi.MUTE);
+            mk.setPadding(0, ui.dp(10), 0, ui.dp(6));
+            s.body.addView(mk);
+            LinearLayout chips = ui.row();
+            String[] shortLabels = { "Sonic 3 & K", "Sonic 3", "Sonic & K" };
+            PlayModes.Mode[] modes = PlayModes.modes("s3k");
+            for (int i = 0; i < modes.length; i++) {
+                final PlayModes.Mode pm = modes[i];
+                boolean on = pm.id.equals(g.id);
+                LinearLayout chip = ui.column();
+                chip.setGravity(Gravity.CENTER);
+                chip.setPadding(ui.dp(6), ui.dp(10), ui.dp(6), ui.dp(10));
+                GradientDrawable d = ui.roundDp(on ? 0xFF1D2650 : MenuUi.PANEL2, 12);
+                d.setStroke(ui.dp(on ? 2.5f : 1), on ? pm.color : MenuUi.LINE2);
+                chip.setBackground(d);
+                chip.addView(ui.text(shortLabels[i], 14, on ? pm.color : 0xFFFFFFFF, true));
+                chip.setContentDescription("Play mode " + pm.label + (on ? ", selected" : ""));
+                MenuUi.pressable(chip, v -> {
+                    closeSheet();
+                    whoIsPlaying(card, slot, pm.id);
+                });
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f);
+                if (i > 0) cp.leftMargin = ui.dp(8);
+                chips.addView(chip, cp);
+            }
+            s.body.addView(chips);
+            TextView mh = ui.text(PlayModes.mode("s3k", g.id).hint, 12.5f, 0xFFDDE3F6, false);
+            mh.setPadding(0, ui.dp(8), 0, 0);
+            s.body.addView(mh);
+        }
         final int[] pick = { 0 };
         LinearLayout grid = ui.column();
         List<FrameLayout> tiles = new ArrayList<>();
@@ -1103,9 +1251,10 @@ public class LauncherActivity extends Activity {
         s.body.addView(buttons("Cancel", v -> closeSheet(), "Start " + start, v -> {
             closeSheet();
             GameDef.Char ch = chars[pick[0]];
-            startNew(g, slot, ch);
+            sc.character = ch.id;
+            startNew(g, slot, ch, sc);
         }), gap(14));
-        if (g.isMania() && !ManiaFiles.plusOn(this)) {
+        if (card.isMania() && !ManiaFiles.plusOn(this)) {
             TextView h = ui.text(ManiaFiles.isPlusPack(ManiaFiles.dataFile(this))
                     ? "Mighty, Ray and Encore Mode are Sonic Mania Plus, turned off (Settings › Game data)" : "Mighty and Ray need Sonic Mania Plus",
                     12, MenuUi.DIM, false);
@@ -1542,6 +1691,7 @@ public class LauncherActivity extends Activity {
             lv.setOnClickListener(v -> toast("Finish this game first (Free mode: always)"));
         }
         sh.body.addView(lv, gap(10));
+        sh.body.addView(cdActionButton("Options", "Jump volume and sound, Tails flight, bosses", false, v -> slotOptions(g, s)), gap(8));
         sh.body.addView(cdActionButton("Change mode", "Now " + modeName + "; the slot plays in its own mode", false, v -> {
             closeSheet();
             cdChangeMode(g, s);
@@ -1787,8 +1937,8 @@ public class LauncherActivity extends Activity {
         list.setPadding(ui.dp(16), ui.dp(6), ui.dp(16), ui.dp(18));
         list.addView(ui.kicker("Intro movies", MenuUi.MUTE));
         LinearLayout row = null;
-        for (int i = 0; i < GameDef.ALL.length; i++) {
-            GameDef g = GameDef.ALL[i];
+        for (int i = 0; i < GameDef.CARDS.length; i++) {
+            GameDef g = GameDef.CARDS[i];
             if (i % 2 == 0) {
                 row = ui.row();
                 list.addView(row, gap(i == 0 ? 8 : 10));
@@ -1819,7 +1969,7 @@ public class LauncherActivity extends Activity {
             if (i % 2 == 0) mp.rightMargin = ui.dp(5);
             else mp.leftMargin = ui.dp(5);
             row.addView(m, mp);
-            if (i == GameDef.ALL.length - 1 && i % 2 == 0) row.addView(new View(this), new LinearLayout.LayoutParams(0, ui.dp(96), 1f));
+            if (i == GameDef.CARDS.length - 1 && i % 2 == 0) row.addView(new View(this), new LinearLayout.LayoutParams(0, ui.dp(96), 1f));
         }
         TextView sound = ui.kicker("Sound", MenuUi.MUTE);
         sound.setPadding(0, ui.dp(18), 0, 0);
@@ -2266,7 +2416,7 @@ public class LauncherActivity extends Activity {
                 final int zone = z;
                 sh.body.addView(menuButton(GameDef.airIndexName(z), v -> {
                     closeSheet();
-                    launch(g, s.index, new String[] { "-s123game=" + g.id, "-s123slot=" + s.index, "-s123zone=" + zone }, g.charName(s.character));
+                    launch(g, s.index, EngineStart.airZone(Slots.config(this, g, s.index), s.index, zone).argv(), g.charName(s.character));
                 }), gap(8));
             }
             sh.show();
@@ -2283,40 +2433,39 @@ public class LauncherActivity extends Activity {
             startActivity(i);
             return;
         }
-        if (g.isCd()) {
-            cdLaunch(g, slot, "continue " + (slot + 1), s.character, g.charName(s.character), null);
-            return;
-        }
-        if (g.isMania()) { // Mania Mobile's direct start: continue the slot where its save is
-            ManiaFiles.request(this, new int[] { slot, 0, 0, -1 });
-            launch(g, slot, new String[0], g.charName(s.character));
-            return;
-        }
-        String[] args = g.isAir() ? new String[] { "-s123game=" + g.id, "-s123slot=" + slot } : new String[] { "s123slot=" + slot };
-        launch(g, slot, args, g.charName(s.character));
+        EngineStart.Launch l = EngineStart.continueSlot(Slots.config(this, g, slot), slot);
+        run(g, slot, l, s.character, g.charName(s.character), null);
     }
 
-    private void startNew(GameDef g, int slot, GameDef.Char ch) {
-        String[] args;
-        if (g.isMania()) { // Mania Mobile's direct start: a new game in the slot (or no save) with this character
-            ManiaFiles.request(this, new int[] { slot, 1, ch.id, -1 });
-            args = new String[0];
-        } else if (g.isAir()) {
-            List<String> a = new ArrayList<>();
-            a.add("-s123game=" + g.id);
-            a.add("-s123slot=" + slot);
-            a.add("-s123chars=" + ch.id);
-            if (g.startZone >= 0) a.add("-s123zone=" + g.startZone);
-            args = a.toArray(new String[0]);
+    /** start what EngineStart worked out (the one place that turns a slot's setup into a launch) */
+    private void run(GameDef g, int slot, EngineStart.Launch l, int character, String who, Intent extra) {
+        if (g.isCd()) {
+            ArrayList<String> a = new ArrayList<>();
+            for (java.util.Map.Entry<String, String> e : l.cdSettings.entrySet()) a.add("cdset:" + e.getKey() + "=" + e.getValue());
+            Intent x = extra != null ? extra : new Intent();
+            x.putExtra(CdActivity.EXTRA_START, l.nativeStart).putExtra(CdActivity.EXTRA_PLAYER, character);
+            launch(g, slot, a.toArray(new String[0]), who, x);
+        } else if (g.isMania()) { // Mania Mobile's direct start (version 1: slot, new game, character, zone)
+            // TODO(M1): version 2 with l.mania[4] (Encore bank) and l.mania[5] (setup word) once Mania Mobile reads it
+            ManiaFiles.request(this, java.util.Arrays.copyOf(l.mania, 4));
+            launch(g, slot, new String[0], who, extra);
         } else {
-            args = slot >= 0 ? new String[] { "s123slot=" + slot, "s123new=" + ch.id } : new String[] { "s123nosave=" + ch.id };
+            launch(g, slot, l.argv(), who, extra);
         }
+    }
+
+    /** a new game from the New game sheet: the slot's setup is written first (the old record and picture go), then the engine starts */
+    private void startNew(GameDef g, int slot, GameDef.Char ch, SlotConfig sc) {
+        sc.character = ch.id;
+        if (g.isAir()) sc.mode = g.id; // the cartridge
+        EngineStart.Launch l = EngineStart.newGame(sc, slot, g.startZone, null);
         if (slot >= 0) {
-            // a new game: the old slot's record and picture go
-            Slots.writeMeta(this, g.id, slot, new org.json.JSONObject());
+            sc.writeNew(Slots.metaDir(this));
             new java.io.File(art.dir("thumb"), g.id + "-" + slot + ".png").delete();
+            if (g.isAir()) S3kSlots.setOwner(Slots.metaDir(this), slot, g.id);
         }
-        launch(g, slot, args, ch.label);
+        sc.remember(Slots.metaDir(this));
+        run(g, slot, l, ch.id, ch.label, null);
     }
 
     private void quickStart(GameDef g, int act, GameDef.Char ch) {
@@ -2326,13 +2475,10 @@ public class LauncherActivity extends Activity {
             return;
         }
         Intent extra = new Intent();
-        String[] args;
-        if (g.isAir()) {
-            args = new String[] { "-s123game=" + g.id, "-s123slot=-1", "-stage=" + g.actKeys[act], "-char=" + GameDef.airCharArg(ch.id) };
-        } else {
-            args = new String[] { "s123menu=1" };
-            extra.putExtra(RsdkActivity.EXTRA_STAGE, act).putExtra(RsdkActivity.EXTRA_PLAYER, ch.id);
-        }
+        SlotConfig sc = Slots.config(this, g, -1);
+        if (g.isAir()) sc.mode = g.id;
+        String[] args = EngineStart.quick(sc, g.actKeys[act], act, GameDef.airCharArg(ch.id)).argv();
+        if (!g.isAir()) extra.putExtra(RsdkActivity.EXTRA_STAGE, act).putExtra(RsdkActivity.EXTRA_PLAYER, ch.id);
         launch(g, -1, args, ch.label, extra);
     }
 

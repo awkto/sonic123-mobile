@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: MIT
+package dev.awkto.sonic123.menu;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * SlotConfig -&gt; what each engine needs to start a run (wave 2). The launcher's startNew / continueGame / quickStart call
+ * only this; it knows the four channels (plan section A):
+ * <ul>
+ *   <li>RSDKv4 (Sonic 1 / 2): engine arguments s123slot= s123new= s123nosave= ...</li>
+ *   <li>A.I.R. (Sonic 3 &amp; Knuckles): -s123game= -s123slot= -s123chars= -s123zone= ...</li>
+ *   <li>TimeFlash (Sonic CD): a NativeStart line and [TimeFlash] settings</li>
+ *   <li>Mania Mobile: the DirectStart numbers</li>
+ * </ul>
+ * A slot that has no setup record (every save made before wave 2) starts with exactly the arguments of 1.1.2: a rule only adds
+ * an argument when the slot's record sets it to something other than the default.
+ *
+ * Plain Java (host tests). The slot passed to the RSDK arguments is the engine's own 0-3 (the launcher swaps slots 5-8 in).
+ */
+public final class EngineStart {
+    /** what to hand the activity */
+    public static final class Launch {
+        /** engine arguments (RSDKv4, A.I.R., Sonic CD "intro" and the like; empty for Mania and CD) */
+        public final List<String> args = new ArrayList<>();
+        /** Sonic CD: TimeFlash's NativeStart value, null for other games */
+        public String nativeStart;
+        /** Sonic CD: [TimeFlash] settings this run adds on top of the app's (per slot rules) */
+        public final Map<String, String> cdSettings = new LinkedHashMap<>();
+        /** Sonic Mania: DirectStart.bin numbers: slot, newGame, character, zone, mode (0 Mania, 1 Encore), setup word (0 = none) */
+        public int[] mania;
+        public String who;
+
+        public String[] argv() { return args.toArray(new String[0]); }
+    }
+
+    // TODO(engine lanes): turn these on in the launch once the pinned engines read them (wave 2 plan A.3, A.6, A.4)
+    /** RSDKv4: s123jumpvol= (R1) and s123noflight= (R2) */
+    public static final boolean RSDK_RULES = true;
+    /** A.I.R.: -s123jumpvol= (A1) and -s123opt= (A2) */
+    public static final boolean AIR_RULES = true;
+    /** Mania Mobile: DirectStart.bin version 2 (M1); until then the app writes version 1 and drops mode / setup */
+    public static final boolean MANIA_DIRECTSTART_V2 = false;
+    /** TimeFlash: NoBoss / NoFlight (T0, T2, T3); unknown keys in settings.ini are ignored by the pinned v0.9.12 */
+    public static final boolean CD_RULES = true;
+
+    private EngineStart() {}
+
+    // ---------------------------------------------------------------- continue
+    /** an existing save: its engine slot, the character it was saved with (for the pause sheet's name) */
+    public static Launch continueSlot(SlotConfig c, int slot) {
+        Launch l = new Launch();
+        switch (c.card) {
+            case "cd":
+                l.nativeStart = "continue " + (slot + 1);
+                break;
+            case "mania":
+                l.mania = new int[] { slot, 0, 0, -1, 0, 0 };
+                break;
+            case "s3k":
+                l.args.add("-s123game=" + c.variant());
+                l.args.add("-s123slot=" + slot);
+                break;
+            default:
+                l.args.add("s123slot=" + slot);
+        }
+        rules(c, l, true);
+        return l;
+    }
+
+    /** a finished A.I.R. game: the zone to play (data select index) */
+    public static Launch airZone(SlotConfig c, int slot, int zone) {
+        Launch l = continueSlot(c, slot);
+        l.args.add(2, "-s123zone=" + zone);
+        return l;
+    }
+
+    // ---------------------------------------------------------------- new game
+    /** a new game in a slot (slot -1: No save); startZone = A.I.R. data select zone of the variant (-1 = the game's first) */
+    public static Launch newGame(SlotConfig c, int slot, int startZone, String cdStartFolder) {
+        Launch l = new Launch();
+        int ch = Math.max(0, c.character);
+        switch (c.card) {
+            case "cd": {
+                String m = c.mode;
+                if (slot < 0) l.nativeStart = "nosave " + m + (cdStartFolder != null ? " " + cdStartFolder : "");
+                else if (cdStartFolder != null) l.nativeStart = "newlevel " + (slot + 1) + " " + m + " " + cdStartFolder;
+                else l.nativeStart = "new " + (slot + 1) + " " + m;
+                break;
+            }
+            case "mania":
+                l.mania = new int[] { slot, 1, ch, -1, c.mode.equals("encore") ? 1 : 0, maniaSetup(c) };
+                break;
+            case "s3k":
+                l.args.add("-s123game=" + c.variant());
+                l.args.add("-s123slot=" + slot);
+                l.args.add("-s123chars=" + ch);
+                if (startZone >= 0) l.args.add("-s123zone=" + startZone);
+                break;
+            default:
+                if (slot >= 0) {
+                    l.args.add("s123slot=" + slot);
+                    l.args.add("s123new=" + ch);
+                } else l.args.add("s123nosave=" + ch);
+        }
+        rules(c, l, false);
+        return l;
+    }
+
+    /** No save from a chosen act (the Extras / No save sheet): A.I.R. and RSDKv4 as before */
+    public static Launch quick(SlotConfig c, String actKey, int actIndex, String airChar) {
+        Launch l = new Launch();
+        if (c.card.equals("cd")) {
+            l.nativeStart = "nosave " + c.mode + " " + actKey;
+            rules(c, l, false);
+            return l;
+        }
+        if (c.card.equals("s3k")) {
+            l.args.add("-s123game=" + c.variant());
+            l.args.add("-s123slot=-1");
+            l.args.add("-stage=" + actKey);
+            l.args.add("-char=" + airChar);
+        } else if (!c.card.equals("mania")) {
+            l.args.add("s123menu=1"); // the stage and the player travel as intent extras (RsdkActivity)
+        }
+        rules(c, l, false);
+        return l;
+    }
+
+    // ---------------------------------------------------------------- rules
+    /** engine arguments of the slot's rules: only the ones a record sets (existing saves with no record add nothing) */
+    private static void rules(SlotConfig c, Launch l, boolean existing) {
+        boolean vol = c.isSet(PlayModes.JUMP_VOL) && !c.get(PlayModes.JUMP_VOL).equals("100");
+        boolean noFlight = c.on(PlayModes.NO_FLIGHT) && !(c.card.equals("s3k") && c.mode.equals("sk"));
+        switch (c.card) {
+            case "cd":
+                if (!CD_RULES) break;
+                if (c.isSet(PlayModes.JUMP_VOL)) l.cdSettings.put("JumpVolume", c.get(PlayModes.JUMP_VOL));
+                if (c.isSet(PlayModes.JUMP_SOUND)) l.cdSettings.put("JumpSound", c.get(PlayModes.JUMP_SOUND));
+                // TODO(T0): [TimeFlash] NoBoss / NoFlight and the sidecar keys of the slot
+                l.cdSettings.put("NoBoss", c.on(PlayModes.NO_BOSS) ? "1" : "0");
+                l.cdSettings.put("NoFlight", noFlight ? "1" : "0");
+                break;
+            case "mania":
+                // Mania: jump volume goes through Settings.ini (TODO M2), the rest through the setup word
+                break;
+            case "s3k":
+                if (!AIR_RULES) break;
+                if (vol) l.args.add("-s123jumpvol=" + c.get(PlayModes.JUMP_VOL));
+                if (noFlight) l.args.add("-s123opt=noflight"); // TODO(A2): a comma list when more rules come
+                break;
+            default:
+                if (!RSDK_RULES) break;
+                if (vol) l.args.add("s123jumpvol=" + c.get(PlayModes.JUMP_VOL));
+                if (noFlight) l.args.add("s123noflight=1");
+        }
+    }
+
+    // ---------------------------------------------------------------- Mania
+    /** Mania's character flags (ID_*): the menu's ids 0 Sonic &amp; Tails, 1 Sonic, 2 Tails, 3 Knuckles, 4 Mighty, 5 Ray */
+    public static int maniaFlag(int menuId) {
+        return new int[] { 1, 1, 2, 4, 8, 16 }[Math.max(0, Math.min(5, menuId))];
+    }
+
+    /** SAVEGAME_SETUP_PACK(lead, buddy, swap, encoreLevels) | SAVEGAME_OPT_NOFLIGHT; 0 = the slot has no setup (a v1 start) */
+    public static int maniaSetup(SlotConfig c) {
+        if (!c.isSet(PlayModes.SWAP) && !c.isSet(PlayModes.NO_FLIGHT) && c.buddy < 0 && !c.mode.equals("encore")) return 0;
+        int ch = Math.max(0, c.character);
+        int lead = maniaFlag(ch);
+        int buddy = ch == 0 ? 2 : c.buddy >= 0 ? maniaFlag(c.buddy) : 0;
+        int swap = c.get(PlayModes.SWAP).equals("free") ? 1 : c.get(PlayModes.SWAP).equals("encore") ? 2 : 0;
+        int word = 0x5E000000 | lead | buddy << 8 | (swap & 0xF) << 16 | (c.mode.equals("encore") ? 1 : 0) << 20;
+        if (c.on(PlayModes.NO_FLIGHT)) word |= 1 << 21;
+        return word;
+    }
+}

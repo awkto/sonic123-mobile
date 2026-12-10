@@ -118,7 +118,8 @@ public class CdActivity extends SDLActivity {
         boolean appMenu = !classic && in.getStringExtra(GameMenuHost.EXTRA_GAME) != null;
         int o = Prefs.orientation(this);
         boolean portraitStart = o == 1 || (o == 0 && getResources().getConfiguration().orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE);
-        CdFiles.prepare(this, start, in.getIntExtra(EXTRA_PLAYER, 0), appMenu, classic, portraitStart ? PORTRAIT_GAME_WIDTH : 424);
+        CdFiles.prepare(this, start, in.getIntExtra(EXTRA_PLAYER, 0), appMenu, classic, portraitStart ? PORTRAIT_GAME_WIDTH : 424,
+                GameMenuHost.arguments(this));
         rememberApplied();
         // test aid (adb as root only: the activity is not exported): TimeFlash's test harness variables for this run, e.g.
         // --es s123testenv "RSDK_INPUT=<file>" to spawn the ending's FadeScreen (engines/timeflash tests/check_ending.sh)
