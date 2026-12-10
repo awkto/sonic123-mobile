@@ -23,8 +23,10 @@
 //                shrine) lies behind S&K alone's left border at the start: it cannot be reached, as on the cartridge
 //   s3k-end      same as sk-end (CHAR, EMERALDS) for the app's S3&K entry ("-s123game=s3k"): the S3&K logo, the run ends without "complete"
 //   noflightassist  (#49) "?args=-s123game=s3k,-s123slot=0,-s123chars=0,-s123opt=noflightassist"  Sonic & Tails: the CPU Tails sent off screen
-//                comes back without his fly-in (flight states never seen, he is next to Sonic), and Tails as the lead (T swaps)
-//                still starts his flight. Env EXPECT_ASSIST=1 for the control run without the option: the fly-in (flight states) happens
+//                still flies back in (the game's fly-in, flight states seen, he ends next to Sonic) with the option, as in the control run
+//                (env EXPECT_ASSIST=1 is only a label for the run without the option: both must fly in); afterwards, with the option, he never
+//                enters a flight state while Sonic runs and jumps around (Tails Assist offered with Up + jump is ignored); Tails as the lead
+//                (T swaps) still starts his flight
 //   jumpvol      (#48, #60) "?args=-s123game=s3k,-s123slot=-1,-s123chars=1,-s123jumpvol=N"  (WANT_VOL=N) settings read back (sonic123_getJumpVolume) and live changes
 // Probe: Module._sonic123_debugInfo(n) (sonic3air/sonic123/Features.cpp), _sonic123_debugPoke / _debugWarp / _debugAction.
 import puppeteer from 'puppeteer-core';
@@ -430,9 +432,8 @@ else if (SCENARIO === 'sk-end' || SCENARIO === 's3k-end') {
 }
 
 else if (SCENARIO === 'noflightassist') {
-  // #49: -s123opt=noflightassist. The CPU Tails' respawn (fn013b26 -> AI routine 4, fn013bf8 flying in) ends at once, the Tails Assist
-  // flight is not offered; Tails as the lead (TailsPressedJumpInMidAir) is not touched.
-  const EXPECT = process.env.EXPECT_ASSIST === '1';
+  // #49: -s123opt=noflightassist. The CPU Tails' respawn (fn013b26 -> fn013bf8 flying in) is the game's own; only flying / carrying in play is
+  // blocked (the Tails Assist flight, fn013bf8 untouched); Tails as the lead (TailsPressedJumpInMidAir) is not touched.
   const FLY = [0x20, 0x21, 0x26, 0x25];
   const state1 = () => engine('debugInfo', [42]), state2 = () => engine('debugInfo', [41]), flags1 = () => engine('debugInfo', [29]);
   const tap = async (k, ms = 100) => { await focus(); await page.keyboard.down(k); await sleep(ms); await page.keyboard.up(k); };
@@ -441,15 +442,25 @@ else if (SCENARIO === 'noflightassist') {
   await levelReady();
   await sleep(1500);
   await shot('noflightassist-00-start');
-  // CPU Tails off screen: the respawn
+  // CPU Tails off screen: the respawn, the game's fly-in
   const seen = new Set();
   await poke(0xb05a, 2, 0x0010); await poke(0xb05e, 2, 0x0010);
   for (let i = 0; i < 300; i++) { const st = await state2(); if (FLY.includes(st)) seen.add(hex(st)); await sleep(50); }
   const px = await info('x'), tx = await engine('debugInfo', [17]);
-  const flewIn = seen.size > 0;
   await shot('noflightassist-01-respawn');
-  check(flewIn === EXPECT, EXPECT ? 'control run: the CPU Tails flies in (flight states seen)' : 'the CPU Tails returns without a fly-in (flight states never seen)', [...seen]);
+  check(seen.size > 0, 'the CPU Tails flies back in with his normal fly-in (flight states seen)', [...seen]);
   check(Math.abs(px - tx) < 0x200, 'he is back next to Sonic', { playerX: px, tailsX: tx });
+  // after it: Sonic runs and jumps (Up + jump would offer the Tails Assist flight); the CPU Tails never flies or carries
+  if (process.env.EXPECT_ASSIST !== '1') {
+    await focus(); await page.keyboard.down('ArrowRight'); await page.keyboard.down('ArrowUp');
+    const flew = new Set();
+    for (let i = 0; i < 8; i++) {
+      await tap('s', 100); await sleep(150); await tap('s', 80);
+      for (let k = 0; k < 15; k++) { const st = await state2(); if (FLY.includes(st)) flew.add(hex(st)); await sleep(60); }
+    }
+    await page.keyboard.up('ArrowUp'); await page.keyboard.up('ArrowRight');
+    check(flew.size === 0 && (await engine('debugInfo', [40])) === 0, 'afterwards the CPU Tails neither flies nor carries Sonic', { flew: [...flew], carrying: await engine('debugInfo', [40]) });
+  }
   // the lead Tails still flies
   await focus(); await tap('t', 120); await sleep(800);
   check((await engine('debugInfo', [21])) === 1, 'swapped: Tails is the lead', await engine('debugInfo', [21]));

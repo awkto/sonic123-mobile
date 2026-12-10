@@ -407,27 +407,6 @@ function void fn013b26()
 function void fn013bf8()
 {
 	// Tails AI flying in after respawn
-	// sonic123 (#49): option "no flight assist": no fly-in, Tails reappears at player 1 and drops (as at the end of the fly-in below)
-	if (Sonic123Menu.optionOn(SONIC123_OPTION_NOFLIGHTASSIST) && u8[0xffffb000 + 0x05] < base_state.DIED)
-	{
-		char.position.x.u16 = objA1.position.x.u16
-		char.position.y.u16 = objA1.position.y.u16
-		tails.respawn_counter = 0
-		tails.ai_routine = 0x06
-		char.control_flags = 0
-		char.velocity.x = 0
-		char.velocity.y = 0
-		char.groundspeed = 0
-		char.flags &= char.flag.UNDERWATER
-		char.flags |= char.flag.IN_AIR
-		char.hlock_countdown = 0
-		char.sprite_attributes = (char.sprite_attributes & ~sprite_attribute.PRIORITY) | (objA1.sprite_attributes & sprite_attribute.PRIORITY)
-		char.layer_flags1 = u8[A1 + 0x46]
-		char.layer_flags2 = u8[A1 + 0x47]
-		char.state = char.state.ROLLING
-		return
-	}
-
 	if (objA0.render_flags & render_flag.VISIBLE)
 	{
 		tails.flight_countdown = 0xf0

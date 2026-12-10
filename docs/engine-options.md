@@ -30,26 +30,24 @@ How to send them:
 - Both jump volumes only scale the sound called "jump" (Sonic 1 / 2: the sound effect `Jump`, `Global/Jump.wav`; A.I.R.: sound id
   0x62, `SFX_JUMP`). Other sounds, and the music, are not touched. In A.I.R. the few game objects that reuse the jump sound
   (spiral runs, barrels, some gimmicks) get quieter too.
-- "No flight assist" is only about the CPU Tails (the side character): he does not fly, so he cannot carry or lift the lead, and when
-  he respawns after being left behind there is no fly-in: he reappears at the lead and drops. Tails as the character you control
-  (Tails alone, or Tails after the sidekick switch) flies as usual. Scripted flights of the story stay (A.I.R.: the intro / Sonic-and-Tails
-  carry cutscenes, Marble Garden 2 boss; Sonic 1 / 2: whatever their scripts do on their own). A.I.R.'s "Tails Assist" setting is switched off by the option.
+- "No flight assist" is only about the CPU Tails (the side character) during normal play: he does not fly and cannot carry or lift the lead
+  (A.I.R.: the "Tails Assist" flight is not offered either). When he was left behind and respawns, the game's own fly-in is unchanged: he
+  flies back in as usual. Tails as the character you control (Tails alone, or Tails after the sidekick switch) flies as usual. Scripted flights of the story
+  stay (A.I.R.: the intro / Sonic-and-Tails carry cutscenes, Marble Garden 2 boss).
 
-## RSDKv4: how the assist is dropped (spike #47: feasible, easier than flight off for the lead)
+## RSDKv4: how the assist is dropped (spike #47: feasible)
 
 The scripts are bytecode, so the hook is engine-side and reuses what the sidekick switch (`S123Sidekick.cpp`) finds in the bytecode:
-the CPU Tails (object slot 1) flies because of his jump ability, the script function in entity value 32 (`Player2_Action_DblJumpTailsAI`,
-`ids.fnTailsAIJump`). With `s123noflightassist` set, every step that function is replaced by the do-nothing function the switch already uses
-for Sonic as sidekick (`Player2_Input_None`), so he never enters the flight state and cannot carry. His respawn (the script's fly-in
-state, `ids.stFlyIn`) is cut short: he is put at player 1 and given the game's own air state, input stays the follow AI. Tails as player 1
-has a different ability and is not touched. After the sidekick switch the same applies to Sonic-as-sidekick (he already has no ability).
-Verified on the Linux build in Sonic 2 (see the report in the PR): control run, the CPU Tails drops out of the level and flies in; with the option he
-never enters the fly-in or flight state. Test aid: `S123_TRACE_FLIGHT=1` prints player 1's flight / jump ability and the sidekick's fly-in / flight
-bits on every change.
+the CPU Tails (object slot 1) flies in play because of his jump ability, the script function in entity value 32
+(`Player2_Action_DblJumpTailsAI`, `ids.fnTailsAIJump`). With `s123noflightassist` set, every step that function is replaced by the do-nothing
+function the switch already uses for Sonic as sidekick (`Player2_Input_None`), so he never enters the flight state in play and cannot carry.
+His respawn is a state of its own (the fly-in state, `ids.stFlyIn`) and is not touched: he flies back in as without the option. Tails as
+player 1 has a different ability and is not touched. Test aid: `S123_TRACE_FLIGHT=1` prints player 1's flight / jump ability and the
+sidekick's fly-in / flight bits on every change.
 
 ## A.I.R.: the option list
 
 `-s123opt=` fills a bit set in `sonic123/MenuBridge.cpp` (`OPTION_NAMES`); the scripts read it with `Sonic123Menu.getOption(id)`
 (`Sonic123Menu.optionOn(SONIC123_OPTION_NOFLIGHTASSIST)` in `scripts/sonic123/menu.lemon`). New names are added at the end of that table
-and as a constant in the lemon file. `noflightassist`: `fn013bf8` (the CPU Tails' fly-in after a respawn, `tails_ai.lemon`) ends at once with Tails
-at player 1; `onCharacterPressedJumpInMidAir` (`character.lemon`) does not offer the Tails Assist flight. Tails as the lead is not touched.
+and as a constant in the lemon file. `noflightassist`: `onCharacterPressedJumpInMidAir` (`character.lemon`) does not offer the Tails Assist flight, so the CPU Tails does not fly or carry in play.
+His respawn fly-in (`tails_ai.lemon`) and Tails as the lead are not touched.
