@@ -27,7 +27,7 @@ import java.util.Map;
  */
 public final class ManiaArt {
     private static final String TAG = "sonic123";
-    private static final int VERSION = 1;
+    private static final int VERSION = 2; // 2: the logo is the title text only (P16)
 
     private ManiaArt() {}
 
@@ -69,43 +69,14 @@ public final class ManiaArt {
     private static Bitmap logo(Pack p) throws IOException {
         Anim a = anim(p, "Title/Logo.bin");
         if (a == null) return null;
-        int[][] f = { a.frame("Logo Wings", 0), a.frame("Ring Bottom", 0), a.frame("Ribbon Center", 0), a.frame("Game Title", 0) };
-        int[] dy = { 0, 58, 46, 84 };
-        for (int[] x : f) if (x == null) return null;
-        // parts: bitmap, x, y
-        Bitmap[] im = new Bitmap[5];
-        int[] px = new int[5], py = new int[5];
-        im[0] = frameBitmap(p, a, f[0]);
-        px[0] = f[0][7];
-        py[0] = f[0][8];
-        im[1] = mirror(im[0]);
-        px[1] = -f[0][7] - im[0].getWidth();
-        py[1] = f[0][8];
-        for (int k = 1; k < 4; k++) {
-            im[k + 1] = frameBitmap(p, a, f[k]);
-            px[k + 1] = f[k][7];
-            py[k + 1] = f[k][8] + dy[k];
-        }
-        int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE;
-        for (int k = 0; k < 5; k++) {
-            if (im[k] == null) return null;
-            x0 = Math.min(x0, px[k]);
-            y0 = Math.min(y0, py[k]);
-            x1 = Math.max(x1, px[k] + im[k].getWidth());
-            y1 = Math.max(y1, py[k] + im[k].getHeight());
-        }
-        int w = x1 - x0, h = y1 - y0;
+        // P16: the card's logo is just the "SONIC MANIA" title text (no emblem, wings, ring or ribbon): drawn larger by the menu
+        int[] f = a.frame("Game Title", 0);
+        if (f == null) return null;
+        Bitmap title = frameBitmap(p, a, f);
+        if (title == null) return null;
+        int w = title.getWidth(), h = title.getHeight();
         int[] out = new int[w * h];
-        for (int k = 0; k < 5; k++) {
-            int iw = im[k].getWidth(), ih = im[k].getHeight();
-            int[] src = new int[iw * ih];
-            im[k].getPixels(src, 0, iw, 0, 0, iw, ih);
-            for (int j = 0; j < ih; j++)
-                for (int i = 0; i < iw; i++) {
-                    int c = src[j * iw + i];
-                    if ((c >>> 24) != 0) out[(py[k] - y0 + j) * w + px[k] - x0 + i] = c;
-                }
-        }
+        title.getPixels(out, 0, w, 0, 0, w, h);
         // trim to the visible pixels
         int bx0 = w, by0 = h, bx1 = -1, by1 = -1;
         for (int j = 0; j < h; j++)

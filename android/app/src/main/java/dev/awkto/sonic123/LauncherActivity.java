@@ -704,7 +704,7 @@ public class LauncherActivity extends Activity {
             boolean px = pixelArt(lg) && !g.isCd() && !g.isMania(); // A.I.R. games: the ROM's logos, top-left aligned, a little larger
             ArtView logo = ui.art(lg, pixelArt(lg)).mode(ArtView.CONTAIN).align(0f, px || g.isMania() ? 0f : 0.5f);
             FrameLayout.LayoutParams lp = g.isMania() // the Mania emblem is tall: a bit more height, it sits above the title
-                    ? new FrameLayout.LayoutParams(ui.dp(116), ui.dp(54), Gravity.TOP | Gravity.START)
+                    ? new FrameLayout.LayoutParams(ui.dp(230), ui.dp(60), Gravity.TOP | Gravity.START)
                     : new FrameLayout.LayoutParams(ui.dp(px ? 170 : 150), ui.dp(px ? 52 : 50), Gravity.TOP | Gravity.START);
             lp.leftMargin = ui.dp(18);
             lp.topMargin = ui.dp(px ? 10 : g.isMania() ? 8 : 12);
