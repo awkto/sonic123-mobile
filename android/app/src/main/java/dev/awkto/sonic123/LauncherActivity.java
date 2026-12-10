@@ -2464,11 +2464,21 @@ public class LauncherActivity extends Activity {
             x.putExtra(CdActivity.EXTRA_START, l.nativeStart).putExtra(CdActivity.EXTRA_PLAYER, character);
             launch(g, slot, a.toArray(new String[0]), who, x);
         } else if (g.isMania()) { // Mania Mobile's direct start (version 1: slot, new game, character, zone)
-            // TODO(M1): version 2 with l.mania[4] (Encore bank) and l.mania[5] (setup word) once Mania Mobile reads it
-            ManiaFiles.request(this, java.util.Arrays.copyOf(l.mania, 4));
+            // version 2 (mode, Encore bank, setup word) once the pinned Mania Mobile reads it (ManiaFiles.DIRECTSTART_V2)
+            ManiaFiles.requestFull(this, l.mania);
+            ManiaFiles.setJumpVolume(this, jumpVolFor(g, slot));
             launch(g, slot, new String[0], who, extra);
         } else {
             launch(g, slot, l.argv(), who, extra);
+        }
+    }
+
+    /** the slot's jump volume for Mania's next run (100 when the slot has none) */
+    private int jumpVolFor(GameDef g, int slot) {
+        try {
+            return Integer.parseInt(Slots.config(this, g, slot).get(PlayModes.JUMP_VOL));
+        } catch (NumberFormatException e) {
+            return 100;
         }
     }
 
