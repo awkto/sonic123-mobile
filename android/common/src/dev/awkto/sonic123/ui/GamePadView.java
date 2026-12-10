@@ -233,10 +233,10 @@ public class GamePadView extends View {
         superY = jumpY - jumpR * 1.35f;
         if (!secondJump) superX = jumpX - jumpR * 1.05f;
         // the character swap sits at the Y position (above and left of JUMP), as in Sonic Mania; SUPER (S3&K) moves to its left
-        swapX = superX;
-        swapY = superY;
         swapR = superR * 1.1f;
-        if (swap != null) superX = swapX - swapR * 2.5f;
+        swapX = superX - jumpR * 0.12f;
+        swapY = superY - jumpR * 0.12f;
+        if (swap != null) superX = swapX - swapR * 2.4f;
 
         // utility row: gear, map, zoom, START pill, fast-forward (the swap button is by JUMP, at the Y position)
         float step = tbR * 2.45f, sw = u * (overlay ? 0.075f : 0.095f), sh = u * 0.03f;
