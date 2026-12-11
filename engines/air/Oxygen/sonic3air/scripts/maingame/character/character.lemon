@@ -98,6 +98,20 @@ function void Character.BaseUpdate.Knuckles()
 	A5 = addressof(camera.yoffset.player)	// Address: 0xffffee2c
 	A6 = 0xffffcc54							// Base address of dust cloud object
 
+#if STANDALONE
+	// sonic123 (#75): Knuckles as the CPU sidekick (Knuckles & Tails swap), as for Sonic in Character.BaseUpdate.Sonic
+	if (Sonic123.isSidekickSonic())
+	{
+		u16 backupPlayer1 = control.player1
+		u16 backupTails = control.tails
+		Sonic123.updateSonicSidekick()
+		call tableLookupAddress(0x01649c, char.base_state)
+		control.player1 = backupPlayer1
+		control.tails = backupTails
+		return
+	}
+#endif
+
 	// Check for debug mode
 	if (debug_mode.state == 0)
 	{
@@ -466,6 +480,14 @@ function void Character.UpdateNormalState.Knuckles()
 	if (updateDebugModeInput(false))
 		return
 
+#if STANDALONE
+	if (Sonic123.isSidekickSonic())
+	{
+		// sonic123 (#75): Knuckles as the CPU sidekick: AI input (no glide / climb: the AI never presses jump in the air)
+		control.player1 = (player2.control_override == 0) ? Sonic123.sidekickControl : control.tails
+	}
+	else
+#endif
 	if (player1.control_override == 0)
 	{
 		// Set player 1 control state
@@ -1088,8 +1110,8 @@ function void Tails.CheckCatchSonic()
 #if STANDALONE
 	if (A1 == 0xffffb04a)
 	{
-		// sonic123 (#32): Tails as player 1 catching the CPU Sonic: not while his AI presses down
-		if ((Sonic123.sidekickControl >> 8) & CONTROL_DOWN)
+		// sonic123 (#32): Tails as player 1 catching the CPU Sonic: not while his AI presses down; never Knuckles (#75)
+		if (((Sonic123.sidekickControl >> 8) & CONTROL_DOWN) || Sonic123.swapMode() == 2)
 			return
 	}
 	else

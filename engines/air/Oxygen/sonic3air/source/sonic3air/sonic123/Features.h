@@ -62,6 +62,7 @@ namespace sonic123
 		std::atomic<int> mRequestedMusicVolume { -1 };	// #60: 0..100, A.I.R.'s own Music volume option (settings.json Audio.MusicVolume)
 		std::atomic<int> mRequestedSoundVolume { -1 };	// #60: 0..100, A.I.R.'s Sound volume option (Audio.SoundVolume)
 		int mArgMusicVolume = -1, mArgSoundVolume = -1;	// #60: -s123musicvol= / -s123sfxvol= (this run only, not saved)
+		int mArgSkipWaiting = -1;					// #70: -s123skip= (this run only, not saved)
 		int mArgJumpVolume = -1;					// #48: -s123jumpvol= (this run only, not saved)
 		std::atomic<int> mSkipRequest { 0 };		// On-screen Skip button pressed (#24), taken by the scripts
 		int mSkippableFrames = 0;					// > 0 while a skippable wait runs (set by the scripts each frame)	// SHAPE_WIDE / SHAPE_4_3 (not saved: the platform layer sets it)
@@ -88,6 +89,10 @@ namespace sonic123
 		// Called from the game scripts
 		void setLevelContext(bool inLevel);
 
+		// #70: upstream's skippable cutscenes (Game::isInSkippableCutscene), called by Game each simulation frame while one runs:
+		// true when they should run fast now: skip setting "automatic", or "on button press" and the on-screen Skip was pressed
+		bool wantsCutsceneSkip();
+
 	private:
 		void updateInput();
 		void updateFastForward();
@@ -96,6 +101,7 @@ namespace sonic123
 		void publishState();
 
 	private:
+		bool mCutsceneSkipLatched = false;	// #70: Skip was pressed during this cutscene
 		bool mFastForwardToggled = false;
 		bool mFastForwardActive = false;
 		float mAppliedSpeed = 1.0f;
@@ -152,7 +158,7 @@ extern "C"
 														// 25/26 player 1 / sidekick base state, 27 sidekick control flags, 28 screen width,
 														// 29/30 player 1 / sidekick flags, 31 player 1 input,
 														// 32..38 see Features.cpp, 39 collision list size (#22: must stay even, < 0x80),
-														// 40..43 carrying, sidekick / player 1 state, sidekick y velocity (#31, #32)
+														// 40..43 carrying, sidekick / player 1 state, sidekick y velocity (#31, #32), 44 skippable cutscene running (#70), 45 player 1 x speed, 46 control override
 
 	// #12 sidekick switch (Sonic & Tails)
 	void sonic123_swapCharacter();						// Swap who you control (ignored while not possible, see the state)

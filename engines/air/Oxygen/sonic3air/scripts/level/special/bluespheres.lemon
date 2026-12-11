@@ -38,7 +38,11 @@ function void SpecialStage()
 #if STANDALONE
 	// Add a small artificial delay here
 	for (u8 i = 0; i < 24; ++i)
+	{
+		if (Sonic123.skipWaiting())		// sonic123 (#72)
+			break
 		yieldInWhiteScreen()
+	}
 #else
 	set_status_register(0x2700)
 #endif
@@ -1728,6 +1732,11 @@ function void fn009b62()
 		if (kosinski.waiting_modules == 0)
 		{
 			bluespheres.lifted_height = 0
+		#if STANDALONE
+			// sonic123 (#72): skip the wait before the emerald is taken (the jingle still plays; emerald, rings and return are unchanged)
+			if (bluespheres.emerald_jingle_countdown > 1 && Sonic123.skipWaiting())
+				bluespheres.emerald_jingle_countdown = 1
+		#endif
 			--bluespheres.emerald_jingle_countdown
 			if (bluespheres.emerald_jingle_countdown == 0)
 			{
