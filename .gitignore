@@ -15,6 +15,7 @@ engines/air/**/build/_emscripten/build/
 engines/air/**/build/_android/**/build/
 engines/air/**/build/_android/app/.cxx/
 engines/air/**/build/_android/app/src/main/assets/
+/android/s3app/air-assets/
 # A.I.R. audio is fetched by tools/fetch-air-audio.sh, not committed
 engines/air/Oxygen/sonic3air/data/audio/
 # sonic123: packed data from tools/air/pack-data.sh
