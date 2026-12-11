@@ -10,7 +10,11 @@ public class SkApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        // the game runs in its own process (:air): a WebView there (the pause page) needs its own data directory
+        String proc = Application.getProcessName();
+        if (proc != null && proc.endsWith(":air")) android.webkit.WebView.setDataDirectorySuffix("air");
         GameMenuHost.launcherClass = "dev.awkto.sonicknuckles.MainActivity";
         GameMenuHost.customPause = new SkPause();
+        GameMenuHost.noSuperButton = true;
     }
 }

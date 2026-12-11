@@ -51,6 +51,8 @@ public final class GameMenuHost {
     }
 
     public static CustomPause customPause;
+    /** the standalone apps play with JUMP alone on the right (the second press in mid-air transforms): no SUPER button */
+    public static boolean noSuperButton;
     private boolean customUp;
 
     /** what the host needs from an engine */

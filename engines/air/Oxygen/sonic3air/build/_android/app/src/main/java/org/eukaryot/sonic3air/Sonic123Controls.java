@@ -170,10 +170,17 @@ final class Sonic123Controls implements GamePadView.Host
 		final int wantShape = portrait ? 1 : 0;
 		if (shape != wantShape)
 		{
+			final boolean rotated = shape >= 0;
 			shape = wantShape;
 			try
 			{
 				Sonic123Native.setScreenShape(wantShape);
+				// a rotation is a focus loss for A.I.R. ("Tap to continue"), and taps on the picture do not reach it with our controls:
+				// leave that state once the window has settled
+				if (rotated)
+					layout.postDelayed(() -> {
+						try { Sonic123Native.resumeFromFocusLoss(); } catch (UnsatisfiedLinkError ignored) {}
+					}, 700);
 			}
 			catch (UnsatisfiedLinkError ignored)
 			{
@@ -215,7 +222,7 @@ final class Sonic123Controls implements GamePadView.Host
 		MenuPrefs.set(activity, MenuPrefs.ZOOM, z);
 		Sonic123Menu.applyZoom(activity);
 	}
-	@Override public boolean hasSuper()						{ return true; }	// Y: Super transform in mid-air / cancel
+	@Override public boolean hasSuper()						{ return !dev.awkto.sonic123.menu.GameMenuHost.noSuperButton; }	// Y: Super transform in mid-air / cancel
 
 	@Override
 	public int state()
