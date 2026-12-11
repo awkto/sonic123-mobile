@@ -1408,7 +1408,7 @@ public class LauncherActivity extends Activity {
                 sc.mode = "mania";
                 ngRender();
             }), tileW(0));
-            row.addView(modeTile("Encore", !plus ? "Needs Plus" : !encoreOk ? "All 3 Encore saves in use" : "Two characters, Encore levels",
+            row.addView(modeTile("Encore", !plus ? "Needs Plus" : !encoreOk ? "All 8 Encore saves in use" : "Two characters, Encore levels",
                     art.get("mania/ghz-encore") != null ? "mania/ghz-encore" : null, 0xFFE5484D,
                     sc.mode.equals("encore"), encoreOk, !encoreOk ? "lock" : null, v -> {
                         sc.mode = "encore";
@@ -2900,7 +2900,7 @@ public class LauncherActivity extends Activity {
     private void startNew(GameDef g, int slot, GameDef.Char ch, SlotConfig sc) {
         sc.character = ch.id;
         if (g.isAir()) sc.mode = g.id; // the cartridge
-        if (g.isMania()) { // Encore: one of the game's 3 Encore banks, the first free (or this slot's own), kept in the slot's setup
+        if (g.isMania()) { // Encore: one of the game's 8 Encore banks, the first free (or this slot's own), kept in the slot's setup
             if (slot >= 0 && !sc.mode.equals("encore")) Slots.clearEncoreBank(this, slot);
             sc.bank = -1;
             if (sc.mode.equals("encore") && slot >= 0) {

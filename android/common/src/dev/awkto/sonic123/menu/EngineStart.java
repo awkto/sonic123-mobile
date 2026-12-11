@@ -108,7 +108,7 @@ public final class EngineStart {
                 break;
             }
             case "mania":
-                // Encore: the first number is the save bank (0-2), whatever the app slot; Mania Mode: the slot
+                // Encore: the first number is the save bank (0-7), whatever the app slot; Mania Mode: the slot
                 l.mania = new int[] { c.mode.equals("encore") && slot >= 0 ? c.encoreBank() : slot, 1, ch, -1, c.mode.equals("encore") ? 1 : 0, maniaSetup(c) };
                 break;
             case "s3k":

@@ -89,7 +89,7 @@ public final class ManiaFiles {
      * in the game folder, used once): slot 0-7 or -1 = no save, a new game with a character (0 Sonic & Tails, 1 Sonic,
      * 2 Tails, 3 Knuckles, 4 Mighty, 5 Ray), a finished slot's zone (-1 = its own). null = no request (the title and menus).
      */
-    /** DirectStart.bin version 2 (Mania Mobile wave2-mania; README): reserved[0] = mode 0 Mania / 1 Encore (+ the Encore bank 0-2
+    /** DirectStart.bin version 2 (Mania Mobile wave2-mania; README): reserved[0] = mode 0 Mania / 1 Encore (+ the Encore bank 0-7
      *  in bits 8-15), reserved[1] = the setup word. Off until the pinned engine reads it: an older engine ignores a v2 file. */
     public static final boolean DIRECTSTART_V2 = true;
 
