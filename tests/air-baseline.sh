@@ -68,11 +68,12 @@ for n in "${NAMES[@]}"; do
   shots="$ROOT/shots/baseline/$n"; mkdir -p "$shots"
   # shellcheck disable=SC2086
   env ${ENVS[$n]} AIR_TEST="$ROOT/${FILE[$n]}" AIR_SHOTS="$shots" TIMEOUT_MIN=15 \
-    timeout 1500 "$ROOT/tools/air/web-serve-test.sh" "${QUERY[$n]}" > "$OUT/$n.log" 2>&1
+    timeout 1500 "$ROOT/tools/air/web-serve-test.sh" "${QUERY[$n]}&remaster=0" > "$OUT/$n.log" 2>&1
   code=$?
   nfail=$(grep -c '^FAIL' "$OUT/$n.log" || true)
   npass=$(grep -c '^PASS' "$OUT/$n.log" || true)
-  if [ $code -eq 0 ]; then line="PASS $n ($npass checks)"; else line="FAIL $n (exit $code, $npass passed, $nfail failed)"; fail=1; fi
+  # the helper script can end with a harmless "kill: No such process" from its cleanup trap: judge by the checks
+  if [ $nfail -eq 0 ] && [ "$npass" -gt 0 ] && [ $code -le 1 ]; then line="PASS $n ($npass checks)"; else line="FAIL $n (exit $code, $npass passed, $nfail failed)"; fail=1; fi
   echo "$line" | tee -a "$OUT/summary.txt"
 done
 

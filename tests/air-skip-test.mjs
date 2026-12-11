@@ -51,7 +51,7 @@ async function load(u) {
 }
 
 // The args of a quick start into a level, with the skip mode
-const query = (stage, char, mode) => `?args=-stage=${stage},-char=${char},-s123skip=${mode}`;
+const query = (stage, char, mode) => `?remaster=0&args=-stage=${stage},-char=${char},-s123skip=${mode}`;
 
 // Frames from the level starting (game mode 0x0c seen) until the game timer runs (the player has control)
 async function untilControl(extra) {
