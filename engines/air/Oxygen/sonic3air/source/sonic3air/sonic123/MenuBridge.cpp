@@ -389,6 +389,31 @@ extern "C"
 	SONIC123_EXPORT int sonic123_menuGetState()				{ return sonic123::MenuBridge::instance().mState.load() & 0x0f; }
 	SONIC123_EXPORT void sonic123_menuRequest(int request)	{ sonic123::MenuBridge::instance().mRequest.store(request); }
 
+	// #66: the game's own emerald table (0xffffffb2 + emerald: bit 0 Chaos Emerald, bit 1 Super Emerald)
+	SONIC123_EXPORT int sonic123_getEmeralds()
+	{
+		if (!EmulatorInterface::hasInstance())
+			return 0;
+		EmulatorInterface& emu = EmulatorInterface::instance();
+		int bits = 0;
+		for (int i = 0; i < 7; ++i)
+		{
+			const int e = emu.readMemory8(0xffffffb2 + i);
+			bits |= (e & 1) << i;
+			bits |= ((e >> 1) & 1) << (8 + i);
+		}
+		return bits;
+	}
+
+	// #67: option 0 of OPTION_NAMES (noflightassist)
+	SONIC123_EXPORT void sonic123_setNoFlightAssist(int on)
+	{
+		if (on)
+			sonic123::MenuBridge::instance().mOptions |= 1u;
+		else
+			sonic123::MenuBridge::instance().mOptions &= ~1u;
+	}
+
 	SONIC123_EXPORT int sonic123_menuInfo(int what)
 	{
 		if (!EmulatorInterface::hasInstance())
@@ -422,6 +447,8 @@ extern "C"
 	{
 		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Menu_nativeState(JNIEnv*, jclass)				{ return sonic123_menuGetState(); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Menu_nativeRequest(JNIEnv*, jclass, jint request)	{ sonic123_menuRequest(request); }
+		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_getEmeralds(JNIEnv*, jclass)					{ return sonic123_getEmeralds(); }
+		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setNoFlightAssist(JNIEnv*, jclass, jboolean on)	{ sonic123_setNoFlightAssist(on ? 1 : 0); }
 		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Menu_nativeInfo(JNIEnv*, jclass, jint what)		{ return sonic123_menuInfo(what); }
 	}
 #endif

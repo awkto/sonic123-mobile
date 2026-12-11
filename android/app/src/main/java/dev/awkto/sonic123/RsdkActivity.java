@@ -66,6 +66,8 @@ public class RsdkActivity extends SDLActivity {
     public static native void nativeSetSidekickMode(int mode); // what Sonic does while you play Tails: 0 follows (AI), 1 stands still
     public static native void nativeSetMusicVolume(int percent); // #60: engine music volume 0..100 (saved in settings.ini)
     public static native void nativeSetSfxVolume(int percent); // #60: engine sound effect volume 0..100 (the jump volume scales on top)
+    public static native int nativeGetEmeralds(); // #66: the live emerald bitmask (bit i = emerald i)
+    public static native void nativeSetSpindash(boolean on); // #67: Sonic 1's spin dash option (the game's own, saved)
     public static native void nativeSetJumpVolume(int percent); // #46: volume of the jump sound only, 0..100 (applies to the next jump)
     public static native void nativeSetNoFlightAssist(int on); // #47: 1 = the CPU Tails does not fly / carry
     /** nativeGetState() bits for a swap button: show it while STATE_SWAP_AVAILABLE, dim it without STATE_SWAP_READY */

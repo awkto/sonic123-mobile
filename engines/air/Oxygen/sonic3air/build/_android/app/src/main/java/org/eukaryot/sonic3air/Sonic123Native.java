@@ -27,6 +27,12 @@ public final class Sonic123Native
 	/** On-screen Skip button (#24): skips the running end-of-level wait, as a button press does (mode "on press"). */
 	public static native void requestSkip();
 
+	/** #66: live emeralds: bits 0-6 Chaos Emeralds, bits 8-14 Super Emeralds. */
+	public static native int getEmeralds();
+
+	/** #67: "no flight assist" on or off, live (also with -s123opt=noflightassist at launch); the CPU Tails' fly-in stays. */
+	public static native void setNoFlightAssist(boolean on);
+
 	/** #60: music volume 0..100 (A.I.R.'s Music volume option, saved in settings.json). */
 	public static native void setMusicVolume(int percent);
 

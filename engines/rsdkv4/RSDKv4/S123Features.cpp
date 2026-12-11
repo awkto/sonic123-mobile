@@ -129,6 +129,7 @@ static std::atomic<int> reqSkip(0);
 static std::atomic<int> reqZoom(-1);
 static std::atomic<int> reqZoomCycle(0);
 static std::atomic<int> reqMusicVol(-1), reqSfxVol(-1); // #60
+static std::atomic<int> wantSpindash(-1); // #67: s123spindash= / live, -1 = leave the game's option
 static int argMusicVol = -1, argSfxVol = -1;             // #60: s123musicvol= / s123sfxvol=, applied after settings.ini
 static std::atomic<int> stateBits(0);
 
@@ -151,6 +152,8 @@ bool S123_IsJumpSfx(const char *f, const char *name)
 }
 void S123_SetMusicVolume(int percent) { reqMusicVol.store(Clamp(percent, 0, 100)); }
 void S123_SetSfxVolume(int percent) { reqSfxVol.store(Clamp(percent, 0, 100)); }
+int S123_GetEmeralds() { return GetGlobalVariableByName("specialStage.emeralds"); }
+void S123_SetSpindash(int on) { wantSpindash.store(on ? 1 : 0); }
 void S123_CycleZoom(int dir) { reqZoomCycle.fetch_add(dir < 0 ? -1 : 1); }
 int S123_GetState() { return stateBits.load(); }
 
@@ -183,6 +186,8 @@ bool S123_ParseArgument(const char *a)
         argMusicVol = Clamp(atoi(a + 13), 0, 100);
     else if (!strncmp(a, "s123sfxvol=", 11)) // #60: this run's sound effect volume, 0..100
         argSfxVol = Clamp(atoi(a + 11), 0, 100);
+    else if (!strncmp(a, "s123spindash=", 13)) // #67: Sonic 1's spin dash option, this run
+        wantSpindash.store(atoi(a + 13) ? 1 : 0);
     else if (!strncmp(a, "s123list=", 9))
         s123QuickList = atoi(a + 9);
     else if (!strncmp(a, "s123warp=", 9)) {
@@ -519,6 +524,24 @@ static void ApplyRequests()
             }
         }
     }
+    {
+        // #67: Sonic 1's spin dash option lives in the save RAM (value 35, spindashEnabled); the game reads it when the player is set up and
+        // in its options menu. Kept at the wanted value (the start-up of the game sets it from the file), saved when it changes.
+        int sd = wantSpindash.load();
+        if (sd >= 0 && Engine.gameType == GAME_SONIC1 && saveRAM[35] != sd) {
+            saveRAM[35] = sd;
+            WriteSaveRAMData();
+            printf("sonic123: spin dash %s\n", sd ? "on" : "off");
+        }
+    }
+    if (getenv("S123_TRACE_STATE")) { // test aid: emeralds, the spin dash option and player 1's position / speed every 6 steps
+        static int n = 0, lastEm = -1, lastSd = -1;
+        if (++n % 6 == 0 || GetGlobalVariableByName("specialStage.emeralds") != lastEm || saveRAM[35] != lastSd) {
+            lastEm = GetGlobalVariableByName("specialStage.emeralds");
+            lastSd = saveRAM[35];
+            printf("sonic123: state emeralds %d spindash %d x %d xvel %d y %d\n", lastEm, lastSd, objectEntityList[0].xpos >> 16, objectEntityList[0].xvel, objectEntityList[0].ypos >> 16);
+        }
+    }
     if ((v = reqZoomCycle.exchange(0)) != 0) {
         zoomLevel = zoomCfg = ((zoomLevel + v) % S123_ZOOM_COUNT + S123_ZOOM_COUNT) % S123_ZOOM_COUNT;
         printf("sonic123: zoom level %d\n", zoomLevel);
@@ -726,6 +749,8 @@ EMSCRIPTEN_KEEPALIVE void s123_set_music_volume(int percent) { S123_SetMusicVolu
 EMSCRIPTEN_KEEPALIVE void s123_set_sfx_volume(int percent) { S123_SetSfxVolume(percent); }
 EMSCRIPTEN_KEEPALIVE int s123_music_volume() { return bgmVolume; }
 EMSCRIPTEN_KEEPALIVE int s123_sfx_volume() { return sfxVolume; }
+EMSCRIPTEN_KEEPALIVE int s123_emeralds() { return S123_GetEmeralds(); }
+EMSCRIPTEN_KEEPALIVE void s123_set_spindash(int on) { S123_SetSpindash(on); }
 EMSCRIPTEN_KEEPALIVE void s123_set_jump_volume(int percent) { S123_SetJumpVolume(percent); }
 EMSCRIPTEN_KEEPALIVE int s123_jump_volume() { return S123_JumpVolume(); }
 EMSCRIPTEN_KEEPALIVE int s123_state() { return S123_GetState(); }
@@ -798,6 +823,8 @@ JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetZoom(JNIEnv
 JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeCycleZoom(JNIEnv *, jclass, jint dir) { S123_CycleZoom(dir); }
 JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetMusicVolume(JNIEnv *, jclass, jint percent) { S123_SetMusicVolume(percent); }
 JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetSfxVolume(JNIEnv *, jclass, jint percent) { S123_SetSfxVolume(percent); }
+JNIEXPORT jint JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeGetEmeralds(JNIEnv *, jclass) { return S123_GetEmeralds(); }
+JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetSpindash(JNIEnv *, jclass, jboolean on) { S123_SetSpindash(on); }
 JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetJumpVolume(JNIEnv *, jclass, jint percent) { S123_SetJumpVolume(percent); }
 JNIEXPORT jint JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeGetState(JNIEnv *, jclass) { return S123_GetState(); }
 }

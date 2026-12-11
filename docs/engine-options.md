@@ -15,6 +15,18 @@ so a run without them behaves as before.
 | A.I.R. (S3 / S&K / S3&K) | jump volume (#48) | `-s123jumpvol=N` | 0-100 | 100 | `Sonic123Native.setJumpVolume(int)` (next jump); web `_sonic123_setJumpVolume(n)` / `_sonic123_getJumpVolume()` | `settings.json` `Sonic123.JumpVolume` (live calls saved, the argument this run only) |
 | A.I.R. (S3 / S&K / S3&K) | no flight assist (#49) | `-s123opt=noflightassist` (a list: `-s123opt=a:b`, names joined by `:`; unknown names are ignored) | the name | not set | restart the run | no |
 
+## Emeralds and live switches for the redesigned menus (#66, #67)
+
+| Engine | Call | Meaning |
+|---|---|---|
+| RSDKv4 (Sonic 1 / 2) | `RsdkActivity.nativeGetEmeralds()`; web `Module._s123_emeralds()` | live emerald bitmask (bit i = emerald i), the script global `specialStage.emeralds` |
+| RSDKv4 (Sonic 1) | `s123spindash=0\|1`; `RsdkActivity.nativeSetSpindash(boolean)`; web `Module._s123_set_spindash(n)` | the 2013 game's own spin dash option (save RAM value 35, `spindashEnabled`); kept at the wanted value for the run and saved. Ignored in Sonic 2 |
+| RSDKv4 | `RsdkActivity.nativeSetNoFlightAssist(int)` | works live, in the middle of an act |
+| A.I.R. | `Sonic123Native.getEmeralds()`; web `Module._sonic123_getEmeralds()` | bits 0-6 Chaos Emeralds, bits 8-14 Super Emeralds (the game's emerald table) |
+| A.I.R. | `Sonic123Native.setNoFlightAssist(boolean)`; web `Module._sonic123_setNoFlightAssist(n)` | the same option as `-s123opt=noflightassist`, switchable live; the fly-in stays |
+
+Test aids (RSDKv4): `S123_TRACE_STATE=1` prints emeralds, the spin dash flag and player 1's position / speed every 6 steps; web `Module._s123_info(45)` is the CPU Tails' jump ability (1 none, 2 his flight), `_s123_info(46)` the spin dash flag. Switching "no flight assist" off live puts his own ability back (not while Sonic is the sidekick after a swap).
+
 Music, SFX and jump volume combine: the jump sound is played at SFX volume x jump volume. A.I.R.'s own Options menu changes the same
 music / sound settings (and is not shown when the app's menu runs it). With the arguments, a run starts at the slot's / app's values
 without touching the stored defaults in A.I.R. (RSDKv4 writes the volumes back with its other settings, as all of its settings are).

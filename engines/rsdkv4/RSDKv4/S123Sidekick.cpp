@@ -669,8 +669,23 @@ void S123_SidekickStep()
     // what lets him follow in the air and carry player 1; the do-nothing function replaces it, so he walks and jumps only. His respawn
     // (the script's fly-in state after being left behind) is a state of its own and stays as the game has it.
     // Tails as player 1 (alone, or after the switch) has another ability and is not touched.
-    if (noAssist.load() && ids.valid && objectEntityList[1].values[32] == ids.fnTailsAIJump)
-        objectEntityList[1].values[32] = ids.fnNone;
+    {
+        // live switch (#67): put the CPU Tails' own ability back when the option is turned off (not while Sonic is the sidekick)
+        static bool replaced = false;
+        if (swapped)
+            replaced = false;
+        if (ids.valid && noAssist.load() && objectEntityList[1].values[32] == ids.fnTailsAIJump) {
+            objectEntityList[1].values[32] = ids.fnNone;
+            replaced = true;
+        }
+        else if (ids.valid && !noAssist.load() && replaced && !swapped) {
+            if (objectEntityList[1].values[32] == ids.fnNone)
+                objectEntityList[1].values[32] = ids.fnTailsAIJump;
+            replaced = false;
+        }
+        if (!ids.valid)
+            replaced = false;
+    }
     if (ids.valid && getenv("S123_TRACE_FLIGHT")) { // test aid: player 1's flight / jump ability and the CPU sidekick's fly-in and flight, on every change
         static int lastFly = -1, lastAbility = -2, lastFlyIn = -1, lastAbility2 = -2;
         int fly = TailsFlying(&objectEntityList[0]), ability = objectEntityList[0].values[32], flyIn = (objectEntityList[1].state == ids.stFlyIn) | (objectEntityList[1].state == ids.stFly) << 1;
@@ -985,6 +1000,11 @@ int S123_SidekickInfo(int what)
         case 9: return sidekickMode;
         case 10: return b->state == ids.stFlyIn || fallIn; // coming back (flying in, or falling in: #31)
         case 11: return objectEntityList[0].type == ids.tTails ? 1 : objectEntityList[0].type == ids.tPlayer ? 0 : -1;
+        case 25: return b->values[32] == ids.fnNone ? 1 : b->values[32] == ids.fnTailsAIJump ? 2 : 0; // #67: the CPU Tails' jump ability: none / his flight / other
+        case 26: return saveRAM[35]; // #67: Sonic 1's spin dash option
+        case 27: return b->values[32]; // test probes #67
+        case 28: return ids.fnNone;
+        case 29: return ids.fnTailsAIJump;
         case 24: return objectEntityList[0].values[32] == ids.fnNone ? 1 : objectEntityList[0].values[32] == ids.fnDblJumpTails ? 2 : 0; // #47: player 1's jump ability: none / Tails' flight / other
         case 12: return b->values[44] == ids.fnNone ? 1 : b->values[44] == ids.fnAIFollow ? 2 : 3; // sidekick input: none / AI / other
         case 13: return b->up | b->down << 1 | b->left << 2 | b->right << 3 | b->jumpPress << 4 | b->jumpHold << 5;
