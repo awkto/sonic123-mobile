@@ -1,5 +1,5 @@
 diff --git a/android/app/src/main/java/dev/awkto/timeflash/TouchControlsView.java b/android/app/src/main/java/dev/awkto/timeflash/TouchControlsView.java
-index b680349..1538fe7 100644
+index b680349..f8bad19 100644
 --- a/android/app/src/main/java/dev/awkto/timeflash/TouchControlsView.java
 +++ b/android/app/src/main/java/dev/awkto/timeflash/TouchControlsView.java
 @@ -42,6 +42,8 @@ public class TouchControlsView extends View {
@@ -53,7 +53,7 @@ index b680349..1538fe7 100644
      }
  
      public void reloadPrefs() {
-@@ -292,8 +297,43 @@ public class TouchControlsView extends View {
+@@ -292,8 +297,45 @@ public class TouchControlsView extends View {
          }
      }
  
@@ -79,7 +79,9 @@ index b680349..1538fe7 100644
 +            hi = Math.max(hi, x + btnR);
 +        }
 +        if (n == 0) return;
-+        float areaL = dpadX + dpadR, areaR = getWidth() - btnR * 0.3f, cx = (areaL + getWidth()) / 2f;
++        float areaL = dpadX + dpadR, areaR = getWidth() - btnR * 0.3f;
++        if (overlay) areaL = Math.max(areaL, getWidth() / 2f); // landscape: the right half of the screen
++        float cx = (areaL + getWidth()) / 2f;
 +        if (n == 1) {
 +            solo = true;
 +            curR = btnR * 1.3f;
@@ -98,7 +100,7 @@ index b680349..1538fe7 100644
          switch (i) {
              case 0: return new float[] { abxyX, abxyY + abxySpread };
              case 1: return new float[] { abxyX + abxySpread, abxyY };
-@@ -302,9 +342,16 @@ public class TouchControlsView extends View {
+@@ -302,9 +344,16 @@ public class TouchControlsView extends View {
          }
      }
  
@@ -116,7 +118,7 @@ index b680349..1538fe7 100644
          for (int i = 0; i < 4; i++) {
              if (!faceShown[i]) continue;
              float[] p = facePos(i);
-@@ -320,14 +367,12 @@ public class TouchControlsView extends View {
+@@ -320,14 +369,12 @@ public class TouchControlsView extends View {
      }
  
      private int[] capture(float x, float y) {
@@ -132,7 +134,7 @@ index b680349..1538fe7 100644
          // loose fallback in the portrait panel: left half steers, right half jumps
          if (!overlay && x < getWidth() / 2f) return new int[] { CTRL_DPAD, dpadMask(x, y) };
          if (!overlay) return new int[] { CTRL_BUTTONS, JUMP };
-@@ -379,6 +424,8 @@ public class TouchControlsView extends View {
+@@ -379,6 +426,8 @@ public class TouchControlsView extends View {
          if (newMask != mask) {
              if (haptics && (newMask & ~mask) != 0)
                  performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
@@ -141,7 +143,7 @@ index b680349..1538fe7 100644
              mask = newMask;
              send();
              invalidate();
-@@ -388,7 +435,7 @@ public class TouchControlsView extends View {
+@@ -388,7 +437,7 @@ public class TouchControlsView extends View {
  
      private void send() {
          try {
@@ -150,7 +152,7 @@ index b680349..1538fe7 100644
          } catch (UnsatisfiedLinkError ignored) {
              // layout preview without the engine
          }
-@@ -409,8 +456,6 @@ public class TouchControlsView extends View {
+@@ -409,8 +458,6 @@ public class TouchControlsView extends View {
      @Override
      protected void onDraw(Canvas c) {
          int base = Color.rgb(62, 64, 84), lit = Color.rgb(140, 150, 230), edge = Color.rgb(205, 205, 225);
@@ -159,7 +161,7 @@ index b680349..1538fe7 100644
          if (cycleZoom != null) drawZoom(c, (mask & ZOOMBTN) != 0, base, lit, edge);
          drawFF(c, (mask & FF) != 0, base, lit, edge);
          if (gamepadMode) {
-@@ -452,15 +497,15 @@ public class TouchControlsView extends View {
+@@ -452,15 +499,15 @@ public class TouchControlsView extends View {
              float[] p = facePos(i);
              boolean on = faceAction[i] != 0 && (mask & faceAction[i]) != 0 && pressedFace(i);
              fill.setColor(col(on ? tints[i] : base, 1f));
