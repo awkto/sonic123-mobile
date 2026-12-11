@@ -1384,12 +1384,12 @@ public class LauncherActivity extends Activity {
             s.body.addView(secKicker("Play mode"));
             LinearLayout row = ui.row();
             boolean plus = ManiaFiles.plusOn(this), encoreOk = plus && n.slot < 3;
-            row.addView(modeTile("Mania", "The main game", "mania/zone-0", 0xFF1D6FE5, sc.mode.equals("mania"), true, null, v -> {
+            row.addView(modeTile("Mania", "The main game", "mania/ghz", 0xFF1D6FE5, sc.mode.equals("mania"), true, null, v -> {
                 sc.mode = "mania";
                 ngRender();
             }), tileW(0));
             row.addView(modeTile("Encore", !plus ? "Needs Plus" : n.slot >= 3 ? "3 Encore saves" : "Two characters, Encore levels",
-                    art.get("mania/zone-enc-0") != null ? "mania/zone-enc-0" : null, 0xFFE5484D,
+                    art.get("mania/ghz-encore") != null ? "mania/ghz-encore" : null, 0xFFE5484D,
                     sc.mode.equals("encore"), encoreOk, !encoreOk ? "lock" : null, v -> {
                         sc.mode = "encore";
                         ngRender();
@@ -1621,9 +1621,9 @@ public class LauncherActivity extends Activity {
         d.setStroke(ui.dp(on ? 2.5f : 1), on ? accent : MenuUi.LINE2);
         t.setBackground(d);
         if (artName != null) {
-            boolean pic = artName.startsWith("mania/zone");
+            boolean pic = artName.startsWith("mania/ghz");
             ArtView a = ui.art(artName, pixelArt(artName)).mode(ArtView.CONTAIN);
-            t.addView(a, new LinearLayout.LayoutParams(ui.dp(pic ? 96 : 84), ui.dp(pic ? 50 : 34)));
+            t.addView(a, new LinearLayout.LayoutParams(ui.dp(pic ? 112 : 84), ui.dp(pic ? 66 : 34)));
         } else {
             View dot = new View(this);
             dot.setBackground(ui.roundDp(accent, 6));
