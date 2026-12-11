@@ -29,6 +29,7 @@ import dev.awkto.sonic123.mania.ManiaActivity;
 import dev.awkto.sonic123.mania.ManiaFiles;
 import dev.awkto.sonic123.ui.FullScreen;
 import dev.awkto.sonic123.menu.CdArt;
+import dev.awkto.sonic123.menu.CdPadIcon;
 import dev.awkto.sonic123.menu.EngineStart;
 import dev.awkto.sonic123.menu.OptionsPage;
 import dev.awkto.sonic123.menu.PlayModes;
@@ -1371,7 +1372,10 @@ public class LauncherActivity extends Activity {
                 int mi = MenuPrefs.cdModeIndex(id);
                 String lab = MenuPrefs.CD_MODE.values[mi];
                 String hint = n.periodKind ? "No time travel" : new String[] { "10 rings a trip", "Travel any time", "Posts, then free", "The original" }[i];
-                row.addView(modeTile(lab, hint, null, MenuPrefs.CD_MODE_COLORS[mi], sc.mode.equals(id), true, null, v -> {
+                // a picture on each: Palmtree Panic 1 in the period (drawn from the game's stage data), or the pad of the mode
+                final String pic = n.periodKind ? "cd/pp-" + new String[] { "past", "present", "good", "bad" }[i] : null;
+                View artView = n.periodKind ? (art.get(pic) != null ? ui.art(pic, true).mode(ArtView.COVER) : null) : new CdPadIcon(this, id);
+                row.addView(pictureTile(lab, hint, artView, MenuPrefs.CD_MODE_COLORS[mi], sc.mode.equals(id), v -> {
                     sc.mode = id;
                     ngRender();
                 }), tileW(i, ids.length));
@@ -1655,6 +1659,36 @@ public class LauncherActivity extends Activity {
         t.setContentDescription("Play mode " + label + (on ? ", selected" : "") + (lock != null ? ", locked: " + hint : ""));
         if (!enabled) t.setAlpha(0.45f);
         else MenuUi.pressable(t, l);
+        return t;
+    }
+
+    /** a mode tile with a wide picture on top (the mockup's tiles): the picture, the name and a hint; gold outline when picked */
+    private View pictureTile(String label, String hint, View pic, int accent, boolean on, View.OnClickListener l) {
+        LinearLayout t = ui.column();
+        t.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(6));
+        GradientDrawable d = ui.roundDp(on ? 0xFF2B2A1C : MenuUi.PANEL2, 14);
+        d.setStroke(ui.dp(2), on ? MenuUi.GOLD : MenuUi.LINE2);
+        t.setBackground(d);
+        FrameLayout box = ui.frame();
+        box.setBackground(ui.roundDp(0xFF0A1030, 9));
+        ui.clipRound(box, 9);
+        if (pic != null) box.addView(pic, new FrameLayout.LayoutParams(MenuUi.MATCH, MenuUi.MATCH));
+        else {
+            View dot = new View(this);
+            dot.setBackground(ui.roundDp(accent, 6));
+            FrameLayout.LayoutParams dp = new FrameLayout.LayoutParams(ui.dp(34), ui.dp(12), Gravity.CENTER);
+            box.addView(dot, dp);
+        }
+        t.addView(box, new LinearLayout.LayoutParams(MenuUi.MATCH, ui.dp(54)));
+        TextView nm = ui.text(label, 12.5f, on ? MenuUi.GOLD : 0xFFFFFFFF, true);
+        nm.setPadding(ui.dp(3), ui.dp(5), ui.dp(3), 0);
+        nm.setSingleLine(true);
+        t.addView(nm);
+        TextView h = ui.text(hint, 11, MenuUi.MUTE, false);
+        h.setPadding(ui.dp(3), 0, ui.dp(3), 0);
+        t.addView(h);
+        t.setContentDescription("Play mode " + label + (on ? ", selected" : ""));
+        MenuUi.pressable(t, l);
         return t;
     }
 

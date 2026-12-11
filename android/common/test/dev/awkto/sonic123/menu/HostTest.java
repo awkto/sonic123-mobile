@@ -150,6 +150,9 @@ public final class HostTest {
         eq(Arrays.asList(EngineStart.continueSlot(k, 0).argv()), Arrays.asList("-s123game=sk", "-s123slot=0"), "Knuckles alone has no Tails sidekick");
         ok(PlayModes.hasTailsSidekick("s3k", "sk", 0, -1) && PlayModes.hasTailsSidekick("s3k", "sk", 4, -1) && !PlayModes.hasTailsSidekick("s3k", "sk", 2, -1), "Tails sidekick in Sonic & Knuckles (Sonic & Tails, Knuckles & Tails)");
         ok(PlayModes.mode("s3k", "sk").allows(0) && PlayModes.mode("s3k", "sk").allows(4), "Sonic & Knuckles allows every character");
+        eq(PlayModes.cdFolder(0, 1, 0), "R11A", "Palmtree Panic 1: A is the Present");
+        eq(PlayModes.cdFolder(0, 1, 1), "R11B", "Palmtree Panic 1: B is the Past");
+        eq(PlayModes.cdFolder(0, 1, 2) + PlayModes.cdFolder(0, 1, 3), "R11CR11D", "Palmtree Panic 1: C Good, D Bad Future");
         SlotConfig cd = plain("cd", 0, "rings", 0);
         cd.set(PlayModes.JUMP_VOL, "20");
         cd.set(PlayModes.JUMP_SOUND, "hybrid");
