@@ -24,7 +24,7 @@ import java.util.Map;
  */
 public final class CdArt {
     private static final String TAG = "sonic123";
-    private static final int VERSION = 1;
+    private static final int VERSION = 2; // 2: spin dash icons, the robot generator and the hologram
 
     private CdArt() {}
 
@@ -65,12 +65,53 @@ public final class CdArt {
             save(out, "ig-sonic", crop(sheet(p, "Players/Sonic1"), 1, 1, 28, 39, true, 0));
             save(out, "ig-tails", crop(sheet(p, "Players/Tails1"), 1, 1, 24, 32, true, 0));
             save(out, "ig-metal", crop(sheet(p, "R7/Objects3"), 1, 1, 40, 40, true, 0));
+            // the Spin dash quick toggle: Sonic.ani "Jumping" frame 0 (the Classic ball) and "Spin Dash" frame 3 (the Modern oval)
+            int[] ball = animFrame(p, "Sonic", "Jumping", 0);
+            if (ball != null) save(out, "spin-classic", crop(sheet(p, SHEET[0]), ball[0], ball[1], ball[2], ball[3], true, 0));
+            int[] oval = animFrame(p, "Sonic", "Spin Dash", 3);
+            if (oval != null) save(out, "spin-modern", crop(sheet(p, SHEET[0]), oval[0], oval[1], oval[2], oval[3], true, 0));
+            // the Past's robot generator (Transporter.txt: Items3 frames "Transporter Frame 0" and "Transporter Destroyed") and Metal Sonic's hologram
+            Sheet items = sheet(p, "Global/Items3");
+            save(out, "gen-ok", crop(items, 175, 61, 80, 24, true, 0));
+            save(out, "gen-broken", crop(items, 175, 44, 80, 16, true, 0));
+            save(out, "holo", crop(items, 175, 136, 40, 40, true, 0));
             new FileOutputStream(new File(out, ".v" + VERSION)).close();
             Log.i(TAG, "art: cd extracted in " + (System.currentTimeMillis() - t0) + " ms");
         } catch (Exception e) {
             Log.w(TAG, "art: extracting cd failed", e);
         }
         art.forget();
+    }
+
+    // ---------------------------------------------------------------- animation files (RSDKv3 .ani, Animation.cpp LoadAnimationFile)
+    private static final String[] SHEET = new String[1]; // the sheet the last animFrame read from (a name below Data/Sprites, without .gif)
+
+    /** the sprite rectangle {x, y, w, h} of a frame of a named animation in Data/Animations/<ani>.ani, or null */
+    static int[] animFrame(Pack p, String ani, String anim, int frame) throws IOException {
+        byte[] b = p.read("Data/Animations/" + ani + ".ani");
+        if (b == null) return null;
+        int o = 0, sheets = b[o++] & 0xFF;
+        String[] names = new String[sheets];
+        for (int i = 0; i < sheets; i++) {
+            int n = b[o++] & 0xFF;
+            names[i] = new String(b, o, n, StandardCharsets.ISO_8859_1).replaceAll("\\.gif$", "");
+            o += n;
+        }
+        int count = b[o++] & 0xFF;
+        for (int a = 0; a < count; a++) {
+            int n = b[o++] & 0xFF;
+            String name = new String(b, o, n, StandardCharsets.ISO_8859_1);
+            o += n;
+            int frames = b[o] & 0xFF;
+            o += 4; // frame count, speed, loop point, rotation style
+            for (int f = 0; f < frames; f++, o += 8) {
+                if (name.equals(anim) && f == frame) {
+                    SHEET[0] = names[Math.min(sheets - 1, b[o] & 0xFF)];
+                    return new int[] { b[o + 2] & 0xFF, b[o + 3] & 0xFF, b[o + 4] & 0xFF, b[o + 5] & 0xFF };
+                }
+            }
+        }
+        return null;
     }
 
     // ---------------------------------------------------------------- sheets and crops

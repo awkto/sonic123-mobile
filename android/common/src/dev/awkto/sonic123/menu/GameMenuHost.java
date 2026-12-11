@@ -48,6 +48,8 @@ public final class GameMenuHost {
         void applySettings();
         /** Sonic CD: values for the pause sheet's status card (S123Cd.cpp S123_CdInfo), -1 unknown */
         default int info(int what) { return -1; }
+        /** the emeralds collected, a bitmask (bit i = emerald i; A.I.R.: bits 8-14 are the Super Emeralds), -1 = the engine cannot say */
+        default int emeralds() { return -1; }
         /** the game is about to end (Save and quit, the end of a run): last writes on the engine side */
         default void leaving() {}
         /** the slot's rules that can change while the game runs (Options in the pause sheet): the others wait for the next start */
@@ -223,46 +225,76 @@ public final class GameMenuHost {
     }
 
     // ---------------------------------------------------------------- the pause sheet
+    /** this run's slot setup (the No save draft without a slot) with the lead character filled in from the save */
+    private SlotConfig currentConfig() {
+        SlotConfig sc = Slots.config(act, game, slot);
+        if (sc.character < 0 && slot >= 0) {
+            Slots.Slot[] all = Slots.read(act, GameDef.cardOf(game));
+            if (slot < all.length) sc.character = all[slot].character;
+        }
+        return sc;
+    }
+
     private void showPause() {
         capture();
         saveMeta();
         ViewGroup root = (ViewGroup) act.getWindow().getDecorView();
         sheet = new Sheet(ui, root, true).onDismiss(this::resumeEngine);
-        LinearLayout head = ui.row();
-        head.setPadding(0, ui.dp(4), 0, ui.dp(6));
-        head.addView(ui.bm("Paused", "label", 34), new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
-        String where = lastAct != null ? lastAct : game.title;
-        String line2 = menusOnly ? "The game's own menus" : (who != null ? who : "") + (slot >= 0 ? " · Slot " + (slot + 1) : " · No save");
-        android.widget.TextView k = ui.kicker(where + "\n" + line2, MenuUi.MUTE);
-        k.setGravity(android.view.Gravity.END);
-        k.setLineSpacing(ui.dp(2), 1f);
-        head.addView(k);
-        sheet.body.addView(head);
         String fam = !game.isAir() && !game.isCd() && ui.art.extracted(game.data) ? game.data : ui.art.extracted("s2") ? "s2" : "s1";
-        if (game.isCd()) cdStatus();
+        // the standard status header: zone and act, character and slot (Sonic CD adds the period), the gems
+        sheet.body.addView(ui.kicker("Paused", MenuUi.MUTE));
+        String where = lastAct != null ? lastAct : game.title;
+        LinearLayout head = ui.row();
+        head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        head.setPadding(0, ui.dp(2), 0, 0);
+        head.addView(ui.bm(where, "label", 26).maxWidth(ui.dp(250)), new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
+        if (game.isCd()) {
+            int period = engine.info(12);
+            if (period >= 0 && period <= 3) {
+                String[] names = { "Present", "Past", "Good Future", "Bad Future" };
+                int[] cols = { 0xFF4D8DFF, 0xFFFFC429, 0xFF6BE29A, 0xFFFF6B6B };
+                android.widget.TextView tag = Widgets.pill(ui, names[period], cols[period], true);
+                LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(MenuUi.WRAP, MenuUi.WRAP);
+                tp.leftMargin = ui.dp(8);
+                head.addView(tag, tp);
+            }
+        }
+        sheet.body.addView(head);
+        String line2 = menusOnly ? "The game's own menus" : (who != null ? who : "") + (slot >= 0 ? " \u00b7 Slot " + (slot + 1) : " \u00b7 No save");
+        android.widget.TextView sub = ui.text(line2, 14, MenuUi.MUTE, false);
+        sub.setPadding(0, ui.dp(2), 0, ui.dp(8));
+        sheet.body.addView(sub);
+        if (!menusOnly) sheet.body.addView(emeraldRow());
+        if (game.isCd() && engine.info(10) >= 0 && engine.info(11) != 3) sheet.body.addView(machinesRow());
         addButton("Resume", null, true, true, v -> resume());
-        boolean canRestart = engine.canRestart();
-        addButton("Restart act", fam + "/starpost", false, canRestart, v -> {
+        // the same four tiles in every game: Restart act, Map, Options, and a quick toggle
+        LinearLayout r1 = ui.row(), r2 = ui.row();
+        r1.addView(tile(fam + "/starpost", "Restart act", null, engine.canRestart(), v -> {
             close();
             engine.request(2);
-        });
-        addButton("Map", fam + "/sign", false, engine.hasMap(), v -> {
+        }), tileLp(false));
+        r1.addView(tile(fam + "/sign", "Map", null, engine.hasMap(), v -> {
             close();
             engine.openMap();
-        });
-        if (game.isCd()) {
-            int m = engine.info(16); // TimeFlash's engine mode: 1 classic, 2 modern, 3 free, 4 rings
-            int idx = m == 8 ? 7 : m == 7 ? 6 : m == 6 ? 5 : m == 5 ? 4 : m == 4 ? 0 : m == 3 ? 1 : m == 2 ? 2 : 3;
-            addButton("Time travel: " + MenuPrefs.CD_MODE.values[idx], "cd/post-future", false, true, v ->
-                    android.widget.Toast.makeText(act, slot >= 0 ? "This slot's mode; change it on the slot screen (hold the slot)"
-                            : "No save games use the mode in Settings", android.widget.Toast.LENGTH_SHORT).show());
-        }
-        addButton("Options", fam + "/monitor-a", false, true, v -> {
+        }), tileLp(true));
+        r2.addView(tile(fam + "/monitor-a", "Options", null, true, v -> {
             close();
             settingsOpen = true;
             showOptions();
-        });
-        addButton("Settings", fam + "/monitor-c", false, true, v -> {
+        }), tileLp(false));
+        r2.addView(quickTile(), tileLp(true));
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP);
+        rp.topMargin = ui.dp(12);
+        sheet.body.addView(r1, rp);
+        sheet.body.addView(r2, rp);
+        // quiet row
+        LinearLayout quiet = ui.row();
+        quiet.setPadding(0, ui.dp(10), 0, 0);
+        android.widget.TextView st = ui.text("Settings", 15, MenuUi.MUTE, true);
+        st.setGravity(android.view.Gravity.CENTER);
+        st.setMinHeight(ui.dp(48));
+        st.setContentDescription("Settings");
+        MenuUi.pressable(st, v -> {
             close();
             settingsOpen = true;
             engine.openSettings(() -> {
@@ -271,9 +303,143 @@ public final class GameMenuHost {
                 showPause();
             });
         });
-        addButton(menusOnly ? "Quit to Sonic Classics" : slot >= 0 ? "Save and quit to slots" : "Quit to slots", fam + "/monitor-e", false,
-                true, v -> quit());
+        android.widget.TextView qt = ui.text(menusOnly ? "Quit to Sonic Classics" : slot >= 0 ? "Save and quit to slots" : "Quit to slots", 15, MenuUi.MUTE, true);
+        qt.setGravity(android.view.Gravity.CENTER);
+        qt.setMinHeight(ui.dp(48));
+        qt.setContentDescription(menusOnly ? "Quit to Sonic Classics" : slot >= 0 ? "Save and quit to slots" : "Quit to slots");
+        MenuUi.pressable(qt, v -> quit());
+        quiet.addView(st, new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
+        quiet.addView(qt, new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1.4f));
+        sheet.body.addView(quiet);
         sheet.show();
+    }
+
+    private LinearLayout.LayoutParams tileLp(boolean right) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, ui.dp(96), 1f);
+        if (right) p.leftMargin = ui.dp(10);
+        return p;
+    }
+
+    /** a grid tile: picture, name, a second line; dimmed (not hidden) when it does not apply */
+    private View tile(String artName, String label, String subText, boolean enabled, View.OnClickListener l) {
+        LinearLayout t = ui.column();
+        t.setGravity(android.view.Gravity.CENTER);
+        t.setBackground(ui.roundDp(MenuUi.PANEL2, 14));
+        t.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
+        if (artName != null) {
+            ArtView iv = ui.art(artName, true).mode(ArtView.CONTAIN);
+            t.addView(iv, new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)));
+        }
+        android.widget.TextView lt = ui.text(label, 15, 0xFFFFFFFF, true);
+        lt.setGravity(android.view.Gravity.CENTER);
+        t.addView(lt, new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP));
+        if (subText != null) {
+            android.widget.TextView st = ui.text(subText, 12, MenuUi.MUTE, false);
+            st.setGravity(android.view.Gravity.CENTER);
+            t.addView(st, new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP));
+        }
+        t.setContentDescription(label + (subText != null ? ", " + subText : ""));
+        if (!enabled) t.setAlpha(0.4f);
+        else MenuUi.pressable(t, l);
+        return t;
+    }
+
+    /** the fourth tile: Sonic 1 spin dash on/off, Sonic CD spin dash Classic/Modern, elsewhere Tails assist on/off (grey without a Tails buddy) */
+    private View quickTile() {
+        final SlotConfig sc = currentConfig();
+        String card = game.card();
+        final String key, a, b, lbl;
+        String art;
+        if (card.equals("s1")) {
+            key = PlayModes.SPIN_DASH; a = "1"; b = "0"; lbl = "Spin dash";
+            art = "cd/spin-modern";
+        } else if (card.equals("cd")) {
+            key = PlayModes.SPIN_STYLE; a = "classic"; b = "modern"; lbl = "Spin dash";
+            art = "classic".equals(sc.get(key)) ? "cd/spin-classic" : "cd/spin-modern";
+        } else {
+            key = PlayModes.FLIGHT_ASSIST; a = "1"; b = "0"; lbl = "Tails assist";
+            art = card.equals("s3k") ? "air/char-tails" : card.equals("mania") ? "mania/player-1" : "s2/px-tails";
+        }
+        boolean tails = !key.equals(PlayModes.FLIGHT_ASSIST) || PlayModes.hasTailsSidekick(card, sc.mode, sc.character, sc.buddy);
+        String cur = sc.get(key);
+        String subText = key.equals(PlayModes.SPIN_STYLE) ? ("classic".equals(cur) ? "Classic" : "Modern")
+                : !tails ? "No Tails" : cur.equals(a) ? "On" : "Off";
+        return tile(art, lbl, subText, tails, v -> {
+            String next = sc.get(key).equals(a) ? b : a;
+            sc.set(key, next);
+            if (slot >= 0) sc.write(Slots.metaDir(act));
+            sc.remember(Slots.metaDir(act));
+            try {
+                engine.applyRule(key, next);
+            } catch (Throwable t) {
+                Log.w(TAG, "rule " + key, t);
+            }
+            close();
+            showPause();
+        });
+    }
+
+    /** the gems of this game, as in the slot list: collected in colour, missing dimmed, with a count */
+    private View emeraldRow() {
+        int n = game.isCd() || game.isMania() || game.isAir() || game.id.equals("s2") ? 7 : 6;
+        int mask = engine.emeralds();
+        if (mask < 0) { // the engine does not say (yet): what the save has
+            int have = 0;
+            if (slot >= 0) {
+                Slots.Slot[] all = Slots.read(act, GameDef.cardOf(game));
+                if (slot < all.length) have = all[slot].emeralds;
+            }
+            mask = (1 << Math.min(n, have)) - 1;
+        }
+        String fam = ui.art.extracted(game.data) && !game.isAir() && !game.isCd() ? game.data : ui.art.extracted("s2") ? "s2" : "s1";
+        LinearLayout r = ui.row();
+        r.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        int got = 0, supers = 0;
+        boolean showSuper = game.id.equals("s3k"); // Sonic 3 & Knuckles: Chaos and Super; Sonic 3 and Sonic & Knuckles: Chaos only
+        for (int k = 0; k < n; k++) {
+            boolean sup = showSuper && (mask >> (8 + k) & 1) != 0;
+            boolean have = (mask >> k & 1) != 0 || sup; // a Super Emerald implies its Chaos Emerald
+            if (have) got++;
+            if (sup) supers++;
+            String name = game.isCd() ? "cd/stone-" + k : game.isMania() ? "mania/em-" + (have ? k : 7)
+                    : game.isAir() ? (sup ? "air/super-" + k : "air/emerald-" + k) : have ? fam + "/emerald-" + k : fam + "/gem-off";
+            ArtView a = ui.art(name, true).mode(ArtView.CONTAIN);
+            if (!a.has() && !game.isMania()) a = ui.art(have ? fam + "/gem-white" : fam + "/gem-off", true).mode(ArtView.CONTAIN);
+            if (!have && !sup && !game.isMania() && !name.endsWith("gem-off")) a.setAlpha(0.3f);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ui.dp(26), ui.dp(26));
+            p.rightMargin = ui.dp(4);
+            r.addView(a, p);
+        }
+        android.widget.TextView c = ui.text(showSuper ? "Chaos " + got + " \u00b7 Super " + supers : got + "/" + n, 14, MenuUi.GOLD, true);
+        c.setPadding(ui.dp(6), 0, 0, 0);
+        r.addView(c);
+        r.setContentDescription(showSuper ? got + " Chaos Emeralds, " + supers + " Super Emeralds" : got + " of " + n + (game.isCd() ? " time stones" : " emeralds"));
+        return r;
+    }
+
+    /** Sonic CD: the Past's robot generator and Metal Sonic's hologram, real sprites, intact or destroyed (this act) */
+    private View machinesRow() {
+        LinearLayout r = ui.row();
+        r.setPadding(0, ui.dp(10), 0, 0);
+        boolean gen = engine.info(13) == 1, holo = engine.info(14) == 1;
+        r.addView(machine("Generator", gen ? "cd/gen-broken" : "cd/gen-ok", gen), new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
+        r.addView(machine("Hologram", "cd/holo", holo), new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
+        return r;
+    }
+
+    private View machine(String label, String art, boolean destroyed) {
+        LinearLayout m = ui.row();
+        m.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        ArtView a = ui.art(art, true).mode(ArtView.CONTAIN);
+        if (destroyed && art.endsWith("holo")) a.setAlpha(0.35f);
+        m.addView(a, new LinearLayout.LayoutParams(ui.dp(46), ui.dp(34)));
+        LinearLayout tx = ui.column();
+        tx.setPadding(ui.dp(8), 0, 0, 0);
+        tx.addView(ui.text(label, 13, 0xFFFFFFFF, true));
+        tx.addView(ui.text(destroyed ? "Destroyed" : label.equals("Generator") ? "Still running" : "Still there", 12, destroyed ? 0xFF6BE29A : 0xFFFF7B7B, true));
+        m.addView(tx);
+        m.setContentDescription(label + ", " + (destroyed ? "destroyed" : "intact"));
+        return m;
     }
 
     /** the Options page of the pause sheet: this slot's rules (live where the engine can) and the sound sliders of all games */

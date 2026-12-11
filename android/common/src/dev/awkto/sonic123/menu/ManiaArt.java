@@ -27,7 +27,7 @@ import java.util.Map;
  */
 public final class ManiaArt {
     private static final String TAG = "sonic123";
-    private static final int VERSION = 2; // 2: the logo is the title text only (P16)
+    private static final int VERSION = 3; // 3: Encore save select art (3: the logo is the title text only was 2)
 
     private ManiaArt() {}
 
@@ -54,6 +54,14 @@ public final class ManiaArt {
                 each(p, ss, "Life Icons", out, "life");
                 each(p, ss, "Zone Icons", out, "zone"); // Mania Mode order, GameDef.MANIA_ZONES (+ Egg Reverie)
                 each(p, ss, "Emeralds", out, "em");
+                // Plus: whatever Encore art the save select has (the zone pictures and characters of Encore Mode), by animation name
+                StringBuilder names = new StringBuilder();
+                for (Map.Entry<String, int[][]> e : ss.anims.entrySet()) {
+                    names.append(e.getKey()).append('(').append(e.getValue().length).append(") ");
+                    if (e.getKey().toLowerCase(java.util.Locale.ROOT).contains("encore"))
+                        each(p, ss, e.getKey(), out, "enc-" + e.getKey().toLowerCase(java.util.Locale.ROOT).replace(' ', '_'));
+                }
+                Log.i(TAG, "art: mania SaveSelect animations: " + names);
             }
             new FileOutputStream(new File(out, ".mania" + VERSION)).close();
             Log.i(TAG, "art: mania extracted in " + (System.currentTimeMillis() - t0) + " ms");

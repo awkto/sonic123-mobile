@@ -408,12 +408,14 @@ public class CdActivity extends SDLActivity {
         }
         @Override public int info(int what) { return nativeMenuInfo(what); }
         @Override public void leaving() { nativeMenuRequest(5); }
+        @Override public int emeralds() { int m = nativeMenuInfo(15); return m < 0 ? -1 : m; } // the time stones, bit 0 = stone 1
         @Override public boolean liveRule(String key) {
-            return key.equals("soundtrack") || key.equals("jumpVol") || key.equals("jumpSound");
+            return key.equals("soundtrack") || key.equals("jumpVol") || key.equals("jumpSound") || key.equals("spinStyle");
         }
         @Override public void applyRule(String key, String id) {
             try {
                 if (key.equals("soundtrack")) nativeSetSoundtrack("us".equals(id) ? 1 : 0);
+                else if (key.equals("spinStyle")) nativeSetSpindash("classic".equals(id) ? 1 : 0); // 1 = Classic (Sega CD), 0 = Modern
                 else if (key.equals("jumpVol")) nativeSetJumpVolume(Integer.parseInt(id));
                 else if (key.equals("jumpSound")) nativeSetJumpSound(java.util.Arrays.asList(MenuPrefs.CD_JUMP_IDS).indexOf(id));
             } catch (UnsatisfiedLinkError | NumberFormatException e) {

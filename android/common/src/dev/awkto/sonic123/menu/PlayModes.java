@@ -44,6 +44,10 @@ public final class PlayModes {
         public final boolean perSlot;
         /** the cards that have the row (null = all) */
         final String[] cards;
+        /** a two-value row shown as a switch: index of the value that is "on" (-1: a segmented control) */
+        public int onIndex = -1;
+        /** the Jump volume row: speaker icons with 100 / 50 / 20 */
+        public boolean volume;
 
         Rule(String key, String label, String hint, int def, String[] cards, String[] ids, String[] labels) {
             this.key = key;
@@ -70,20 +74,28 @@ public final class PlayModes {
         }
     }
 
-    public static final String JUMP_VOL = "jumpVol", JUMP_SOUND = "jumpSound", FLIGHT_ASSIST = "flightAssist", NO_BOSS = "noBoss", SWAP = "swap", SOUNDTRACK = "soundtrack";
+    public static final String JUMP_VOL = "jumpVol", JUMP_SOUND = "jumpSound", FLIGHT_ASSIST = "flightAssist", NO_BOSS = "noBoss", SWAP = "swap", SOUNDTRACK = "soundtrack", SPIN_DASH = "spinDash", SPIN_STYLE = "spinStyle";
+
+    private static Rule sw(Rule r, int on) { r.onIndex = on; return r; }
+
+    private static Rule vol(Rule r) { r.volume = true; return r; }
 
     public static final Rule[] RULES = {
-        new Rule(JUMP_VOL, "Jump volume", "How loud the jump sound is, against everything else", 0, null,
-                new String[] { "100", "50", "20" }, new String[] { "Full", "50%", "20%" }),
+        sw(new Rule(SPIN_DASH, "Spin dash", "Off: the original 1991 moves", 0, new String[] { "s1" },
+                new String[] { "1", "0" }, new String[] { "On", "Off" }), 0),
+        new Rule(SPIN_STYLE, "Spin dash", "Classic is the Sega CD rev-up, Modern the Sonic 2 style", 0, new String[] { "cd" },
+                new String[] { "classic", "modern" }, new String[] { "Classic", "Modern" }),
+        vol(new Rule(JUMP_VOL, "Jump volume", "How loud the jump sound is, against everything else", 0, null,
+                new String[] { "100", "50", "20" }, new String[] { "100", "50", "20" })),
         new Rule(JUMP_SOUND, "Jump sound", "Sonic CD's own, the Sonic 3 style, or both mixed", 0, new String[] { "cd" },
                 new String[] { "cd", "classic", "hybrid" }, new String[] { "Sonic CD", "Sonic 3 style", "Hybrid" }),
         // only the sidekick: off = the Tails who follows you does not help you fly (a Tails you play flies as always)
-        new Rule(FLIGHT_ASSIST, "Sidekick flight assist", "Off: Tails does not lift you when he follows you", 0, new String[] { "s2", "s3k", "mania" },
-                new String[] { "1", "0" }, new String[] { "On", "Off" }),
+        sw(new Rule(FLIGHT_ASSIST, "Sidekick flight assist", "Tails lifts you when he follows", 0, new String[] { "s2", "s3k", "mania" },
+                new String[] { "1", "0" }, new String[] { "On", "Off" }), 0),
         new Rule(SOUNDTRACK, "Soundtrack", "Sonic CD's Japanese / European or US music", 0, new String[] { "cd" },
                 new String[] { "jp", "us" }, new String[] { "JP / EU", "US" }),
-        new Rule(NO_BOSS, "Bosses", "No bosses skips each zone's last act and its boss", 0, new String[] { "cd" },
-                new String[] { "0", "1" }, new String[] { "Play them", "No bosses" }),
+        sw(new Rule(NO_BOSS, "Bosses", "Off skips each zone's last act", 0, new String[] { "cd" },
+                new String[] { "0", "1" }, new String[] { "Play them", "No bosses" }), 0),
         new Rule(SWAP, "Swap style", "Who you can switch to while playing", 0, new String[] { "mania" },
                 new String[] { "none", "free", "encore" }, new String[] { "None", "Free swap", "Encore swap" }),
     };
@@ -164,7 +176,6 @@ public final class PlayModes {
         java.util.ArrayList<Rule> l = new java.util.ArrayList<>();
         for (Rule r : RULES) {
             if (!r.has(card)) continue;
-            if (r.key.equals(FLIGHT_ASSIST) && !hasTailsSidekick(card, mode, character, buddy)) continue;
             l.add(r);
         }
         return l.toArray(new Rule[0]);

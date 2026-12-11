@@ -155,6 +155,7 @@ public final class EngineStart {
         switch (c.card) {
             case "cd":
                 if (!CD_RULES) break;
+                if (c.isSet(PlayModes.SPIN_STYLE)) l.cdSettings.put("OriginalControls", c.get(PlayModes.SPIN_STYLE).equals("classic") ? "1" : "0");
                 if (c.isSet(PlayModes.JUMP_VOL)) l.cdSettings.put("JumpVolume", c.get(PlayModes.JUMP_VOL));
                 if (c.isSet(PlayModes.JUMP_SOUND)) l.cdSettings.put("JumpSound", c.get(PlayModes.JUMP_SOUND));
                 if (c.isSet(PlayModes.SOUNDTRACK)) l.cdSettings.put("Soundtrack", c.get(PlayModes.SOUNDTRACK)); // jp | us, live: nativeSetSoundtrack
@@ -172,6 +173,7 @@ public final class EngineStart {
                 break;
             default:
                 if (!RSDK_RULES) break;
+                if (c.card.equals("s1") && c.isSet(PlayModes.SPIN_DASH) && c.get(PlayModes.SPIN_DASH).equals("0")) l.args.add("s123spindash=0"); // #67
                 if (vol) l.args.add("s123jumpvol=" + c.get(PlayModes.JUMP_VOL));
                 if (noAssist) l.args.add("s123noflightassist=1");
         }

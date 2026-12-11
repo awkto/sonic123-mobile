@@ -158,9 +158,6 @@ public final class GameDef {
         new GameDef("s2", RSDK, "s2", "Sonic the Hedgehog 2", "Sonic 2", "2013 remaster · RSDKv4", 0xFFF5A623, 7, S2_ACTS, indices(S2_ACTS.length), -1,
             new Char("Sonic & Tails", "Tails follows", 3, "s2/char-sonic", "s2/char-tails"), new Char("Sonic", "Alone", 0, "s2/char-sonic"),
             new Char("Tails", "Alone", 1, "s2/char-tails"), new Char("Knuckles", "Glides, climbs", 2, "s2/char-knuckles")),
-        // Sonic CD (TimeFlash): after Sonic 2, in release order (the mockup's default); Tails is unlocked by a finished game
-        new GameDef("cd", CD, "cd", "Sonic CD", "Sonic CD", "2011 remaster · RSDKv3 · TimeFlash", 0xFF8E5CF7, 7, CD_ACTS[0], CD_ACTS[1], -1,
-            new Char("Sonic", "The game's hero", 0, "cd/ig-sonic"), new Char("Tails", "Finish the game", 1, "cd/ig-tails")),
         new GameDef("s3k", AIR, "s3", "Sonic 3 & Knuckles", "Sonic 3 & K", "Sonic 3 A.I.R. · three ways to play", 0xFFE5484D, 7,
             S3K_ACTS[0], S3K_ACTS[1], -1,
             new Char("Sonic & Tails", "Tails follows", 0, "air/char-sonic_tails"), new Char("Sonic", "Alone", 1, "air/char-sonic"),
@@ -173,6 +170,9 @@ public final class GameDef {
         new GameDef("sk", AIR, "s3", "Sonic & Knuckles", "Sonic & Knuckles", "Sonic 3 A.I.R. · from Mushroom Hill", 0xFF19A974, 7,
             SK_ACTS[0], SK_ACTS[1], 6,
             new Char("Sonic", "Alone", 1, "air/char-sonic"), new Char("Knuckles", "Own story", 3, "air/char-knuckles")),
+        // Sonic CD (TimeFlash): after Sonic 3 & Knuckles, before Sonic Mania; Tails is unlocked by a finished game
+        new GameDef("cd", CD, "cd", "Sonic CD", "Sonic CD", "2011 remaster · RSDKv3 · TimeFlash", 0xFF8E5CF7, 7, CD_ACTS[0], CD_ACTS[1], -1,
+            new Char("Sonic", "The game's hero", 0, "cd/ig-sonic"), new Char("Tails", "Finish the game", 1, "cd/ig-tails")),
         // Sonic Mania (RSDKv5, Mania Mobile): the card starts the game's own title and menus; Plus content (Mighty, Ray, Encore)
         // is off, as in Mania Mobile's releases. The characters are Mania's save select choices (for a later menu-side pick).
         new GameDef("mania", MANIA, "mania", "Sonic Mania", "Sonic Mania", "2017 · RSDKv5 · Mania Mobile", 0xFF1D6FE5, 7,
