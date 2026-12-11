@@ -31,7 +31,7 @@ public final class MenuPrefs {
     /** #29: on hides the status and navigation bars (immersive), off keeps them visible (dev.awkto.sonic123.ui.FullScreen).
      *  Off by default (#34); stored only once the player changes it, so installs that never did get the new default. */
     public static final Row FULLSCREEN = new Row("fullscreen", "Full screen", 0, true, "Off", "On");
-    public static final Row ZOOM = new Row("zoom", "Zoom (all but S3&K)", 0, true, "Normal", "Out 1", "Out 2");
+    public static final Row ZOOM = new Row("zoom", "Zoom", 0, true, "Normal", "Out 1", "Out 2");
     public static final Row SIZE = new Row("controlSize", "Button size", 1, true, "Small", "Normal", "Large");
     public static final Row OPACITY = new Row("controlOpacity", "Opacity (landscape)", 1, true, "Faint", "Normal", "Solid");
     public static final Row HAPTICS = new Row("haptics", "Vibration", 1, true, "Off", "On");

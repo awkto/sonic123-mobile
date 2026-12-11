@@ -137,8 +137,7 @@ final class Sonic123Controls implements GamePadView.Host
 			RelativeLayout.LayoutParams sp, cp, op;
 			if (portrait)
 			{
-				// Game band (#23): the engine renders the Mega Drive's 320 x 224 in levels (never narrower than 320, #26; no zoom
-				// out, #22), 400 x 224 in menus (letterboxed); the band has the 320 x 224 shape
+				// Game band (#23): the engine renders the Mega Drive's 320 x 224 in levels (never narrower than 320, #26), 400 x 280 with the zoom (Out 1, the same 10:7 shape), 400 x 224 in menus (letterboxed); the band has the 320 x 224 shape
 				final int band = Math.min(Math.round(iw * 224f / 320f), (h - top - bottom) * 55 / 100);
 				sp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, band);
 				sp.topMargin = top;
@@ -209,15 +208,22 @@ final class Sonic123Controls implements GamePadView.Host
 	@Override public void openSettings()					{ open(); }
 	@Override public void requestSkip()					{ Sonic123Native.requestSkip(); }
 	@Override public boolean onStart()					{ return activity.sonic123Start(); }	// our pause sheet, as Back
+	@Override public int zoomLevels()						{ return 2; }	// Normal, Out 1 (1.25x); Out 2 comes later
+	@Override public void cycleZoom()
+	{
+		final int z = MenuPrefs.get(activity, MenuPrefs.ZOOM) >= 1 ? 0 : 1;
+		MenuPrefs.set(activity, MenuPrefs.ZOOM, z);
+		Sonic123Menu.applyZoom(activity);
+	}
 	@Override public boolean hasSuper()						{ return true; }	// Y: Super transform in mid-air / cancel
 
 	@Override
 	public int state()
 	{
-		// Sonic123Native.getState: bit 0 active, bit 1 toggled, speed in 16..23 (no zoom: the pad hides its button)
+		// Sonic123Native.getState: bit 0 active, bit 1 toggled, speed in 16..23 (zoom level << 8 from the shared setting)
 		final int s = Sonic123Native.getState();
 		showSwap(Sonic123Native.isSwapAvailable());	// #12
-		return (s & 3) | ((s & 0x10) != 0 ? GamePadView.STATE_SKIPPABLE : 0) | (((s >> 16) & 15) << 12);	// bit 4: a skippable wait runs
+		return (s & 3) | ((s & 0x10) != 0 ? GamePadView.STATE_SKIPPABLE : 0) | ((MenuPrefs.get(activity, MenuPrefs.ZOOM) >= 1 ? 1 : 0) << 8) | (((s >> 16) & 15) << 12);	// bit 4: a skippable wait runs
 	}
 
 	// ---- in-game settings

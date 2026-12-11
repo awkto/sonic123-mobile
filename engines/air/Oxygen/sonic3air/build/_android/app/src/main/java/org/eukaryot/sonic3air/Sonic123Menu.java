@@ -98,11 +98,24 @@ public final class Sonic123Menu implements GameMenuHost.Engine
 	/** after the in-game settings: they are shared with the menu and the other games */
 	@Override public void applySettings()
 	{
+		applyZoom(mActivity);
 		try
 		{
 			int st = Sonic123Native.getState();
-			MenuPrefs.fromAir(mActivity, (st >> 16) & 0xff, -1, (st >> 24) & 0xff,	// zoom: -1 keeps the shared value (Sonic 1 / 2; none here, #22)
+			MenuPrefs.fromAir(mActivity, (st >> 16) & 0xff, -1, (st >> 24) & 0xff,	// zoom: -1 keeps the shared value (the zoom is applied above)
 				(Sonic123Native.getSidekickState() & 0x10) != 0 ? 1 : 0);
+		}
+		catch (UnsatisfiedLinkError ignored)
+		{
+		}
+	}
+
+	/** the shared Zoom setting: Normal = off, Out 1 (and Out 2 from the other games) = 1.25x */
+	static void applyZoom(android.content.Context c)
+	{
+		try
+		{
+			Sonic123Native.setZoom(MenuPrefs.get(c, MenuPrefs.ZOOM) >= 1 ? 125 : 100);
 		}
 		catch (UnsatisfiedLinkError ignored)
 		{
@@ -111,6 +124,7 @@ public final class Sonic123Menu implements GameMenuHost.Engine
 
 	private void applyMenuSettings()
 	{
+		applyZoom(mActivity);
 		try
 		{
 			Sonic123Native.setFastForwardSpeed(MenuPrefs.ffSpeed(mActivity));

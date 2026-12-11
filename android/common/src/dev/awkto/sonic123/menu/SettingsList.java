@@ -36,7 +36,10 @@ public final class SettingsList {
         if (!inGame) segRow(ui, screen, MenuPrefs.HOME, "Home screen", "Card list or one big card", new String[] { "Card list", "Carousel" }, onChange);
         segRow(ui, screen, MenuPrefs.ORIENTATION, "Orientation", "Games turn with the phone", new String[] { "Auto", "Portrait", "Landscape" }, onChange);
         switchRow(ui, screen, MenuPrefs.FULLSCREEN, "Full screen", "Hide the system bars", onChange);
-        if (game == null || !game.isAir()) segRow(ui, screen, MenuPrefs.ZOOM, "Zoom", game == null ? "Not in Sonic 3 & Knuckles" : "Zoom the picture out",
+        if (game != null && game.isAir()) // S3&K: 1.25x (Out 1); Out 2 comes later
+            segRow(ui, screen, MenuPrefs.ZOOM, "Zoom", "Out 1 shows 1.25x of the level. Out 2: coming later", new String[] { "Normal", "Out 1", "Out 2" },
+                    new boolean[] { true, true, false }, 1, onChange);
+        else segRow(ui, screen, MenuPrefs.ZOOM, "Zoom", game == null ? "Out 2 is not in Sonic 3 & Knuckles yet" : "Zoom the picture out",
                 new String[] { "Normal", "Out 1", "Out 2" }, onChange);
         LinearLayout ctl = group(ui, list, "Controls");
         segRow(ui, ctl, MenuPrefs.SIZE, "Button size", "Touch buttons on screen", new String[] { "Small", "Normal", "Large" }, onChange);
@@ -101,11 +104,17 @@ public final class SettingsList {
 
     private static void segRow(MenuUi ui, LinearLayout box, MenuPrefs.Row r, String label, String hint, String[] labels,
                                java.util.function.Consumer<String> onChange) {
+        segRow(ui, box, r, label, hint, labels, null, -1, onChange);
+    }
+
+    /** enabled: the options that can be picked (null = all); max: the highest value shown as picked (-1 = no limit) */
+    private static void segRow(MenuUi ui, LinearLayout box, MenuPrefs.Row r, String label, String hint, String[] labels, boolean[] enabled, int max,
+                               java.util.function.Consumer<String> onChange) {
         android.widget.FrameLayout holder = ui.frame();
         Runnable[] paint = new Runnable[1];
         paint[0] = () -> {
             holder.removeAllViews();
-            View control = Widgets.seg(ui, labels, MenuPrefs.get(ui.c, r), null, label, i -> {
+            View control = Widgets.seg(ui, labels, max >= 0 ? Math.min(max, MenuPrefs.get(ui.c, r)) : MenuPrefs.get(ui.c, r), enabled, label, i -> {
                 MenuPrefs.set(ui.c, r, i);
                 if (onChange != null) onChange.accept(r.key);
                 paint[0].run();

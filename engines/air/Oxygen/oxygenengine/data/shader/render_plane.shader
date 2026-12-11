@@ -132,7 +132,12 @@ void main()
 				}
 			}
 		}
-		lineY = max(0, min(gy, ZoomInfo.y - 1));
+		// (no int min / max in GLSL ES 1.00, which the Android build translates this shader to)
+		lineY = gy;
+		if (lineY < 0)
+			lineY = 0;
+		if (lineY > ZoomInfo.y - 1)
+			lineY = ZoomInfo.y - 1;
 	}
 
 #ifdef HORIZONTAL_SCROLLING
