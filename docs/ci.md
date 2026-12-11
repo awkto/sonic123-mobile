@@ -18,6 +18,8 @@ Jobs (they run in parallel where they can):
 - `air-data`: `tools/air/build-linux.sh` + `tools/air/pack-data.sh` -> A.I.R.'s packed data packages and `scripts.bin`,
   handed to the APK and A.I.R. web jobs as a 1-day artifact
 - `apk`: `AIR_PACKED=<that data> tools/build-apk.sh` (release variant, arm64-v8a only, no remastered soundtrack) -> `sonic-classics-<versionName>.apk`
+- `skapp`: `AIR_PACKED=<that data> tools/build-skapp.sh` -> `sonicknuckles-<versionName>.apk`, the standalone Sonic & Knuckles app (`android/skapp`, its own
+  `versionName`), signed like the Sonic Classics APK and attached to the release
 - `rsdkv4-web`: `tools/build-web.sh` -> `sonic-classics-s1s2-web-<versionName>.zip`
 - `air-web`: `AIR_PACKED=<that data> AIR_REMASTER=0 tools/air/build-web.sh` -> `sonic-classics-s3k-web-<versionName>.zip`
 - both web zips get `licences/` (`tools/ci/add-licences.sh`: the texts listed in `tools/licences.txt` and `SOURCE.txt`
