@@ -45,6 +45,8 @@ int S123_JumpVolume();                   // current share (audio thread)
 bool S123_IsJumpSfx(const char *sfxFile, const char *sfxName); // the sound file is Jump.wav, or the script's name for it is Jump
 void S123_SetMusicVolume(int percent);   // 0..100: engine music volume (settings.ini [Audio] BGMVolume, saved at once); any thread, applied next frame
 void S123_SetSfxVolume(int percent);     // 0..100: engine sound effect volume ([Audio] SFXVolume); the jump volume scales on top of it
+int S123_GetEmeralds();                  // #66: the live emerald bitmask (bit i = emerald i): the script global specialStage.emeralds
+void S123_SetSpindash(int on);           // #67: Sonic 1: the game's own spin dash option (save RAM value 35), 0 off / 1 on; any thread, kept for the run, saved
 void S123_CycleZoom(int dir);             // 0 -> 1 -> 2 -> 0 (dir -1 goes back)
 int S123_GetState();                      // S123StateBits | zoom level << 8 | fast-forward speed << 12 (bits 12..15)
 
