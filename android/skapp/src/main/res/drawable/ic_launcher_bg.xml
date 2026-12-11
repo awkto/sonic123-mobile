@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sonic & Knuckles launcher icon, background: the app icon's hill under a red / gold sky (drawn here, no game art) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="0" android:startY="0" android:endX="0" android:endY="76" android:type="linear">
+                <item android:offset="0" android:color="#FF6E0A12" />
+                <item android:offset="0.55" android:color="#FFD23A26" />
+                <item android:offset="1" android:color="#FFFFB347" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#E6FFF2B0" android:pathData="M84,24m-7,0a7,7 0,1 1,14 0a7,7 0,1 1,-14 0" />
+    <group>
+        <clip-path android:pathData="M0,76 Q30,64 54,71 T108,67 V108 H0Z" />
+        <path android:fillColor="#FF8E1B14" android:pathData="M0,60h108v48h-108z" />
+        <path android:fillColor="#FF4A0A0C"
+            android:pathData="M0,60h6v6h-6zM12,60h6v6h-6zM24,60h6v6h-6zM36,60h6v6h-6zM48,60h6v6h-6zM60,60h6v6h-6zM72,60h6v6h-6zM84,60h6v6h-6zM96,60h6v6h-6zM6,66h6v6h-6zM18,66h6v6h-6zM30,66h6v6h-6zM42,66h6v6h-6zM54,66h6v6h-6zM66,66h6v6h-6zM78,66h6v6h-6zM90,66h6v6h-6zM102,66h6v6h-6zM0,72h6v6h-6zM12,72h6v6h-6zM24,72h6v6h-6zM36,72h6v6h-6zM48,72h6v6h-6zM60,72h6v6h-6zM72,72h6v6h-6zM84,72h6v6h-6zM96,72h6v6h-6zM6,78h6v6h-6zM18,78h6v6h-6zM30,78h6v6h-6zM42,78h6v6h-6zM54,78h6v6h-6zM66,78h6v6h-6zM78,78h6v6h-6zM90,78h6v6h-6zM102,78h6v6h-6zM0,84h6v6h-6zM12,84h6v6h-6zM24,84h6v6h-6zM36,84h6v6h-6zM48,84h6v6h-6zM60,84h6v6h-6zM72,84h6v6h-6zM84,84h6v6h-6zM96,84h6v6h-6zM6,90h6v6h-6zM18,90h6v6h-6zM30,90h6v6h-6zM42,90h6v6h-6zM54,90h6v6h-6zM66,90h6v6h-6zM78,90h6v6h-6zM90,90h6v6h-6zM102,90h6v6h-6zM0,96h6v6h-6zM12,96h6v6h-6zM24,96h6v6h-6zM36,96h6v6h-6zM48,96h6v6h-6zM60,96h6v6h-6zM72,96h6v6h-6zM84,96h6v6h-6zM96,96h6v6h-6zM6,102h6v6h-6zM18,102h6v6h-6zM30,102h6v6h-6zM42,102h6v6h-6zM54,102h6v6h-6zM66,102h6v6h-6zM78,102h6v6h-6zM90,102h6v6h-6z" />
+    </group>
+    <path android:pathData="M0,76 Q30,64 54,71 T108,67" android:strokeColor="#FFF5C518" android:strokeWidth="7" android:fillColor="#00000000" />
+</vector>
