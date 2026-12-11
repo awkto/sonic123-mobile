@@ -144,6 +144,9 @@ public final class GameMenuHost {
         if (slot >= 0) Slots.setLast(a, g.id, slot);
     }
 
+    /** the engine takes a moment to act on a resume / restart / map request: until then it still reports paused, which must not reopen the pause screen */
+    private long quietUntil;
+
     private final Runnable poll = new Runnable() {
         @Override
         public void run() {
@@ -163,7 +166,7 @@ public final class GameMenuHost {
                 String w = engine.where();
                 if (w != null) lastAct = w;
             }
-            if (paused && sheet == null && custom == null && !settingsOpen) {
+            if (paused && sheet == null && custom == null && !settingsOpen && SystemClock.uptimeMillis() >= quietUntil) {
                 stopClock();
                 showPause();
             } else if (!paused && resumed && !settingsOpen && playStart < 0) {
@@ -315,8 +318,8 @@ public final class GameMenuHost {
             try {
                 custom = sk.show(act, new Control() {
                     @Override public void resume() { GameMenuHost.this.resume(); }
-                    @Override public void restart() { closeCustom(); engine.request(2); }
-                    @Override public void openMap() { closeCustom(); engine.openMap(); }
+                    @Override public void restart() { quietUntil = SystemClock.uptimeMillis() + 1500; closeCustom(); engine.request(2); }
+                    @Override public void openMap() { quietUntil = SystemClock.uptimeMillis() + 1500; closeCustom(); engine.openMap(); }
                     @Override public void quit() { GameMenuHost.this.quit(); }
                     @Override public Engine engine() { return engine; }
                     @Override public int slot() { return slot; }
@@ -371,10 +374,12 @@ public final class GameMenuHost {
         addButton("Resume", null, true, true, v -> resume());
         // the same four tiles in every game: Restart act, Map, Options, and a quick toggle
         View tRestart = tile(fam + "/starpost", "Restart act", null, engine.canRestart(), v -> {
+            quietUntil = SystemClock.uptimeMillis() + 1500;
             close();
             engine.request(2);
         });
         View tMap = tile(fam + "/sign", "Map", null, engine.hasMap(), v -> {
+            quietUntil = SystemClock.uptimeMillis() + 1500;
             close();
             engine.openMap();
         });
@@ -794,6 +799,7 @@ public final class GameMenuHost {
 
     private void resumeEngine() {
         sheet = null;
+        quietUntil = SystemClock.uptimeMillis() + 1000;
         engine.request(1);
     }
 

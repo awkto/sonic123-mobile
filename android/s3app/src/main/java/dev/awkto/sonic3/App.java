@@ -12,6 +12,13 @@ public class App extends Application {
         super.onCreate();
         String name = null;
         if (android.os.Build.VERSION.SDK_INT >= 28) name = Application.getProcessName();
-        if (name != null && name.endsWith(":air")) GameMenuHost.skin = new PauseSkin();
+        if (name != null && name.endsWith(":air")) {
+            // a WebView data directory belongs to one process: the game process takes its own before the page is created
+            try {
+                android.webkit.WebView.setDataDirectorySuffix("air");
+            } catch (RuntimeException ignored) {
+            }
+            GameMenuHost.skin = new PauseSkin();
+        }
     }
 }
