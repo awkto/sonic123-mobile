@@ -21,7 +21,6 @@ import android.widget.LinearLayout;
 import dev.awkto.sonic123.menu.MenuPrefs;
 import dev.awkto.sonic123.ui.FullScreen;
 import dev.awkto.sonic123.ui.GamePadView;
-import dev.awkto.sonic123.ui.SettingsPanel;
 import dev.awkto.sonic123.ui.Ui;
 
 import org.libsdl.app.SDLActivity;
@@ -90,7 +89,7 @@ public class RsdkActivity extends SDLActivity {
             if (padLandscape != null) padLandscape.setSwap(swap);
         });
     }
-    private SettingsPanel settings; // #24: the gear's in-game settings, while open
+    private boolean settingsOpen; // the shared settings sheet, while open
     private boolean portraitLayout, layoutKnown;
     private int savedZoom = -1;
     private MapOverlayView mapOverlay; // #10: the level map while it is open
@@ -102,8 +101,9 @@ public class RsdkActivity extends SDLActivity {
         @Override public void toggleFastForward() { nativeSetFastForwardToggle(-1); }
         @Override public void cycleZoom() { nativeCycleZoom(1); }
         @Override public int zoomLevels() { return Prefs.ZOOM_TITLES.length; }
-        @Override public void openSettings() { RsdkActivity.this.openSettings(); }
+        @Override public void openSettings() { RsdkActivity.this.openSettings(null); }
         @Override public void requestSkip() { nativeRequestSkip(); }
+        @Override public boolean onStart() { return menuHost != null && menuHost.onStart(); } // our pause sheet, as Back
         @Override public boolean hasSuper() { return false; } // S1/S2: every face button jumps
         @Override public int state() {
             // S123_GetState: FF active / toggled bits 0 and 1, zoom << 8, speed << 12, as GamePadView reads it
@@ -309,7 +309,7 @@ public class RsdkActivity extends SDLActivity {
      * zone (menus, special stages, a stage load).
      */
     void openMap() {
-        if (mapOverlay != null || settings != null) return;
+        if (mapOverlay != null || settingsOpen) return;
         try {
             if (!MapNative.nativeInStage()) return;
         } catch (UnsatisfiedLinkError e) {
@@ -379,84 +379,29 @@ public class RsdkActivity extends SDLActivity {
         if (root != null) root.requestLayout();
     }
 
-    // ---- in-game settings (#24): the gear opens them over the paused game
+    // ---- in-game settings: the shared settings sheet (the pause sheet's Settings), over the paused game
 
-    private void openSettings() {
-        openSettings(null);
-    }
-
-    /** onClosed: after the panel closes (#9: back to the menu's pause sheet) */
     private void openSettings(Runnable onClosed) {
-        if (settings != null || root == null) return;
+        if (settingsOpen || root == null) return;
+        settingsOpen = true;
         if (padPortrait != null) padPortrait.release();
         if (padLandscape != null) padLandscape.release();
-        pauseNativeThread();
-        settings = new SettingsPanel(this, Games.TITLES[Games.index(gameId)], this::buildSettings, () -> {
-            settings = null;
+        dev.awkto.sonic123.menu.GameMenuHost.settingsSheet(this, dev.awkto.sonic123.menu.GameDef.byId(gameId), () -> {
+            settingsOpen = false;
             applyFeaturePrefs();
             applyOrientation();
-            resumeNativeThread();
-            if (mSurface != null) mSurface.requestFocus();
+            applyFullScreen();
             if (onClosed != null) onClosed.run();
+            if (mSurface != null) mSurface.requestFocus();
         });
-        root.addView(settings);
-    }
-
-    private void buildSettings(SettingsPanel panel, LinearLayout body, Ui ui) {
-        LinearLayout play = ui.section(body, "Gameplay");
-        ui.addRow(play, ui.segmentRow("Fast-forward speed", "The >> button: fast while you hold it", Prefs.FF_SPEED_TITLES,
-                Prefs.ffSpeed(this), i -> Prefs.set(this, "ffSpeed", i)));
-        ui.addRow(play, ui.segmentRow("Zoom out", "In zones: see more of the level, same picture shape", Prefs.ZOOM_TITLES,
-                Prefs.zoom(this), i -> Prefs.set(this, "zoom", i)));
-        ui.addRow(play, ui.segmentRow("Skip the act end", "Sign post, capsule and score tally run at once; score and bonuses count as usual. On press: the SKIP button, Start or jump",
-                Prefs.SKIP_SHORT_TITLES, Prefs.skipActEnd(this), i -> Prefs.set(this, "skipActEnd", i)));
-        ui.addRow(play, ui.segmentRow("Sonic when you play Tails", "Sonic & Tails: the swap button gives you Tails; Sonic follows you or stands still (he comes back when left far behind)",
-                Prefs.SIDEKICK_TITLES, Prefs.sidekickMode(this), i -> { Prefs.set(this, "sidekickMode", i); nativeSetSidekickMode(i); })); // #12
-
-        LinearLayout screen = ui.section(body, "Screen");
-        ui.addRow(screen, ui.segmentRow("Orientation", "Portrait: 4:3 picture with the controls below. Landscape: full screen",
-                Prefs.ORIENTATION_SHORT_TITLES, Prefs.orientation(this), i -> Prefs.set(this, "orientation", i)));
-        ui.addRow(screen, ui.switchRow("Full screen", "Off: the status bar and the navigation buttons stay visible", FullScreen.on(this), on -> {
-            dev.awkto.sonic123.menu.MenuPrefs.set(this, dev.awkto.sonic123.menu.MenuPrefs.FULLSCREEN, on ? 1 : 0);
-            applyFullScreen(); // #29: at once
-        }));
-
-        LinearLayout pad = ui.section(body, "Controls");
-        ui.addRow(pad, ui.segmentRow("Size", null, Prefs.SIZE_TITLES, Prefs.controlSize(this), i -> {
-            Prefs.set(this, "controlSize", i);
-            applyPadStyle();
-        }));
-        ui.addRow(pad, ui.segmentRow("Opacity in landscape", "The controls over the picture", Prefs.OPACITY_TITLES,
-                Prefs.controlOpacity(this), i -> {
-                    Prefs.set(this, "controlOpacity", i);
-                    applyPadStyle();
-                }));
-        ui.addRow(pad, ui.switchRow("Second jump button", "A B button left of JUMP, for playing with two thumbs", Prefs.secondJump(this), on -> {
-            Prefs.set(this, "secondJump", on ? 1 : 0);
-            applyPadStyle();
-        }));
-        ui.addRow(pad, ui.switchRow("Vibration", "A short tick when a button is pressed", Prefs.haptics(this), on -> {
-            Prefs.set(this, "haptics", on ? 1 : 0);
-            applyPadStyle();
-        }));
-
-        LinearLayout game = ui.section(body, "Game");
-        ui.addRow(game, SettingsPanel.actionRow(ui, "Quit to the game list", "Unsaved progress in the act is lost", v -> {
-            panel.close();
-            finish();
-        }));
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         // #10: while the map is open keys and gamepad buttons go to it, never to the game; a gamepad's Select opens it
         if (mapOverlay != null) return mapOverlay.handleKey(e);
-        if (settings == null && e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_SELECT) {
+        if (!settingsOpen && e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_SELECT) {
             if (e.getAction() == KeyEvent.ACTION_UP) openMap();
-            return true;
-        }
-        if (settings != null && e.getKeyCode() == KeyEvent.KEYCODE_BACK) {
-            if (e.getAction() == KeyEvent.ACTION_UP) settings.close();
             return true;
         }
         if (menuHost != null && menuHost.dispatchKey(e)) return true; // #9: Back opens / closes the menu's pause sheet
@@ -517,9 +462,8 @@ public class RsdkActivity extends SDLActivity {
             applyOrientation(); // the setting may have changed in the launcher while the game was in the background
             applyFullScreen();
         }
-        if (mHasMultiWindow || settings != null) {
-            if (settings != null) pauseNativeThread(); // the settings stay open over the paused game
-            else resumeNativeThread();
+        if (mHasMultiWindow) {
+            resumeNativeThread();
         }
         if (menuHost != null) menuHost.onResume();
     }

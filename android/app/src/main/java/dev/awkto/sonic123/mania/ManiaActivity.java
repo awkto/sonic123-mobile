@@ -81,6 +81,18 @@ public class ManiaActivity extends GameActivity {
     public static native void nativeSetMenuScreen(int w, int h);
     public static native int nativeMenuActive(); // 0 level, 1 menu, 2 logos / title, 3 title video
     public static native boolean nativeInLevel();
+    public static native boolean nativeInPlay(); // an act, a special stage or a bonus stage is on (Mania Mobile #8)
+    public static native void nativeSetHostPause(boolean on); // Start never opens the game's own PauseMenu in a stage (Mania Mobile #8)
+
+    /** a stage is on: acts, and special / bonus stages with an engine that says so */
+    private static boolean inPlay() {
+        if (nativeInLevel()) return true;
+        try {
+            return nativeInPlay();
+        } catch (UnsatisfiedLinkError e) {
+            return false;
+        }
+    }
     public static native boolean nativeMapPause(boolean pause);
     public static native String nativeMapInfo();
     public static native void nativeMapRender(int layer, int px, int py, int w, int h, int shift, int[] out);
@@ -150,6 +162,10 @@ public class ManiaActivity extends GameActivity {
         applyFullScreen();
         // the engine sets its own window flags (full screen) when it starts: the setting again once it has
         for (int d : new int[] { 300, 1200, 3000 }) handler.postDelayed(this::applyFullScreen, d);
+        try {
+            nativeSetHostPause(true); // our pause sheet is the only pause menu
+        } catch (UnsatisfiedLinkError ignored) {
+        }
         menuHost = GameMenuHost.attach(this, mSurfaceView, new MenuEngine());
         slotRun = menuHost != null && !java.util.Arrays.asList(GameMenuHost.arguments(this)).contains("menus=1");
         mapsRun = getIntent().getBooleanExtra(EXTRA_MAPS, false) && savedInstanceState == null;
@@ -443,6 +459,7 @@ public class ManiaActivity extends GameActivity {
         @Override public int zoomLevels() { return 3; }
         @Override public void openSettings() { ManiaActivity.this.openSettings(null); }
         @Override public void requestSkip() {}
+        @Override public boolean onStart() { return menuHost != null && menuHost.onStart(); } // our pause sheet, as Back
         @Override public boolean hasSuper() { return false; }
         @Override public int state() {
             return (ffHeld ? GamePadView.STATE_FF_ACTIVE : 0) | (MenuPrefs.get(ManiaActivity.this, MenuPrefs.ZOOM) << 8)
@@ -516,7 +533,7 @@ public class ManiaActivity extends GameActivity {
     private class MenuEngine implements GameMenuHost.Engine {
         @Override public int state() {
             int s = menuPaused ? GameMenuHost.STATE_PAUSED : 0;
-            boolean level = nativeInLevel();
+            boolean level = inPlay();
             if (level) {
                 s |= GameMenuHost.STATE_STAGE;
                 seenLevel = true;
@@ -645,6 +662,7 @@ public class ManiaActivity extends GameActivity {
             if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) tapButton(TP_B); // Mania's menus: its back button
             return true;
         }
+        if (menuHost != null && !settingsOpen && (k == KeyEvent.KEYCODE_BUTTON_START || k == KeyEvent.KEYCODE_ENTER) && menuHost.dispatchKey(e)) return true; // Start: our sheet, as Back
         if (menuPaused && fromGamepad(e)) return true; // the sheet is up: the game gets no buttons
         return super.dispatchKeyEvent(e);
     }
@@ -652,7 +670,7 @@ public class ManiaActivity extends GameActivity {
     /** where Back opens the pause sheet: in an act, and on the title / logos (the way back to Sonic Classics) */
     private boolean pauseHere() {
         try {
-            if (nativeInLevel()) return true;
+            if (inPlay()) return true;
             String f = nativeSceneFolder();
             return "Title".equals(f) || "Logos".equals(f);
         } catch (UnsatisfiedLinkError e) {

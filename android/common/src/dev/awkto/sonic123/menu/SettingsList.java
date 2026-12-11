@@ -42,6 +42,7 @@ public final class SettingsList {
         segRow(ui, ctl, MenuPrefs.SIZE, "Button size", "Touch buttons on screen", new String[] { "Small", "Normal", "Large" }, onChange);
         segRow(ui, ctl, MenuPrefs.OPACITY, "Opacity", "Landscape only", new String[] { "Faint", "Normal", "Solid" }, onChange);
         switchRow(ui, ctl, MenuPrefs.HAPTICS, "Vibration", "Buzz on button presses", onChange);
+        switchRow(ui, ctl, MenuPrefs.SECOND_JUMP, "Second jump button", "A B button left of JUMP, for two thumbs", onChange);
         LinearLayout play = group(ui, list, "Gameplay");
         segRow(ui, play, MenuPrefs.FF, "Fast-forward speed", "Hold to speed up", new String[] { "2\u00d7", "3\u00d7", "4\u00d7" }, onChange);
         segRow(ui, play, MenuPrefs.SKIP, "Skip end of act", "Jump past the results screen", new String[] { "Off", "On press", "Automatic" }, onChange);

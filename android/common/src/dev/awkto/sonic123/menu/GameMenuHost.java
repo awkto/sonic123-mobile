@@ -71,6 +71,7 @@ public final class GameMenuHost {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Sheet sheet;
     private boolean leaving, resumed = true, settingsOpen, intro, menusOnly;
+    private int page; // in the pause sheet: 0 the pause page, 1 Options, 2 Settings (changed in place, the sheet stays)
     private long playStart = -1, playedMs;
     private String lastAct;
 
@@ -159,10 +160,31 @@ public final class GameMenuHost {
             return true;
         }
         if (sheet != null) {
-            resume();
+            if (page != 0) toPause();
+            else resume();
             return true;
         }
         try {
+            engine.pauseNow();
+        } catch (Throwable ignored) {
+        }
+        return true;
+    }
+
+    /**
+     * Start (the pad's pill, a gamepad's Start, the keyboard's Enter): in a stage it opens our pause sheet exactly as Back does,
+     * so the engine's own pause menu never shows. Elsewhere (the game's menus, the title) it is the game's own button.
+     * true = taken, the engine must not see it.
+     */
+    public boolean onStart() {
+        if (intro) return false;
+        if (sheet != null) {
+            resume();
+            return true;
+        }
+        if (settingsOpen) return true;
+        try {
+            if ((engine.state() & STATE_STAGE) == 0) return false;
             engine.pauseNow();
         } catch (Throwable ignored) {
         }
@@ -183,6 +205,12 @@ public final class GameMenuHost {
         if (e.getKeyCode() == KeyEvent.KEYCODE_BACK) {
             if (e.getAction() == KeyEvent.ACTION_UP) onBack();
             return true;
+        }
+        int k = e.getKeyCode();
+        if (k == KeyEvent.KEYCODE_BUTTON_START || (k == KeyEvent.KEYCODE_ENTER && sheet == null && !settingsOpen
+                && (engine.state() & STATE_STAGE) != 0)) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) onStart();
+            return (engine.state() & STATE_STAGE) != 0 || sheetOpen();
         }
         return false;
     }
@@ -239,7 +267,12 @@ public final class GameMenuHost {
         capture();
         saveMeta();
         ViewGroup root = (ViewGroup) act.getWindow().getDecorView();
-        sheet = new Sheet(ui, root, true).onDismiss(this::resumeEngine);
+        page = 0;
+        sheet = new Sheet(ui, root, true).onDismiss(this::resumeEngine).intercept(() -> {
+            if (page == 0) return false;
+            toPause(); // Back or the scrim on a sub-page: the pause page, in place
+            return true;
+        });
         fillPause();
         sheet.show();
     }
@@ -283,9 +316,9 @@ public final class GameMenuHost {
             engine.openMap();
         });
         View tOpts = tile(fam + "/monitor-a", "Options", null, true, v -> {
-            close();
             settingsOpen = true;
-            showOptions();
+            page = 1;
+            sheet.swap(this::fillOptions);
         });
         View tQuick = quickTile();
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP);
@@ -317,13 +350,9 @@ public final class GameMenuHost {
         st.setMinHeight(ui.dp(48));
         st.setContentDescription("Settings");
         MenuUi.pressable(st, v -> {
-            close();
             settingsOpen = true;
-            engine.openSettings(() -> {
-                settingsOpen = false;
-                engine.applySettings();
-                showPause();
-            });
+            page = 2;
+            sheet.swap(() -> fillSettings(sheet, ui, game, this::toPause));
         });
         android.widget.TextView qt = ui.text(menusOnly ? "Quit to Sonic Classics" : slot >= 0 ? "Save and quit to slots" : "Quit to slots", 15, MenuUi.MUTE, true);
         qt.setGravity(android.view.Gravity.CENTER);
@@ -383,9 +412,8 @@ public final class GameMenuHost {
         }
         boolean tails = !key.equals(PlayModes.FLIGHT_ASSIST) || PlayModes.hasTailsSidekick(card, sc.mode, sc.character, sc.buddy);
         String cur = sc.get(key);
-        String subText = key.equals(PlayModes.SPIN_STYLE) ? ("classic".equals(cur) ? "Classic" : "Modern")
-                : !tails ? "No Tails" : cur.equals(a) ? "On" : "Off";
-        return tile(art, lbl, subText, tails, v -> {
+        final boolean mode = key.equals(PlayModes.SPIN_STYLE), on = mode ? "classic".equals(cur) : cur.equals(a);
+        View.OnClickListener click = v -> {
             String next = sc.get(key).equals(a) ? b : a;
             sc.set(key, next);
             if (slot >= 0) sc.write(Slots.metaDir(act));
@@ -396,10 +424,100 @@ public final class GameMenuHost {
                 Log.w(TAG, "rule " + key, t);
             }
             if (sheet != null) { // update the tiles in place
-                sheet.body.removeAllViews();
+                sheet.clear();
                 fillPause();
             }
-        });
+        };
+        return stateTile(art, lbl, mode ? (on ? "CLASSIC" : "MODERN") : on ? "ON" : "OFF", mode ? 2 : on ? 1 : 0, tails, tails ? null : "No Tails", click);
+    }
+
+    /**
+     * The quick toggle: the state is shown, not just written. kind 1 = on (gold outline, full colour, gold pill), 0 = off (no outline,
+     * dimmed icon with a slash, grey pill), 2 = a two-way choice (Classic / Modern: no outline, full colour, pill), not available = dimmed,
+     * a lock and the reason. The outline is always there (clear when off) and the pill has the same place, so nothing shifts.
+     */
+    private View stateTile(String artName, String label, String stateText, int kind, boolean available, String reason, View.OnClickListener l) {
+        final boolean on = kind != 0 && available;
+        FrameLayout f = new FrameLayout(act);
+        android.graphics.drawable.GradientDrawable bg = ui.roundDp(MenuUi.PANEL2, 14);
+        bg.setStroke(ui.dp(2), on && kind == 1 ? MenuUi.GOLD : 0x00000000);
+        f.setBackground(bg);
+        if (on && kind == 1) f.setElevation(ui.dp(6));
+        LinearLayout t = ui.column();
+        t.setGravity(android.view.Gravity.CENTER);
+        t.setPadding(ui.dp(6), ui.dp(26), ui.dp(6), ui.dp(6));
+        FrameLayout icon = new FrameLayout(act);
+        ArtView iv = ui.art(artName, true).mode(ArtView.CONTAIN);
+        if (!on) {
+            android.graphics.ColorMatrix cm = new android.graphics.ColorMatrix();
+            cm.setSaturation(0f);
+            android.graphics.Paint grey = new android.graphics.Paint();
+            grey.setColorFilter(new android.graphics.ColorMatrixColorFilter(cm));
+            iv.setLayerType(View.LAYER_TYPE_HARDWARE, grey);
+            iv.setAlpha(0.5f);
+        }
+        icon.addView(iv, new FrameLayout.LayoutParams(ui.dp(34), ui.dp(34)));
+        if (available && kind == 0) { // a slash over the dimmed icon
+            icon.addView(new View(act) {
+                @Override
+                protected void onDraw(android.graphics.Canvas c) {
+                    android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                    p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                    p.setStrokeWidth(ui.dp(5));
+                    p.setColor(0xCC0B1228);
+                    c.drawLine(getWidth() * 0.86f, getHeight() * 0.1f, getWidth() * 0.14f, getHeight() * 0.9f, p);
+                    p.setStrokeWidth(ui.dp(2.5f));
+                    p.setColor(0xFFE6E9F5);
+                    c.drawLine(getWidth() * 0.86f, getHeight() * 0.1f, getWidth() * 0.14f, getHeight() * 0.9f, p);
+                }
+            }, new FrameLayout.LayoutParams(ui.dp(34), ui.dp(34)));
+        }
+        t.addView(icon, new LinearLayout.LayoutParams(ui.dp(34), ui.dp(34)));
+        android.widget.TextView lt = ui.text(label, 15, 0xFFFFFFFF, true);
+        lt.setGravity(android.view.Gravity.CENTER);
+        t.addView(lt, new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP));
+        f.addView(t, new FrameLayout.LayoutParams(MenuUi.MATCH, MenuUi.MATCH));
+        // the pill in the corner
+        LinearLayout pill = ui.row();
+        pill.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        pill.setPadding(ui.dp(7), ui.dp(2), ui.dp(7), ui.dp(2));
+        int fill, ink;
+        if (!available) { fill = 0xFF2A3466; ink = MenuUi.MUTE; }
+        else if (kind == 1) { fill = MenuUi.GOLD; ink = MenuUi.INK; }
+        else if (kind == 2) { fill = stateText.equals("CLASSIC") ? MenuUi.GOLD : 0xFF4D8DFF; ink = MenuUi.INK; }
+        else { fill = 0xFF3A4272; ink = 0xFFC4CBE4; }
+        pill.setBackground(ui.roundDp(fill, 10));
+        if (!available) {
+            pill.addView(new View(act) { // a small lock
+                @Override
+                protected void onDraw(android.graphics.Canvas c) {
+                    android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                    float w = getWidth(), h = getHeight();
+                    p.setColor(MenuUi.MUTE);
+                    c.drawRoundRect(w * 0.12f, h * 0.45f, w * 0.88f, h * 0.95f, w * 0.12f, w * 0.12f, p);
+                    p.setStyle(android.graphics.Paint.Style.STROKE);
+                    p.setStrokeWidth(w * 0.14f);
+                    c.drawArc(w * 0.26f, h * 0.05f, w * 0.74f, h * 0.85f, 180, 180, false, p);
+                    c.drawLine(w * 0.26f, h * 0.45f, w * 0.26f, h * 0.46f, p);
+                    c.drawLine(w * 0.74f, h * 0.45f, w * 0.74f, h * 0.46f, p);
+                }
+            }, new LinearLayout.LayoutParams(ui.dp(13), ui.dp(15)));
+        }
+        android.widget.TextView pt = ui.text(available ? stateText : reason, 15, ink, true);
+        pt.setSingleLine(true);
+        if (!available) pt.setPadding(ui.dp(4), 0, 0, 0);
+        pill.addView(pt);
+        FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(MenuUi.WRAP, MenuUi.WRAP, android.view.Gravity.TOP | android.view.Gravity.END);
+        pp.topMargin = ui.dp(6);
+        pp.rightMargin = ui.dp(6);
+        f.addView(pill, pp);
+        f.setContentDescription(label + ", " + (available ? stateText : "not available, " + reason));
+        if (!available) {
+            t.setAlpha(0.55f);
+        } else {
+            MenuUi.pressable(f, l);
+        }
+        return f;
     }
 
     /** the gems of this game, as in the slot list: collected in colour, missing dimmed, with a count */
@@ -466,13 +584,8 @@ public final class GameMenuHost {
     }
 
     /** the Options page of the pause sheet: this slot's rules (live where the engine can) and the sound sliders of all games */
-    private void showOptions() {
-        ViewGroup root = (ViewGroup) act.getWindow().getDecorView();
-        Runnable back = () -> {
-            settingsOpen = false;
-            showPause();
-        };
-        Sheet s = new Sheet(ui, root, true).onDismiss(back);
+    private void fillOptions() {
+        Sheet s = sheet;
         s.body.addView(ui.bm("Options", "label", 30));
         SlotConfig sc = Slots.config(act, game, slot);
         if (sc.character < 0 && slot >= 0) {
@@ -504,11 +617,19 @@ public final class GameMenuHost {
         b.setBackground(ui.goldFace(12));
         b.addView(ui.text("Back to the pause menu", 16, MenuUi.INK, true));
         b.setContentDescription("Back to the pause menu");
-        MenuUi.pressable(b, v -> s.dismiss());
+        MenuUi.pressable(b, v -> toPause());
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP);
         p.topMargin = ui.dp(16);
         s.body.addView(b, p);
-        s.show();
+    }
+
+    /** back to the pause page from Options or Settings, in the same sheet */
+    private void toPause() {
+        if (sheet == null) return;
+        if (page == 2) engine.applySettings();
+        page = 0;
+        settingsOpen = false;
+        sheet.swap(this::fillPause);
     }
 
     /** Sonic CD: TimeFlash's pause status card (TFPause.cpp) as native rows: period, the Past's machine, the hologram, stones */
@@ -592,6 +713,9 @@ public final class GameMenuHost {
     }
 
     private void resume() {
+        if (page == 2) engine.applySettings();
+        page = 0;
+        settingsOpen = false;
         close();
         resumeEngine();
     }
@@ -665,6 +789,12 @@ public final class GameMenuHost {
     public static void settingsSheet(Activity a, GameDef game, Runnable onClosed) {
         MenuUi ui = new MenuUi(a, new Art(a));
         Sheet s = new Sheet(ui, (ViewGroup) a.getWindow().getDecorView(), true).onDismiss(onClosed);
+        fillSettings(s, ui, game, s::dismiss);
+        s.show();
+    }
+
+    /** the Settings page into a sheet (alone over a game, or in place of the pause page); back: the Back button's action */
+    static void fillSettings(Sheet s, MenuUi ui, GameDef game, Runnable back) {
         s.body.addView(ui.bm("Settings", "label", 30));
         android.widget.TextView t = ui.text("Shared by all games. Tap a row to change it.", 13, MenuUi.MUTE, false);
         t.setPadding(0, ui.dp(4), 0, ui.dp(6));
@@ -674,11 +804,10 @@ public final class GameMenuHost {
         b.setGravity(android.view.Gravity.CENTER);
         b.setMinimumHeight(ui.dp(50));
         b.setBackground(ui.goldFace(12));
-        b.addView(ui.text("Back to the game", 16, MenuUi.INK, true));
-        MenuUi.pressable(b, v -> s.dismiss());
+        b.addView(ui.text("Back", 16, MenuUi.INK, true));
+        MenuUi.pressable(b, v -> back.run());
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP);
         p.topMargin = ui.dp(16);
         s.body.addView(b, p);
-        s.show();
     }
 }
