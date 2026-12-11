@@ -9,6 +9,7 @@
 #pragma once
 
 #include <rmxbase.h>
+#include <functional>
 
 class PatternManager;
 
@@ -80,6 +81,14 @@ public:
 
 	void serializeSaveState(VectorBinarySerializer& serializer, uint8 formatVersion);
 
+	// sonic123 zoom spike: margin plane (64 x 64 patterns, filled by the game layer from the live level layout) and the
+	// mapping of the palette split line (water) into the taller screen. Both are only used while the screen is taller than 224 lines.
+	typedef std::function<void(uint16* buffer, int numPatterns)> MarginFiller;		// Writes 64 x 64 name table words
+	typedef std::function<int(int splitPositionY)> SplitMapper;
+	inline void setZoomCallbacks(const MarginFiller& filler, const SplitMapper& splitMapper)  { mMarginFiller = filler; mSplitMapper = splitMapper; }
+	inline const uint16* getMarginPatternsBuffer() const  { return mMarginPatternsBuffer; }
+	int mapSplitPosition(int splitPositionY) const;
+
 private:
 	const uint16* getPlaneContent(int planeIndex, uint16 patternIndex = 0) const;
 
@@ -97,6 +106,10 @@ private:
 	bool mIsPlaneWBelowSplitY = false;		// If true, plane W is below plane A, otherwise it's above plane A
 	uint16 mPlaneAWSplitX = 0;
 	uint16 mPlaneAWSplitY = 0;
+
+	uint16 mMarginPatternsBuffer[0x1000] = { 0 };	// sonic123 zoom spike
+	MarginFiller mMarginFiller;
+	SplitMapper mSplitMapper;
 
 	bool mDisabledDefaultPlane[4];
 	std::vector<CustomPlane> mCustomPlanes;

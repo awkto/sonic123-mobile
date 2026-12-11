@@ -70,6 +70,8 @@ void OpenGLRenderResources::initialize()
 			mPlanePatternsTexture[index].create(BufferTexture::PixelFormat::UINT_16, 0x1000, 1, planeManager.getPlanePatternsBuffer((uint8)index));
 		}
 
+		mMarginPatternsTexture.create(BufferTexture::PixelFormat::UINT_16, 0x1000, 1, planeManager.getMarginPatternsBuffer());
+
 		for (int index = 0; index < 4; ++index)
 		{
 			mHScrollOffsetsTexture[index].create(BufferTexture::PixelFormat::INT_16, 0x100, 1, nullptr);
@@ -188,6 +190,16 @@ void OpenGLRenderResources::refresh()
 
 			memcpy(mPlanePatternsData[index], buffer, numPatterns * 2);
 			mPlanePatternsTexture[index].bufferData(buffer, numPatterns, 1);
+		}
+	}
+
+	// sonic123 zoom spike: margin plane
+	{
+		const uint16* buffer = planeManager.getMarginPatternsBuffer();
+		if (memcmp(mMarginPatternsData, buffer, 0x1000 * 2) != 0)
+		{
+			memcpy(mMarginPatternsData, buffer, 0x1000 * 2);
+			mMarginPatternsTexture.bufferData(buffer, 0x1000, 1);
 		}
 	}
 

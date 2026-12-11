@@ -13,6 +13,7 @@
 #include "oxygen/rendering/opengl/shaders/RenderPlaneShader.h"
 #include "oxygen/rendering/opengl/OpenGLRenderResources.h"
 #include "oxygen/rendering/Geometry.h"
+#include "oxygen/rendering/ZoomMargin.h"
 #include "oxygen/rendering/parts/RenderParts.h"
 #include "oxygen/helper/FileHelper.h"
 
@@ -38,10 +39,12 @@ void RenderPlaneShader::initialize(Variation variation)
 		mLocPriorityFlag	= mShader.getUniformLocation("PriorityFlag");
 		mLocPaletteOffset	= mShader.getUniformLocation("PaletteOffset");
 		mLocPlayfieldSize	= mShader.getUniformLocation("PlayfieldSize");
+		mLocZoomInfo		= mShader.getUniformLocation("ZoomInfo");		// sonic123 zoom spike
 
 		mShader.setParam("PatternCacheTexture", 0);
 		mShader.setParam("PaletteTexture", 1);
 		mShader.setParam("IndexTexture", 2);
+		mShader.setParam("MarginIndexTexture", 5);
 
 		if (mHorizontalScrolling)
 		{
@@ -114,6 +117,25 @@ void RenderPlaneShader::draw(const PlaneGeometry& geometry, const Vec2i& gameRes
 				mShader.setParam(mLocScrollOffsetY, renderParts.getScrollOffsetsManager().getScrollOffsetsV(geometry.mScrollOffsets)[0]);
 			}
 		}
+	}
+
+	// sonic123 zoom spike: margin plane and the zoom parameters
+	{
+		const int marginTop = zoom::getMarginTop(gameResolution.y);
+		int mode = 0;
+		if (marginTop > 0)
+		{
+			if (geometry.mPlaneIndex == PlaneManager::PLANE_A)
+				mode = 1;
+			else if (geometry.mPlaneIndex == PlaneManager::PLANE_B)
+				mode = 2;
+			else
+				mode = 3;
+
+			glActiveTexture(GL_TEXTURE5);
+			resources.getMarginPatternsTexture().bindTexture();
+		}
+		mShader.setParam(mLocZoomInfo, Vec4i(marginTop, zoom::WINDOW_HEIGHT, mode, gameResolution.x));
 	}
 
 	// Update uniforms

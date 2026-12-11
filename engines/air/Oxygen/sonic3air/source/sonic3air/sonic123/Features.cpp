@@ -5,6 +5,7 @@
 #include "sonic3air/sonic123/Features.h"
 #include "sonic3air/sonic123/Map.h"
 #include "sonic3air/sonic123/MenuBridge.h"	// #28: sonic123_menuGetState for debugInfo
+#include "sonic3air/sonic123/Zoom.h"	// zoom spike (#78)
 #include "sonic3air/Game.h"
 
 #include "oxygen/application/Application.h"
@@ -175,6 +176,7 @@ namespace sonic123
 
 		if (mLevelSettleFrames > 0 && --mLevelSettleFrames == 0)
 			applyScreenSize();
+		Zoom::instance().update();
 
 		if (!Map::instance().isOpen())		// Keys pressed while the map is open belong to the map
 			updateInput();
@@ -310,6 +312,12 @@ namespace sonic123
 		const Vec2i& screen = Configuration::instance().mGameScreen;
 		width = (mShape == SHAPE_4_3) ? MIN_SCREEN_WIDTH : std::max(screen.x, MIN_SCREEN_WIDTH);
 		height = std::min(screen.y, MAX_SCREEN_HEIGHT);
+		if (Zoom::instance().getFactor() > 1.0f)
+		{
+			// Zoom spike (#78, -s123zoom=): the scripts keep 224 lines (getScreenHeight() reports 224), the render target is taller
+			width = std::max(width, 400);
+			height = Zoom::instance().getScreenHeightInLevels();
+		}
 	}
 
 	void Features::getScreenSizeOutsideLevels(int& width, int& height) const

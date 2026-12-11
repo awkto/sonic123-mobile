@@ -11,6 +11,7 @@
 #include "oxygen/application/ArgumentsReader.h"
 #include "sonic3air/sonic123/QuickStart.h"	// sonic123
 #include "sonic3air/sonic123/MenuBridge.h"	// sonic123
+#include "sonic3air/sonic123/Zoom.h"	// sonic123 zoom spike
 
 
 class GameArgumentsReader : public ArgumentsReader
@@ -45,6 +46,10 @@ protected:
 			return true;
 		}
 		else if (sonic123::QuickStart::instance().readParameter(parameter))	// sonic123: -stage= / -char=
+		{
+			return true;
+		}
+		else if (sonic123::Zoom::instance().readParameter(parameter))	// sonic123 zoom spike: -s123zoom=
 		{
 			return true;
 		}

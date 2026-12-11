@@ -35,6 +35,7 @@ public:
 	inline const BufferTexture& getPatternCacheTexture() const  { return mPatternCacheTexture; }
 
 	const BufferTexture& getPlanePatternsTexture(int planeIndex) const;
+	inline const BufferTexture& getMarginPatternsTexture() const  { return mMarginPatternsTexture; }		// sonic123 zoom spike
 
 	const BufferTexture& getHScrollOffsetsTexture(int scrollOffsetsIndex) const;
 	const BufferTexture& getVScrollOffsetsTexture(int scrollOffsetsIndex) const;
@@ -53,6 +54,8 @@ private:
 
 	// Planes
 	BufferTexture mPlanePatternsTexture[4];
+	BufferTexture mMarginPatternsTexture;
+	uint16 mMarginPatternsData[0x1000] = { 0 };
 	uint16 mPlanePatternsData[4][0x1000] = { 0 };	// Cache of last uploaded data, to be able to make comparisons
 
 	// Scrolling

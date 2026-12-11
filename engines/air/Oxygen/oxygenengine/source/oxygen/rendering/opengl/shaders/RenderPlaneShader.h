@@ -47,6 +47,7 @@ private:
 	GLuint mLocPriorityFlag = 0;
 	GLuint mLocPaletteOffset = 0;
 	GLuint mLocPlayfieldSize = 0;
+	GLuint mLocZoomInfo = 0;
 	GLuint mLocVScrollOffsetBias = 0;
 	GLuint mLocScrollOffsetX = 0;
 	GLuint mLocScrollOffsetY = 0;

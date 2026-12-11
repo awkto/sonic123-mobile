@@ -11,6 +11,7 @@
 #include "oxygen/simulation/bindings/LemonScriptBindings.h"
 #include "oxygen/application/video/VideoOut.h"
 #include "oxygen/rendering/parts/RenderParts.h"
+#include "oxygen/rendering/ZoomMargin.h"
 #include "oxygen/resources/FontCollection.h"
 #include "oxygen/simulation/EmulatorInterface.h"
 #include "oxygen/simulation/RuntimeEnvironment.h"
@@ -31,9 +32,16 @@ namespace
 		return (uint16)VideoOut::instance().getScreenWidth();
 	}
 
+	// sonic123 zoom spike: with a taller render target the scripts still see the 224 lines of the game window
 	uint16 getScreenHeight()
 	{
-		return (uint16)VideoOut::instance().getScreenHeight();
+		const int height = VideoOut::instance().getScreenHeight();
+		return (uint16)zoom::getScriptHeight(height);
+	}
+
+	uint16 getScreenMarginY()
+	{
+		return (uint16)zoom::getMarginTop(VideoOut::instance().getScreenHeight());
 	}
 
 	uint16 getScreenCenterX()
@@ -43,7 +51,7 @@ namespace
 
 	uint16 getScreenCenterY()
 	{
-		return (uint16)VideoOut::instance().getScreenHeight() / 2;
+		return getScreenHeight() / 2;
 	}
 
 	uint16 getScreenExtend()
@@ -970,6 +978,7 @@ void RendererBindings::registerBindings(lemon::Module& module)
 		builder.addNativeFunction("getScreenHeight", lemon::wrap(&getScreenHeight), defaultFlags);
 		builder.addNativeFunction("getScreenCenterX", lemon::wrap(&getScreenCenterX), defaultFlags);
 		builder.addNativeFunction("getScreenCenterY", lemon::wrap(&getScreenCenterY), defaultFlags);
+		builder.addNativeFunction("getScreenMarginY", lemon::wrap(&getScreenMarginY), defaultFlags);
 		builder.addNativeFunction("getScreenExtend", lemon::wrap(&getScreenExtend), defaultFlags);
 
 

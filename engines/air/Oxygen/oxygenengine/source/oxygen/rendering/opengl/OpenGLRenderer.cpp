@@ -28,6 +28,7 @@
 #include "oxygen/rendering/opengl/shaders/SimpleRectOverdrawShader.h"
 #include "oxygen/rendering/opengl/shaders/SimpleRectTexturedShader.h"
 #include "oxygen/simulation/LogDisplay.h"
+#include "oxygen/rendering/ZoomMargin.h"
 
 
 namespace
@@ -341,6 +342,14 @@ void OpenGLRenderer::internalRefresh()
 	mRenderResources.refresh();
 }
 
+int OpenGLRenderer::getSplitPositionY() const
+{
+	const int split = mRenderParts.getPaletteManager().mSplitPositionY;
+	if (zoom::getMarginTop(mGameResolution.y) == 0)
+		return split;
+	return mRenderParts.getPlaneManager().mapSplitPosition(split);
+}
+
 void OpenGLRenderer::renderGeometry(const Geometry& geometry)
 {
 	switch (geometry.getType())
@@ -377,7 +386,7 @@ void OpenGLRenderer::renderGeometry(const Geometry& geometry)
 															som.getVerticalScrolling() ? RenderPlaneShader::PS_VERTICAL_SCROLLING : RenderPlaneShader::PS_HORIZONTAL_SCROLLING;
 			RenderPlaneShader& shader = mInternal.mRenderPlaneShader[variation];
 
-			shader.draw(pg, mGameResolution, mRenderParts.getPaletteManager().mSplitPositionY, mRenderParts, mRenderResources);
+			shader.draw(pg, mGameResolution, getSplitPositionY(), mRenderParts, mRenderResources);
 			mLastRenderedGeometryType = Geometry::Type::PLANE;
 			break;
 		}
@@ -412,7 +421,7 @@ void OpenGLRenderer::renderGeometry(const Geometry& geometry)
 					mDrawerResources.setBlendMode(spriteInfo.mBlendMode);
 
 					RenderVdpSpriteShader& shader = mInternal.mRenderVdpSpriteShader;
-					shader.draw(spriteInfo, mGameResolution, mRenderParts.getPaletteManager().mSplitPositionY, mRenderResources);
+					shader.draw(spriteInfo, mGameResolution, getSplitPositionY(), mRenderResources);
 					break;
 				}
 
@@ -430,7 +439,7 @@ void OpenGLRenderer::renderGeometry(const Geometry& geometry)
 					const bool useAlphaTest = (spriteInfo.mBlendMode != BlendMode::OPAQUE);
 
 					RenderPaletteSpriteShader& shader = mInternal.mRenderPaletteSpriteShader[useAlphaTest ? 1 : 0];
-					shader.draw(spriteInfo, mGameResolution, mRenderParts.getPaletteManager().mSplitPositionY, mRenderResources);
+					shader.draw(spriteInfo, mGameResolution, getSplitPositionY(), mRenderResources);
 					break;
 				}
 
