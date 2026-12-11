@@ -603,7 +603,6 @@ public class LauncherActivity extends Activity {
         }
         if (best == null) return "No saves yet";
         return "Slot " + (best.index + 1) + " · " + slotZone(g, best)
-                + (g.isCd() && best.mode != null ? " · " + MenuPrefs.CD_MODE.values[MenuPrefs.cdModeIndex(best.mode)] : "")
                 + (best.encoreSave ? " · Encore" : "") + " · " + saves + (saves == 1 ? " save" : " saves");
     }
 
@@ -731,10 +730,10 @@ public class LauncherActivity extends Activity {
         ip.rightMargin = ui.dp(100);
         f.addView(info, ip);
         f.setContentDescription(g.title);
-        f.setMinimumHeight(ui.dp(112));
+        f.setMinimumHeight(ui.dp(132));
         MenuUi.pressable(f, v -> openGame(g));
         LinearLayout wrap = ui.column();
-        wrap.addView(f, new LinearLayout.LayoutParams(MenuUi.MATCH, ui.dp(112)));
+        wrap.addView(f, new LinearLayout.LayoutParams(MenuUi.MATCH, ui.dp(132)));
         return wrap;
     }
 
