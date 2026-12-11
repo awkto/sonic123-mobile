@@ -527,19 +527,60 @@ static void ApplyRequests()
     {
         // #67: Sonic 1's spin dash option lives in the save RAM (value 35, spindashEnabled); the game reads it when the player is set up and
         // in its options menu. Kept at the wanted value (the start-up of the game sets it from the file), saved when it changes.
+        // test aid: S123_TEST_SPINDASH_AT=<step>:<0|1> switches the option live that many steps after the start (as the pause tile does)
+        static int testStep = 0;
+        static const char *testAt = getenv("S123_TEST_SPINDASH_AT");
+        if (testAt && ++testStep == atoi(testAt)) {
+            const char *c = strchr(testAt, ':');
+            if (c) S123_SetSpindash(atoi(c + 1));
+        }
         int sd = wantSpindash.load();
+        // the player script reads the option through the game's global "options.spindash" (a copy of the save RAM value that the game
+        // loads at the start and when its options menu changes it): a live change must set that copy too, or the act keeps its old rule
+        // The game derives the rest of the original-moves rules from it when it starts up (speed caps, spike behaviour) and gives the
+        // player its flags (value 33, bit 0 = spin dash) when the player is set up: a live change does the same by hand.
+        if (sd >= 0 && Engine.gameType == GAME_SONIC1 && GetGlobalVariableByName("options.spindash") != sd) {
+            SetGlobalVariableByName("options.spindash", sd);
+            SetGlobalVariableByName("options.speedCap", sd ? 0 : 1);
+            SetGlobalVariableByName("options.airSpeedCap", sd ? 0 : 1);
+            SetGlobalVariableByName("options.spikeBehavior", sd ? 0 : 1);
+            if (objectEntityList[0].type != 0) {
+                if (sd) objectEntityList[0].values[33] |= 1;
+                else objectEntityList[0].values[33] &= ~1;
+            }
+        }
         if (sd >= 0 && Engine.gameType == GAME_SONIC1 && saveRAM[35] != sd) {
             saveRAM[35] = sd;
             WriteSaveRAMData();
             printf("sonic123: spin dash %s\n", sd ? "on" : "off");
         }
     }
+    if (getenv("S123_DUMP_GLOBALS")) { // test aid: the global variables whose name has "pin" / "ash" (spin dash), when they change
+        static int last[GLOBALVAR_COUNT]; static bool lastInit = false; if (!lastInit) { lastInit = true; for (int i = 0; i < GLOBALVAR_COUNT; ++i) last[i] = -99999; }
+        for (int i = 0; i < globalVariablesCount; ++i) {
+            const char *nm = globalVariableNames[i];
+            if ((strstr(nm, "pin") || strstr(nm, "ash") || strstr(nm, "Pin")) && globalVariables[i] != last[i]) {
+                last[i] = globalVariables[i];
+                printf("sonic123: global %s = %d\n", nm, globalVariables[i]);
+            }
+        }
+    }
+    if (getenv("S123_DUMP_PLAYER")) { // test aid: player 1's script values and all globals once, 400 steps in
+        static int dn = 0;
+        if (++dn == 400) {
+            for (int i = 0; i < 48; ++i) printf("sonic123: pv %d = %d\n", i, objectEntityList[0].values[i]);
+            for (int i = 0; i < 64; ++i) printf("sonic123: sr %d = %d\n", i, saveRAM[i]);
+            for (int i = 0; i < globalVariablesCount; ++i) printf("sonic123: gv %s = %d\n", globalVariableNames[i], globalVariables[i]);
+            printf("sonic123: pstate %d type %d\n", objectEntityList[0].state, objectEntityList[0].type);
+        }
+    }
     if (getenv("S123_TRACE_STATE")) { // test aid: emeralds, the spin dash option and player 1's position / speed every 6 steps
         static int n = 0, lastEm = -1, lastSd = -1;
-        if (++n % 6 == 0 || GetGlobalVariableByName("specialStage.emeralds") != lastEm || saveRAM[35] != lastSd) {
+        static const int every = atoi(getenv("S123_TRACE_STATE")) >= 2 ? 1 : 6; // 2: every step (input traces)
+        if (++n % every == 0 || GetGlobalVariableByName("specialStage.emeralds") != lastEm || saveRAM[35] != lastSd) {
             lastEm = GetGlobalVariableByName("specialStage.emeralds");
             lastSd = saveRAM[35];
-            printf("sonic123: state emeralds %d spindash %d x %d xvel %d y %d\n", lastEm, lastSd, objectEntityList[0].xpos >> 16, objectEntityList[0].xvel, objectEntityList[0].ypos >> 16);
+            printf("sonic123: state emeralds %d spindash %d x %d xvel %d y %d yvel %d anim %d down %d jump %d\n", lastEm, lastSd, objectEntityList[0].xpos >> 16, objectEntityList[0].xvel, objectEntityList[0].ypos >> 16, objectEntityList[0].yvel, objectEntityList[0].animation, objectEntityList[0].down, objectEntityList[0].jumpPress);
         }
     }
     if ((v = reqZoomCycle.exchange(0)) != 0) {

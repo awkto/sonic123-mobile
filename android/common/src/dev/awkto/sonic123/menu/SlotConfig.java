@@ -32,7 +32,7 @@ public final class SlotConfig {
     public String mode;
     public int character = -1;
     public int buddy = -1;
-    /** Sonic Mania Encore: the game's Encore save bank (0-2) this slot plays in, -1 = none yet (a slot of before: its own number) */
+    /** Sonic Mania Encore: the game's Encore save bank (0-7) this slot plays in, -1 = none yet (a slot of before: its own number) */
     public int bank = -1;
     private final Map<String, String> rules = new LinkedHashMap<>();
 
@@ -60,7 +60,7 @@ public final class SlotConfig {
     }
 
     /** the Encore save bank this slot uses: its own, else (a slot made before banks were chosen) the slot's number */
-    public int encoreBank() { return bank >= 0 ? bank : Math.max(0, Math.min(2, index)); }
+    public int encoreBank() { return bank >= 0 ? bank : Math.max(0, Math.min(7, index)); }
 
     public boolean isSet(String key) { return rules.containsKey(key); }
 

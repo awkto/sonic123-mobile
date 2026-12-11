@@ -144,7 +144,7 @@ public final class Slots {
     }
 
     /** Sonic Mania: one slot's 0x400 bytes of the save file (null if none) */
-    /** the Encore save bank (0-2) an app slot plays in, -1 when the slot is not an Encore slot */
+    /** the Encore save bank (0-7) an app slot plays in, -1 when the slot is not an Encore slot */
     public static int encoreBank(Context c, int slot) {
         if (slot < 0) return -1;
         SlotConfig sc = SlotConfig.read("mania", slot, metaDir(c));
@@ -155,7 +155,7 @@ public final class Slots {
     public static int freeEncoreBank(Context c, int slot) {
         int own = encoreBank(c, slot);
         if (own >= 0 && maniaUsed(c, 10 + own)) return own;
-        for (int b = 0; b < 3; b++) if (!maniaUsed(c, 10 + b)) return b;
+        for (int b = 0; b < 8; b++) if (!maniaUsed(c, 10 + b)) return b;
         return -1;
     }
 
@@ -193,9 +193,15 @@ public final class Slots {
         return st == 1 || st == 2;
     }
 
+    /** record 0-12: SaveData.bin (Mania Mode 0-7, Encore banks 0-2 = 10-12); 13-17 = Encore banks 3-7: record (n - 13) of SaveDataEncore.bin */
+    private static File maniaFile(Context c, int rec) {
+        return new File(new File(c.getFilesDir(), "mania"), rec >= 13 ? "SaveDataEncore.bin" : "SaveData.bin");
+    }
+
     private static byte[] maniaRecord(Context c, int slot) {
-        File f = new File(new File(c.getFilesDir(), "mania"), "SaveData.bin");
-        if (!f.isFile() || f.length() < (slot + 1) * 0x400L) return null;
+        File f = maniaFile(c, slot);
+        if (slot >= 13) slot -= 13;
+        if (!f.isFile() || f.length() < (slot + 1) * 0x400L) return null; // a missing or short sidecar: those banks are empty
         try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
             byte[] d = new byte[0x400];
             r.seek(slot * 0x400L);
@@ -207,7 +213,8 @@ public final class Slots {
     }
 
     private static void writeManiaRecord(Context c, int slot, byte[] d) throws Exception {
-        File f = new File(new File(c.getFilesDir(), "mania"), "SaveData.bin");
+        File f = maniaFile(c, slot);
+        if (slot >= 13) slot -= 13;
         if (!f.isFile() || f.length() < (slot + 1) * 0x400L) return;
         try (RandomAccessFile r = new RandomAccessFile(f, "rw")) {
             r.seek(slot * 0x400L);

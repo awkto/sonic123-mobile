@@ -108,7 +108,7 @@ public final class EngineStart {
                 break;
             }
             case "mania":
-                // Encore: the first number is the save bank (0-2), whatever the app slot; Mania Mode: the slot
+                // Encore: the first number is the save bank (0-7), whatever the app slot; Mania Mode: the slot
                 l.mania = new int[] { c.mode.equals("encore") && slot >= 0 ? c.encoreBank() : slot, 1, ch, -1, c.mode.equals("encore") ? 1 : 0, maniaSetup(c) };
                 break;
             case "s3k":
@@ -174,7 +174,7 @@ public final class EngineStart {
                 break;
             default:
                 if (!RSDK_RULES) break;
-                if (c.card.equals("s1") && c.isSet(PlayModes.SPIN_DASH) && c.get(PlayModes.SPIN_DASH).equals("0")) l.args.add("s123spindash=0"); // #67
+                if (c.card.equals("s1") && c.isSet(PlayModes.SPIN_DASH)) l.args.add("s123spindash=" + c.get(PlayModes.SPIN_DASH)); // #67: on too (the game keeps the last value in its save RAM)
                 if (vol) l.args.add("s123jumpvol=" + c.get(PlayModes.JUMP_VOL));
                 if (noAssist) l.args.add("s123noflightassist=1");
         }
