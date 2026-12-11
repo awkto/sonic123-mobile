@@ -268,25 +268,41 @@ public final class GameMenuHost {
         if (game.isCd() && engine.info(10) >= 0 && engine.info(11) != 3) sheet.body.addView(machinesRow());
         addButton("Resume", null, true, true, v -> resume());
         // the same four tiles in every game: Restart act, Map, Options, and a quick toggle
-        LinearLayout r1 = ui.row(), r2 = ui.row();
-        r1.addView(tile(fam + "/starpost", "Restart act", null, engine.canRestart(), v -> {
+        View tRestart = tile(fam + "/starpost", "Restart act", null, engine.canRestart(), v -> {
             close();
             engine.request(2);
-        }), tileLp(false));
-        r1.addView(tile(fam + "/sign", "Map", null, engine.hasMap(), v -> {
+        });
+        View tMap = tile(fam + "/sign", "Map", null, engine.hasMap(), v -> {
             close();
             engine.openMap();
-        }), tileLp(true));
-        r2.addView(tile(fam + "/monitor-a", "Options", null, true, v -> {
+        });
+        View tOpts = tile(fam + "/monitor-a", "Options", null, true, v -> {
             close();
             settingsOpen = true;
             showOptions();
-        }), tileLp(false));
-        r2.addView(quickTile(), tileLp(true));
+        });
+        View tQuick = quickTile();
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP);
         rp.topMargin = ui.dp(12);
-        sheet.body.addView(r1, rp);
-        sheet.body.addView(r2, rp);
+        if (act.getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+            // landscape: the same four tiles in one row, so nothing falls below the screen
+            LinearLayout one = ui.row();
+            View[] all = { tRestart, tMap, tOpts, tQuick };
+            for (int i = 0; i < 4; i++) {
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, ui.dp(84), 1f);
+                if (i > 0) p.leftMargin = ui.dp(8);
+                one.addView(all[i], p);
+            }
+            sheet.body.addView(one, rp);
+        } else {
+            LinearLayout r1 = ui.row(), r2 = ui.row();
+            r1.addView(tRestart, tileLp(false));
+            r1.addView(tMap, tileLp(true));
+            r2.addView(tOpts, tileLp(false));
+            r2.addView(tQuick, tileLp(true));
+            sheet.body.addView(r1, rp);
+            sheet.body.addView(r2, rp);
+        }
         // quiet row
         LinearLayout quiet = ui.row();
         quiet.setPadding(0, ui.dp(10), 0, 0);
