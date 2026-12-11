@@ -24,7 +24,7 @@ import java.util.Map;
  */
 public final class CdArt {
     private static final String TAG = "sonic123";
-    private static final int VERSION = 3; // 2: spin dash icons, the robot generator and the hologram; 3: Palmtree Panic 1 in each time period
+    private static final int VERSION = 4; // 2: spin dash icons, the robot generator and the hologram; 3: Palmtree Panic 1 in each time period; 4: the right letters (A Present, B Past)
 
     private CdArt() {}
 
@@ -76,12 +76,14 @@ public final class CdArt {
             save(out, "gen-broken", crop(items, 175, 44, 80, 16, true, 0));
             save(out, "holo", crop(items, 175, 136, 40, 40, true, 0));
             // Palmtree Panic act 1 in each period, drawn from the stage data (pp-past / pp-present / pp-good / pp-bad)
-            String[] folders = { "R11A", "R11B", "R11C", "R11D" }, names = { "past", "present", "good", "bad" };
+            // (period ids as the game's: 0 Present = R11A, 1 Past = R11B, 2 Good Future = R11C, 3 Bad Future = R11D)
+            String[] names = { "present", "past", "good", "bad" };
             for (int k = 0; k < 4; k++) {
+                String folder = PlayModes.cdFolder(0, 1, k);
                 try {
-                    save(out, "pp-" + names[k], periodPic(p, folders[k]));
+                    save(out, "pp-" + names[k], periodPic(p, folder));
                 } catch (Exception e) {
-                    Log.w(TAG, "art: cd: " + folders[k], e);
+                    Log.w(TAG, "art: cd: " + folder, e);
                 }
             }
             new FileOutputStream(new File(out, ".v" + VERSION)).close();
