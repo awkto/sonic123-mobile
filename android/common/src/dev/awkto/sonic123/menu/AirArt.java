@@ -30,7 +30,7 @@ import java.util.Map;
  */
 public final class AirArt {
     private static final String TAG = "sonic123";
-    private static final int VERSION = 1;
+    private static final int VERSION = 2; // 2: the data select emeralds
     /** the A.I.R. engine ids of the data select characters (levelselect.characters) */
     public static final String[] CHARS = { "sonic_tails", "sonic", "tails", "knuckles", "knuckles_tails" };
 
@@ -144,6 +144,18 @@ public final class AirArt {
             r.draw(px, W, tx - x0, ty - y0, andArt, 0x060938, 2, pal4, 0);
             r.draw(px, W, -x0, -y0, logoArt, 0x060672, 0, pal4, 0); // the logo object is in front of its children
             save(out, "logo-s3k", Bitmap.createBitmap(px, W, H, Bitmap.Config.ARGB_8888));
+            // the seven Chaos Emeralds (8x8) and Super Emeralds (16x16) of the data select (dataselect.lemon fn00d70c: mappings 0x00ce0e,
+            // frames 0x10-0x16 and 0x1c-0x22; the art is the two Kosinski blocks MenuPart1 0x3a23aa and MenuPart2 0x15a774 one after
+            // the other; palette line 2 = second line of the table at 0x00ca78 that the screen copies next to the one at 0x39d262)
+            byte[] e1 = r.kos(0x3a23aa), e2 = r.kos(0x15a774), eart = new byte[e1.length + e2.length];
+            System.arraycopy(e1, 0, eart, 0, e1.length);
+            System.arraycopy(e2, 0, eart, e1.length, e2.length);
+            int[][] l0 = r.palette(0x39d262, 1), l1 = r.palette(0x00ca78, 2);
+            int[][] palEm = { l0[0], l1[0], l1[1], l0[0] };
+            for (int k = 0; k < 7; k++) {
+                save(out, "emerald-" + k, r.sprite(eart, 0x00ce0e, 0x10 + k, palEm, 0));
+                save(out, "super-" + k, r.sprite(eart, 0x00ce0e, 0x1c + k, palEm, 0));
+            }
             new FileOutputStream(new File(out, ".r" + VERSION)).close();
             Log.i(TAG, "art: title logos decoded in " + (System.currentTimeMillis() - t0) + " ms");
         } catch (Exception e) {
@@ -265,6 +277,13 @@ public final class AirArt {
         }
 
         /** one Kosinski stream at pos into out; returns the position after it */
+        /** one plain Kosinski block */
+        byte[] kos(int pos) {
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            kosinski(pos, o);
+            return o.toByteArray();
+        }
+
         private int kosinski(int pos, ByteArrayOutputStream outStream) {
             kp = pos;
             desc = u8(kp) | (u8(kp + 1) << 8);

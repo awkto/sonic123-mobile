@@ -27,7 +27,7 @@ import java.util.Map;
  */
 public final class ManiaArt {
     private static final String TAG = "sonic123";
-    private static final int VERSION = 3; // 3: Encore save select art (3: the logo is the title text only was 2)
+    private static final int VERSION = 5; // 5: Green Hill previews for the Mania / Encore tiles // 3: Encore save select art (3: the logo is the title text only was 2)
 
     private ManiaArt() {}
 
@@ -46,6 +46,11 @@ public final class ManiaArt {
         long t0 = System.currentTimeMillis();
         try (Pack p = new Pack(dataRsdk)) {
             save(out, "logo", logo(p));
+            // the play-mode tiles: the start of Green Hill drawn from its own stage data, in Mania and in the Encore palette
+            for (int enc = 0; enc < 2; enc++) {
+                int[] g = stagePreview(p, "GHZ", enc == 1 ? "Data/Palettes/EncoreGHZ.act" : null, 320, 192);
+                if (g != null) save(out, enc == 1 ? "ghz-encore" : "ghz", Bitmap.createBitmap(g, 2, g[0], g[0], g[1], Bitmap.Config.ARGB_8888));
+            }
             Anim ts = anim(p, "Title/Sonic.bin");
             if (ts != null) save(out, "title-sonic", frame(p, ts, "Sonic", 48));
             Anim ss = anim(p, "UI/SaveSelect.bin");
@@ -209,6 +214,11 @@ public final class ManiaArt {
     private static final Map<String, CdArt.Sheet> sheetCache = new HashMap<>();
 
     private static Bitmap frameBitmap(Pack p, Anim a, int[] f) throws IOException {
+        return frameBitmap(p, a, f, null);
+    }
+
+    /** pal: replacement colours (RGB, per palette index; -1 keeps the sheet's own) or null */
+    private static Bitmap frameBitmap(Pack p, Anim a, int[] f, int[] pal) throws IOException {
         if (f == null || f[5] == 0 || f[6] == 0 || f[0] >= a.sheets.length) return null;
         String sn = a.sheets[f[0]];
         CdArt.Sheet s = sheetCache.get(sn);
@@ -224,7 +234,7 @@ public final class ManiaArt {
         for (int j = 0; j < h; j++)
             for (int i = 0; i < w; i++) {
                 int ix = s.idx[(y + j) * s.w + x + i] & 0xFF;
-                if (ix != 0) px[j * w + i] = 0xFF000000 | s.pal[ix];
+                if (ix != 0) px[j * w + i] = 0xFF000000 | (pal != null && pal[ix] >= 0 ? pal[ix] : s.pal[ix]);
             }
         return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888);
     }
@@ -244,6 +254,125 @@ public final class ManiaArt {
         try (FileOutputStream o = new FileOutputStream(new File(dir, name + ".png"))) {
             b.compress(Bitmap.CompressFormat.PNG, 100, o);
         }
+    }
+
+
+    // ---------------------------------------------------------------- a stage preview (Green Hill, normal and Encore palette)
+    /** one palette bank: a row mask, then 16 RGB colours for every row in it; they overwrite pal */
+    private static void readRows(byte[] b, int o, int[] pal) {
+        int rows = (b[o] & 0xFF) | (b[o + 1] & 0xFF) << 8;
+        o += 2;
+        for (int r = 0; r < 16; r++)
+            if ((rows >> r & 1) != 0)
+                for (int c = 0; c < 16; c++, o += 3) pal[r * 16 + c] = (b[o] & 0xFF) << 16 | (b[o + 1] & 0xFF) << 8 | (b[o + 2] & 0xFF);
+    }
+
+    /**
+     * A picture of the start of a stage drawn from its own data: StageConfig.bin's palette (bank 0), 16x16Tiles.gif, and the layers of
+     * Scene1.bin (RSDKv5 Scene.cpp LoadSceneAssets). encore = EncoreGHZ.act over the palette (GHZ's ZoneSetup loads it in Encore Mode). Returns {width, height, pixels...} or null.
+     */
+    static int[] stagePreview(Pack p, String zone, String encoreAct, int w, int h) throws IOException {
+        byte[] cfg = p.read("Data/Stages/" + zone + "/StageConfig.bin"), scn = p.read("Data/Stages/" + zone + "/Scene1.bin");
+        byte[] tg = p.read("Data/Stages/" + zone + "/16x16Tiles.gif");
+        if (cfg == null || scn == null || tg == null) return null;
+        // palette bank 0: the game's rows (GameConfig.bin), then the stage's (StageConfig.bin) over them
+        int[] pal = new int[256];
+        byte[] gcfg = p.read("Data/Game/GameConfig.bin");
+        if (gcfg != null) {
+            int g = 4;
+            for (int i = 0; i < 3; i++) g += 1 + (gcfg[g] & 0xFF); // title, subtitle, version
+            g += 1 + 2; // category, start scene
+            int gobjs = gcfg[g++] & 0xFF;
+            for (int i = 0; i < gobjs; i++) g += 1 + (gcfg[g] & 0xFF);
+            readRows(gcfg, g, pal);
+        }
+        int o = 4 + 1; // CFG\0, load globals
+        int objs = cfg[o++] & 0xFF;
+        for (int i = 0; i < objs; i++) o += 1 + (cfg[o] & 0xFF);
+        readRows(cfg, o + 2, pal); // (the stage's palette follows a word; see the file: bank 0 rows 0, 1 and 8-12 for GHZ)
+        if (encoreAct != null) {
+            byte[] act = p.read(encoreAct);
+            if (act == null || act.length < 384) return null;
+            for (int i = 0; i < 256; i++) pal[i] = (act[i * 3] & 0xFF) << 16 | (act[i * 3 + 1] & 0xFF) << 8 | (act[i * 3 + 2] & 0xFF);
+        }
+        CdArt.Sheet tiles = CdArt.Gif.decode(tg);
+        // scene
+        int q = 4 + 0x10;
+        q += 1 + (scn[q] & 0xFF) + 1;
+        int layers = scn[q++] & 0xFF;
+        class L { String name; int draw, xs, ys, pf; int[] map; }
+        java.util.ArrayList<L> ls = new java.util.ArrayList<>();
+        for (int l = 0; l < layers; l++) {
+            L ly = new L();
+            q++; // visible in editor
+            int n = scn[q++] & 0xFF;
+            ly.name = new String(scn, q, n, StandardCharsets.ISO_8859_1).trim().replace("\0", "");
+            q += n;
+            q++; // type
+            ly.draw = scn[q++] & 0xFF;
+            ly.xs = (scn[q] & 0xFF) | (scn[q + 1] & 0xFF) << 8;
+            ly.ys = (scn[q + 2] & 0xFF) | (scn[q + 3] & 0xFF) << 8;
+            ly.pf = (short) ((scn[q + 4] & 0xFF) | (scn[q + 5] & 0xFF) << 8);
+            q += 8; // width, height, parallax, scroll speed
+            int infos = (scn[q] & 0xFF) | (scn[q + 1] & 0xFF) << 8;
+            q += 2 + infos * 6;
+            for (int pass = 0; pass < 2; pass++) { // scroll indexes, tile layout
+                long cSize = ((scn[q] & 0xFFL) | (scn[q + 1] & 0xFFL) << 8 | (scn[q + 2] & 0xFFL) << 16 | (scn[q + 3] & 0xFFL) << 24) - 4;
+                long size = (scn[q + 4] & 0xFFL) << 24 | (scn[q + 5] & 0xFFL) << 16 | (scn[q + 6] & 0xFFL) << 8 | (scn[q + 7] & 0xFFL);
+                q += 8;
+                byte[] out = new byte[(int) size];
+                java.util.zip.Inflater inf = new java.util.zip.Inflater();
+                inf.setInput(scn, q, (int) cSize);
+                try {
+                    int got = 0;
+                    while (got < size && !inf.finished()) got += inf.inflate(out, got, (int) size - got);
+                } catch (java.util.zip.DataFormatException e) {
+                    return null;
+                } finally {
+                    inf.end();
+                }
+                q += (int) cSize;
+                if (pass == 1) {
+                    ly.map = new int[ly.xs * ly.ys];
+                    for (int i = 0; i < ly.map.length; i++) ly.map[i] = (out[i * 2] & 0xFF) | (out[i * 2 + 1] & 0xFF) << 8;
+                }
+            }
+            ls.add(ly);
+            if (ly.map == null || ly.name.length() == 0) continue;
+        }
+        L fg = null;
+        for (L ly : ls) if (ly.name.equals("FG Low")) fg = ly;
+        if (fg == null) return null;
+        // where the ground is, about a third in from the start
+        int cx = 8, top = -1;
+        for (int y = 0; y < fg.ys && top < 0; y++) if (fg.map[y * fg.xs + cx + 4] != 0xFFFF) top = y;
+        if (top < 0) return null;
+        int camX = (cx - 2) * 16, camY = Math.max(0, top * 16 - h * 3 / 5);
+        int[] out = new int[2 + w * h];
+        out[0] = w;
+        out[1] = h;
+        java.util.ArrayList<L> order = new java.util.ArrayList<>();
+        for (String want : new String[] { "BG Outside", "FG Low", "FG High" })
+            for (L ly : ls) if (ly.name.equals(want)) order.add(ly);
+        for (L ly : order) {
+            if (ly.map == null) continue;
+            int ox = ly == fg || ly.name.startsWith("FG") ? camX : camX * ly.pf / 256, oy = ly == fg || ly.name.startsWith("FG") ? camY : camY * ly.pf / 512;
+            for (int py = 0; py < h; py++)
+                for (int px = 0; px < w; px++) {
+                    int wx = px + ox, wy = py + oy;
+                    if (wx < 0 || wy < 0) continue;
+                    int tx = wx / 16, ty = wy / 16;
+                    if (tx >= ly.xs || ty >= ly.ys) continue;
+                    int id = ly.map[ty * ly.xs + tx];
+                    if (id == 0xFFFF) continue;
+                    int fx = wx & 15, fy = wy & 15;
+                    if ((id & 0x400) != 0) fx = 15 - fx;
+                    if ((id & 0x800) != 0) fy = 15 - fy;
+                    int ti = id & 0x3FF, ix = tiles.idx[(ti * 16 + fy) * tiles.w + fx] & 0xFF;
+                    if (ix != 0) out[2 + py * w + px] = 0xFF000000 | pal[ix];
+                }
+        }
+        return out;
     }
 
     // ---------------------------------------------------------------- the RSDKv5 pack

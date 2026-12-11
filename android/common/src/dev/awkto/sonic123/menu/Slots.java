@@ -49,7 +49,8 @@ public final class Slots {
         // Sonic 3 & Knuckles card: the cartridge (GameDef id: s3k, s3, sk) this place plays; an "earlier save" has no place
         public String variant;
         public boolean earlier;
-        public boolean encoreSave;     // Sonic Mania: this slot is an Encore Mode save (record 10 + slot)
+        public boolean encoreSave;
+        public int emMask;             // A.I.R.: bit k = Chaos Emerald k, bit 8 + k = Super Emerald k     // Sonic Mania: this slot is an Encore Mode save (record 10 + slot)
     }
 
     private Slots() {}
@@ -391,8 +392,8 @@ public final class Slots {
             int em = (b[o + 6] & 0xFF) << 8 | (b[o + 7] & 0xFF);
             for (int k = 0; k < 7; k++) {
                 int st = (em >> (14 - 2 * k)) & 3;
-                if (st != 0) sl.emeralds++;
-                if (st == 3) sl.superEmeralds++;
+                if (st != 0) { sl.emeralds++; sl.emMask |= 1 << k; }
+                if (st == 3) { sl.superEmeralds++; sl.emMask |= 1 << (8 + k); }
             }
             sl.lives = b[o + 8] & 0xFF;
             int e = 0x50 + i * 0x20;
