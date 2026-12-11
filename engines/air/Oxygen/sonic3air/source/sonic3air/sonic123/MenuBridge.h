@@ -20,6 +20,7 @@
 //   -s123rules=s3|sk      only the rules of Sonic 3 alone / Sonic & Knuckles alone, without the app's slots and menu (web
 //                         page's ?game=; -s123game= sets them too)
 //   -s123testfinish=N     test aid (#28): N frames into the first level, finish Launch Base 2 as its final boss does
+//   -s123testending=N     test aid: N frames into the first level, go to the Death Egg's final boss and defeat it (the ending, credits)
 //
 // Rules (#28): Sonic & Knuckles alone sets the original's "S&K alone" flag (scripts/sonic123/menu.lemon, applyGameRules), so the
 // scripts translated from the original take their S&K-alone paths. Sonic 3 alone has no such flag in the S&K code: the scripts
@@ -109,6 +110,7 @@ namespace sonic123
 		bool mSonic3Ending = false;		// #28: Sonic 3 alone is in its ending (after Launch Base 2)
 		bool mSKEnding = false;			// #38: Sonic & Knuckles alone is in an ending (Sonic's, Knuckles')
 		int mTestFinishFrames = 0;		// #28: -s123testfinish=
+		int mTestEndingFrames = 0, mTestEndingBossFrames = 0;	// -s123testending=
 	};
 }
 
