@@ -28,6 +28,10 @@
 //                enters a flight state while Sonic runs and jumps around (Tails Assist offered with Up + jump is ignored); Tails as the lead
 //                (T swaps) still starts his flight
 //   jumpvol      (#48, #60) "?args=-s123game=s3k,-s123slot=-1,-s123chars=1,-s123jumpvol=N"  (WANT_VOL=N) settings read back (sonic123_getJumpVolume) and live changes
+//   emeralds     (#66) "?args=-s123game=s3k,-s123slot=-1,-s123chars=1"  sonic123_getEmeralds(): the emerald table is poked (0xffffffb2 + i: bit 0 Chaos,
+//                bit 1 Super) and read back as bits 0-6 Chaos, bits 8-14 Super
+//   liveassist   (#67) "?args=-s123game=s3k,-s123slot=0,-s123chars=0"  Sonic & Tails: sonic123_setNoFlightAssist(1) in the middle of the act, the CPU Tails sent off screen
+//                still flies in; switched off again, he does too
 // Probe: Module._sonic123_debugInfo(n) (sonic3air/sonic123/Features.cpp), _sonic123_debugPoke / _debugWarp / _debugAction.
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
@@ -473,6 +477,47 @@ else if (SCENARIO === 'noflightassist') {
   for (let i = 0; i < 40; i++) { lead.push(await state1()); await sleep(50); if (i === 10) await tap('s', 60); }
   await page.keyboard.up('ArrowRight');
   check(lead.some((v) => FLY.includes(v)), 'Tails as the lead still starts his flight', [...new Set(lead)].map((v) => hex(v)));
+  check(errors.length === 0, 'no console errors', errors.slice(0, 5));
+}
+
+else if (SCENARIO === 'emeralds') {
+  const t = await waitFor(async () => inLevel(), 120000, 100);
+  check(t >= 0, 'in a level', await infos(['zoneact', 'chars']));
+  await levelReady();
+  const read = () => engine('getEmeralds');
+  check((await read()) === 0, 'a new game has no emeralds', await read());
+  // emerald i: byte 0xffffffb2 + i, bit 0 = Chaos, bit 1 = Super
+  const table = [1, 0, 3, 0, 1, 0, 2];
+  for (let i = 0; i < 7; i++) await poke(0xffb2 + i, 1, table[i]);
+  const want = table.reduce((a, v, i) => a | ((v & 1) << i) | (((v >> 1) & 1) << (8 + i)), 0);
+  check((await read()) === want, `emerald table ${JSON.stringify(table)} reads as 0x${want.toString(16)}`, hex(await read()));
+  for (let i = 0; i < 7; i++) await poke(0xffb2 + i, 1, 1);
+  check((await read()) === 0x7f, 'seven Chaos Emeralds read as 0x7f', hex(await read()));
+  for (let i = 0; i < 7; i++) await poke(0xffb2 + i, 1, 3);
+  check((await read()) === 0x7f7f, 'seven Chaos + Super Emeralds read as 0x7f7f', hex(await read()));
+  check(errors.length === 0, 'no console errors', errors.slice(0, 5));
+}
+
+else if (SCENARIO === 'liveassist') {
+  const FLY = [0x20, 0x21, 0x26, 0x25];
+  const state2 = () => engine('debugInfo', [41]);
+  const t = await waitFor(async () => inLevel(0x0000), 120000, 100);
+  check(t >= 0, 'Angel Island 1 started', await infos(['zoneact', 'chars']));
+  await levelReady();
+  await sleep(1500);
+  const dropTails = async () => {
+    const seen = new Set();
+    await poke(0xb05a, 2, 0x0010); await poke(0xb05e, 2, 0x0010);
+    for (let i = 0; i < 300; i++) { const st = await state2(); if (FLY.includes(st)) seen.add(hex(st)); await sleep(50); }
+    return [...seen];
+  };
+  await engine('setNoFlightAssist', [1]);
+  const on = await dropTails();
+  check(on.length > 0, 'option switched on mid-act: the CPU Tails still flies back in', on);
+  await engine('setNoFlightAssist', [0]);
+  await sleep(500);
+  const off = await dropTails();
+  check(off.length > 0, 'switched off again: he flies back in', off);
   check(errors.length === 0, 'no console errors', errors.slice(0, 5));
 }
 
