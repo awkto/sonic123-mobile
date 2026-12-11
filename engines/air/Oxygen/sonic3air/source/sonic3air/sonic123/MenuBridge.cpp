@@ -71,6 +71,11 @@ namespace sonic123
 			mTestFinishFrames = atoi(parameter.c_str() + 16);
 			return true;
 		}
+		if (startsWith(parameter, "-s123testending="))
+		{
+			mTestEndingFrames = atoi(parameter.c_str() + 16);
+			return true;
+		}
 		if (startsWith(parameter, "-s123slot="))
 		{
 			mSlot = atoi(parameter.c_str() + 10);
@@ -291,6 +296,15 @@ namespace sonic123
 			mState |= 0x10;		// Bit 4: was in a level (the start went through)
 		if (inLevel && mTestFinishFrames > 0 && --mTestFinishFrames == 0)
 			Features::instance().mDebugAction.store(3);		// Test aid, see -s123testfinish=
+		// Test aid, see -s123testending=: N frames into the first level go to the Death Egg's final boss, then defeat it
+		if (inLevel && mTestEndingFrames > 0 && --mTestEndingFrames == 0)
+		{
+			Features::instance().mDebugValues[0].store(0x1700);
+			Features::instance().mDebugAction.store(5);
+			mTestEndingBossFrames = 400;
+		}
+		else if (inLevel && mTestEndingBossFrames > 0 && --mTestEndingBossFrames == 0)
+			Features::instance().mDebugAction.store(6);
 		// Sonic 3 alone: whatever way the game got into Mushroom Hill (or beyond), it is over here
 		if (mGame == S3 && inLevel && (EmulatorInterface::instance().readMemory16(0xfffffe10) >> 8) == 0x07)
 			endGame(8);

@@ -161,15 +161,18 @@ public final class GameDef {
         new GameDef("s3k", AIR, "s3", "Sonic 3 & Knuckles", "Sonic 3 & K", "Sonic 3 A.I.R. · three ways to play", 0xFFE5484D, 7,
             S3K_ACTS[0], S3K_ACTS[1], -1,
             new Char("Sonic & Tails", "Tails follows", 0, "air/char-sonic_tails"), new Char("Sonic", "Alone", 1, "air/char-sonic"),
-            new Char("Tails", "Alone", 2, "air/char-tails"), new Char("Knuckles", "Own route", 3, "air/char-knuckles")),
+            new Char("Tails", "Alone", 2, "air/char-tails"), new Char("Knuckles", "Own route", 3, "air/char-knuckles"),
+            new Char("Knuckles & Tails", "Tails follows", 4, "air/char-knuckles_tails")),
         // #28: the two cartridges on their own, with their own rules (the engine's -s123game=s3 / sk) and their own characters:
-        // Sonic 3 has no Knuckles to play, Sonic & Knuckles no Tails
+        // Sonic 3 has no Knuckles to play
         new GameDef("s3", AIR, "s3", "Sonic 3", "Sonic 3", "Sonic 3 A.I.R. · ends after Launch Base", 0xFF2E9BD6, 7, S3_ACTS[0], S3_ACTS[1], -1,
             new Char("Sonic & Tails", "Tails follows", 0, "air/char-sonic_tails"), new Char("Sonic", "Alone", 1, "air/char-sonic"),
             new Char("Tails", "Alone", 2, "air/char-tails")),
         new GameDef("sk", AIR, "s3", "Sonic & Knuckles", "Sonic & Knuckles", "Sonic 3 A.I.R. · from Mushroom Hill", 0xFF19A974, 7,
             SK_ACTS[0], SK_ACTS[1], 6,
-            new Char("Sonic", "Alone", 1, "air/char-sonic"), new Char("Knuckles", "Own story", 3, "air/char-knuckles")),
+            new Char("Sonic & Tails", "Tails follows", 0, "air/char-sonic_tails"), new Char("Sonic", "Alone", 1, "air/char-sonic"),
+            new Char("Tails", "Alone", 2, "air/char-tails"), new Char("Knuckles", "Own story", 3, "air/char-knuckles"),
+            new Char("Knuckles & Tails", "Tails follows", 4, "air/char-knuckles_tails")),
         // Sonic CD (TimeFlash): after Sonic 3 & Knuckles, before Sonic Mania; Tails is unlocked by a finished game
         new GameDef("cd", CD, "cd", "Sonic CD", "Sonic CD", "2011 remaster · RSDKv3 · TimeFlash", 0xFF8E5CF7, 7, CD_ACTS[0], CD_ACTS[1], -1,
             new Char("Sonic", "The game's hero", 0, "cd/ig-sonic"), new Char("Tails", "Finish the game", 1, "cd/ig-tails")),

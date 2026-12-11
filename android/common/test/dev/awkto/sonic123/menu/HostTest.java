@@ -147,7 +147,9 @@ public final class HostTest {
                 Arrays.asList("-s123game=s3k", "-s123slot=0", "-s123jumpvol=50", "-s123opt=noflightassist"), "air rules");
         SlotConfig k = plain("s3k", 0, "sk", 3);
         k.set(PlayModes.FLIGHT_ASSIST, "0");
-        eq(Arrays.asList(EngineStart.continueSlot(k, 0).argv()), Arrays.asList("-s123game=sk", "-s123slot=0"), "no Tails sidekick in Sonic & Knuckles");
+        eq(Arrays.asList(EngineStart.continueSlot(k, 0).argv()), Arrays.asList("-s123game=sk", "-s123slot=0"), "Knuckles alone has no Tails sidekick");
+        ok(PlayModes.hasTailsSidekick("s3k", "sk", 0, -1) && PlayModes.hasTailsSidekick("s3k", "sk", 4, -1) && !PlayModes.hasTailsSidekick("s3k", "sk", 2, -1), "Tails sidekick in Sonic & Knuckles (Sonic & Tails, Knuckles & Tails)");
+        ok(PlayModes.mode("s3k", "sk").allows(0) && PlayModes.mode("s3k", "sk").allows(4), "Sonic & Knuckles allows every character");
         SlotConfig cd = plain("cd", 0, "rings", 0);
         cd.set(PlayModes.JUMP_VOL, "20");
         cd.set(PlayModes.JUMP_SOUND, "hybrid");

@@ -48,7 +48,7 @@ public final class OptionsPage {
             boolean locked = editable != null && !editable.test(r.key);
             String why = null;
             if (r.key.equals(PlayModes.FLIGHT_ASSIST) && !PlayModes.hasTailsSidekick(g.card(), sc.mode, sc.character, sc.buddy))
-                why = g.card().equals("s3k") && sc.mode.equals("sk") ? "Not in this mode" : "Needs Tails as buddy";
+                why = "Needs Tails as buddy";
             boolean dim = why != null || locked;
             String hint = why != null ? why : locked ? "Change from the slot screen" : r.hint;
             final PlayModes.Rule rule = r;

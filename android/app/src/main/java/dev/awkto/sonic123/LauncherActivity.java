@@ -1291,7 +1291,7 @@ public class LauncherActivity extends Activity {
             }
             if (id.equals("metal")) off = "Coming later";
             else if (c.isCd() && id.equals("tails") && !cdTailsUnlocked()) off = "Finish the game";
-            else if (c.hasVariants() && ((mode.equals("s3") && id.equals("knuckles")) || (mode.equals("sk") && id.equals("tails")))) off = "Not in this mode";
+            else if (c.hasVariants() && mode.equals("s3") && id.equals("knuckles")) off = "Not in Sonic 3";
             l.add(new String[] { id, id.equals("metal") ? "Metal Sonic" : Character.toUpperCase(id.charAt(0)) + id.substring(1), art, off });
         }
         return l;
@@ -1305,8 +1305,14 @@ public class LauncherActivity extends Activity {
             case "s2": return f.equals("tails") ? 1 : f.equals("knuckles") ? 2 : n.tails ? 3 : 0;
             case "cd": return f.equals("tails") ? 1 : 0;
             case "mania": return f.equals("tails") ? 2 : f.equals("knuckles") ? 3 : f.equals("mighty") ? 4 : f.equals("ray") ? 5 : 1;
-            default: return f.equals("tails") ? 2 : f.equals("knuckles") ? 3 : (n.tails && !n.sc.mode.equals("sk")) ? 0 : 1;
+            default: return f.equals("tails") ? 2 : f.equals("knuckles") ? (n.tails ? 4 : 3) : n.tails ? 0 : 1;
         }
+    }
+
+    /** who can have Tails following: Sonic everywhere; Knuckles too in Sonic 3 & Knuckles (A.I.R.'s Knuckles & Tails) */
+    private boolean ngCanBuddy(Ng n, String face) {
+        if (n.card.isMania()) return true;
+        return face.equals("sonic") || (n.card.id.equals("s3k") && face.equals("knuckles"));
     }
 
     private boolean ngHasBuddy(Ng n) { return n.card.id.equals("s2") || n.card.id.equals("s3k") || n.card.isMania(); }
@@ -1410,18 +1416,18 @@ public class LauncherActivity extends Activity {
         // ---- who is playing
         s.body.addView(secKicker("Who's playing"));
         List<String[]> faces = ngFaces(n);
-        boolean buddy = ngHasBuddy(n) && !(card.hasVariants() && sc.mode.equals("sk"));
+        boolean buddy = ngHasBuddy(n);
         String buddyName = null;
         if (buddy) {
             if (card.isMania()) {
                 if (sc.buddy >= 0) for (String[] f : faces) if (ngManiaId(f[0]) == sc.buddy) buddyName = f[0];
-            } else if (n.tails && n.face.equals("sonic")) buddyName = "tails";
-            if (!card.isMania() && !n.face.equals("sonic")) buddyName = null;
+            } else if (n.tails && ngCanBuddy(n, n.face)) buddyName = "tails";
+            if (!card.isMania() && !ngCanBuddy(n, n.face)) buddyName = null;
             LinearLayout two = ui.row();
-            boolean canBuddy = card.isMania() || n.face.equals("sonic");
+            boolean canBuddy = ngCanBuddy(n, n.face);
             final String bn = buddyName;
             two.addView(slotTile("Player", n.face, ngFaceArt(faces, n.face), !n.buddyTab || !canBuddy, true, v -> { n.buddyTab = false; ngRender(); }, null), tileW(0));
-            View bt = slotTile("Buddy", buddyName != null ? buddyName : canBuddy ? null : "Sonic only", buddyName != null ? ngFaceArt(faces, buddyName) : null,
+            View bt = slotTile("Buddy", buddyName != null ? buddyName : canBuddy ? null : card.id.equals("s3k") ? "Sonic or Knuckles" : "Sonic only", buddyName != null ? ngFaceArt(faces, buddyName) : null,
                     n.buddyTab && canBuddy, canBuddy, v -> { n.buddyTab = true; ngRender(); }, buddyName != null ? v2 -> {
                         if (card.isMania()) sc.buddy = -1; else n.tails = false;
                         if (sc.buddy < 0) sc.set(PlayModes.SWAP, "none");
@@ -1437,7 +1443,7 @@ public class LauncherActivity extends Activity {
             boolean off = !f[3].isEmpty();
             boolean isPlayer = n.face.equals(f[0]);
             boolean isBuddy = f[0].equals(buddyName);
-            final boolean targetBuddy = buddy && n.buddyTab && (card.isMania() || n.face.equals("sonic"));
+            final boolean targetBuddy = buddy && n.buddyTab && ngCanBuddy(n, n.face);
             if (targetBuddy) off = off || (card.isMania() ? isPlayer : !f[0].equals("tails"));
             boolean on = targetBuddy ? isBuddy : isPlayer;
             fr.addView(faceView(f[1], f[2], on, off, f[3], (buddy ? (isPlayer ? "1" : isBuddy ? "2" : "") : ""), v -> {
@@ -1447,8 +1453,9 @@ public class LauncherActivity extends Activity {
                     n.face = f[0];
                     if (!buddy) return2(n);
                     if (card.isMania() && sc.buddy == ngManiaId(f[0])) sc.buddy = -1;
-                    if (!card.isMania() && !f[0].equals("sonic")) n.buddyTab = false;
+                    if (!card.isMania() && !ngCanBuddy(n, f[0])) n.buddyTab = false;
                     if (!card.isMania() && f[0].equals("sonic") && buddy) n.tails = true;
+                    if (card.id.equals("s3k") && f[0].equals("knuckles")) n.tails = false; // Knuckles alone unless a buddy is added
                 }
                 ngRender();
             }), new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
@@ -1552,12 +1559,11 @@ public class LauncherActivity extends Activity {
 
     private void return2(Ng n) { n.buddyTab = false; }
 
-    /** keep the pick valid after the play mode changed (no Knuckles in Sonic 3, no Tails in Sonic & Knuckles) */
+    /** keep the pick valid after the play mode changed (no Knuckles in Sonic 3) */
     private void ngFixFace(Ng n) {
         String m = n.sc.mode;
         if (n.card.hasVariants()) {
             if (m.equals("s3") && n.face.equals("knuckles")) n.face = "sonic";
-            if (m.equals("sk") && n.face.equals("tails")) n.face = "sonic";
         }
     }
 
@@ -1578,7 +1584,7 @@ public class LauncherActivity extends Activity {
             if (sc.isSet(PlayModes.SPIN_STYLE) && sc.get(PlayModes.SPIN_STYLE).equals("modern")) p.add("Modern spin dash");
         }
         if (n.card.id.equals("s1") && sc.isSet(PlayModes.SPIN_DASH) && sc.get(PlayModes.SPIN_DASH).equals("0")) p.add("No spin dash");
-        boolean tailsBuddy = n.card.isMania() ? sc.buddy == 2 : n.tails && n.face.equals("sonic");
+        boolean tailsBuddy = n.card.isMania() ? sc.buddy == 2 : n.tails && ngCanBuddy(n, n.face);
         if (tailsBuddy && sc.isSet(PlayModes.FLIGHT_ASSIST) && sc.get(PlayModes.FLIGHT_ASSIST).equals("0")) p.add("Assist off");
         if (n.card.isMania() && sc.buddy >= 0 && !sc.get(PlayModes.SWAP).equals("none")) p.add("Swap: " + (sc.get(PlayModes.SWAP).equals("free") ? "Free" : "Encore"));
         if (p.isEmpty()) p.add("Defaults");
