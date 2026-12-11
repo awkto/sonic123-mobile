@@ -32,6 +32,8 @@ public final class SlotConfig {
     public String mode;
     public int character = -1;
     public int buddy = -1;
+    /** Sonic Mania Encore: the game's Encore save bank (0-2) this slot plays in, -1 = none yet (a slot of before: its own number) */
+    public int bank = -1;
     private final Map<String, String> rules = new LinkedHashMap<>();
 
     public SlotConfig(String card, int index) {
@@ -56,6 +58,9 @@ public final class SlotConfig {
         if (v == null) return r != null ? r.defId() : "";
         return r != null ? r.ids[r.indexOf(v)] : v;
     }
+
+    /** the Encore save bank this slot uses: its own, else (a slot made before banks were chosen) the slot's number */
+    public int encoreBank() { return bank >= 0 ? bank : Math.max(0, Math.min(2, index)); }
 
     public boolean isSet(String key) { return rules.containsKey(key); }
 
@@ -107,6 +112,7 @@ public final class SlotConfig {
         if (md instanceof String && !card.equals("cd")) mode = (String) md;
         character = num(m.get("char"), character);
         buddy = num(m.get("buddy"), buddy);
+        bank = num(m.get("bank"), bank);
         for (PlayModes.Rule r : PlayModes.RULES) {
             Object v = m.get(PREFIX + r.key);
             if (v != null) rules.put(r.key, String.valueOf(v));
@@ -177,6 +183,8 @@ public final class SlotConfig {
         if (!card.equals("cd")) m.put("mode", mode); // Sonic CD's mode is TimeFlash's sidecar (CdSlots), never copied here
         if (character >= 0) m.put("char", character);
         if (buddy >= 0 || m.containsKey("buddy")) m.put("buddy", buddy);
+        if (bank >= 0) m.put("bank", bank);
+        else m.remove("bank");
         for (PlayModes.Rule r : PlayModes.RULES) { // the config is the truth: a rule that is not set leaves the record
             String v = rules.get(r.key);
             if (card.equals("cd") && index >= 0 && r.key.equals(PlayModes.NO_BOSS)) v = null; // Sonic CD: a save's sidecar keeps it, never copied here

@@ -144,6 +144,48 @@ public final class Slots {
     }
 
     /** Sonic Mania: one slot's 0x400 bytes of the save file (null if none) */
+    /** the Encore save bank (0-2) an app slot plays in, -1 when the slot is not an Encore slot */
+    public static int encoreBank(Context c, int slot) {
+        if (slot < 0) return -1;
+        SlotConfig sc = SlotConfig.read("mania", slot, metaDir(c));
+        return "encore".equals(sc.mode) ? sc.encoreBank() : -1;
+    }
+
+    /** a bank an Encore game in this slot can use: its own when it already has a save there, else the first bank without a save; -1 = all 3 in use */
+    public static int freeEncoreBank(Context c, int slot) {
+        int own = encoreBank(c, slot);
+        if (own >= 0 && maniaUsed(c, 10 + own)) return own;
+        for (int b = 0; b < 3; b++) if (!maniaUsed(c, 10 + b)) return b;
+        return -1;
+    }
+
+    /** a slot leaves Encore (a new Mania Mode game in it): its Encore save goes, the bank is free again */
+    public static void clearEncoreBank(Context c, int slot) {
+        int b = encoreBank(c, slot);
+        if (b >= 0 && maniaUsed(c, 10 + b)) {
+            try {
+                writeManiaRecord(c, 10 + b, new byte[0x400]);
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    /** Encore claims a bank for a slot: the other slots that still point at it (a game they never saved) let go of it */
+    public static int claimEncoreBank(Context c, int slot) {
+        int b = freeEncoreBank(c, slot);
+        if (b < 0) return -1;
+        for (int i = 0; i < 8; i++) {
+            if (i == slot) continue;
+            SlotConfig o = SlotConfig.read("mania", i, metaDir(c));
+            if ("encore".equals(o.mode) && o.encoreBank() == b && !maniaUsed(c, 10 + b)) {
+                o.mode = "mania";
+                o.bank = -1;
+                o.write(metaDir(c));
+            }
+        }
+        return b;
+    }
+
     private static boolean maniaUsed(Context c, int rec) {
         byte[] b = maniaRecord(c, rec);
         if (b == null) return false;
@@ -338,8 +380,9 @@ public final class Slots {
     private static void readMania(Context c, Slot[] s) {
         for (int i = 0; i < s.length; i++) {
             // Encore Mode keeps its 3 saves after the Mania Mode ones (records 10-12): a slot the menu started in Encore reads its own
-            boolean encore = i < 3 && "encore".equals(SlotConfig.read("mania", i, metaDir(c)).mode) && maniaUsed(c, 10 + i);
-            byte[] b = maniaRecord(c, encore ? 10 + i : i);
+            int bank = encoreBank(c, i);
+            boolean encore = bank >= 0 && maniaUsed(c, 10 + bank);
+            byte[] b = maniaRecord(c, encore ? 10 + bank : i);
             if (b == null) continue;
             int state = le32(b, 0x58);
             if (state != 1 && state != 2) continue;
@@ -409,8 +452,8 @@ public final class Slots {
             if (g.isCd()) {
                 CdSlots.read(cdDir(c)).delete(slot + 1);
             } else if (g.isMania()) {
-                if (slot < 3 && maniaUsed(c, 10 + slot) && "encore".equals(SlotConfig.read("mania", slot, metaDir(c)).mode))
-                    writeManiaRecord(c, 10 + slot, new byte[0x400]);
+                int bank = encoreBank(c, slot);
+                if (bank >= 0 && maniaUsed(c, 10 + bank)) writeManiaRecord(c, 10 + bank, new byte[0x400]); // frees the bank
                 else writeManiaRecord(c, slot, new byte[0x400]);
             } else if (g.isAir()) {
                 AirSlotFile.clear(airSlots(c, g.id), slot);

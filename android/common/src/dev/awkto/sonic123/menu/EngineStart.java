@@ -74,7 +74,7 @@ public final class EngineStart {
                 l.nativeStart = "continue " + (slot + 1);
                 break;
             case "mania":
-                l.mania = new int[] { slot, 0, 0, -1, c.mode.equals("encore") ? 1 : 0, 0 };
+                l.mania = new int[] { c.mode.equals("encore") && slot >= 0 ? c.encoreBank() : slot, 0, 0, -1, c.mode.equals("encore") ? 1 : 0, 0 };
                 break;
             case "s3k":
                 l.args.add("-s123game=" + c.variant());
@@ -108,7 +108,8 @@ public final class EngineStart {
                 break;
             }
             case "mania":
-                l.mania = new int[] { slot, 1, ch, -1, c.mode.equals("encore") ? 1 : 0, maniaSetup(c) };
+                // Encore: the first number is the save bank (0-2), whatever the app slot; Mania Mode: the slot
+                l.mania = new int[] { c.mode.equals("encore") && slot >= 0 ? c.encoreBank() : slot, 1, ch, -1, c.mode.equals("encore") ? 1 : 0, maniaSetup(c) };
                 break;
             case "s3k":
                 l.args.add("-s123game=" + c.variant());

@@ -27,6 +27,8 @@ public final class MenuPrefs {
     }
 
     public static final Row HOME = new Row("home", "Home screen", 0, false, "Card list", "Big carousel");
+    /** the home screen's Continue card (quick resume of the last slot played): on by default */
+    public static final Row CONTINUE_CARD = new Row("continueCard", "Continue card", 1, false, "Off", "On");
     public static final Row ORIENTATION = new Row("orientation", "Orientation", 0, true, "Rotate with device", "Portrait", "Landscape");
     /** #29: on hides the status and navigation bars (immersive), off keeps them visible (dev.awkto.sonic123.ui.FullScreen).
      *  Off by default (#34); stored only once the player changes it, so installs that never did get the new default. */

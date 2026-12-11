@@ -34,6 +34,7 @@ public final class SettingsList {
         }));
         LinearLayout screen = group(ui, list, "Screen");
         if (!inGame) segRow(ui, screen, MenuPrefs.HOME, "Home screen", "Card list or one big card", new String[] { "Card list", "Carousel" }, onChange);
+        if (!inGame) switchRow(ui, screen, MenuPrefs.CONTINUE_CARD, "Continue card", "Quick resume of the last slot you played, on the home screen", onChange);
         segRow(ui, screen, MenuPrefs.ORIENTATION, "Orientation", "Games turn with the phone", new String[] { "Auto", "Portrait", "Landscape" }, onChange);
         switchRow(ui, screen, MenuPrefs.FULLSCREEN, "Full screen", "Hide the system bars", onChange);
         if (game != null && game.isAir()) // S3&K: 1.25x (Out 1); Out 2 comes later
