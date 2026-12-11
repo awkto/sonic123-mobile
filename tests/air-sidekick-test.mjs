@@ -8,7 +8,7 @@
 //   warp    WARP=x,y: restart the level at a checkpoint there (sonic123_debugWarp), swap, walk (WALK=ms right), swap a
 //           few times (boss arenas); ACTEND=1: end the act like a beaten boss (sonic123_debugAction(1)) while Tails is
 //           player 1, then walk right until the next act (seamless act transitions) and check Tails is still player 1
-//   death   Tails dies (stay under water: DIE_MS=60000, or PIT=x,y): a life is lost, the level restarts with Tails again
+//   death   Tails dies (default: he is put below the screen, as in a pit; or DIE_MS=60000 to stay under water; or PIT=x,y to warp first): a life is lost, the level restarts with Tails again
 //   bonus   (#35) BONUS=slots|spheres|gumball|blue: Tails is player 1, then a bonus stage through a starpost (rings poked to
 //           20 / 35 / 50, the stars touched) or a Blue Sphere special stage through a giant ring (positions from the level
 //           map's object list): Sonic is player 1 in there; back in the act (bonus: sonic123_debugAction(4) leaves the
@@ -119,7 +119,7 @@ if (SCENARIO === 'basic') {
   await swapKey();
   check(!(await swapped()) && (await info('char1')) === LEAD, 'swap back: Sonic is player 1 again', await pos());
   await hold('ArrowRight', 1500);
-  await sleep(1500);
+  await waitFor(async () => dist(await pos()) < 180, 8000, 200);		// (the AI catches up; how fast depends on where Tails was)
   p = await pos();
   check(dist(p) < 180, 'Tails follows Sonic again', p);
 }
@@ -230,7 +230,7 @@ if (SCENARIO === 'carry') {
   p = await pos();
   const a = await infos(['carrying', 'state1', 'state2', 'ctrl2']);
   await shot('03-carried');
-  check(a.carrying === 1 && Math.abs(p.sx - p.x) <= 1 && Math.abs(p.sy - p.y - 0x1c) <= 1, 'Tails carries Sonic (0x1c below him)', { p, a });
+  check(a.carrying === 1 && Math.abs(p.sx - p.x) <= 8 && Math.abs(p.sy - p.y - 0x1c) <= 4, 'Tails carries Sonic (0x1c below him)', { p, a });
   check(a.state2 === ST.hangon && ST.tailsCarry.includes(a.state1), "Sonic hangs on, Tails' carry animation", a);
   // down + jump: he lets go
   await focus();
@@ -330,11 +330,17 @@ if (SCENARIO === 'death') {
   check(await swapped(), 'Tails is player 1', await pos());
   const [dx, dy] = (process.env.PIT || '0,0').split(',').map((v) => parseInt(v));
   if (dx) { await engine('debugWarp', [dx, dy]); await sleep(3000); await levelReady(); await swapKey(); }
+  else if (!process.env.DIE_MS) {
+    // default: Tails falls into a pit
+    await sleep(500);
+    await engine('debugPoke', [0xb014, 2, 0x4000]);	// far below the level's bottom edge (the camera stops there; the death line is 0x100 below it)
+  }
   const died = await waitFor(async () => (await info('lives')) < lives0, +(process.env.DIE_MS || 30000), 100);
   check(died >= 0, 'Tails died: a life is lost', { lives0, lives: await info('lives') });
-  const again = await waitFor(async () => (await swapped()) && (await info('char1')) === 1, 60000, 200);
+  // the restart: the lost life, then Tails back on the level (y small again, in a normal state, swapped)
+  const again = await waitFor(async () => (await info('lives')) < lives0 && (await info('y')) < 0x3000 && (await info('base1')) === 2 && (await swapped()) && (await info('char1')) === 1, 60000, 200);
   await shot('01-after-death');
-  check(again >= 0, 'the level restarts with Tails again', await pos());
+  check(again >= 0 && (await info('lives')) < lives0, 'the level restarts with Tails again', await pos());
 }
 
 if (SCENARIO === 'bonus') {

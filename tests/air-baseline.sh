@@ -38,6 +38,7 @@ add s3            $M '?game=s3&stage=hcz1&char=sonic'         SCENARIO=s3
 add s3k           $M '?stage=hcz1&char=sonic'                 SCENARIO=s3k
 add sk-hpz        $M '?args=-s123game=sk,-s123slot=0,-s123chars=1,-s123zone=6' SCENARIO=sk-hpz
 add noflightassist $M '?args=-s123game=s3k,-s123slot=0,-s123chars=0,-s123opt=noflightassist' SCENARIO=noflightassist
+add noflightassist-control $M '?args=-s123game=s3k,-s123slot=0,-s123chars=0' SCENARIO=noflightassist EXPECT_ASSIST=1
 add jumpvol       $M "${S3K},-s123jumpvol=50"                 SCENARIO=jumpvol WANT_VOL=50
 add emeralds      $M "$S3K"                                   SCENARIO=emeralds
 add liveassist    $M '?args=-s123game=s3k,-s123slot=0,-s123chars=0' SCENARIO=liveassist
@@ -47,21 +48,26 @@ if [ "$SET" = full ]; then
   add s3k-end     $M '?args=-s123game=s3k,-s123slot=1,-s123chars=1,-s123zone=12' SCENARIO=s3k-end
 fi
 
-# air-sidekick-test (Sonic & Tails, Hydrocity 1)
+# air-sidekick-test (Sonic & Tails). Hydrocity 1's quick start is a poor place for the scenarios that need Tails to run far away
+# (a wall about 130 px to the right, the start is under water and Tails drowns after 25 s): they run in Launch Base 1 (flat, dry),
+# the fall-in in Angel Island 2 (no moving platforms where Sonic lands).
 SK='?stage=hcz1&char=sonictails'
-for sc in basic still fallin carry water death; do
-  add "sidekick-$sc" $K "$SK" SCENARIO=$sc
-done
+LB='?stage=lbz1&char=sonictails'
+add sidekick-basic $K "$SK" SCENARIO=basic
+add sidekick-still $K "$LB" SCENARIO=still
+add sidekick-fallin $K '?stage=aiz2&char=sonictails' SCENARIO=fallin
+add sidekick-carry $K "$LB" SCENARIO=carry
+add sidekick-water $K "$SK" SCENARIO=water
+add sidekick-death $K "$LB" SCENARIO=death
 add sidekick-bonus-gumball $K "$SK" SCENARIO=bonus BONUS=gumball
+add sidekick-kt-basic $K '?stage=hcz1&char=knucklestails' SCENARIO=basic LEAD=knuckles
+add sidekick-kt-still $K '?stage=lbz1&char=knucklestails' SCENARIO=still LEAD=knuckles
 
 # air-map-test
 add map-aiz1 tests/air-map-test.mjs '?stage=aiz1&char=sonic'     AIR_FAKEPAD=1
 add map-hcz1 tests/air-map-test.mjs '?stage=hcz1&char=knuckles'  AIR_FAKEPAD=1
 
 mkdir -p "$ROOT/shots/baseline/screen"
-# Scenarios that already fail on wave2 (3686320) in the web build (T1 baseline, #84): reported as XFAIL, they do not fail the run.
-# The swap-timing ones need a look of their own; "sidekick-death" needs PIT=x,y of a pit (or DIE_MS) to be meaningful.
-KNOWN_FAILING=" noflightassist sidekick-still sidekick-fallin sidekick-carry sidekick-death "
 want() { [ -z "${ONLY:-}" ] && return 0; [[ ",$ONLY," == *",$1,"* ]]; }
 
 fail=0
@@ -76,7 +82,7 @@ for n in "${NAMES[@]}"; do
   nfail=$(grep -c '^FAIL' "$OUT/$n.log" || true)
   npass=$(grep -c '^PASS' "$OUT/$n.log" || true)
   # the helper script can end with a harmless "kill: No such process" from its cleanup trap: judge by the checks
-  if [ $nfail -eq 0 ] && { [ "$npass" -gt 0 ] && [ $code -le 1 ] || [ $code -eq 0 ]; }; then line="PASS $n ($npass checks)"; elif [[ "$KNOWN_FAILING" == *" $n "* ]]; then line="XFAIL $n (known on wave2: $npass passed, $nfail failed)"; else line="FAIL $n (exit $code, $npass passed, $nfail failed)"; fail=1; fi
+  if [ $nfail -eq 0 ] && { [ "$npass" -gt 0 ] && [ $code -le 1 ] || [ $code -eq 0 ]; }; then line="PASS $n ($npass checks)"; else line="FAIL $n (exit $code, $npass passed, $nfail failed)"; fail=1; fi
   echo "$line" | tee -a "$OUT/summary.txt"
 done
 
