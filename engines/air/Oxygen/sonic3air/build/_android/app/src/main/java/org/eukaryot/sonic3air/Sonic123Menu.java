@@ -61,7 +61,9 @@ public final class Sonic123Menu implements GameMenuHost.Engine
 		mActivity.sonic123OpenSettings(onClosed);
 	}
 
-	@Override public boolean liveRule(String key)	{ return key.equals("jumpVol"); }
+	@Override public boolean liveRule(String key)	{ return key.equals("jumpVol") || key.equals("flightAssist"); }
+
+	@Override public int emeralds()	{ return dev.awkto.sonic123.menu.Native.getInt("org.eukaryot.sonic3air.Sonic123Native", "getEmeralds"); }
 
 	@Override public void applyRule(String key, String id)
 	{
@@ -69,6 +71,8 @@ public final class Sonic123Menu implements GameMenuHost.Engine
 		{
 			if (key.equals("jumpVol"))
 				Sonic123Native.setJumpVolume(Integer.parseInt(id));
+			else if (key.equals("flightAssist"))	// the live Tails assist override of the A.I.R. lane (name to confirm)
+				dev.awkto.sonic123.menu.Native.setFlag("org.eukaryot.sonic3air.Sonic123Native", "setNoFlightAssist", "0".equals(id));
 		}
 		catch (UnsatisfiedLinkError | NumberFormatException ignored)
 		{

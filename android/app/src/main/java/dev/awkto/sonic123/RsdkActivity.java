@@ -276,11 +276,13 @@ public class RsdkActivity extends SDLActivity {
             new android.os.Handler(getMainLooper()).postDelayed(RsdkActivity.this::openMap, 50);
         }
         @Override public void openSettings(Runnable onClosed) { RsdkActivity.this.openSettings(onClosed); }
-        @Override public boolean liveRule(String key) { return key.equals("jumpVol") || key.equals("flightAssist"); }
+        @Override public boolean liveRule(String key) { return key.equals("jumpVol") || key.equals("flightAssist") || key.equals("spinDash"); }
+        @Override public int emeralds() { return dev.awkto.sonic123.menu.Native.getInt("dev.awkto.sonic123.RsdkActivity", "nativeGetEmeralds"); }
         @Override public void applyRule(String key, String id) {
             try {
                 if (key.equals("jumpVol")) nativeSetJumpVolume(Integer.parseInt(id));
                 else if (key.equals("flightAssist")) nativeSetNoFlightAssist("0".equals(id) ? 1 : 0);
+                else if (key.equals("spinDash")) dev.awkto.sonic123.menu.Native.setFlag("dev.awkto.sonic123.RsdkActivity", "nativeSetSpindash", "1".equals(id)); // #67
             } catch (UnsatisfiedLinkError | NumberFormatException e) {
                 Log.w("sonic123", "rule " + key, e);
             }

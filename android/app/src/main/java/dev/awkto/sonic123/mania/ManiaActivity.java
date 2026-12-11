@@ -545,10 +545,12 @@ public class ManiaActivity extends GameActivity {
             }
         }
         @Override public int zoneKey() { return -1; }
-        @Override public boolean liveRule(String key) { return key.equals("jumpVol"); }
+        @Override public boolean liveRule(String key) { return key.equals("jumpVol") || key.equals("flightAssist"); }
+        @Override public int emeralds() { return dev.awkto.sonic123.menu.Native.getInt("dev.awkto.sonic123.mania.ManiaActivity", "nativeGetEmeralds"); }
         @Override public void applyRule(String key, String id) {
             try {
                 if (key.equals("jumpVol")) nativeSetJumpVolume(Integer.parseInt(id));
+                else if (key.equals("flightAssist")) dev.awkto.sonic123.menu.Native.setFlag("dev.awkto.sonic123.mania.ManiaActivity", "nativeSetNoFlightAssist", "0".equals(id));
             } catch (UnsatisfiedLinkError | NumberFormatException e) {
                 android.util.Log.w("sonic123", "mania rule " + key, e);
             }

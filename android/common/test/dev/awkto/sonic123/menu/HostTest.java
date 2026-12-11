@@ -164,6 +164,15 @@ public final class HostTest {
         eq(CdSlots.modeName("goodfuture"), "future", "alias goodfuture");
         eq(CdSlots.modeName("bad"), "badfuture", "alias bad");
         eq(CdSlots.modeName("6"), "past", "engine id 6");
+        SlotConfig sd = plain("s1", 0, "normal", 0);
+        sd.set(PlayModes.SPIN_DASH, "0");
+        eq(Arrays.asList(EngineStart.continueSlot(sd, 0).argv()), Arrays.asList("s123slot=0", "s123spindash=0"), "s1 spin dash off");
+        SlotConfig sd1 = plain("s1", 0, "normal", 0);
+        sd1.set(PlayModes.SPIN_DASH, "1");
+        eq(Arrays.asList(EngineStart.continueSlot(sd1, 0).argv()), Arrays.asList("s123slot=0"), "s1 spin dash on adds nothing");
+        SlotConfig cs = plain("cd", 0, "rings", 0);
+        cs.set(PlayModes.SPIN_STYLE, "classic");
+        eq(EngineStart.continueSlot(cs, 0).cdSettings.get("OriginalControls"), "1", "cd classic spin dash");
         // volumes: the sliders are 100% = the engine's own level
         EngineStart.Launch vl = EngineStart.continueSlot(plain("s2", 0, "normal", 0), 0);
         EngineStart.volumes(vl, "s2", 70, null);
