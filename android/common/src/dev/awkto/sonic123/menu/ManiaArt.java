@@ -218,6 +218,11 @@ public final class ManiaArt {
     private static final Map<String, CdArt.Sheet> sheetCache = new HashMap<>();
 
     private static Bitmap frameBitmap(Pack p, Anim a, int[] f) throws IOException {
+        return frameBitmap(p, a, f, null);
+    }
+
+    /** pal: replacement colours (RGB, per palette index; -1 keeps the sheet's own) or null */
+    private static Bitmap frameBitmap(Pack p, Anim a, int[] f, int[] pal) throws IOException {
         if (f == null || f[5] == 0 || f[6] == 0 || f[0] >= a.sheets.length) return null;
         String sn = a.sheets[f[0]];
         CdArt.Sheet s = sheetCache.get(sn);
