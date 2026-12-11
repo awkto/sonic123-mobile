@@ -223,6 +223,16 @@ function void fn0617e0()
 //# address-hook(0x061822) end(0x061844)
 function void fn061822()
 {
+#if STANDALONE
+	// sonic123 (#72): skip the warp flash: the ring is gone, go to the wait before the fade to white
+	if (Sonic123.skipWaiting())
+	{
+		A1 = 0xffff0000 + u16[A0 + 0x46]
+		u8[A1 + 0x38] |= 0x20
+		fn061846()
+		return
+	}
+#endif
 	D6.u8 = objA0.animation.sprite
 	Object.AnimationProgressByLocalA1.CheckFlipX()
 	if (D6.u8 != objA0.animation.sprite && objA0.animation.frame == 3)
@@ -238,6 +248,10 @@ function void fn061846()
 {
 	objA0.update_address = addressof(Object.CountdownAndTrigger)
 	objA0.countdown_value = 0x20
+#if STANDALONE
+	if (Sonic123.skipWaiting())		// sonic123 (#72)
+		objA0.countdown_value = 1
+#endif
 	objA0.countdown_callback = 0x06185c
 }
 

@@ -129,6 +129,12 @@ namespace sonic123
 			Features::instance().mArgJumpVolume = std::max(0, std::min(100, atoi(parameter.c_str() + 13)));
 			return true;
 		}
+		if (startsWith(parameter, "-s123skip="))
+		{
+			// #70: skip mode (0 off, 1 on button press, 2 automatic) for act end waits, cutscenes, title cards; this run only
+			Features::instance().mArgSkipWaiting = std::max(0, std::min(2, atoi(parameter.c_str() + 10)));
+			return true;
+		}
 		if (startsWith(parameter, "-s123intro="))
 		{
 			mIntro = (atoi(parameter.c_str() + 11) != 0);
@@ -389,7 +395,8 @@ extern "C"
 	SONIC123_EXPORT int sonic123_menuGetState()				{ return sonic123::MenuBridge::instance().mState.load() & 0x0f; }
 	SONIC123_EXPORT void sonic123_menuRequest(int request)	{ sonic123::MenuBridge::instance().mRequest.store(request); }
 
-	// #66: the game's own emerald table (0xffffffb2 + emerald: bit 0 Chaos Emerald, bit 1 Super Emerald)
+	// #66, #69: the game's own emerald table (0xffffffb2 + emerald): 0 none, 1 Chaos Emerald, 2 traded at Hidden Palace
+	// (not won yet), 3 Super Emerald. Result: bits 0-6 Chaos, bits 8-14 Super (state 3 only), bits 16-22 traded (state 2)
 	SONIC123_EXPORT int sonic123_getEmeralds()
 	{
 		if (!EmulatorInterface::hasInstance())
@@ -399,8 +406,12 @@ extern "C"
 		for (int i = 0; i < 7; ++i)
 		{
 			const int e = emu.readMemory8(0xffffffb2 + i);
-			bits |= (e & 1) << i;
-			bits |= ((e >> 1) & 1) << (8 + i);
+			const int st = e & 3;
+			bits |= (st & 1) << i;
+			if (st == 3)
+				bits |= 1 << (8 + i);
+			else if (st == 2)
+				bits |= 1 << (16 + i);
 		}
 		return bits;
 	}

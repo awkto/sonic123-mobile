@@ -16,6 +16,8 @@
 //   -s123musicvol=0..100, -s123sfxvol=0..100   music / sound effect volume (#60), A.I.R.'s own Music / Sound volume options; this run only
 //   -s123jumpvol=0..100   volume of the jump sound only, percent of the sound effect volume (#48); this run only, the saved
 //                         setting (settings.json Sonic123.JumpVolume, Sonic123Native.setJumpVolume) is the default
+//   -s123skip=0..2        skip mode for act end waits, skippable cutscenes (#70) and title cards (#71): 0 off, 1 on button press
+//                         (the on-screen Skip), 2 automatic; this run only, the saved setting (Sonic123Native.setSkipWaiting) is the default
 //   -s123intro=1          play the original intro and title screen only; ends when it would open the main menu
 //   -s123rules=s3|sk      only the rules of Sonic 3 alone / Sonic & Knuckles alone, without the app's slots and menu (web
 //                         page's ?game=; -s123game= sets them too)

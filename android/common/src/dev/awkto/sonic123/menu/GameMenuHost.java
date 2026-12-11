@@ -546,7 +546,9 @@ public final class GameMenuHost {
                     : game.isAir() ? (sup ? "air/super-" + k : "air/emerald-" + k) : have ? fam + "/emerald-" + k : fam + "/gem-off";
             ArtView a = ui.art(name, true).mode(ArtView.CONTAIN);
             if (!a.has() && !game.isMania()) a = ui.art(have ? fam + "/gem-white" : fam + "/gem-off", true).mode(ArtView.CONTAIN);
-            if (!have && !sup && !game.isMania() && !name.endsWith("gem-off")) a.setAlpha(0.3f);
+            boolean traded = showSuper && !have && (mask >> (16 + k) & 1) != 0; // traded at Hidden Palace, not won yet: shown, never as Super
+            if (traded) a.setAlpha(0.6f);
+            else if (!have && !sup && !game.isMania() && !name.endsWith("gem-off")) a.setAlpha(0.3f);
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ui.dp(26), ui.dp(26));
             p.rightMargin = ui.dp(4);
             r.addView(a, p);

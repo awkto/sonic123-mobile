@@ -39,10 +39,22 @@ global u8 Sonic123.notReady = 0
 global u8 Sonic123.jumpIn = 0				// #32: frames since the CPU Sonic jumped up to be carried (0: not jumping in)
 
 constant u32 Sonic123.SONIC_UPDATE = 0x010a94
+constant u32 Sonic123.KNUCKLES_UPDATE = 0x016444
 constant u32 Sonic123.TAILS_UPDATE = 0x01365c
 
 
-// True while Sonic is the CPU sidekick and A0 is him
+// #75: which pair can swap: 0 none, 1 Sonic & Tails, 2 Knuckles & Tails (Knuckles is then the "Sonic" of everything below)
+function u8 Sonic123.swapMode()
+{
+	if (global.characters == CHARS_SONIC_AND_TAILS)
+		return 1
+	if (global.characters == CHARS_KNUCKLES_ALONE && useKnucklesAndTails)
+		return 2
+	return 0
+}
+
+
+// True while Sonic (or Knuckles) is the CPU sidekick and A0 is him
 function bool Sonic123.isSidekickSonic()
 {
 	return Sonic123.swapped && A0 == 0xffffb04a
@@ -80,7 +92,7 @@ function void Sonic123.updateSidekickSwitch()
 // Playing Sonic & Tails in a normal zone, with both characters where we expect them
 function bool Sonic123.sidekickAvailable()
 {
-	if (global.characters != CHARS_SONIC_AND_TAILS || competition_mode.active != 0)
+	if (Sonic123.swapMode() == 0 || competition_mode.active != 0)
 		return false
 	if ((global.game_mode & 0x7f) != 0x0c)
 		return false
@@ -91,10 +103,11 @@ function bool Sonic123.sidekickAvailable()
 
 	u32 p1 = u32[0xffffb000]
 	u32 p2 = u32[0xffffb04a]
+	u32 leadUpdate = (Sonic123.swapMode() == 2) ? Sonic123.KNUCKLES_UPDATE : Sonic123.SONIC_UPDATE
 	if (Sonic123.swapped)
-		return (p1 == Sonic123.TAILS_UPDATE && p2 == Sonic123.SONIC_UPDATE)
+		return (p1 == Sonic123.TAILS_UPDATE && p2 == leadUpdate)
 	else
-		return (p1 == Sonic123.SONIC_UPDATE && p2 == Sonic123.TAILS_UPDATE)
+		return (p1 == leadUpdate && p2 == Sonic123.TAILS_UPDATE)
 }
 
 
@@ -247,7 +260,7 @@ function void Sonic123.doSwap()
 
 	Sonic123.swapCooldown = 10
 #if GAMEAPP
-	Sonic123Native.onSwapped(Sonic123.swapped ? 1 : 0)
+	Sonic123Native.onSwapped((Sonic123.swapped ? 1 : 0) | ((Sonic123.swapMode() == 2) ? 2 : 0))
 #endif
 
 	A0 = backupA0
@@ -270,7 +283,7 @@ function void Sonic123.resetSidekickSwitch()
 // Sonic as the CPU sidekick                             //
 //-------------------------------------------------------//
 
-// Called by Character.BaseUpdate.Sonic for Sonic in the sidekick's slot: computes Sonic123.sidekickControl.
+// Called by Character.BaseUpdate.Sonic / .Knuckles (#75) for Sonic / Knuckles in the sidekick's slot: computes Sonic123.sidekickControl.
 // Uses the game's sidekick AI routines (they write their input to control.tails, which is restored afterwards).
 function void Sonic123.updateSonicSidekick()
 {
@@ -505,6 +518,8 @@ function void Sonic123.sidekickFlyIn()
 // Tails (player 1) flies, not tired, not carrying, able to catch
 function bool Sonic123.tailsCanCarry()
 {
+	if (Sonic123.swapMode() == 2)
+		return false		// #75: Tails does not carry Knuckles
 	if (tails.carrying || tails.catch_timeout != 0 || u8[0xffffb000 + 0x38] != CHARACTER_TAILS || u8[0xffffb000 + 0x05] != base_state.NORMAL)
 		return false
 	if ((u8[0xffffb000 + 0x2a] & char.flag.IN_AIR) == 0 || u8[0xffffb000 + 0x2f] == 0 || u8[0xffffb000 + 0x2e] != 0)

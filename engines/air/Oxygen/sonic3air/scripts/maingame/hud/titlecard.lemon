@@ -184,6 +184,12 @@ function void TitleCard.Show()
 {
 	if (objA0.countdown_value != 0)
 	{
+	#if STANDALONE
+		// sonic123 (#71): the hold ends at once on a press / with the "automatic" skip setting; the card's own art was loaded
+		// before (TitleCard.Wait), the level's art is only queued after the card (below), so nothing is missing afterwards
+		if (objA0.countdown_value > 1 && !kosinski.waiting_modules && Sonic123.skipTitleCard())
+			objA0.countdown_value = 1
+	#endif
 		--objA0.countdown_value
 		return
 	}
