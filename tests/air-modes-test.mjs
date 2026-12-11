@@ -486,11 +486,14 @@ else if (SCENARIO === 'emeralds') {
   await levelReady();
   const read = () => engine('getEmeralds');
   check((await read()) === 0, 'a new game has no emeralds', await read());
-  // emerald i: byte 0xffffffb2 + i, bit 0 = Chaos, bit 1 = Super
+  // emerald i: byte 0xffffffb2 + i: 0 none, 1 Chaos, 2 traded at Hidden Palace (not won yet), 3 Super (#69)
+  // result bits: 0-6 Chaos (states 1, 3), 8-14 Super (state 3 only), 16-22 traded (state 2)
   const table = [1, 0, 3, 0, 1, 0, 2];
   for (let i = 0; i < 7; i++) await poke(0xffb2 + i, 1, table[i]);
-  const want = table.reduce((a, v, i) => a | ((v & 1) << i) | (((v >> 1) & 1) << (8 + i)), 0);
+  const want = table.reduce((a, v, i) => a | ((v & 1) << i) | (v === 3 ? 1 << (8 + i) : 0) | (v === 2 ? 1 << (16 + i) : 0), 0);
   check((await read()) === want, `emerald table ${JSON.stringify(table)} reads as 0x${want.toString(16)}`, hex(await read()));
+  for (let i = 0; i < 7; i++) await poke(0xffb2 + i, 1, 2);
+  check((await read()) === 0x7f0000, 'seven traded emeralds read as traded only (no Chaos, no Super)', hex(await read()));
   for (let i = 0; i < 7; i++) await poke(0xffb2 + i, 1, 1);
   check((await read()) === 0x7f, 'seven Chaos Emeralds read as 0x7f', hex(await read()));
   for (let i = 0; i < 7; i++) await poke(0xffb2 + i, 1, 3);

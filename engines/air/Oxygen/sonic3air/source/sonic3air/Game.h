@@ -90,6 +90,8 @@ public:
 	void onGameRecordingHeaderLoaded(const std::string& buildString, const std::vector<uint8>& buffer);
 	void onGameRecordingHeaderSave(std::vector<uint8>& buffer);
 
+	bool hasSkippableCutscene() const	{ return mSkippableCutsceneFrames > 0; }	// sonic123 (#70)
+
 private:
 	void checkActiveModsUsedFeatures();
 

@@ -58,7 +58,7 @@ namespace sonic123
 		void scriptOnSwapped(uint8 swapped)
 		{
 			++Features::instance().mSwapCount;
-			LogDisplay::instance().setLogDisplay(String(swapped ? "Playing Tails" : "Playing Sonic"), 1.0f);
+			LogDisplay::instance().setLogDisplay(String((swapped & 1) ? "Playing Tails" : (swapped & 2) ? "Playing Knuckles" : "Playing Sonic"), 1.0f);
 		}
 		void scriptMarkSkippable()						{ Features::instance().mSkippableFrames = 10; }
 		uint8 scriptTakeSkipRequest()					{ return Features::instance().mSkipRequest.exchange(0) ? 1 : 0; }
@@ -89,6 +89,11 @@ namespace sonic123
 			{
 				mSidekickMode = sidekick ? 1 : 0;
 				mSettingsChanged = true;
+			}
+			if (mArgSkipWaiting >= 0)		// -s123skip=, after settings.json was read
+			{
+				mSkipWaiting = clampSkip(mArgSkipWaiting);
+				mArgSkipWaiting = -1;
 			}
 			if (mArgJumpVolume >= 0)		// -s123jumpvol=, after settings.json was read
 			{
@@ -348,10 +353,26 @@ namespace sonic123
 		}
 	}
 
+	bool Features::wantsCutsceneSkip()
+	{
+		if (mSkipWaiting >= 2)
+			return true;
+		if (mSkipWaiting == 1 && mSkipRequest.exchange(0))
+			mCutsceneSkipLatched = true;
+		return mSkipWaiting == 1 && mCutsceneSkipLatched;
+	}
+
 	void Features::publishState()
 	{
 		if (mSkippableFrames > 0)
 			--mSkippableFrames;
+
+		// #70: a skippable cutscene (upstream's) is a skippable wait too, until Skip was pressed
+		const bool inCutscene = Game::hasInstance() && Game::instance().hasSkippableCutscene();
+		if (!inCutscene)
+			mCutsceneSkipLatched = false;
+		else if (mSkipWaiting == 1 && !mCutsceneSkipLatched)
+			mSkippableFrames = std::max(mSkippableFrames, 1);
 		const int state = (mFastForwardActive ? 0x01 : 0) | (mFastForwardToggled ? 0x02 : 0) | (mFastForwardSpeed << 16) | (mSkipWaiting << 24)
 						| ((mLevelContext && Map::isLevelReady()) ? 0x04 : 0) | (Map::instance().isOpen() ? 0x08 : 0)		// Bit 2: in a normal level (map available), bit 3: map open
 						| (mSkippableFrames > 0 ? 0x10 : 0);		// Bit 4: a skippable wait runs (on-screen Skip, #24)
@@ -530,6 +551,10 @@ extern "C"
 			case 41: return emu.readMemory8(0xffffb04a + 0x20);	// sidekick's state (animation): 0 running, 2 rolling, 0x22 Sonic hanging on Tails
 			case 42: return emu.readMemory8(0xffffb000 + 0x20);	// player 1's state: Tails 0x20 / 0x21 flying, 0x22 / 0x23 / 0x27 carrying
 			case 43: return (int16)emu.readMemory16(0xffffb04a + 0x1a);	// sidekick's y velocity
+			// #70: upstream's skippable cutscene runs, #74: the player's x speed, player 1's control_override
+			case 44: return (Game::hasInstance() && Game::instance().hasSkippableCutscene()) ? 1 : 0;
+			case 45: return (int16)emu.readMemory16(0xffffb000 + 0x18);
+			case 46: return emu.readMemory8(0xfffff7ca);		// player1.control_override
 			default: return -1;
 		}
 	}

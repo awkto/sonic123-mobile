@@ -28,7 +28,7 @@ fail=0
 for c in "${CASES[@]}"; do
   stage=${c%%:*} char=${c#*:}
   steps="wait:25000,shot:$stage-$char-start,$(run "$stage-$char-wide" 400),call:setScreenShape:1,wait:2000,$(run "$stage-$char-portrait" 320)"
-  log=$(AIR_STEPS="$steps" AIR_TEST="$ROOT/tools/air/web-test.mjs" timeout 600 "$ROOT/tools/air/web-serve-test.sh" "?stage=$stage&char=$char" 2>&1)
+  log=$(AIR_STEPS="$steps" AIR_TEST="$ROOT/tools/air/web-test.mjs" timeout 600 "$ROOT/tools/air/web-serve-test.sh" "?stage=$stage&char=$char&remaster=0" 2>&1)
   code=$?
   echo "$log" > "$AIR_SHOTS/$stage-$char.log"
   rates=$(echo "$log" | grep -o "simulation [0-9]* frames/s" | awk '{print $2}' | tr '\n' ' ')
