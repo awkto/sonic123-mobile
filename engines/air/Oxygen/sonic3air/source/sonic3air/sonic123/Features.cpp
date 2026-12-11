@@ -368,7 +368,7 @@ namespace sonic123
 			--mSkippableFrames;
 
 		// #70: a skippable cutscene (upstream's) is a skippable wait too, until Skip was pressed
-		const bool inCutscene = Game::hasInstance() && Game::instance().isInSkippableCutscene();
+		const bool inCutscene = Game::hasInstance() && Game::instance().hasSkippableCutscene();
 		if (!inCutscene)
 			mCutsceneSkipLatched = false;
 		else if (mSkipWaiting == 1 && !mCutsceneSkipLatched)
@@ -552,7 +552,7 @@ extern "C"
 			case 42: return emu.readMemory8(0xffffb000 + 0x20);	// player 1's state: Tails 0x20 / 0x21 flying, 0x22 / 0x23 / 0x27 carrying
 			case 43: return (int16)emu.readMemory16(0xffffb04a + 0x1a);	// sidekick's y velocity
 			// #70: upstream's skippable cutscene runs, #74: the player's x speed, player 1's control_override
-			case 44: return (Game::hasInstance() && Game::instance().isInSkippableCutscene()) ? 1 : 0;
+			case 44: return (Game::hasInstance() && Game::instance().hasSkippableCutscene()) ? 1 : 0;
 			case 45: return (int16)emu.readMemory16(0xffffb000 + 0x18);
 			case 46: return emu.readMemory8(0xfffff7ca);		// player1.control_override
 			default: return -1;
