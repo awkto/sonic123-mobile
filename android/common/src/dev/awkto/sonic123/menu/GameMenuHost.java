@@ -394,10 +394,13 @@ public final class GameMenuHost {
         String fam = ui.art.extracted(game.data) && !game.isAir() && !game.isCd() ? game.data : ui.art.extracted("s2") ? "s2" : "s1";
         LinearLayout r = ui.row();
         r.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        int got = 0;
+        int got = 0, supers = 0;
+        boolean showSuper = game.id.equals("s3k"); // Sonic 3 & Knuckles: Chaos and Super; Sonic 3 and Sonic & Knuckles: Chaos only
         for (int k = 0; k < n; k++) {
-            boolean have = (mask >> k & 1) != 0, sup = game.isAir() && (mask >> (8 + k) & 1) != 0;
-            if (have || sup) got++;
+            boolean sup = showSuper && (mask >> (8 + k) & 1) != 0;
+            boolean have = (mask >> k & 1) != 0 || sup; // a Super Emerald implies its Chaos Emerald
+            if (have) got++;
+            if (sup) supers++;
             String name = game.isCd() ? "cd/stone-" + k : game.isMania() ? "mania/em-" + (have ? k : 7)
                     : game.isAir() ? (sup ? "air/super-" + k : "air/emerald-" + k) : have ? fam + "/emerald-" + k : fam + "/gem-off";
             ArtView a = ui.art(name, true).mode(ArtView.CONTAIN);
@@ -407,10 +410,10 @@ public final class GameMenuHost {
             p.rightMargin = ui.dp(4);
             r.addView(a, p);
         }
-        android.widget.TextView c = ui.text(got + "/" + n, 14, MenuUi.GOLD, true);
+        android.widget.TextView c = ui.text(showSuper ? "Chaos " + got + " \u00b7 Super " + supers : got + "/" + n, 14, MenuUi.GOLD, true);
         c.setPadding(ui.dp(6), 0, 0, 0);
         r.addView(c);
-        r.setContentDescription(got + " of " + n + (game.isCd() ? " time stones" : " emeralds"));
+        r.setContentDescription(showSuper ? got + " Chaos Emeralds, " + supers + " Super Emeralds" : got + " of " + n + (game.isCd() ? " time stones" : " emeralds"));
         return r;
     }
 
