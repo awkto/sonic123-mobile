@@ -455,7 +455,7 @@ else if (SCENARIO === 'noflightassist') {
   check(seen.size > 0, 'the CPU Tails flies back in with his normal fly-in (flight states seen)', [...seen]);
   check(Math.abs(px - tx) < 0x200, 'he is back next to Sonic', { playerX: px, tailsX: tx });
   // after it: Sonic runs and jumps (Up + jump would offer the Tails Assist flight); the CPU Tails never flies or carries
-  if (process.env.EXPECT_ASSIST !== '1') {
+  {
     await focus(); await page.keyboard.down('ArrowRight'); await page.keyboard.down('ArrowUp');
     const flew = new Set();
     for (let i = 0; i < 8; i++) {
@@ -463,19 +463,29 @@ else if (SCENARIO === 'noflightassist') {
       for (let k = 0; k < 15; k++) { const st = await state2(); if (FLY.includes(st)) flew.add(hex(st)); await sleep(60); }
     }
     await page.keyboard.up('ArrowUp'); await page.keyboard.up('ArrowRight');
-    check(flew.size === 0 && (await engine('debugInfo', [40])) === 0, 'afterwards the CPU Tails neither flies nor carries Sonic', { flew: [...flew], carrying: await engine('debugInfo', [40]) });
+    if (process.env.EXPECT_ASSIST === '1')		// control run, without the option: the same inputs must make the CPU Tails fly (proves the probe sees flights)
+      check(flew.size > 0, 'control (option off): Up + jump makes the CPU Tails fly', { flew: [...flew] });
+    else
+      check(flew.size === 0 && (await engine('debugInfo', [40])) === 0, 'afterwards the CPU Tails neither flies nor carries Sonic', { flew: [...flew], carrying: await engine('debugInfo', [40]) });
   }
   // the lead Tails still flies
+  // (the swap is only taken when both characters are in a plain state: wait for "ready", bit 1 of the sidekick state)
+  const swapReady = await waitFor(async () => ((await engine('getSidekickState')) & 2) !== 0, 15000, 100);
   await focus(); await tap('t', 120); await sleep(800);
-  check((await engine('debugInfo', [21])) === 1, 'swapped: Tails is the lead', await engine('debugInfo', [21]));
-  await focus();
-  await page.keyboard.down('ArrowRight'); await sleep(500);
-  await tap('s', 120);
-  await waitFor(async () => ((await flags1()) & 2) !== 0, 2000, 30);
-  await sleep(250); await tap('s', 80);
-  const lead = [];
-  for (let i = 0; i < 40; i++) { lead.push(await state1()); await sleep(50); if (i === 10) await tap('s', 60); }
-  await page.keyboard.up('ArrowRight');
+  check((await engine('debugInfo', [21])) === 1, 'swapped: Tails is the lead', { ready: swapReady, state: (await engine('getSidekickState')).toString(16) });
+  // (jump, then jump again in the air: a flight starts; the timing of the two presses varies, so a few tries)
+  let lead = [];
+  for (let attempt = 0; attempt < 4 && !lead.some((v) => FLY.includes(v)); attempt++) {
+    await focus();
+    await page.keyboard.down('ArrowRight'); await sleep(500);
+    await tap('s', 120);
+    await waitFor(async () => ((await flags1()) & 2) !== 0, 2000, 30);
+    await sleep(250); await tap('s', 80);
+    lead = [];
+    for (let i = 0; i < 40; i++) { lead.push(await state1()); await sleep(50); if (i === 10) await tap('s', 60); }
+    await page.keyboard.up('ArrowRight');
+    await sleep(1500);
+  }
   check(lead.some((v) => FLY.includes(v)), 'Tails as the lead still starts his flight', [...new Set(lead)].map((v) => hex(v)));
   check(errors.length === 0, 'no console errors', errors.slice(0, 5));
 }
