@@ -215,7 +215,8 @@ final class Sonic123Controls implements GamePadView.Host
 		MenuPrefs.set(activity, MenuPrefs.ZOOM, z);
 		Sonic123Menu.applyZoom(activity);
 	}
-	@Override public boolean hasSuper()						{ return true; }	// Y: Super transform in mid-air / cancel
+	// Y: Super transform in mid-air / cancel; a standalone app hides it for a character that has no Super form (intent extra "s123noSuper")
+	@Override public boolean hasSuper()						{ return activity.getIntent() == null || !activity.getIntent().getBooleanExtra("s123noSuper", false); }
 
 	@Override
 	public int state()

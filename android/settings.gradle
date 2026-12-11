@@ -13,3 +13,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = 'Sonic123'
 include ':app'
+include ':s3app'
