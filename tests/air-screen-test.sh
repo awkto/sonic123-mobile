@@ -39,8 +39,7 @@ if [ -n "${ZOOM:-}" ]; then
     stage=${c%%:*} char=${c#*:}
     # Act transition aid: sonic123_debugNextZone(zone * 256 + act) goes on as the game does after an act / zone (the act-end hook
     # debugAction 1 traps in the web build also without zoom, so it is not used)
-    # The Doomsday Zone is not a normal level for the zoom (setLevelContext is never set there): it stays 224 high
-    hz=280; [ "${stage%?}" = ddz ] && hz=224
+    hz=280
     zn=${ZONES[${stage%?}]}; an=$(( ${stage: -1} - 1 ))
     if [ "$an" -eq 0 ]; then next=$(( zn * 256 + 1 )); else next=$(( (zn + 1) * 256 )); fi
     steps="wait:25000,rate:$stage-off:4000,info:$stage-off,expect:height:eq:224,call:setZoom:$ZOOM,wait:2500,$(zrun "$stage-$char-z" $hz),"\
