@@ -180,6 +180,7 @@ public class MainActivity extends Activity {
             String err = ArtBuilder.build(this);
             working = false;
             if (err != null) {
+                android.util.Log.w("sonicknuckles", "art failed: " + err);
                 SkPaths.rom(this).delete();
                 report("", 0, err);
             } else {

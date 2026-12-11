@@ -3,7 +3,7 @@
    native bridge). game.js holds what is fixed for this game. Plain JS, no build step. */
 (function () {
   'use strict';
-  var A = 'assets/', SZ = window.SIZES, F = window.FONTS, O = window.ORIG, G = window.GAME, S3 = G.id === 's3';
+  var A = 'assets/', SZ = window.SIZES || {}, F = window.FONTS || {}, O = window.ORIG || {}, G = window.GAME, S3 = G.id === 's3';
 
   // ------------------------------------------------------------------ helpers
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -543,7 +543,7 @@
   /** the ROM import / picture extraction reports here */
   window.__setup = function (t) {
     S.setup = t || {};
-    if (t && t.phase === 'done') { loadState(); S.screen = 'title'; render(false); offerShortcut(); return; }
+    if (t && t.phase === 'done') { if (!window.SIZES) { location.reload(); return; } loadState(); S.screen = 'title'; render(false); offerShortcut(); return; }
     if (S.screen !== 'setup') { S.screen = 'setup'; }
     render(false);
   };
@@ -580,6 +580,13 @@
   /** the UI handlers of a few screens call back here for the pause page's Back button (the foot's back) */
   window.addEventListener('resize', function () { if (S.screen === 'title') layoutTitle(); });
   setInterval(function () { if ((S.screen === 'options' || S.screen === 'extras') && S.sound && S.sound.state === 'downloading') { loadState(); render(true); } }, 1500);
+
+  // a "done" pushed by the native side before this page was ready is lost: while the setup page shows work, ask again
+  setInterval(function () {
+    if (S.screen !== 'setup' || !S.setup || (S.setup.phase !== 'extract' && S.setup.phase !== 'copy')) return;
+    loadState();
+    if (S.ready) { if (!window.SIZES) { location.reload(); return; } S.screen = 'title'; render(false); }
+  }, 1000);
 
   var q = (location.hash || '').slice(1);
   loadState(true);

@@ -48,7 +48,7 @@ final class SkExtract {
         if (r.length != 4 * 1024 * 1024) return false;
         java.nio.charset.Charset c = java.nio.charset.StandardCharsets.ISO_8859_1;
         return new String(r, 0x100, 4, c).equals("SEGA") && new String(r, 0x120, 16, c).equals("SONIC & KNUCKLES")
-                && new String(r, 0x200100, 4, c).equals("SEGA") && new String(r, 0x200130, 10, c).equals("HEDGEHOG 3");
+                && new String(r, 0x200100, 4, c).equals("SEGA") && new String(r, 0x200136, 10, c).equals("HEDGEHOG 3");
     }
 
     private Img save(String name, Img im) throws IOException {
