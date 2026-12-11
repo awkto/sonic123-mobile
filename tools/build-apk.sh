@@ -52,13 +52,21 @@ fetch https://downloads.xiph.org/releases/theora/libtheora-1.1.1.tar.gz libtheor
 # already has the change)
 TF="$ROOT/engines/timeflash"
 [ -f "$TF/engine/CMakeLists.txt" ] || git -C "$ROOT" submodule update --init engines/timeflash
+# the applied patches are listed in a stamp file in the checkout, so later patches may change what earlier ones added
+STAMP="$TF/.s123-patches"
+touch "$STAMP"
 for p in "$ROOT"/engines/timeflash-patches/*.patch; do
   [ -f "$p" ] || continue
-  if git -C "$TF" apply --reverse --check "$p" 2>/dev/null; then
-    echo "timeflash: $(basename "$p") already applied"
+  n="$(basename "$p")"
+  if grep -qx "$n" "$STAMP"; then
+    echo "timeflash: $n already applied"
+  elif git -C "$TF" apply --reverse --check "$p" 2>/dev/null; then # applied by an earlier build (no stamp yet)
+    echo "$n" >> "$STAMP"
+    echo "timeflash: $n already applied"
   else
     git -C "$TF" apply "$p"
-    echo "timeflash: applied $(basename "$p")"
+    echo "$n" >> "$STAMP"
+    echo "timeflash: applied $n"
   fi
 done
 # Sonic Mania's engine and game: the Mania Mobile submodule at its pinned commit (its embedding options are upstream)
