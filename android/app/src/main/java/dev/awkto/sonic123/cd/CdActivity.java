@@ -361,6 +361,7 @@ public class CdActivity extends SDLActivity {
         @Override public int opacity(Context c) { return Math.round(Prefs.OPACITIES[Prefs.controlOpacity(c)] * 100); }
         @Override public boolean haptics(Context c) { return Prefs.haptics(c); }
         @Override public int ffSpeed(Context c) { return MenuPrefs.ffSpeed(c); }
+        @Override public boolean onStart() { return menuHost != null && menuHost.onStart(); }
     };
 
     /** the zoom button on the controls: the next of the three levels, at once and for the next start */

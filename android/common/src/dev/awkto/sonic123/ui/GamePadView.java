@@ -21,7 +21,7 @@ import android.view.View;
  * second jump button (B) for two-thumb players sits left of JUMP (setting, off by default). Down + jump (spin dash)
  * works by holding the d-pad's lower half with the left thumb and tapping JUMP with the right.
  *
- * Utility row (small, the same in both apps): settings gear, level map, zoom out (dots show the level; only when the host has
+ * Utility row (small, the same in both apps): zoom out (dots show the level; only when the host has
  * zoom levels: S1/S2, not S3&K, #22), a reserved slot for
  * the character swap (#12, shown only when the host provides it), START (pause) and fast-forward. Fast-forward: fast only
  * while held (#34: no long press / double tap that keeps it on).
@@ -71,6 +71,8 @@ public class GamePadView extends View {
         boolean hasSuper();
         /** Sonic CD: which time buttons to show (TIME_*), polled with state() */
         default int timeButtons() { return TIME_NONE; }
+        /** START was pressed: true = the host took it (it opens its own pause sheet) and the engine never sees it */
+        default boolean onStart() { return false; }
         /** Sonic CD: the time post sprite for a time button (PAST / FUTURE), or null */
         default android.graphics.Bitmap timeIcon(int button) { return null; }
     }
@@ -100,6 +102,7 @@ public class GamePadView extends View {
 
     private final SparseArray<int[]> pointers = new SparseArray<>(); // pointer id -> {control, mask}
     private int mask;
+    private boolean startEaten; // the host took this START press (its pause sheet), the game gets none of it
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -240,12 +243,8 @@ public class GamePadView extends View {
 
         // utility row: gear, map, zoom, START pill, fast-forward (the swap button is by JUMP, at the Y position)
         float step = tbR * 2.45f, sw = u * (overlay ? 0.075f : 0.095f), sh = u * 0.03f;
-        float rowW = step * (1 + (openMap != null ? 1 : 0) + (hasZoom() ? 1 : 0)) + tbR * 1.4f + sw * 2 + tbR * 1.4f + tbR;
+        float rowW = step * ((hasZoom() ? 1 : 0)) + tbR * 1.4f + sw * 2 + tbR * 1.4f + tbR;
         float x = overlay ? w / 2f - rowW / 2f + tbR : tbR * 1.6f;
-        gearX = x;
-        x += step;
-        mapX = x;
-        if (openMap != null) x += step;
         zoomX = x;
         if (hasZoom()) x += step;
         float startCx = overlay ? x - tbR + tbR * 0.4f + sw : (x - tbR + (w - tbR * 1.6f - tbR)) / 2f;
@@ -342,8 +341,6 @@ public class GamePadView extends View {
 
     private int[] capture(float x, float y) {
         float tr = tbR * 1.25f;
-        if (near(x, y, gearX, tbY, tr)) return new int[] { CTRL_NONE, GEAR };
-        if (openMap != null && near(x, y, mapX, tbY, tr)) return new int[] { CTRL_NONE, MAP };
         if (hasZoom() && near(x, y, zoomX, tbY, tr)) return new int[] { CTRL_NONE, ZOOM };
         if (swap != null && near(x, y, swapX, swapY, swapR * 1.3f)) return new int[] { CTRL_NONE, SWAP };
         if (near(x, y, ffX, tbY, tr)) return new int[] { CTRL_NONE, FF };
@@ -397,9 +394,7 @@ public class GamePadView extends View {
                 int[] p = pointers.get(e.getPointerId(idx));
                 pointers.remove(e.getPointerId(idx));
                 if (p != null) {
-                    if (p[1] == GEAR) host.openSettings();
-                    else if (p[1] == MAP && openMap != null) openMap.run();
-                    else if (p[1] == ZOOM && hasZoom()) host.cycleZoom();
+                    if (p[1] == ZOOM && hasZoom()) host.cycleZoom();
                     else if (p[1] == SWAP && swap != null) swap.run();
                     else if (p[1] == SKIP) host.requestSkip();
                     else if (p[1] == FF && !anyHeld(FF)) host.setFastForwardHeld(false);
@@ -418,6 +413,8 @@ public class GamePadView extends View {
             if (haptics && (newMask & ~mask) != 0)
                 performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
             boolean game = (newMask & ~UTILITY) != (mask & ~UTILITY);
+            if ((newMask & START) != 0 && (mask & START) == 0) startEaten = host.onStart();
+            else if ((newMask & START) == 0) startEaten = false;
             mask = newMask;
             if (game) send();
             invalidate();
@@ -432,7 +429,7 @@ public class GamePadView extends View {
 
     private void send() {
         try {
-            host.setButtons(mask & ~UTILITY);
+            host.setButtons(mask & ~UTILITY & ~(startEaten ? START : 0));
         } catch (UnsatisfiedLinkError ignored) {
         }
     }
@@ -442,6 +439,7 @@ public class GamePadView extends View {
         boolean ff = anyHeld(FF);
         pointers.clear();
         mask = 0;
+        startEaten = false;
         try {
             if (ff) host.setFastForwardHeld(false);
         } catch (UnsatisfiedLinkError ignored) {
@@ -460,8 +458,6 @@ public class GamePadView extends View {
         // the utility row stays findable at a low overlay opacity
         float op = opacity;
         opacity = Math.max(opacity, 0.6f);
-        drawGear(c, (mask & GEAR) != 0);
-        if (openMap != null) drawMap(c, (mask & MAP) != 0);
         if (hasZoom()) drawZoom(c, (mask & ZOOM) != 0);
         if (swap != null) drawSwap(c, (mask & SWAP) != 0);
         drawStart(c, (mask & START) != 0);

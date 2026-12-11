@@ -15,9 +15,15 @@ public final class Sheet {
     private final ViewGroup parent;
     private Runnable onDismiss;
     private boolean closed;
+    private java.util.function.BooleanSupplier interceptor;
+
+    private final boolean scrimDismiss;
+
+    public boolean dismissOnScrim() { return scrimDismiss; }
 
     public Sheet(MenuUi ui, ViewGroup parent, boolean dismissOnScrim) {
         this.parent = parent;
+        this.scrimDismiss = dismissOnScrim;
         scrim = new FrameLayout(ui.c);
         scrim.setBackgroundColor(0xBC050814);
         scrim.setClickable(true);
@@ -66,12 +72,45 @@ public final class Sheet {
         });
     }
 
+    /** asked first when the sheet is dismissed (scrim, Back): true = handled (a page change), the sheet stays */
+    public Sheet intercept(java.util.function.BooleanSupplier r) {
+        interceptor = r;
+        return this;
+    }
+
+    /** drop the page (everything under the grab handle) */
+    public void clear() {
+        while (body.getChildCount() > 1) body.removeViewAt(1);
+    }
+
+    /** change the page in place: same sheet, no exit or entry, the new content fades in quickly */
+    public void swap(Runnable fill) {
+        clear();
+        fill.run();
+        if (body.getParent() instanceof android.widget.ScrollView) ((android.widget.ScrollView) body.getParent()).scrollTo(0, 0);
+        body.setAlpha(0f);
+        body.animate().alpha(1f).setDuration(110).start();
+    }
+
     public Sheet onDismiss(Runnable r) {
         onDismiss = r;
         return this;
     }
 
+    /** a sheet that is already open starts a new page: handlers and content dropped, the sheet itself stays */
+    public void reset() {
+        onDismiss = null;
+        interceptor = null;
+        clear();
+    }
+
     public Sheet show() {
+        if (scrim.getParent() != null) { // already up: the new page fades in, the sheet does not move
+            if (body.getParent() instanceof android.widget.ScrollView) ((android.widget.ScrollView) body.getParent()).scrollTo(0, 0);
+            body.setAlpha(0f);
+            body.animate().alpha(1f).setDuration(110).start();
+            return this;
+        }
         parent.addView(scrim, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         scrim.requestApplyInsets();
         scrim.setAlpha(0f);
@@ -85,6 +124,7 @@ public final class Sheet {
 
     public void dismiss() {
         if (closed) return;
+        if (interceptor != null && interceptor.getAsBoolean()) return;
         close();
         if (onDismiss != null) onDismiss.run();
     }

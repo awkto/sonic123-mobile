@@ -148,6 +148,12 @@ public class GameActivity extends SDLActivity
 			mSonic123MenuHost.onPause();	// sonic123 (#9)
 	}
 
+	// sonic123: Start (the pad's pill, a gamepad, the keyboard) in a level opens the app's pause sheet, as Back does
+	boolean sonic123Start()
+	{
+		return mSonic123MenuHost != null && mSonic123MenuHost.onStart();
+	}
+
 	// sonic123 (#9): the in-game settings, opened from the menu's pause sheet
 	void sonic123OpenSettings(Runnable onClosed)
 	{

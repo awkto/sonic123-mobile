@@ -208,6 +208,7 @@ final class Sonic123Controls implements GamePadView.Host
 	@Override public void toggleFastForward()				{ Sonic123Native.toggleFastForward(); }
 	@Override public void openSettings()					{ open(); }
 	@Override public void requestSkip()					{ Sonic123Native.requestSkip(); }
+	@Override public boolean onStart()					{ return activity.sonic123Start(); }	// our pause sheet, as Back
 	@Override public boolean hasSuper()						{ return true; }	// Y: Super transform in mid-air / cancel
 
 	@Override

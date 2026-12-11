@@ -1325,7 +1325,7 @@ public class LauncherActivity extends Activity {
         Sheet s;
         if (reuse) {
             s = ngSheet;
-            s.body.removeAllViews();
+            s.clear();
         } else {
             s = newSheet(true);
             ngSheet = s;
@@ -2697,16 +2697,35 @@ public class LauncherActivity extends Activity {
     }
 
     // ---------------------------------------------------------------- sheets and buttons
+    private Sheet pendingClose; // a sheet closeSheet() released: a page that follows at once takes it over (no exit, no entry)
+
     private Sheet newSheet(boolean dismissOnScrim) {
-        closeSheet();
+        Sheet keep = pendingClose != null && pendingClose.isOpen() ? pendingClose : sheet != null && sheet.isOpen() ? sheet : null;
+        pendingClose = null;
+        if (keep != null && keep.dismissOnScrim() == dismissOnScrim) { // page to page: the same sheet, new content
+            keep.reset();
+            sheet = keep;
+            return sheet;
+        }
+        if (keep != null) keep.close();
         sheet = new Sheet(ui, root, dismissOnScrim);
         sheet.body.setPadding(ui.dp(16), ui.dp(10), ui.dp(16), ui.dp(22) + insetBottom);
         return sheet;
     }
 
     private void closeSheet() {
-        if (sheet != null) sheet.close();
+        final Sheet s = sheet;
         sheet = null;
+        if (s == null) return;
+        if (pendingClose != null && pendingClose != s) pendingClose.close();
+        pendingClose = s;
+        // closed after this tap unless the next page takes the sheet over
+        new android.os.Handler(getMainLooper()).post(() -> {
+            if (pendingClose == s) {
+                pendingClose = null;
+                s.close();
+            }
+        });
     }
 
     private View menuButton(String label, View.OnClickListener l) {
