@@ -240,6 +240,12 @@ public final class GameMenuHost {
         saveMeta();
         ViewGroup root = (ViewGroup) act.getWindow().getDecorView();
         sheet = new Sheet(ui, root, true).onDismiss(this::resumeEngine);
+        fillPause();
+        sheet.show();
+    }
+
+    /** the pause sheet's contents (also called again to update them in place: no new sheet, no animation) */
+    private void fillPause() {
         String fam = !game.isAir() && !game.isCd() && ui.art.extracted(game.data) ? game.data : ui.art.extracted("s2") ? "s2" : "s1";
         // the standard status header: zone and act, character and slot (Sonic CD adds the period), the gems
         sheet.body.addView(ui.kicker("Paused", MenuUi.MUTE));
@@ -327,7 +333,6 @@ public final class GameMenuHost {
         quiet.addView(st, new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
         quiet.addView(qt, new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1.4f));
         sheet.body.addView(quiet);
-        sheet.show();
     }
 
     private LinearLayout.LayoutParams tileLp(boolean right) {
@@ -390,8 +395,10 @@ public final class GameMenuHost {
             } catch (Throwable t) {
                 Log.w(TAG, "rule " + key, t);
             }
-            close();
-            showPause();
+            if (sheet != null) { // update the tiles in place
+                sheet.body.removeAllViews();
+                fillPause();
+            }
         });
     }
 
