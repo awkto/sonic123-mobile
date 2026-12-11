@@ -117,7 +117,7 @@ public final class PlayModes {
     private static final Mode[] S3K = {
         new Mode("s3k", "Sonic 3 & Knuckles", "The whole game, from Angel Island to the Doomsday Zone", 0xFFE5484D, false),
         new Mode("s3", "Sonic 3", "Ends after Launch Base; no Knuckles", 0xFF2E9BD6, false, 0, 1, 2),
-        new Mode("sk", "Sonic & Knuckles", "From Mushroom Hill; no Tails", 0xFF19A974, false, 1, 3),
+        new Mode("sk", "Sonic & Knuckles", "From Mushroom Hill", 0xFF19A974, false),
     };
 
     // Mania: 0 Sonic & Tails, 1 Sonic, 2 Tails, 3 Knuckles, 4 Mighty, 5 Ray
@@ -186,7 +186,7 @@ public final class PlayModes {
     public static boolean hasTailsSidekick(String card, String mode, int character, int buddy) {
         switch (card) {
             case "s2": return character == 3;
-            case "s3k": return !mode.equals("sk") && (character == 0 || character == 4);
+            case "s3k": return character == 0 || character == 4;
             case "mania": return character == 0 || (character >= 0 && buddy == 2 && character != 2);
             default: return false;
         }
