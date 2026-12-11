@@ -70,11 +70,9 @@ public final class GameDef {
     public static final String[] CD_ZONES = { "Palmtree Panic", "Collision Chaos", "Tidal Tempest", "Quartz Quadrant", "Wacky Workbench",
         "Stardust Speedway", "Metallic Madness" };
     public static final String[] CD_ZONE_KEYS = { "pp", "cc", "tt", "qq", "ww", "ss", "mm" };
-    private static final String[] CD_FOLDER = { "R1", "R3", "R4", "R5", "R6", "R7", "R8" };
     /** the stage folder of an act in a time period (0 Present, 1 Past, 2 Good Future, 3 Bad Future); act 3 has no Present / Past */
     public static String cdFolder(int zone, int act, int period) {
-        if (act == 3 && period < 2) period = 2;
-        return CD_FOLDER[zone] + act + (char) ('A' + period);
+        return PlayModes.cdFolder(zone, act, period);
     }
     private static final String[][] CD_ACTS = cdActs();
     private static String[][] cdActs() {

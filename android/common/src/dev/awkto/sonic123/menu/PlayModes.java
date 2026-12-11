@@ -127,6 +127,15 @@ public final class PlayModes {
         new Mode("encore", "Encore", "Encore Mode: two characters, Encore levels", 0xFFE5484D, false),
     };
 
+    private static final String[] CD_FOLDER = { "R1", "R3", "R4", "R5", "R6", "R7", "R8" };
+
+    /** the stage folder of a Sonic CD act in a time period: 0 Present = A, 1 Past = B, 2 Good Future = C, 3 Bad Future = D (act 3 has no
+     *  Present / Past of its own: C or D) */
+    public static String cdFolder(int zone, int act, int period) {
+        if (act == 3 && period < 2) period = 2;
+        return CD_FOLDER[zone] + act + (char) ('A' + period);
+    }
+
     private PlayModes() {}
 
     /** Sonic CD modes that play one time period only (Past / Present / Good Future / Bad Future, no travel): the New game sheet adds a

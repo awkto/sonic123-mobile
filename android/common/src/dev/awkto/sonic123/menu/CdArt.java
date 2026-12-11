@@ -24,7 +24,7 @@ import java.util.Map;
  */
 public final class CdArt {
     private static final String TAG = "sonic123";
-    private static final int VERSION = 2; // 2: spin dash icons, the robot generator and the hologram
+    private static final int VERSION = 4; // 2: spin dash icons, the robot generator and the hologram; 3: Palmtree Panic 1 in each time period; 4: the right letters (A Present, B Past)
 
     private CdArt() {}
 
@@ -75,12 +75,128 @@ public final class CdArt {
             save(out, "gen-ok", crop(items, 175, 61, 80, 24, true, 0));
             save(out, "gen-broken", crop(items, 175, 44, 80, 16, true, 0));
             save(out, "holo", crop(items, 175, 136, 40, 40, true, 0));
+            // Palmtree Panic act 1 in each period, drawn from the stage data (pp-past / pp-present / pp-good / pp-bad)
+            // (period ids as the game's: 0 Present = R11A, 1 Past = R11B, 2 Good Future = R11C, 3 Bad Future = R11D)
+            String[] names = { "present", "past", "good", "bad" };
+            for (int k = 0; k < 4; k++) {
+                String folder = PlayModes.cdFolder(0, 1, k);
+                try {
+                    save(out, "pp-" + names[k], periodPic(p, folder));
+                } catch (Exception e) {
+                    Log.w(TAG, "art: cd: " + folder, e);
+                }
+            }
             new FileOutputStream(new File(out, ".v" + VERSION)).close();
             Log.i(TAG, "art: cd extracted in " + (System.currentTimeMillis() - t0) + " ms");
         } catch (Exception e) {
             Log.w(TAG, "art: extracting cd failed", e);
         }
         art.forget();
+    }
+
+    // ---------------------------------------------------------------- a stage picture (RSDKv3 stage files, TimeFlash Scene.cpp / Drawing.cpp)
+    /**
+     * Act 1 of a stage folder as the game draws it at the start: the background layer (parallax), then the foreground layer, 320x240
+     * from the left edge at the player start. Only the stage's own files are read (palette, 16x16 tiles, 128x128 chunks, the act layout
+     * and Backgrounds.bin); no sprites.
+     */
+    private static Bitmap periodPic(Pack p, String folder) throws IOException {
+        String base = "Data/Stages/" + folder + "/";
+        byte[] master = p.read("Data/Palettes/MasterPalette.act"), cfg = p.read(base + "StageConfig.bin"), chb = p.read(base + "128x128Tiles.bin");
+        byte[] gifb = p.read(base + "16x16Tiles.gif"), act = p.read(base + "Act1.bin"), bg = p.read(base + "Backgrounds.bin");
+        if (master == null || cfg == null || chb == null || gifb == null || act == null) return null;
+        int[] pal = new int[256];
+        for (int i = 0; i < 256; i++) pal[i] = (master[i * 3] & 0xFF) << 16 | (master[i * 3 + 1] & 0xFF) << 8 | (master[i * 3 + 2] & 0xFF);
+        for (int i = 96; i < 128; i++) { // the stage's own colours
+            int q = 1 + (i - 96) * 3;
+            pal[i] = (cfg[q] & 0xFF) << 16 | (cfg[q + 1] & 0xFF) << 8 | (cfg[q + 2] & 0xFF);
+        }
+        Sheet tiles = Gif.decode(gifb);
+        for (int i = 128; i < 256; i++) pal[i] = tiles.pal[i]; // the tile sheet's colours
+        int transparent = tiles.idx[0] & 0xFF;
+        // chunks: 512 of 8 x 8 tiles, 3 bytes each: [0] = plane<<4 | flip<<2 | tile bits 8-9, [1] = tile bits 0-7
+        int[] chunkTile = new int[512 * 64], chunkDir = new int[512 * 64];
+        for (int i = 0; i < 512 * 64 && i * 3 + 2 < chb.length; i++) {
+            int e0 = (chb[i * 3] & 0xFF) & 0x3F;
+            chunkDir[i] = (e0 >> 2) & 3;
+            chunkTile[i] = (chb[i * 3 + 1] & 0xFF) + ((e0 & 3) << 8);
+        }
+        // the act: title, 4 layer ids, mid point, size, layout, type names, objects (the first is the player start)
+        int q = 0;
+        q += 1 + (act[q] & 0xFF);
+        int layer0 = act[q] & 0xFF;
+        q += 5;
+        int xs = act[q] & 0xFF, ys = act[q + 1] & 0xFF;
+        q += 2;
+        int[] fg = new int[xs * ys];
+        for (int i = 0; i < xs * ys; i++) fg[i] = ((act[q + i * 2] & 0xFF) << 8 | (act[q + i * 2 + 1] & 0xFF)) & 0x1FF;
+        q += xs * ys * 2;
+        int tn = act[q++] & 0xFF;
+        for (int i = 0; i < tn; i++) q += 1 + (act[q] & 0xFF);
+        int objs = (act[q] & 0xFF) << 8 | (act[q + 1] & 0xFF);
+        q += 2;
+        int py = objs > 0 ? (act[q + 4] & 0xFF) << 8 | (act[q + 5] & 0xFF) : 0;
+        final int W = 320, H = 240;
+        int camX = 0, camY = Math.max(0, Math.min(ys * 128 - H, py - 150));
+        int[] out = new int[W * H];
+        // the background layer: line scroll picks the parallax entry of each row
+        if (bg != null && layer0 > 0) {
+            int b = 0, layers = bg[b++] & 0xFF, hec = bg[b++] & 0xFF;
+            int[] hpf = new int[hec];
+            for (int i = 0; i < hec; i++) {
+                hpf[i] = (bg[b] & 0xFF) << 8 | (bg[b + 1] & 0xFF);
+                b += 4;
+            }
+            int vec = bg[b++] & 0xFF;
+            b += vec * 4;
+            for (int l = 1; l <= layers && b + 6 <= bg.length; l++) {
+                int bx = bg[b] & 0xFF, by = bg[b + 1] & 0xFF, pf = (bg[b + 3] & 0xFF) << 8 | (bg[b + 4] & 0xFF);
+                b += 6;
+                byte[] ls = new byte[0x8000];
+                int lp = 0;
+                while (b < bg.length) {
+                    int v = bg[b++] & 0xFF;
+                    if (v == 0xFF) {
+                        int v1 = bg[b++] & 0xFF;
+                        if (v1 == 0xFF) break;
+                        int cnt = (bg[b++] & 0xFF) - 1;
+                        for (int c = 0; c < cnt && lp < ls.length; c++) ls[lp++] = (byte) v1;
+                    } else if (lp < ls.length) ls[lp++] = (byte) v;
+                }
+                int[] lay = new int[bx * by];
+                for (int i = 0; i < bx * by; i++) lay[i] = ((bg[b + i * 2] & 0xFF) << 8 | (bg[b + i * 2 + 1] & 0xFF)) & 0x1FF;
+                b += bx * by * 2;
+                if (l != layer0) continue;
+                int fullH = by << 7, ysc = (camY * pf) >> 8;
+                for (int r = 0; r < H; r++) {
+                    int ty = (ysc + r) % fullH;
+                    int li = ls[ty] & 0xFF;
+                    int cx = li < hec ? ((camX * hpf[li]) >> 8) % (bx << 7) : 0;
+                    for (int x = 0; x < W; x++) {
+                        int v = stagePx(tiles, chunkTile, chunkDir, lay, bx, by, cx + x, ty);
+                        if (v != transparent) out[r * W + x] = 0xFF000000 | pal[v];
+                    }
+                }
+            }
+        }
+        for (int r = 0; r < H; r++)
+            for (int x = 0; x < W; x++) {
+                int v = stagePx(tiles, chunkTile, chunkDir, fg, xs, ys, camX + x, camY + r);
+                if (v != transparent) out[r * W + x] = 0xFF000000 | pal[v];
+                else if (out[r * W + x] == 0) out[r * W + x] = 0xFF000000;
+            }
+        return Bitmap.createBitmap(out, W, H, Bitmap.Config.ARGB_8888);
+    }
+
+    /** the palette index at a pixel of a layer of 128 x 128 chunks */
+    private static int stagePx(Sheet tiles, int[] chunkTile, int[] chunkDir, int[] lay, int w, int h, int x, int y) {
+        int c = lay[((y >> 7) % h) * w + ((x >> 7) % w)];
+        int ti = c * 64 + (((y & 0x7F) >> 4) << 3) + ((x & 0x7F) >> 4);
+        int tx = x & 15, ty = y & 15, d = chunkDir[ti];
+        if ((d & 1) != 0) tx = 15 - tx;
+        if ((d & 2) != 0) ty = 15 - ty;
+        int o = chunkTile[ti] * 256 + ty * 16 + tx;
+        return o < tiles.idx.length ? tiles.idx[o] & 0xFF : 0;
     }
 
     // ---------------------------------------------------------------- animation files (RSDKv3 .ani, Animation.cpp LoadAnimationFile)
