@@ -174,7 +174,7 @@ public final class EngineStart {
                 break;
             default:
                 if (!RSDK_RULES) break;
-                if (c.card.equals("s1") && c.isSet(PlayModes.SPIN_DASH) && c.get(PlayModes.SPIN_DASH).equals("0")) l.args.add("s123spindash=0"); // #67
+                if (c.card.equals("s1") && c.isSet(PlayModes.SPIN_DASH)) l.args.add("s123spindash=" + c.get(PlayModes.SPIN_DASH)); // #67: on too (the game keeps the last value in its save RAM)
                 if (vol) l.args.add("s123jumpvol=" + c.get(PlayModes.JUMP_VOL));
                 if (noAssist) l.args.add("s123noflightassist=1");
         }

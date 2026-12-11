@@ -174,7 +174,7 @@ public final class HostTest {
         eq(Arrays.asList(EngineStart.continueSlot(sd, 0).argv()), Arrays.asList("s123slot=0", "s123spindash=0"), "s1 spin dash off");
         SlotConfig sd1 = plain("s1", 0, "normal", 0);
         sd1.set(PlayModes.SPIN_DASH, "1");
-        eq(Arrays.asList(EngineStart.continueSlot(sd1, 0).argv()), Arrays.asList("s123slot=0"), "s1 spin dash on adds nothing");
+        eq(Arrays.asList(EngineStart.continueSlot(sd1, 0).argv()), Arrays.asList("s123slot=0", "s123spindash=1"), "s1 spin dash on is sent too (the game keeps its last value)");
         SlotConfig cs = plain("cd", 0, "rings", 0);
         cs.set(PlayModes.SPIN_STYLE, "classic");
         eq(EngineStart.continueSlot(cs, 0).cdSettings.get("OriginalControls"), "1", "cd classic spin dash");

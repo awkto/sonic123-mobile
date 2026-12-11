@@ -160,6 +160,11 @@ if [ "$PERSONAL" = 1 ]; then
   done
   mkdir -p "$PD/bundled/s1" "$PD/bundled/s2" "$PD/bundled/s3" "$PD/bundled/cd"
   cp "$S123_DATA_S1" "$PD/bundled/s1/Data.rsdk"
+  # the personal build's launcher icon: the Sonic logo of that Sonic 1 data with CLASSICS under it (never in the public build or the repo)
+  ICON_OUT="$(mktemp -d)"
+  javac -d "$ICON_OUT" "$ROOT/android/common/src/dev/awkto/sonic123/menu/RsdkPack.java" "$ROOT/tools/personal-icon/MakeIcon.java"
+  java -cp "$ICON_OUT" MakeIcon "$S123_DATA_S1" "$APP/src/personal/res"
+  rm -rf "$ICON_OUT"
   cp "$S123_DATA_S2" "$PD/bundled/s2/Data.rsdk"
   cp "$S123_DATA_ROM" "$PD/bundled/s3/Sonic_Knuckles_wSonic3.bin"
   cp "$S123_DATA_CD" "$PD/bundled/cd/Data.rsdk"

@@ -37,3 +37,6 @@ engines/rsdkv4/dependencies/android/*/
 # test output and screenshots (never committed: they can contain game graphics)
 shots/
 dist-web/
+
+# the personal build's launcher icon, made at build time from the player's own data (tools/personal-icon)
+android/app/src/personal/res/mipmap-*dpi/ic_launcher_cd_*.png

@@ -2563,6 +2563,9 @@ public class LauncherActivity extends Activity {
         TextView ak = ui.kicker("About", MenuUi.MUTE);
         ak.setPadding(ui.dp(2), ui.dp(14), 0, ui.dp(8));
         list.addView(ak);
+        if (hasData("s1") && ShortcutIcon.supported(this)) { // the logo comes from the player's own Sonic 1 data
+            list.addView(menuButton("Add home-screen shortcut", v -> toast(ShortcutIcon.pin(this, art) ? "Confirm the shortcut in your launcher" : "Could not make the shortcut")), gap(8));
+        }
         list.addView(menuButton("Licences & source", v -> licencesSheet()));
         TextView about = ui.text("Sonic Classics " + versionName() + ". Sonic 1 and 2 run on the RSDKv4 decompilation, Sonic 3 & Knuckles on "
                 + "Sonic 3 A.I.R. (GPL-3.0, source: " + Licences.SOURCE_URL.replaceFirst("^https?://", "") + "), Sonic CD on TimeFlash "
