@@ -53,6 +53,8 @@ public final class GameMenuHost {
     public static CustomPause customPause;
     /** the standalone apps play with JUMP alone on the right (the second press in mid-air transforms): no SUPER button */
     public static boolean noSuperButton;
+    /** with noSuperButton: SUPER still shows while the player can transform (all 7 Chaos Emeralds), the pad polls this */
+    public static boolean superWithEmeralds;
     private boolean customUp;
 
     /** what the host needs from an engine */

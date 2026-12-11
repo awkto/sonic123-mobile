@@ -529,6 +529,11 @@
       closeModal();
     };
   }
+  /** the page was loaded before the pictures existed: reload it, and offer the shortcut once it is up again */
+  function reloadWithOffer() {
+    try { sessionStorage.setItem('offerShortcut', '1'); } catch (e) {}
+    location.reload();
+  }
   /** after the import: offer the home-screen shortcut (its icon is the S&K logo, built from the ROM just imported) */
   function offerShortcut() {
     if (!S.shortcut) return go('title');
@@ -543,7 +548,7 @@
   /** the ROM import / picture extraction reports here */
   window.__setup = function (t) {
     S.setup = t || {};
-    if (t && t.phase === 'done') { if (!window.SIZES) { location.reload(); return; } loadState(); S.screen = 'title'; render(false); offerShortcut(); return; }
+    if (t && t.phase === 'done') { if (!window.SIZES) { reloadWithOffer(); return; } loadState(); S.screen = 'title'; render(false); offerShortcut(); return; }
     if (S.screen !== 'setup') { S.screen = 'setup'; }
     render(false);
   };
@@ -585,7 +590,7 @@
   setInterval(function () {
     if (S.screen !== 'setup' || !S.setup || (S.setup.phase !== 'extract' && S.setup.phase !== 'copy')) return;
     loadState();
-    if (S.ready) { if (!window.SIZES) { location.reload(); return; } S.screen = 'title'; render(false); }
+    if (S.ready) { if (!window.SIZES) { reloadWithOffer(); return; } S.screen = 'title'; render(false); }
   }, 1000);
 
   var q = (location.hash || '').slice(1);
@@ -594,5 +599,6 @@
   else if (!S.ready) S.screen = 'setup';
   else if (SCREENS[q]) S.screen = q;
   render(false);
+  try { if (sessionStorage.getItem('offerShortcut') === '1') { sessionStorage.removeItem('offerShortcut'); if (S.ready && S.screen === 'title') offerShortcut(); } } catch (e) {}
   window.__go = go; // for the screenshot script
 })();

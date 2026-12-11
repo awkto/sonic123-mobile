@@ -222,7 +222,14 @@ final class Sonic123Controls implements GamePadView.Host
 		MenuPrefs.set(activity, MenuPrefs.ZOOM, z);
 		Sonic123Menu.applyZoom(activity);
 	}
-	@Override public boolean hasSuper()						{ return !dev.awkto.sonic123.menu.GameMenuHost.noSuperButton; }	// Y: Super transform in mid-air / cancel
+	@Override public boolean hasSuper()
+	{
+		if (!dev.awkto.sonic123.menu.GameMenuHost.noSuperButton)
+			return true;
+		if (!dev.awkto.sonic123.menu.GameMenuHost.superWithEmeralds)
+			return false;
+		try { return (Sonic123Native.getEmeralds() & 0x7f) == 0x7f; } catch (UnsatisfiedLinkError e) { return false; }	// all 7 Chaos Emeralds: the player can transform
+	}	// Y: Super transform in mid-air / cancel
 
 	@Override
 	public int state()

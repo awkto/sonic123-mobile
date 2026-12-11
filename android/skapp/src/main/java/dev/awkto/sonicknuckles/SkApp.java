@@ -16,5 +16,6 @@ public class SkApp extends Application {
         GameMenuHost.launcherClass = "dev.awkto.sonicknuckles.MainActivity";
         GameMenuHost.customPause = new SkPause();
         GameMenuHost.noSuperButton = true;
+        GameMenuHost.superWithEmeralds = true;
     }
 }
