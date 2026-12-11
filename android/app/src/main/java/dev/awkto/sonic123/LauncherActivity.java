@@ -1238,6 +1238,7 @@ public class LauncherActivity extends Activity {
     }
 
     private Ng ng;
+    private Sheet ngSheet; // the New game sheet while it is open (rebuilt in place by ngRender)
 
     private void whoIsPlaying(GameDef card, int slot) {
         ngOpen(card, slot);
@@ -1319,7 +1320,16 @@ public class LauncherActivity extends Activity {
         final GameDef card = n.card;
         final SlotConfig sc = n.sc;
         final GameDef g = card.hasVariants() && GameDef.byId(sc.mode) != null ? GameDef.byId(sc.mode) : card;
-        Sheet s = newSheet(true);
+        // every pick updates the open sheet's contents in place: no dismiss, no new sheet, no entry animation
+        final boolean reuse = ngSheet != null && sheet == ngSheet;
+        Sheet s;
+        if (reuse) {
+            s = ngSheet;
+            s.body.removeAllViews();
+        } else {
+            s = newSheet(true);
+            ngSheet = s;
+        }
         s.body.addView(ui.kicker(n.slot >= 0 ? "New game · Slot " + (n.slot + 1) : "New game · No save", MenuUi.MUTE));
         s.body.addView(ui.bm("New game", "label", 34));
 
@@ -1537,7 +1547,7 @@ public class LauncherActivity extends Activity {
         LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP);
         fp.topMargin = ui.dp(14);
         s.body.addView(foot, fp);
-        s.show();
+        if (!reuse) s.show();
     }
 
     private void return2(Ng n) { n.buddyTab = false; }
