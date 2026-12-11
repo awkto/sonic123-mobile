@@ -60,6 +60,13 @@ public class MainActivity extends Activity {
         web.loadUrl(WebHost.START);
     }
 
+    /** debug builds only: run a script from an intent extra (screenshot loops) */
+    private void dbg(Intent i) {
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0 || i == null) return;
+        String c = i.getStringExtra("dbgjs");
+        if (c != null) js(c);
+    }
+
     private static String actionOf(Intent i) {
         String a = i != null ? i.getAction() : null;
         return Shortcuts.ACTION_CONTINUE.equals(a) || Shortcuts.ACTION_NEW.equals(a) ? a : null;
@@ -70,6 +77,7 @@ public class MainActivity extends Activity {
         super.onNewIntent(i);
         setIntent(i);
         pendingAction = actionOf(i);
+        dbg(i);
         if (loaded) { js("window.__returned&&window.__returned()"); runPending(); }
     }
 

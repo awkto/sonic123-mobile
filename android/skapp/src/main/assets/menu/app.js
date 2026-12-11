@@ -158,7 +158,7 @@
       spr('.t-egg', 'k-deathegg', 192, fk + 18);
       spr('.k-logo', 'k-logo', 160, fk + 172); put(q('.k-tm'), 286, fk + 194);
       spr('.k-sega', 'k-sega', 230, fk + 224 + 14);
-      put(q('.k-sel'), 98, fk + 224 + 30); put(q('.t-touch'), 160 - 112, Math.min(h - 40, fk + 224 + 96));
+      put(q('.k-sel'), 98, fk + 224 + 30); put(q('.t-touch'), 160 - 112, Math.min(h - 40, fk + 224 + 124)); // below the two lines of the character select (2 x 40 px from fk + 254)
     }
   }
 
