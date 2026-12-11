@@ -192,6 +192,21 @@
   }
 
   // ------------------------------------------------------------------ 3. save select (the Data Select)
+  /** empty-slot TV static, drawn in code: a 4-frame noise strip painted once into a stylesheet */
+  (function () {
+    try {
+      var c = document.createElement('canvas'), x, d, f, i, v, st = document.createElement('style');
+      c.width = 640; c.height = 112; x = c.getContext('2d'); d = x.createImageData(640, 112);
+      for (f = 0; f < 4; f++) for (var y = 0; y < 112; y++) for (var px = 0; px < 160; px++) {
+        i = (y * 640 + f * 160 + px) * 4; v = (Math.random() * 200 + 30) | 0;
+        if (y % 4 === 0) v = v >> 1;
+        d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255;
+      }
+      x.putImageData(d, 0, 0);
+      st.textContent = '.tvw .static{background-image:url(' + c.toDataURL() + ')}';
+      document.head.appendChild(st);
+    } catch (e) {}
+  })();
   function tv(s, i) {
     var sel = S.sel === i, o;
     o = '<button class="tvw' + (sel ? ' sel' : '') + '" data-a="slot" data-i="' + i + '" aria-pressed="' + sel + '" aria-label="Slot ' + (i + 1) + (s ? ', ' + zone(s.zone).name + ' act ' + s.act : ', new game') + '">' + im('tv', 2, 'tvimg');
@@ -202,7 +217,7 @@
       o += '<span class="piv" style="left:96px;top:276px">' + at(chr(s.ch).ds, 2, '', chr(s.ch).name) + emRing(s.em, 2) + '</span>';
       o += '<span class="lbl" style="top:322px;gap:4px">' + lifeIcon(s.ch) + bm('*' + s.lives, 'b', 2) + '</span>';
     } else {
-      o += '<span class="scr"><span class="static" role="img" aria-label="Static"></span></span>' +
+      o += '<span class="scr"><span class="static" role="img" aria-label="Static"></span><span class="q" aria-hidden="true">?</span></span>' +
         '<span class="lbl" style="top:144px">' + bm('NEW', 'ds1', 2) + '</span>' +
         '<span class="piv" style="left:96px;top:276px">' + at(chr(sel ? S.newCh || G.chars[0].id : G.chars[0].id).ds, 2) + (sel ? at('ds-arrows', 2, 'arrows', 'Change character') : '') + '</span>' +
         (sel ? '<span class="arrowbtn" data-a="nch" data-d="-1" style="top:160px" role="button" aria-label="Previous character"></span><span class="arrowbtn" data-a="nch" data-d="1" style="top:284px" role="button" aria-label="Next character"></span>' : '');

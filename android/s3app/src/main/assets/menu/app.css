@@ -144,7 +144,8 @@ img.px { display: block; max-width: none; }
 .tvw > img.tvimg { position: absolute; left: 0; top: 0; }
 .tvw .scr { position: absolute; left: 16px; top: 16px; width: 160px; height: 112px; overflow: hidden; background: #000; }
 .tvw .scr img { position: absolute; left: 0; top: 0; }
-.tvw .static { width: 160px; height: 112px; background: url(assets/tv-static.png) 0 0 / 640px 112px; image-rendering: pixelated; animation: static .27s steps(4) infinite; }
+.tvw .static { display: block; width: 160px; height: 112px; background: url(assets/tv-static.png) 0 0 / 640px 112px; image-rendering: pixelated; animation: static .27s steps(4) infinite; }
+.tvw .scr .q { position: absolute; left: 0; right: 0; top: 14px; text-align: center; font: 900 76px/84px monospace; color: #fff; text-shadow: 4px 4px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000; pointer-events: none; }
 @keyframes static { to { background-position-x: -640px; } }
 .tvw .lbl { position: absolute; left: 40px; width: 112px; display: flex; justify-content: center; }
 .tvw .piv { position: absolute; width: 0; height: 0; }
