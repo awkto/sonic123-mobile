@@ -29,9 +29,9 @@ if [ -n "${ZOOM:-}" ]; then
   [ $NARGS -gt 0 ] || { CASES=(); CHARS=(sonic knuckles tails sonic); n=0
     for z in aiz hcz mgz cnz fbz icz lbz mhz soz lrz ssz dez ddz; do for a in 1 2; do CASES+=("$z$a:${CHARS[$((n % 4))]}"); n=$((n+1)); done; done; }
   zrun() { # tag
-    local t=$1 h=$2
+    local t=$1 h=$2 hop=eq; [ "$h" = any ] && { h=223; hop=gt; }   # "any": the act after the transition may be a cutscene (224)
     echo "dbg:39:colsize,expect:colsize:even:128,wait:1500,shot:$t-a,down:ArrowRight,wait:2500,dbg:39:colsize,expect:colsize:even:128,wait:2500,"\
-"dbg:39:colsize,expect:colsize:even:128,shot:$t-b,up:ArrowRight,rate:$t-zoom:5000,expect:framerate:gt:50,info:$t,expect:height:eq:$h,expect:width:eq:400"
+"dbg:39:colsize,expect:colsize:even:128,shot:$t-b,up:ArrowRight,rate:$t-zoom:5000,expect:framerate:gt:50,info:$t,expect:height:${hop:-eq}:$h,expect:width:eq:400"
   }
   declare -A ZONES=([aiz]=0 [hcz]=1 [mgz]=2 [cnz]=3 [fbz]=4 [icz]=5 [lbz]=6 [mhz]=7 [soz]=8 [lrz]=9 [ssz]=10 [dez]=11 [ddz]=12)
   fail=0
@@ -43,7 +43,7 @@ if [ -n "${ZOOM:-}" ]; then
     zn=${ZONES[${stage%?}]}; an=$(( ${stage: -1} - 1 ))
     if [ "$an" -eq 0 ]; then next=$(( zn * 256 + 1 )); else next=$(( (zn + 1) * 256 )); fi
     steps="wait:25000,rate:$stage-off:4000,info:$stage-off,expect:height:eq:224,call:setZoom:$ZOOM,wait:2500,$(zrun "$stage-$char-z" $hz),"\
-"call:debugNextZone:$next,wait:20000,dbg:39:colsize,expect:colsize:even:128,info:$stage-after,expect:height:gt:223,shot:$stage-$char-after,wait:6000,$(zrun "$stage-$char-z2" $hz),"\
+"call:debugNextZone:$next,wait:20000,dbg:39:colsize,expect:colsize:even:128,info:$stage-after,expect:height:gt:223,shot:$stage-$char-after,wait:6000,$(zrun "$stage-$char-z2" any),"\
 "call:setZoom:100,wait:2500,info:$stage-end,expect:height:eq:224,shot:$stage-$char-restored"
     log=$(AIR_STEPS="$steps" AIR_TEST="$ROOT/tools/air/web-test.mjs" timeout 600 "$ROOT/tools/air/web-serve-test.sh" "?stage=$stage&char=$char" 2>&1)
     code=$?
