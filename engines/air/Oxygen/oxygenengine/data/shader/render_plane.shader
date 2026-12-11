@@ -53,10 +53,12 @@ uniform ivec4 PlayfieldSize;
 uniform int PriorityFlag;		// 0 or 1
 
 // sonic123 zoom spike: x = margin above the game window (0 = off), y = game window height, z = mode (1 = margins from the margin plane,
-// 2 = scaled up to fill the taller screen, 3 = only moved down by the margin), w = game screen width
+// 2 = scaled up to fill the taller screen, 3 = only moved down by the margin, 4 = margins from the margin plane, background from the layout), w = game screen width
 uniform ivec4 ZoomInfo;
 #ifdef USE_BUFFER_TEXTURES
 	uniform isamplerBuffer MarginIndexTexture;
+#else
+	uniform sampler2D MarginIndexTexture;
 #endif
 
 #ifdef HORIZONTAL_SCROLLING
@@ -119,14 +121,12 @@ void main()
 			gy = iy - ZoomInfo.x;
 			if (gy < 0 || gy >= ZoomInfo.y)
 			{
-#ifdef USE_BUFFER_TEXTURES
-				if (ZoomInfo.z == 1)
+				if (ZoomInfo.z == 1 || ZoomInfo.z == 4)
 				{
 					inMargin = true;
 					pf = ivec4(512, 512, 64, 64);
 				}
 				else
-#endif
 				{
 					discard;
 				}
@@ -203,7 +203,11 @@ void main()
 		discard;
 	// No support for GL_ES here
 #else
-	vec2 texel = texture(IndexTexture, vec2((float(patternX + patternY * pf.z) + 0.5) / float(pf.z * pf.w), 0.5)).ra;
+	vec2 texel;
+	if (inMargin)
+		texel = texture(MarginIndexTexture, vec2((float(patternX + patternY * pf.z) + 0.5) / float(pf.z * pf.w), 0.5)).ra;
+	else
+		texel = texture(IndexTexture, vec2((float(patternX + patternY * pf.z) + 0.5) / float(pf.z * pf.w), 0.5)).ra;
 	int patternIndexH = int(texel.y * 255.5);
 	int patternIndexL = int(texel.x * 255.5);
 	if ((patternIndexH >= 0x80) != (PriorityFlag >= 1))

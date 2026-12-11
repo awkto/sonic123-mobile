@@ -317,7 +317,7 @@ function void fn01a75c()
 				}
 			}
 
-			if ((spilled_rings.speed == 0) || (objA0.position.y.u16 > move_area.bottom.current + getScreenHeight()))
+			if ((spilled_rings.speed == 0) || (objA0.position.y.u16 > move_area.bottom.current + getScreenHeight() + getScreenMarginY()))
 			{
 				// Time over for this ring, or it fell out of the lower level bounds
 				UnloadObject()
@@ -381,7 +381,7 @@ function void fn01a7e8()
 				}
 			}
 
-			if ((spilled_rings.speed == 0) || (objA0.position.y.u16 > move_area.bottom.current + getScreenHeight()))
+			if ((spilled_rings.speed == 0) || (objA0.position.y.u16 > move_area.bottom.current + getScreenHeight() + getScreenMarginY()))
 			{
 				// Time over for this ring, or it fell out of the lower level bounds
 				UnloadObject()

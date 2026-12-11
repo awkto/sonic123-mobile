@@ -209,10 +209,12 @@ function void RenderSprites()
 	#if STANDALONE
 		Renderer.setSpriteTagWithPosition(1, 0, 0)
 		Renderer.setLogicalSpriteSpace(Space.SCREEN)
+		Renderer.setZoomAnchor(1)		// sonic123 zoom (#81): the HUD sticks to the screen corners
 	#endif
 		RenderHUD()
 
 	#if STANDALONE
+		Renderer.setZoomAnchor(0)
 		Renderer.clearSpriteTag()
 		Renderer.setLogicalSpriteSpace(Space.WORLD)
 	#endif

@@ -94,7 +94,7 @@ void PlaneManager::reset()
 void PlaneManager::refresh()
 {
 	if (mMarginFiller)
-		mMarginFiller(mMarginPatternsBuffer, 0x1000);		// sonic123 zoom spike: does nothing unless the screen is taller than 224 lines
+		mMarginFiller(mMarginPatternsBuffer[1], mMarginPatternsBuffer[0], mZoomBackgroundFromLayout);		// sonic123 zoom spike: does nothing unless the screen is taller than 224 lines
 
 	// Build plane pattern textures
 	const bool isDeveloperMode = EngineMain::getDelegate().useDeveloperFeatures();

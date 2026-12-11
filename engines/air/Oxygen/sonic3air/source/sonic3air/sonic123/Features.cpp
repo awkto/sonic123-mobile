@@ -134,6 +134,13 @@ namespace sonic123
 			for (int toggles = mToggleRequests.exchange(0); toggles > 0; --toggles)
 				mFastForwardToggled = !mFastForwardToggled;
 
+			const int zoomRequest = mRequestedZoom.exchange(-1);
+			if (zoomRequest >= 0)
+			{
+				Zoom::instance().setFactor((float)zoomRequest / 100.0f);
+				applyScreenSize();
+			}
+
 			const int shape = mRequestedShape.exchange(-1);
 			if (shape >= 0 && shape != mShape)
 			{
@@ -430,6 +437,8 @@ extern "C"
 	SONIC123_EXPORT void sonic123_setSkipWaiting(int mode)		{ sonic123::Features::instance().mRequestedSkipWaiting.store(mode); }
 	SONIC123_EXPORT void sonic123_requestSkip()					{ sonic123::Features::instance().mSkipRequest.store(1); }
 	SONIC123_EXPORT void sonic123_setScreenShape(int shape)		{ sonic123::Features::instance().mRequestedShape.store(shape); }
+	SONIC123_EXPORT void sonic123_setZoom(int percent)			{ sonic123::Features::instance().mRequestedZoom.store(percent); }
+	SONIC123_EXPORT int  sonic123_getZoom()						{ return (int)(sonic123::Zoom::instance().getFactor() * 100.0f + 0.5f); }
 	SONIC123_EXPORT void sonic123_resumeFromFocusLoss()			{ Application::instance().requestResumeFromFocusLoss(); }	// #30
 	SONIC123_EXPORT int  sonic123_getState()					{ return sonic123::Features::instance().mPublishedState.load(); }
 	SONIC123_EXPORT int  sonic123_getSkipWaiting()				{ return (sonic123::Features::instance().mPublishedState.load() >> 24) & 0xff; }
@@ -538,6 +547,8 @@ extern "C"
 			case 41: return emu.readMemory8(0xffffb04a + 0x20);	// sidekick's state (animation): 0 running, 2 rolling, 0x22 Sonic hanging on Tails
 			case 42: return emu.readMemory8(0xffffb000 + 0x20);	// player 1's state: Tails 0x20 / 0x21 flying, 0x22 / 0x23 / 0x27 carrying
 			case 43: return (int16)emu.readMemory16(0xffffb04a + 0x1a);	// sidekick's y velocity
+			case 44: return (int)VideoOut::instance().getScreenHeight();	// #79: real render height (280 at 1.25x); case 13 is the same
+			case 45: return sonic123_getZoom();
 			default: return -1;
 		}
 	}
@@ -563,6 +574,7 @@ extern "C"
 		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_getSidekickState(JNIEnv*, jclass)					{ return sonic123_getSidekickState(); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_requestSkip(JNIEnv*, jclass)						{ sonic123_requestSkip(); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setScreenShape(JNIEnv*, jclass, jint shape)		{ sonic123_setScreenShape(shape); }
+		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setZoom(JNIEnv*, jclass, jint percent)			{ sonic123_setZoom(percent); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_resumeFromFocusLoss(JNIEnv*, jclass)				{ sonic123_resumeFromFocusLoss(); }
 	}
 #endif

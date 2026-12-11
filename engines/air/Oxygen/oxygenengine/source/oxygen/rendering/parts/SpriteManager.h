@@ -73,6 +73,7 @@ public:
 	SpriteHandleData* getSpriteHandleData(uint32 spriteHandle);
 
 	void setLogicalSpriteSpace(Space space);
+	inline void setZoomAnchor(bool anchored)  { mZoomAnchor = anchored; }
 	void clearSpriteTag();
 	void setSpriteTagWithPosition(uint64 spriteTag, const Vec2i& position);
 
@@ -113,6 +114,7 @@ private:
 
 	RenderItem::LifetimeContext mCurrentLifetimeContext = RenderItem::LifetimeContext::OUTSIDE_FRAME;
 	Space mLogicalSpriteSpace = Space::SCREEN;
+	bool mZoomAnchor = false;
 	uint8 mResetRenderItemsBitmask = 0;
 	uint16 mSpriteAttributeTableBase = 0xf800;	// Only used in legacy VDP sprite mode
 	bool mLegacyVdpSpriteMode = false;

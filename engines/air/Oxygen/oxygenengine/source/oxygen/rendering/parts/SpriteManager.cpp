@@ -503,6 +503,7 @@ void SpriteManager::processSpriteHandles()
 void SpriteManager::pushAddedItem(RenderItem& item, uint16 renderQueue)
 {
 	item.mRenderQueue = renderQueue;
+	item.mZoomAnchored = mZoomAnchor;
 	item.mLifetimeContext = mCurrentLifetimeContext;
 	mAddedItems.mItems.push_back(&item);
 }

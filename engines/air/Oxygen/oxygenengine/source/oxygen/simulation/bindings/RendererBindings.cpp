@@ -580,6 +580,11 @@ namespace
 		RenderParts::instance().getSpriteManager().setLogicalSpriteSpace((SpacesManager::Space)space);
 	}
 
+	void Renderer_setZoomAnchor(uint8 anchored)
+	{
+		RenderParts::instance().getSpriteManager().setZoomAnchor(anchored != 0);
+	}
+
 	void Renderer_clearSpriteTag()
 	{
 		RenderParts::instance().getSpriteManager().clearSpriteTag();
@@ -1208,6 +1213,9 @@ void RendererBindings::registerBindings(lemon::Module& module)
 
 		builder.addNativeFunction("Renderer.setLogicalSpriteSpace", lemon::wrap(&Renderer_setLogicalSpriteSpace), defaultFlags)
 			.setParameters("space");
+
+		builder.addNativeFunction("Renderer.setZoomAnchor", lemon::wrap(&Renderer_setZoomAnchor), defaultFlags)
+			.setParameters("anchored");
 
 		builder.addNativeFunction("Renderer.clearSpriteTag", lemon::wrap(&Renderer_clearSpriteTag), defaultFlags);
 

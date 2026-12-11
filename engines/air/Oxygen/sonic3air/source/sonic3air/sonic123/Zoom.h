@@ -27,12 +27,14 @@ namespace sonic123
 		bool readParameter(const std::string& parameter);	// -s123zoom=<factor>
 
 		inline float getFactor() const  { return mFactor; }
+		void setFactor(float factor);					// Live (levels only take it into account), 1.0 .. 1.6
 		int getScreenHeightInLevels() const;				// 224 when off
 
 		void update();		// Once per application frame: installs the render callbacks, logs diagnostics
 
 	private:
-		void fillMargin(uint16_t* buffer, int numWords);
+		void fillMargin(uint16_t* bufferA, uint16_t* bufferB, bool& backgroundFromLayout);
+		void fillLayer(uint16_t* buffer, int layer, int cameraX, int cameraY);
 		int mapSplit(int splitPositionY);
 
 	private:

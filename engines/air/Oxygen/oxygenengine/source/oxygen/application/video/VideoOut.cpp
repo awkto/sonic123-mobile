@@ -349,7 +349,14 @@ void VideoOut::collectGeometries(std::vector<Geometry*>& geometries)
 							mRenderParts->getPaletteManager().applyGlobalComponentTint(color);
 						}
 
-						Geometry& geometry = mGeometryFactory.createRectGeometry(Recti(rectangle.mPosition + zoomShift, rectangle.mSize), color);
+						Recti rectRect(rectangle.mPosition + zoomShift, rectangle.mSize);
+						if (zoomShift.y > 0 && rectangle.mPosition.y <= 0 && rectangle.mSize.y >= zoom::WINDOW_HEIGHT)
+						{
+							// Fades and flashes that cover the whole game picture cover the taller screen
+							rectRect.y = 0;
+							rectRect.height = mGameResolution.y;
+						}
+						Geometry& geometry = mGeometryFactory.createRectGeometry(rectRect, color);
 						geometry.mRenderQueue = rectangle.mRenderQueue;
 						geometries.push_back(&geometry);
 						break;
@@ -420,6 +427,11 @@ void VideoOut::collectGeometries(std::vector<Geometry*>& geometries)
 						if (accept)
 						{
 							sprite.mInterpolatedPosition = sprite.mPosition + zoomShift;
+							if (sprite.mZoomAnchored && zoomShift.y > 0)
+							{
+								// HUD: top items to the top of the screen, bottom items to the bottom
+								sprite.mInterpolatedPosition.y = sprite.mPosition.y + ((sprite.mPosition.y < zoom::WINDOW_HEIGHT / 2) ? 0 : 2 * zoomShift.y);
+							}
 							if (mFrameInterpolation.mCurrentlyInterpolating)
 							{
 								Vec2i difference;

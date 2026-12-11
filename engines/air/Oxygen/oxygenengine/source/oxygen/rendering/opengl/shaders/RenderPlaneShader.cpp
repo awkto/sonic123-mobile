@@ -128,12 +128,12 @@ void RenderPlaneShader::draw(const PlaneGeometry& geometry, const Vec2i& gameRes
 			if (geometry.mPlaneIndex == PlaneManager::PLANE_A)
 				mode = 1;
 			else if (geometry.mPlaneIndex == PlaneManager::PLANE_B)
-				mode = 2;
+				mode = renderParts.getPlaneManager().isZoomBackgroundFromLayout() ? 4 : 2;
 			else
 				mode = 3;
 
 			glActiveTexture(GL_TEXTURE5);
-			resources.getMarginPatternsTexture().bindTexture();
+			resources.getMarginPatternsTexture(geometry.mPlaneIndex == PlaneManager::PLANE_B ? 0 : 1).bindTexture();
 		}
 		mShader.setParam(mLocZoomInfo, Vec4i(marginTop, zoom::WINDOW_HEIGHT, mode, gameResolution.x));
 	}

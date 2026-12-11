@@ -191,7 +191,7 @@ function void UpdateListOfRingsAround_VerticalLayout()
 
 	A1 = rings.around.first
 	A2 = 0xffff0000 + rings.around.first.state
-	D4.u16 = max(s16(camera.position.y.u16) - 8, 1)
+	D4.u16 = max(s16(camera.position.y.u16) - 8 - s16(getScreenMarginY()), 1)		// sonic123 zoom (#81): rings in the margins too
 
 	while (D4.u16 > u16[A1 + 2])
 	{
@@ -207,7 +207,7 @@ function void UpdateListOfRingsAround_VerticalLayout()
 	rings.around.first = A1
 	rings.around.first.state = A2.u16
 	A2 = rings.around.last
-	D4.u16 += getScreenHeight() + 16		// Add 2x border of 8 pixels for the ring radius
+	D4.u16 += getScreenHeight() + 16 + getScreenMarginY() * 2		// Add 2x border of 8 pixels for the ring radius (sonic123 zoom #81: plus the margins)
 
 	while (D4.u16 > u16[A2 + 2])
 	{
