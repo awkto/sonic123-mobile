@@ -618,7 +618,7 @@ public class LauncherActivity extends Activity {
         col.addView(topArt("s2/zone-6", "Pick a game", "Sonic Classics", null));
         LinearLayout list = ui.column();
         list.setPadding(ui.dp(16), ui.dp(4), ui.dp(16), ui.dp(18));
-        View cont = continueCard();
+        View cont = MenuPrefs.get(this, MenuPrefs.CONTINUE_CARD) == 1 ? continueCard() : null;
         if (cont != null) list.addView(cont, gap(0));
         if (MenuPrefs.get(this, MenuPrefs.HOME) == 1) {
             list.addView(carouselView(), gap(cont != null ? 12 : 0));
@@ -1260,7 +1260,7 @@ public class LauncherActivity extends Activity {
             if (!n.sc.isSet(PlayModes.SOUNDTRACK)) n.sc.set(PlayModes.SOUNDTRACK, MenuPrefs.get(this, MenuPrefs.CD_SOUNDTRACK) == 1 ? "us" : "jp");
         }
         if (n.card.isMania()) {
-            if (n.sc.mode.equals("encore") && (!ManiaFiles.plusOn(this) || slot >= 3)) n.sc.mode = "mania";
+            if (n.sc.mode.equals("encore") && (!ManiaFiles.plusOn(this) || (slot >= 0 && Slots.freeEncoreBank(this, slot) < 0))) n.sc.mode = "mania";
             n.sc.buddy = 2;
         }
         ng = n;
@@ -1371,7 +1371,7 @@ public class LauncherActivity extends Activity {
                 final String id = ids[i];
                 int mi = MenuPrefs.cdModeIndex(id);
                 String lab = MenuPrefs.CD_MODE.values[mi];
-                String hint = n.periodKind ? "No time travel" : new String[] { "10 rings a trip", "Travel any time", "Posts, then free", "The original" }[i];
+                String hint = n.periodKind ? "No travel" : new String[] { "10 rings", "Any time", "Posts first", "Original" }[i];
                 // a picture on each: Palmtree Panic 1 in the period (drawn from the game's stage data), or the pad of the mode
                 final String pic = n.periodKind ? "cd/pp-" + new String[] { "past", "present", "good", "bad" }[i] : null;
                 View artView = n.periodKind ? (art.get(pic) != null ? ui.art(pic, true).mode(ArtView.COVER) : null) : new CdPadIcon(this, id);
@@ -1403,12 +1403,12 @@ public class LauncherActivity extends Activity {
         } else if (card.isMania()) {
             s.body.addView(secKicker("Play mode"));
             LinearLayout row = ui.row();
-            boolean plus = ManiaFiles.plusOn(this), encoreOk = plus && n.slot < 3;
+            boolean plus = ManiaFiles.plusOn(this), encoreOk = plus && (n.slot < 0 || Slots.freeEncoreBank(this, n.slot) >= 0);
             row.addView(modeTile("Mania", "The main game", "mania/ghz", 0xFF1D6FE5, sc.mode.equals("mania"), true, null, v -> {
                 sc.mode = "mania";
                 ngRender();
             }), tileW(0));
-            row.addView(modeTile("Encore", !plus ? "Needs Plus" : n.slot >= 3 ? "3 Encore saves" : "Two characters, Encore levels",
+            row.addView(modeTile("Encore", !plus ? "Needs Plus" : !encoreOk ? "All 3 Encore saves in use" : "Two characters, Encore levels",
                     art.get("mania/ghz-encore") != null ? "mania/ghz-encore" : null, 0xFFE5484D,
                     sc.mode.equals("encore"), encoreOk, !encoreOk ? "lock" : null, v -> {
                         sc.mode = "encore";
@@ -1635,7 +1635,7 @@ public class LauncherActivity extends Activity {
     private View modeTile(String label, String hint, String artName, int accent, boolean on, boolean enabled, String lock, View.OnClickListener l) {
         LinearLayout t = ui.column();
         t.setGravity(Gravity.CENTER_HORIZONTAL);
-        t.setMinimumHeight(ui.dp(104));
+        t.setMinimumHeight(ui.dp(140)); // one height for every mode tile (a hint of two lines fits)
         t.setPadding(ui.dp(4), ui.dp(8), ui.dp(4), ui.dp(8));
         GradientDrawable d = ui.roundDp(on ? 0xFF1D2650 : MenuUi.PANEL2, 12);
         d.setStroke(ui.dp(on ? 2.5f : 1), on ? accent : MenuUi.LINE2);
@@ -1683,10 +1683,14 @@ public class LauncherActivity extends Activity {
         TextView nm = ui.text(label, 12.5f, on ? MenuUi.GOLD : 0xFFFFFFFF, true);
         nm.setPadding(ui.dp(3), ui.dp(5), ui.dp(3), 0);
         nm.setSingleLine(true);
+        nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.addView(nm);
         TextView h = ui.text(hint, 11, MenuUi.MUTE, false);
         h.setPadding(ui.dp(3), 0, ui.dp(3), 0);
+        h.setSingleLine(true); // a hint never wraps: one height for every tile of every set
+        h.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.addView(h);
+        t.setMinimumHeight(ui.dp(112));
         t.setContentDescription("Play mode " + label + (on ? ", selected" : ""));
         MenuUi.pressable(t, l);
         return t;
@@ -2896,6 +2900,15 @@ public class LauncherActivity extends Activity {
     private void startNew(GameDef g, int slot, GameDef.Char ch, SlotConfig sc) {
         sc.character = ch.id;
         if (g.isAir()) sc.mode = g.id; // the cartridge
+        if (g.isMania()) { // Encore: one of the game's 3 Encore banks, the first free (or this slot's own), kept in the slot's setup
+            if (slot >= 0 && !sc.mode.equals("encore")) Slots.clearEncoreBank(this, slot);
+            sc.bank = -1;
+            if (sc.mode.equals("encore") && slot >= 0) {
+                int b = Slots.claimEncoreBank(this, slot);
+                if (b < 0) sc.mode = "mania"; // all 3 in use (the sheet does not offer this)
+                else sc.bank = b;
+            }
+        }
         EngineStart.Launch l = EngineStart.newGame(sc, slot, g.startZone, null);
         if (slot >= 0) {
             sc.writeNew(Slots.metaDir(this));

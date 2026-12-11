@@ -42,6 +42,7 @@ private:
 	void clearFullscreenBuffers(Framebuffer& buffer1, Framebuffer& buffer2);
 	void internalRefresh();
 	void renderGeometry(const Geometry& geometry);
+	int getSplitPositionY() const;		// sonic123 zoom spike: palette split line in render target coordinates
 	void copyGameScreenToProcessingBuffer();
 
 private:

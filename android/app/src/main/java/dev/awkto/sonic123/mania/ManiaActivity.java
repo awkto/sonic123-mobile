@@ -602,10 +602,28 @@ public class ManiaActivity extends GameActivity {
     }
 
     /** the swap button on the pad while the act has a buddy (Mania Mobile's play setup: the game swaps on its Y button) */
+    private long swapReadAt;
+    private boolean swapStyleOn = true;
+
+    /** the slot's Swap style is not None (read from the slot's record, so a change in the pause Options shows at once) */
+    private boolean swapAllowed() {
+        long now = SystemClock.uptimeMillis();
+        if (now - swapReadAt > 400) {
+            swapReadAt = now;
+            try {
+                int slot = getIntent().getIntExtra(GameMenuHost.EXTRA_SLOT, -1);
+                dev.awkto.sonic123.menu.SlotConfig sc = dev.awkto.sonic123.menu.Slots.config(this, GameDef.byId("mania"), slot);
+                swapStyleOn = !"none".equals(sc.get(dev.awkto.sonic123.menu.PlayModes.SWAP));
+            } catch (RuntimeException ignored) {
+            }
+        }
+        return swapStyleOn;
+    }
+
     private void updateSwap() {
         boolean on = false;
         try {
-            on = nativeBuddy();
+            on = nativeBuddy() && swapAllowed();
         } catch (UnsatisfiedLinkError ignored) {
         }
         if (on == swapShown || padPortrait == null) return;

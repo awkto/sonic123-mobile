@@ -21,6 +21,9 @@ public final class Sonic123Native
 	/** Picture shape (#23): 0 = wide (A.I.R.'s 400 x 224, landscape), 1 = portrait (320 x 224, never narrower: #26). No zoom out (#22). */
 	public static native void setScreenShape(int shape);
 
+	/** Zoom out in levels (Z4): 100 = off, 125 = 1.25x (400 x 280 picture); the scripts still run at 224 lines */
+	public static native void setZoom(int percent);
+
 	/** #30: leave A.I.R.'s "Tap to continue" pause (after our settings panel paused the native thread). */
 	public static native void resumeFromFocusLoss();
 

@@ -240,6 +240,7 @@ public class GamePadView extends View {
         swapX = superX - jumpR * 0.12f;
         swapY = superY - jumpR * 0.12f;
         if (swap != null) superX = swapX - swapR * 2.4f;
+        regroupFaceButtons(w);
 
         // utility row: gear, map, zoom, START pill, fast-forward (the swap button is by JUMP, at the Y position)
         float step = tbR * 2.45f, sw = u * (overlay ? 0.075f : 0.095f), sh = u * 0.03f;
@@ -255,6 +256,34 @@ public class GamePadView extends View {
         float kw = u * 0.13f, kh = u * 0.035f, ky = tbY + tbR * (overlay ? 2.7f : 2.9f);
         skipRect.set(w / 2f - kw, ky - kh, w / 2f + kw, ky + kh);
         stroke.setStrokeWidth(Math.max(2f, u * 0.006f));
+    }
+
+    /**
+     * The right-hand cluster re-lays out whenever a button is not there (no second jump, no SUPER, no swap): JUMP alone moves to the
+     * middle of the right-hand area and grows (1.3x); two or three buttons are re-centred as a group. Sonic CD's time buttons
+     * keep their own row above JUMP, so a pad with those is left as it is.
+     */
+    private void regroupFaceButtons(int w) {
+        if (timeMode != TIME_NONE) return;
+        float areaL = dpadX + dpadR, areaR = w - jumpR * 0.25f;
+        float cx = (areaL + w) / 2f;
+        boolean b = secondJump, sp = hasSuper, sw = swap != null;
+        if (!b && !sp && !sw) {
+            jumpR *= 1.3f;
+            jumpX = Math.min(cx, w - jumpR * 1.1f);
+            return;
+        }
+        float lo = jumpX - jumpR, hi = jumpX + jumpR;
+        if (b) { lo = Math.min(lo, bX - bR); hi = Math.max(hi, bX + bR); }
+        if (sp) { lo = Math.min(lo, superX - superR); hi = Math.max(hi, superX + superR); }
+        if (sw) { lo = Math.min(lo, swapX - swapR); hi = Math.max(hi, swapX + swapR); }
+        float d = cx - (lo + hi) / 2f;
+        if (hi + d > areaR) d = areaR - hi;
+        if (lo + d < areaL) d = areaL - lo;
+        jumpX += d;
+        bX += d;
+        superX += d;
+        swapX += d;
     }
 
     /** Sonic CD's time buttons: a row above JUMP, right-aligned with it */

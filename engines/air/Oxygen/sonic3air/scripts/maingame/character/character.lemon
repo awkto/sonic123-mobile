@@ -1846,7 +1846,7 @@ function void fn016da8()
 				D1 = 1
 				if (level.vertical_wrap != 0xff00)
 				{
-					D0.u16 = move_area.bottom.current + getScreenHeight()
+					D0.u16 = move_area.bottom.current + getScreenHeight() + getScreenMarginY()
 					if (s16(char.position.y.u16) > D0.s16)
 					{
 						char.position.y.u16 = D0.u16
@@ -5046,7 +5046,7 @@ function void Character.CheckAgainstMoveBorders()
 		}
 		else
 		{
-			D0.s16 = move_area.bottom.current + getScreenHeight()
+			D0.s16 = move_area.bottom.current + getScreenHeight() + getScreenMarginY()
 			hitBottom = (s16(char.position.y.u16) > D0.s16)
 		}
 
@@ -6714,7 +6714,7 @@ function void Character.HurtCheckForStateChange()
 	{
 		if (global.inv_gravity == 0)
 		{
-			if (s16(char.position.y.u16) > s16(move_area.bottom.current + getScreenHeight()))
+			if (s16(char.position.y.u16) > s16(move_area.bottom.current + getScreenHeight() + getScreenMarginY()))
 			{
 				Character.Die()
 				return

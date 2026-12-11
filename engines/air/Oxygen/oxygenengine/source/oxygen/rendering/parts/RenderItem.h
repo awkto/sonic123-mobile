@@ -52,6 +52,7 @@ public:
 	uint16 mRenderQueue = 0;
 	SpacesManager::Space mCoordinatesSpace = SpacesManager::Space::WORLD;	// The coordinate system that the render item's position / rect is referring to
 	bool mUseGlobalComponentTint = true;
+	bool mZoomAnchored = false;		// sonic123 zoom: HUD-like item that sticks to the nearer screen edge instead of the game window (not serialized)
 	LifetimeContext mLifetimeContext = LifetimeContext::DEFAULT;
 
 protected:

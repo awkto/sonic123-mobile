@@ -1,5 +1,5 @@
 diff --git a/android/app/src/main/java/dev/awkto/timeflash/TouchControlsView.java b/android/app/src/main/java/dev/awkto/timeflash/TouchControlsView.java
-index b680349..fad3910 100644
+index b680349..1538fe7 100644
 --- a/android/app/src/main/java/dev/awkto/timeflash/TouchControlsView.java
 +++ b/android/app/src/main/java/dev/awkto/timeflash/TouchControlsView.java
 @@ -42,6 +42,8 @@ public class TouchControlsView extends View {
@@ -19,7 +19,24 @@ index b680349..fad3910 100644
      private float opacity = 1f;
  
      private final SparseArray<int[]> pointers = new SparseArray<>(); // pointer id -> {control, mask}
-@@ -235,7 +238,7 @@ public class TouchControlsView extends View {
+@@ -144,7 +147,7 @@ public class TouchControlsView extends View {
+             faceLabel[i] = cfgLabel[i];
+             faceShown[i] = true;
+         }
+-        if (m < 0 || (mode == 3 && !menus)) { invalidate(); return; } // unknown (no engine yet) or Free: as configured
++        if (m < 0 || (mode == 3 && !menus)) { regroup(); invalidate(); return; } // unknown (no engine yet) or Free: as configured
+         for (int i = 0; i < 4; i++) {
+             int a = cfgAction[i];
+             if (menus) {
+@@ -170,6 +173,7 @@ public class TouchControlsView extends View {
+             for (int k = 0; k < pointers.size(); k++) mask |= pointers.valueAt(k)[1];
+             send();
+         }
++        regroup();
+         invalidate();
+     }
+ 
+@@ -235,7 +239,7 @@ public class TouchControlsView extends View {
          mapX = f("map", "x", 0.2f) * w;
          mapY = f("map", "y", 0.1f) * h;
          mapR = f("map", "r", 0.05f) * u;
@@ -28,7 +45,78 @@ index b680349..fad3910 100644
          zoomY = f("zoom", "y", overlay ? 0.09f : 0.1f) * h;
          zoomR = f("zoom", "r", 0.05f) * u;
          ffX = f("ff", "x", overlay ? 0.96f : 0.92f) * w;
-@@ -320,8 +323,6 @@ public class TouchControlsView extends View {
+@@ -243,6 +247,7 @@ public class TouchControlsView extends View {
+         ffR = f("ff", "r", 0.05f) * u;
+         opacity = overlay ? (host != null ? host.opacity(getContext()) : 60) / 100f : (float) cfg.optDouble("opacity", 1.0);
+         stroke.setStrokeWidth(Math.max(2f, u * 0.006f));
++        regroup();
+     }
+ 
+     public void reloadPrefs() {
+@@ -292,8 +297,43 @@ public class TouchControlsView extends View {
+         }
+     }
+ 
++    private float curR, groupDX, soloX;
++    private boolean solo;
++
++    /**
++     * The face buttons re-lay out when some are not there (Classic, Rings, Modern, one-period modes, the menus): JUMP alone moves to
++     * the middle of the right-hand area and grows 1.3x; two or three buttons are re-centred as a group.
++     */
++    private void regroup() {
++        curR = btnR;
++        groupDX = 0;
++        solo = false;
++        if (getWidth() <= 0) return;
++        int n = 0;
++        float lo = 1e9f, hi = -1e9f;
++        for (int i = 0; i < 4; i++) {
++            if (!faceShown[i]) continue;
++            n++;
++            float x = basePos(i)[0];
++            lo = Math.min(lo, x - btnR);
++            hi = Math.max(hi, x + btnR);
++        }
++        if (n == 0) return;
++        float areaL = dpadX + dpadR, areaR = getWidth() - btnR * 0.3f, cx = (areaL + getWidth()) / 2f;
++        if (n == 1) {
++            solo = true;
++            curR = btnR * 1.3f;
++            soloX = Math.min(cx, areaR - curR);
++            return;
++        }
++        float d = cx - (lo + hi) / 2f;
++        if (hi + d > areaR) d = areaR - hi;
++        if (lo + d < areaL) d = areaL - lo;
++        groupDX = d;
++    }
++
+     /** Xbox layout: A bottom, B right, X left, Y top */
+-    private float[] facePos(int i) {
++    private float[] basePos(int i) {
+         switch (i) {
+             case 0: return new float[] { abxyX, abxyY + abxySpread };
+             case 1: return new float[] { abxyX + abxySpread, abxyY };
+@@ -302,9 +342,16 @@ public class TouchControlsView extends View {
+         }
+     }
+ 
++    private float[] facePos(int i) {
++        if (solo) return new float[] { soloX, abxyY };
++        float[] p = basePos(i);
++        p[0] += groupDX;
++        return p;
++    }
++
+     private int faceMask(float x, float y) {
+         int best = -1;
+-        float bestD = btnR * 1.45f; // generous, a thumb between two buttons still hits one
++        float bestD = curR * 1.45f; // generous, a thumb between two buttons still hits one
+         for (int i = 0; i < 4; i++) {
+             if (!faceShown[i]) continue;
+             float[] p = facePos(i);
+@@ -320,14 +367,12 @@ public class TouchControlsView extends View {
      }
  
      private int[] capture(float x, float y) {
@@ -37,7 +125,14 @@ index b680349..fad3910 100644
          if (cycleZoom != null && Math.hypot(x - zoomX, y - zoomY) < zoomR * 1.7f) return new int[] { CTRL_NONE, ZOOMBTN };
          if (Math.hypot(x - ffX, y - ffY) < ffR * 1.7f) return new int[] { CTRL_NONE, FF }; // held = fast-forward, also with a gamepad
          if (gamepadMode) return new int[] { CTRL_NONE, 0 };
-@@ -379,6 +380,8 @@ public class TouchControlsView extends View {
+         if (Math.hypot(x - dpadX, y - dpadY) < dpadR * 1.35f) return new int[] { CTRL_DPAD, dpadMask(x, y) };
+         if (inStart(x, y)) return new int[] { CTRL_NONE, START };
+-        if (Math.hypot(x - abxyX, y - abxyY) < abxySpread + btnR * 1.6f) return new int[] { CTRL_BUTTONS, faceMask(x, y) };
++        if (Math.hypot(x - (solo ? soloX : abxyX + groupDX), y - abxyY) < abxySpread + curR * 1.6f) return new int[] { CTRL_BUTTONS, faceMask(x, y) };
+         // loose fallback in the portrait panel: left half steers, right half jumps
+         if (!overlay && x < getWidth() / 2f) return new int[] { CTRL_DPAD, dpadMask(x, y) };
+         if (!overlay) return new int[] { CTRL_BUTTONS, JUMP };
+@@ -379,6 +424,8 @@ public class TouchControlsView extends View {
          if (newMask != mask) {
              if (haptics && (newMask & ~mask) != 0)
                  performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
@@ -46,7 +141,7 @@ index b680349..fad3910 100644
              mask = newMask;
              send();
              invalidate();
-@@ -388,7 +391,7 @@ public class TouchControlsView extends View {
+@@ -388,7 +435,7 @@ public class TouchControlsView extends View {
  
      private void send() {
          try {
@@ -55,7 +150,7 @@ index b680349..fad3910 100644
          } catch (UnsatisfiedLinkError ignored) {
              // layout preview without the engine
          }
-@@ -409,8 +412,6 @@ public class TouchControlsView extends View {
+@@ -409,8 +456,6 @@ public class TouchControlsView extends View {
      @Override
      protected void onDraw(Canvas c) {
          int base = Color.rgb(62, 64, 84), lit = Color.rgb(140, 150, 230), edge = Color.rgb(205, 205, 225);
@@ -64,3 +159,25 @@ index b680349..fad3910 100644
          if (cycleZoom != null) drawZoom(c, (mask & ZOOMBTN) != 0, base, lit, edge);
          drawFF(c, (mask & FF) != 0, base, lit, edge);
          if (gamepadMode) {
+@@ -452,15 +497,15 @@ public class TouchControlsView extends View {
+             float[] p = facePos(i);
+             boolean on = faceAction[i] != 0 && (mask & faceAction[i]) != 0 && pressedFace(i);
+             fill.setColor(col(on ? tints[i] : base, 1f));
+-            c.drawCircle(p[0], p[1], btnR, fill);
++            c.drawCircle(p[0], p[1], curR, fill);
+             stroke.setColor(col(tints[i], 0.95f));
+-            c.drawCircle(p[0], p[1], btnR, stroke);
++            c.drawCircle(p[0], p[1], curR, stroke);
+             text.setColor(col(on ? Color.WHITE : tints[i], 1f));
+-            text.setTextSize(btnR * 0.78f);
+-            c.drawText(FACE[i], p[0], p[1] - btnR * 0.05f, text);
+-            text.setTextSize(btnR * 0.3f);
++            text.setTextSize(curR * 0.78f);
++            c.drawText(FACE[i], p[0], p[1] - curR * 0.05f, text);
++            text.setTextSize(curR * 0.3f);
+             text.setColor(col(on ? Color.WHITE : edge, 0.9f));
+-            c.drawText(faceLabel[i], p[0], p[1] + btnR * 0.55f, text);
++            c.drawText(faceLabel[i], p[0], p[1] + curR * 0.55f, text);
+         }
+ 
+         // start pill

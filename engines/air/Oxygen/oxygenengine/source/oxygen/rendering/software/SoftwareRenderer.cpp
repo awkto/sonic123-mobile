@@ -7,6 +7,7 @@
 */
 
 #include "oxygen/pch.h"
+#include "oxygen/rendering/ZoomMargin.h"
 #include "oxygen/rendering/software/SoftwareRenderer.h"
 #include "oxygen/rendering/software/SoftwareBlur.h"
 #include "oxygen/rendering/Geometry.h"
@@ -319,6 +320,14 @@ void SoftwareRenderer::renderGeometry(const Geometry& geometry)
 	}
 }
 
+int SoftwareRenderer::getSplitPositionY() const
+{
+	const int split = mRenderParts.getPaletteManager().mSplitPositionY;
+	if (zoom::getMarginTop(mGameResolution.y) == 0)
+		return split;
+	return mRenderParts.getPlaneManager().mapSplitPosition(split);
+}
+
 void SoftwareRenderer::renderPlane(const PlaneGeometry& geometry)
 {
 	Bitmap& gameScreenBitmap = mGameScreenTexture.accessBitmap();
@@ -399,16 +408,63 @@ void SoftwareRenderer::renderPlane(const PlaneGeometry& geometry)
 		const uint16 positionMaskV = planeManager.getPlayfieldSizeInPixels().y - 1;
 		const int16 verticalScrollOffsetBias = scrollOffsetsManager.getVerticalScrollOffsetBias();
 
+		const int zoomMargin = zoom::getMarginTop(mGameResolution.y);
+		const int zoomMode = (zoomMargin == 0) ? 0 : (geometry.mPlaneIndex == PlaneManager::PLANE_A) ? 1 : (geometry.mPlaneIndex == PlaneManager::PLANE_B) ? (planeManager.isZoomBackgroundFromLayout() ? 4 : 2) : 3;
+
 		detail::PixelBlockWriter pixelBlockWriter(bufferedPlaneData, mRenderParts.getPatternManager().getPatternCache());
 
 		for (int y = minY; y < maxY; ++y)
 		{
 			const int position = y * gameScreenBitmap.getWidth();
-			pixelBlockWriter.newLine(y, position, (y < paletteManager.mSplitPositionY) ? 0 : 1);
+			pixelBlockWriter.newLine(y, position, (y < getSplitPositionY()) ? 0 : 1);
 
+			// sonic123 zoom spike: game space line of this screen line, and where its content comes from
+			int gy = y;
+			int lineIdx = y;
+			const uint16* lineData = planeData;
+			int lineNumPatterns = numPatternsPerLine;
+			int lineMaskH = positionMaskH;
+			int lineMaskV = positionMaskV;
+			if (zoomMode == 2)
+			{
+				// Background: the 224-line picture scaled up to the taller screen
+				const int den = 2 * (zoom::WINDOW_HEIGHT + 2 * zoomMargin);
+				gy = ((2 * y + 1) * zoom::WINDOW_HEIGHT) / den;
+				lineIdx = std::max(0, std::min(gy, zoom::WINDOW_HEIGHT - 1));
+				const int hscroll = (nullptr != scrollOffsetsH) ? (int)(int16)scrollOffsetsH[lineIdx & scrollMaskH] : 0;
+				const int cx = mGameResolution.x / 2;
+				for (int x = minX; x < maxX; ++x)
+				{
+					const int num = (2 * (x - cx) + 1) * zoom::WINDOW_HEIGHT;
+					const int gx = cx + ((num >= 0) ? (num / den) : -((-num + den - 1) / den));
+					const int vx = (gx + hscroll) & positionMaskH;
+					int vy = lineIdx;
+					if (nullptr != scrollOffsetsV)
+						vy += (scrollMaskV == 0) ? (int)(int16)scrollOffsetsV[0] : (int)(int16)scrollOffsetsV[((gx - verticalScrollOffsetBias) >> 4) & scrollMaskV];
+					vy &= positionMaskV;
+					pixelBlockWriter.mPatternPixelOffset = (vx & 7) + (vy & 7) * 8;
+					pixelBlockWriter.addPixels(x, planeData[(vx / 8) + (vy / 8) * numPatternsPerLine], 1);
+				}
+				continue;
+			}
+			if (zoomMode != 0)
+			{
+				gy = y - zoomMargin;
+				if (gy < 0 || gy >= zoom::WINDOW_HEIGHT)
+				{
+					if (zoomMode != 1 && zoomMode != 4)
+						continue;
+					// Margin of the foreground: from the margin plane (512 x 512, filled from the level layout)
+					lineData = planeManager.getMarginPatternsBuffer(geometry.mPlaneIndex);
+					lineNumPatterns = 64;
+					lineMaskH = 511;
+					lineMaskV = 511;
+				}
+				lineIdx = std::max(0, std::min(gy, zoom::WINDOW_HEIGHT - 1));
+			}
 			int vx = minX;
 			if (nullptr != scrollOffsetsH)
-				vx += (int16)scrollOffsetsH[y & scrollMaskH];
+				vx += (int16)scrollOffsetsH[lineIdx & scrollMaskH];
 
 			int startX = minX;
 			int endX = maxX;
@@ -419,9 +475,9 @@ void SoftwareRenderer::renderPlane(const PlaneGeometry& geometry)
 					startX += 0x1000 - vx;
 					vx = 0;
 				}
-				else if (endX > startX + (positionMaskH - vx))
+				else if (endX > startX + (lineMaskH - vx))
 				{
-					endX = startX + (positionMaskH - vx) + 1;
+					endX = startX + (lineMaskH - vx) + 1;
 				}
 				if (startX >= endX)
 					continue;
@@ -430,14 +486,14 @@ void SoftwareRenderer::renderPlane(const PlaneGeometry& geometry)
 			if (scrollMaskV == 0)
 			{
 				// Optimized version of the code below in the else-block
-				const int vy = ((nullptr == scrollOffsetsV) ? y : (y + scrollOffsetsV[0])) & positionMaskV;
-				const uint16* planeDataForThisLine = &planeData[(vy / 8) * numPatternsPerLine];
+				const int vy = ((nullptr == scrollOffsetsV) ? gy : (gy + scrollOffsetsV[0])) & lineMaskV;
+				const uint16* planeDataForThisLine = &lineData[(vy / 8) * lineNumPatterns];
 				const int patternPixelBaseOffset = (vy & 0x07) * 8;
 
 				// First few pixels until vx gets divisible by 8
 				int x = startX;
 				{
-					vx &= positionMaskH;
+					vx &= lineMaskH;
 					const uint16 patternIndex = planeDataForThisLine[vx / 8];
 					const int vxMod8 = vx & 0x07;
 					const int pixels = std::min(8 - vxMod8, endX - x);
@@ -451,8 +507,8 @@ void SoftwareRenderer::renderPlane(const PlaneGeometry& geometry)
 				pixelBlockWriter.mPatternPixelOffset = patternPixelBaseOffset;
 				while (true)
 				{
-					vx &= positionMaskH;
-					const int remainingVx = (positionMaskH - vx + 1);
+					vx &= lineMaskH;
+					const int remainingVx = (lineMaskH - vx + 1);
 					const int numPixels = std::min(remainingVx, endX - x) / 8 * 8;
 					if (numPixels < 8)
 						break;
@@ -472,7 +528,7 @@ void SoftwareRenderer::renderPlane(const PlaneGeometry& geometry)
 				// Remaining pixels on the right
 				if (x < endX)
 				{
-					vx &= positionMaskH;
+					vx &= lineMaskH;
 					const uint16 patternIndex = planeDataForThisLine[vx / 8];
 					const int pixels = endX - x;
 					pixelBlockWriter.addPixels(x, patternIndex, pixels);
@@ -482,20 +538,20 @@ void SoftwareRenderer::renderPlane(const PlaneGeometry& geometry)
 			{
 				for (int x = startX; x < endX; )
 				{
-					vx &= positionMaskH;
+					vx &= lineMaskH;
 
 					int vy;
 					if (nullptr == scrollOffsetsV)
 					{
-						vy = y;
+						vy = gy;
 					}
 					else
 					{
 						const int verticalScrollOffset = (scrollMaskV == 0) ? scrollOffsetsV[0] : scrollOffsetsV[((x - verticalScrollOffsetBias) >> 4) & scrollMaskV];
-						vy = (y + verticalScrollOffset) & positionMaskV;
+						vy = (gy + verticalScrollOffset) & lineMaskV;
 					}
 
-					const uint16 patternIndex = planeData[(vx / 8) + (vy / 8) * numPatternsPerLine];
+					const uint16 patternIndex = lineData[(vx / 8) + (vy / 8) * lineNumPatterns];
 					const int vxMod8 = vx & 0x07;
 					const int pixels = std::min(8 - vxMod8, endX - x);
 
@@ -579,7 +635,7 @@ void SoftwareRenderer::renderSprite(const SpriteGeometry& geometry)
 
 			for (int y = minY; y < maxY; ++y)
 			{
-				const uint32* palette = (y < paletteManager.mSplitPositionY) ? palettes[0] : palettes[1];
+				const uint32* palette = (y < getSplitPositionY()) ? palettes[0] : palettes[1];
 
 				for (int x = minX; x < maxX; ++x)
 				{
@@ -672,7 +728,7 @@ void SoftwareRenderer::renderSprite(const SpriteGeometry& geometry)
 				const Blitter::PaletteWrapper paletteWrapper(primaryPalette.getRawColors() + spriteInfo.mAtex, primaryPalette.getSize() - spriteInfo.mAtex);
 
 				// Handle screen palette split
-				const int splitY = paletteManager.mSplitPositionY;
+				const int splitY = getSplitPositionY();
 				if (splitY < mGameResolution.y)
 				{
 					const PaletteBase& secondaryPalette = (nullptr == spriteInfo.mSecondaryPalette) ? paletteManager.getMainPalette(1) : *spriteInfo.mSecondaryPalette;

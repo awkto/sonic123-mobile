@@ -57,6 +57,7 @@ namespace sonic123
 		std::atomic<int> mRequestedSpeed { -1 };
 		std::atomic<int> mRequestedSkipWaiting { -1 };
 		std::atomic<int> mRequestedShape { -1 };
+		std::atomic<int> mRequestedZoom { -1 };		// #79: zoom in percent (100 = off, 125), see Zoom.h
 		std::atomic<int> mRequestedJumpVolume { -1 };
 		std::atomic<int> mRequestedMusicVolume { -1 };	// #60: 0..100, A.I.R.'s own Music volume option (settings.json Audio.MusicVolume)
 		std::atomic<int> mRequestedSoundVolume { -1 };	// #60: 0..100, A.I.R.'s Sound volume option (Audio.SoundVolume)
@@ -130,6 +131,8 @@ extern "C"
 	void sonic123_toggleFastForward();
 	void sonic123_setFastForwardSpeed(int speed);		// 2..4
 	void sonic123_setScreenShape(int shape);
+	void sonic123_setZoom(int percent);				// #79: levels only, 100 (default, off) .. 160; 125 = 1.25x (400 x 280); live
+	int  sonic123_getZoom();							// Current zoom in percent
 	void sonic123_resumeFromFocusLoss();				// #30: leave the "Tap to continue" pause (any thread)
 	void sonic123_requestSkip();						// As pressing a button during a skippable wait (on-screen Skip, #24)			// 0 wide (default), 1 4:3 (Android portrait)
 	void sonic123_setSkipWaiting(int mode);

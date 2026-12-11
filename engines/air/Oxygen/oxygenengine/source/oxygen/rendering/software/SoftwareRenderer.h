@@ -39,13 +39,14 @@ public:
 private:
 	void renderGeometry(const Geometry& geometry);
 	void renderPlane(const PlaneGeometry& geometry);
+	int getSplitPositionY() const;		// sonic123 zoom spike: palette split line in render target coordinates
 	void renderSprite(const SpriteGeometry& geometry);
 
 private:
 	Vec2i mGameResolution;
 	Bitmap mGameScreenCopy;
 
-	uint8 mDepthBuffer[0x20000] = { 0 };	// 512x256 pixels
+	uint8 mDepthBuffer[0x40000] = { 0 };	// 512x512 pixels (sonic123 zoom: render targets up to 512 lines)
 	bool mEmptyDepthBuffer = true;			// Stays true until first non-zero depth value was written
 
 	Recti mCurrentViewport;

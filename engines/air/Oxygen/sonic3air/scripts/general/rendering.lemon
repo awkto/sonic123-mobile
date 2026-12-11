@@ -209,10 +209,12 @@ function void RenderSprites()
 	#if STANDALONE
 		Renderer.setSpriteTagWithPosition(1, 0, 0)
 		Renderer.setLogicalSpriteSpace(Space.SCREEN)
+		Renderer.setZoomAnchor(1)		// sonic123 zoom (#81): the HUD sticks to the screen corners
 	#endif
 		RenderHUD()
 
 	#if STANDALONE
+		Renderer.setZoomAnchor(0)
 		Renderer.clearSpriteTag()
 		Renderer.setLogicalSpriteSpace(Space.WORLD)
 	#endif
@@ -326,12 +328,13 @@ function void renderNextObject()
 				return
 
 			D0.u16 += 0x80
-			D1.u16 = (D1.u16 + objA0.box_size.y - cameraY) & level.height.bitmask
-			D2.u16 = objA0.box_size.y * 2 + getScreenHeight()
+			// sonic123 zoom spike (#78): also objects in the margins above and below the game window (getScreenMarginY() is 0 normally)
+			D1.u16 = (D1.u16 + objA0.box_size.y - cameraY + getScreenMarginY()) & level.height.bitmask
+			D2.u16 = objA0.box_size.y * 2 + getScreenHeight() + getScreenMarginY() * 2
 			if (D1.u16 >= D2.u16)
 				return
 
-			D1.u16 += 0x80 - objA0.box_size.y
+			D1.u16 += 0x80 - objA0.box_size.y - getScreenMarginY()
 		}
 
 		objA0.render_flags |= render_flag.VISIBLE	// Set visibility flag
@@ -425,13 +428,14 @@ function void renderNextObject()
 			if (D0.s16 + D2.s16 < 0 || D0.s16 - D2.s16 >= getScreenWidth())
 				return
 
-			D1.u16 = (D1.u16 + objA0.box_size.y - cameraY) & level.height.bitmask
-			D2.u16 = objA0.box_size.y * 2 + getScreenHeight()
+			// sonic123 zoom spike (#78): also objects in the margins above and below the game window
+			D1.u16 = (D1.u16 + objA0.box_size.y - cameraY + getScreenMarginY()) & level.height.bitmask
+			D2.u16 = objA0.box_size.y * 2 + getScreenHeight() + getScreenMarginY() * 2
 			if (D1.u16 >= D2.u16)
 				return
 
 			D0.u16 += 0x80
-			D1.u16 += 0x80 - objA0.box_size.y
+			D1.u16 += 0x80 - objA0.box_size.y - getScreenMarginY()
 		}
 
 		objA0.render_flags |= render_flag.VISIBLE

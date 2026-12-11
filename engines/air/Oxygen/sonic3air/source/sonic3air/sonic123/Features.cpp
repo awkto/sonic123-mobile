@@ -5,6 +5,7 @@
 #include "sonic3air/sonic123/Features.h"
 #include "sonic3air/sonic123/Map.h"
 #include "sonic3air/sonic123/MenuBridge.h"	// #28: sonic123_menuGetState for debugInfo
+#include "sonic3air/sonic123/Zoom.h"	// zoom spike (#78)
 #include "sonic3air/Game.h"
 
 #include "oxygen/application/Application.h"
@@ -138,6 +139,13 @@ namespace sonic123
 			for (int toggles = mToggleRequests.exchange(0); toggles > 0; --toggles)
 				mFastForwardToggled = !mFastForwardToggled;
 
+			const int zoomRequest = mRequestedZoom.exchange(-1);
+			if (zoomRequest >= 0)
+			{
+				Zoom::instance().setFactor((float)zoomRequest / 100.0f);
+				applyScreenSize();
+			}
+
 			const int shape = mRequestedShape.exchange(-1);
 			if (shape >= 0 && shape != mShape)
 			{
@@ -180,6 +188,7 @@ namespace sonic123
 
 		if (mLevelSettleFrames > 0 && --mLevelSettleFrames == 0)
 			applyScreenSize();
+		Zoom::instance().update();
 
 		if (!Map::instance().isOpen())		// Keys pressed while the map is open belong to the map
 			updateInput();
@@ -315,6 +324,12 @@ namespace sonic123
 		const Vec2i& screen = Configuration::instance().mGameScreen;
 		width = (mShape == SHAPE_4_3) ? MIN_SCREEN_WIDTH : std::max(screen.x, MIN_SCREEN_WIDTH);
 		height = std::min(screen.y, MAX_SCREEN_HEIGHT);
+		if (Zoom::instance().getFactor() > 1.0f)
+		{
+			// Zoom spike (#78, -s123zoom=): the scripts keep 224 lines (getScreenHeight() reports 224), the render target is taller
+			width = std::max(width, 400);
+			height = Zoom::instance().getScreenHeightInLevels();
+		}
 	}
 
 	void Features::getScreenSizeOutsideLevels(int& width, int& height) const
@@ -443,6 +458,8 @@ extern "C"
 	SONIC123_EXPORT void sonic123_setSkipWaiting(int mode)		{ sonic123::Features::instance().mRequestedSkipWaiting.store(mode); }
 	SONIC123_EXPORT void sonic123_requestSkip()					{ sonic123::Features::instance().mSkipRequest.store(1); }
 	SONIC123_EXPORT void sonic123_setScreenShape(int shape)		{ sonic123::Features::instance().mRequestedShape.store(shape); }
+	SONIC123_EXPORT void sonic123_setZoom(int percent)			{ sonic123::Features::instance().mRequestedZoom.store(percent); }
+	SONIC123_EXPORT int  sonic123_getZoom()						{ return (int)(sonic123::Zoom::instance().getFactor() * 100.0f + 0.5f); }
 	SONIC123_EXPORT void sonic123_resumeFromFocusLoss()			{ Application::instance().requestResumeFromFocusLoss(); }	// #30
 	SONIC123_EXPORT int  sonic123_getState()					{ return sonic123::Features::instance().mPublishedState.load(); }
 	SONIC123_EXPORT int  sonic123_getSkipWaiting()				{ return (sonic123::Features::instance().mPublishedState.load() >> 24) & 0xff; }
@@ -555,6 +572,8 @@ extern "C"
 			case 44: return (Game::hasInstance() && Game::instance().hasSkippableCutscene()) ? 1 : 0;
 			case 45: return (int16)emu.readMemory16(0xffffb000 + 0x18);
 			case 46: return emu.readMemory8(0xfffff7ca);		// player1.control_override
+			case 60: return (int)VideoOut::instance().getScreenHeight();	// #79: real render height (280 at 1.25x); case 13 is the same
+			case 61: return sonic123_getZoom();
 			default: return -1;
 		}
 	}
@@ -580,6 +599,7 @@ extern "C"
 		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_getSidekickState(JNIEnv*, jclass)					{ return sonic123_getSidekickState(); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_requestSkip(JNIEnv*, jclass)						{ sonic123_requestSkip(); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setScreenShape(JNIEnv*, jclass, jint shape)		{ sonic123_setScreenShape(shape); }
+		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setZoom(JNIEnv*, jclass, jint percent)			{ sonic123_setZoom(percent); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_resumeFromFocusLoss(JNIEnv*, jclass)				{ sonic123_resumeFromFocusLoss(); }
 	}
 #endif
