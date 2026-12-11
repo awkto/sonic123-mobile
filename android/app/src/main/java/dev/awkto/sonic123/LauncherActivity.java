@@ -622,7 +622,7 @@ public class LauncherActivity extends Activity {
         if (MenuPrefs.get(this, MenuPrefs.HOME) == 1) {
             list.addView(carouselView(), gap(cont != null ? 12 : 0));
         } else {
-            for (GameDef g : GameDef.CARDS) list.addView(gameCard(g), gap(10));
+            for (GameDef g : GameDef.CARDS) list.addView(gameCard(g), gap(8));
         }
         col.addView(list);
         return scroll(col);
@@ -649,19 +649,48 @@ public class LauncherActivity extends Activity {
         if (s.empty) return null;
         g = Slots.gameOf(GameDef.cardOf(g), s); // Sonic 3 & Knuckles: the cartridge that plays this place now
         final GameDef cg = g;
+        // the hero: zone picture, logo, zone and act with the mode badge, character and buddy, gems with their count, time played
         LinearLayout c = ui.row();
+        c.setGravity(Gravity.CENTER_VERTICAL);
         c.setBackground(ui.goldFace(16));
-        c.setPadding(ui.dp(10), ui.dp(10), ui.dp(14), ui.dp(13));
+        c.setPadding(ui.dp(10), ui.dp(10), ui.dp(12), ui.dp(13));
         ArtView thumb = ui.art(slotThumb(g, s), true).radius(8).border(2, MenuUi.INK);
-        c.addView(thumb, new LinearLayout.LayoutParams(ui.dp(92), ui.dp(69)));
+        c.addView(thumb, new LinearLayout.LayoutParams(ui.dp(104), ui.dp(86)));
         LinearLayout txt = ui.column();
-        txt.setPadding(ui.dp(12), 0, ui.dp(8), 0);
-        txt.addView(ui.bm("Continue", "heading", 26).fallbackColor(MenuUi.INK));
-        TextView sub = ui.text(g.shortName + " · Slot " + (slot + 1) + " · " + slotZone(g, s), 13, MenuUi.INK, true);
-        sub.setPadding(0, ui.dp(3), 0, 0);
-        txt.addView(sub);
+        txt.setPadding(ui.dp(12), 0, ui.dp(6), 0);
+        LinearLayout top = ui.row();
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        String lgName = logo(g);
+        if (lgName != null && art.get(lgName) != null)
+            top.addView(ui.art(lgName, pixelArt(lgName)).mode(ArtView.CONTAIN).align(0f, 0.5f), new LinearLayout.LayoutParams(ui.dp(96), ui.dp(24)));
+        else top.addView(ui.text(g.shortName, 13, MenuUi.INK, true));
+        TextView sn = ui.text("  SLOT " + (slot + 1), 12, MenuUi.INK, true);
+        top.addView(sn);
+        txt.addView(top);
+        TextView zn = ui.text(slotZone(g, s), 17, MenuUi.INK, true);
+        zn.setSingleLine(true);
+        zn.setPadding(0, ui.dp(2), 0, 0);
+        txt.addView(zn);
+        LinearLayout meta = ui.row();
+        meta.setGravity(Gravity.CENTER_VERTICAL);
+        String badge = g.isCd() && s.mode != null ? MenuPrefs.CD_MODE.values[MenuPrefs.cdModeIndex(s.mode)]
+                : g.isAir() ? PlayModes.mode("s3k", g.id).label : s.encoreSave ? "Encore" : null;
+        if (badge != null) {
+            TextView bp = Widgets.pill(ui, badge, MenuUi.INK, true);
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(MenuUi.WRAP, MenuUi.WRAP);
+            bl.rightMargin = ui.dp(8);
+            meta.addView(bp, bl);
+        }
+        meta.addView(ui.text(g.charName(s.character) + " \u00d7 " + s.lives + (s.playedMs > 0 ? " \u00b7 " + Slots.played(s.playedMs).replace(" played", "") : ""), 12.5f, MenuUi.INK, true));
+        txt.addView(meta);
+        LinearLayout gl = ui.row();
+        gl.setGravity(Gravity.CENTER_VERTICAL);
+        gl.setPadding(0, ui.dp(3), 0, 0);
+        gl.addView(gems(g, s));
+        gl.addView(ui.text("  " + s.emeralds + "/" + g.emeralds, 12.5f, MenuUi.INK, true));
+        txt.addView(gl);
         c.addView(txt, new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
-        c.addView(ui.playIcon(MenuUi.INK, MenuUi.GOLD), new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)));
+        c.addView(ui.playIcon(MenuUi.INK, MenuUi.GOLD), new LinearLayout.LayoutParams(ui.dp(46), ui.dp(46)));
         c.setContentDescription("Continue " + g.shortName + " slot " + (slot + 1));
         MenuUi.pressable(c, v -> continueGame(cg, slot, s));
         return c;
@@ -685,22 +714,22 @@ public class LauncherActivity extends Activity {
             ArtView hero = ui.art(h, pixelArt(h)).mode(ArtView.CONTAIN).align(1f, 1f);
             FrameLayout.LayoutParams hp;
             if (g.isMania()) { // the title screen's Sonic (110 x 120 px)
-                hp = new FrameLayout.LayoutParams(ui.dp(124), ui.dp(136), Gravity.END | Gravity.BOTTOM);
-                hp.rightMargin = ui.dp(10);
+                hp = new FrameLayout.LayoutParams(ui.dp(92), ui.dp(100), Gravity.END | Gravity.BOTTOM);
+                hp.rightMargin = ui.dp(12);
                 hp.bottomMargin = -ui.dp(2);
             } else if (g.isCd()) { // Sonic & Amy, the 2011 menu art (256 px)
-                hp = new FrameLayout.LayoutParams(ui.dp(138), ui.dp(138), Gravity.END | Gravity.BOTTOM);
-                hp.rightMargin = -ui.dp(6);
-                hp.bottomMargin = -ui.dp(10);
+                hp = new FrameLayout.LayoutParams(ui.dp(104), ui.dp(104), Gravity.END | Gravity.BOTTOM);
+                hp.rightMargin = -ui.dp(4);
+                hp.bottomMargin = -ui.dp(8);
             } else if (pixelArt(h)) { // A.I.R.'s 40 px sprites at a whole multiple, about 120 dp tall
-                int px = 40 * Math.max(1, Math.round(ui.dp(120) / 40f));
+                int px = 40 * Math.max(1, Math.round(ui.dp(90) / 40f));
                 hp = new FrameLayout.LayoutParams(px * 56 / 40, px, Gravity.END | Gravity.BOTTOM);
                 hp.rightMargin = ui.dp(8);
                 hp.bottomMargin = ui.dp(6);
             } else {
-                hp = new FrameLayout.LayoutParams(ui.dp(150), ui.dp(128), Gravity.END | Gravity.BOTTOM);
-                hp.rightMargin = -ui.dp(4);
-                hp.bottomMargin = -ui.dp(14);
+                hp = new FrameLayout.LayoutParams(ui.dp(112), ui.dp(98), Gravity.END | Gravity.BOTTOM);
+                hp.rightMargin = -ui.dp(2);
+                hp.bottomMargin = -ui.dp(12);
             }
             f.addView(hero, hp);
         }
@@ -709,31 +738,29 @@ public class LauncherActivity extends Activity {
             boolean px = pixelArt(lg) && !g.isCd() && !g.isMania(); // A.I.R. games: the ROM's logos, top-left aligned, a little larger
             ArtView logo = ui.art(lg, pixelArt(lg)).mode(ArtView.CONTAIN).align(0f, px || g.isMania() ? 0f : 0.5f);
             FrameLayout.LayoutParams lp = g.isMania() // the Mania emblem is tall: a bit more height, it sits above the title
-                    ? new FrameLayout.LayoutParams(ui.dp(230), ui.dp(60), Gravity.TOP | Gravity.START)
-                    : new FrameLayout.LayoutParams(ui.dp(px ? 170 : 150), ui.dp(px ? 52 : 50), Gravity.TOP | Gravity.START);
+                    ? new FrameLayout.LayoutParams(ui.dp(190), ui.dp(48), Gravity.TOP | Gravity.START)
+                    : new FrameLayout.LayoutParams(ui.dp(px ? 150 : 134), ui.dp(px ? 46 : 44), Gravity.TOP | Gravity.START);
             lp.leftMargin = ui.dp(18);
-            lp.topMargin = ui.dp(px ? 10 : g.isMania() ? 8 : 12);
+            lp.topMargin = ui.dp(8);
             f.addView(logo, lp);
         }
-        LinearLayout info = ui.column();
-        info.addView(ui.bm(g.title, "label", 19).maxWidth(ui.dp(230)));
-        TextView sub = ui.shadowText(g.sub, 12.5f, 0xFFD5DCF2, false);
+        LinearLayout info = ui.column(); // the logo names the game: no title and subtitle lines on the card
+        TextView sub = ui.shadowText(g.sub, 12.5f, 0xFFD5DCF2, false); // kept for the soundtrack download line, not shown
         sub.setPadding(0, ui.dp(2), 0, ui.dp(2));
-        info.addView(sub);
         info.addView(ui.shadowText(lastLine(g), 13, MenuUi.GOLD, true));
         TextView stLine = soundtrackLine(g, 12); // #37: in place of the subtitle while a download runs (the card is short)
         stLine.setTag(sub);
         info.addView(stLine);
         FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP, Gravity.BOTTOM | Gravity.START);
         ip.leftMargin = ui.dp(18);
-        ip.bottomMargin = ui.dp(12);
+        ip.bottomMargin = ui.dp(9);
         ip.rightMargin = ui.dp(100);
         f.addView(info, ip);
         f.setContentDescription(g.title);
-        f.setMinimumHeight(ui.dp(132));
+        f.setMinimumHeight(ui.dp(96));
         MenuUi.pressable(f, v -> openGame(g));
         LinearLayout wrap = ui.column();
-        wrap.addView(f, new LinearLayout.LayoutParams(MenuUi.MATCH, ui.dp(132)));
+        wrap.addView(f, new LinearLayout.LayoutParams(MenuUi.MATCH, ui.dp(96)));
         return wrap;
     }
 
@@ -1016,8 +1043,15 @@ public class LauncherActivity extends Activity {
         String fam = iconFamily(g);
         for (int k = 0; k < g.emeralds; k++) {
             boolean got = k < s.emeralds;
+            boolean sup = false;
+            if (g.isAir()) { // A.I.R.: which gems, from the save: Chaos, or Super (Sonic 3 & Knuckles only)
+                sup = g.id.equals("s3k") && (s.emMask >> (8 + k) & 1) != 0;
+                got = (s.emMask >> k & 1) != 0 || sup;
+            }
             String name = g.isMania() ? "mania/em-" + (got ? k : 7) // Sonic Mania: its own save select emeralds (7 = not yet)
-                    : got ? (k < 6 ? fam + "/emerald-" + k : fam + "/gem-white") : fam + "/gem-off";
+                    : g.isAir() ? (sup ? "air/super-" + k : "air/emerald-" + k)
+                    : got ? (art.get(fam + "/emerald-" + k) != null ? fam + "/emerald-" + k : fam + "/gem-white") : fam + "/gem-off";
+            if (g.isAir() && art.get(name) == null) name = got ? fam + "/gem-white" : fam + "/gem-off";
             ArtView a = ui.art(name, true).mode(ArtView.CONTAIN);
             if (!a.has()) {
                 View dot = new View(this);
@@ -1350,11 +1384,12 @@ public class LauncherActivity extends Activity {
             s.body.addView(secKicker("Play mode"));
             LinearLayout row = ui.row();
             boolean plus = ManiaFiles.plusOn(this), encoreOk = plus && n.slot < 3;
-            row.addView(modeTile("Mania", "The main game", "mania/title-sonic", 0xFF1D6FE5, sc.mode.equals("mania"), true, null, v -> {
+            row.addView(modeTile("Mania", "The main game", "mania/zone-0", 0xFF1D6FE5, sc.mode.equals("mania"), true, null, v -> {
                 sc.mode = "mania";
                 ngRender();
             }), tileW(0));
-            row.addView(modeTile("Encore", !plus ? "Needs Plus" : n.slot >= 3 ? "3 Encore saves" : "Two characters, Encore levels", null, 0xFFE5484D,
+            row.addView(modeTile("Encore", !plus ? "Needs Plus" : n.slot >= 3 ? "3 Encore saves" : "Two characters, Encore levels",
+                    art.get("mania/zone-enc-0") != null ? "mania/zone-enc-0" : null, 0xFFE5484D,
                     sc.mode.equals("encore"), encoreOk, !encoreOk ? "lock" : null, v -> {
                         sc.mode = "encore";
                         ngRender();
@@ -1586,8 +1621,9 @@ public class LauncherActivity extends Activity {
         d.setStroke(ui.dp(on ? 2.5f : 1), on ? accent : MenuUi.LINE2);
         t.setBackground(d);
         if (artName != null) {
+            boolean pic = artName.startsWith("mania/zone");
             ArtView a = ui.art(artName, pixelArt(artName)).mode(ArtView.CONTAIN);
-            t.addView(a, new LinearLayout.LayoutParams(ui.dp(84), ui.dp(34)));
+            t.addView(a, new LinearLayout.LayoutParams(ui.dp(pic ? 96 : 84), ui.dp(pic ? 50 : 34)));
         } else {
             View dot = new View(this);
             dot.setBackground(ui.roundDp(accent, 6));

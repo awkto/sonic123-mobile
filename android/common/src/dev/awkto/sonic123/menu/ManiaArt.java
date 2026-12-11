@@ -27,7 +27,7 @@ import java.util.Map;
  */
 public final class ManiaArt {
     private static final String TAG = "sonic123";
-    private static final int VERSION = 3; // 3: Encore save select art (3: the logo is the title text only was 2)
+    private static final int VERSION = 4; // 3: Encore save select art (3: the logo is the title text only was 2)
 
     private ManiaArt() {}
 
@@ -53,6 +53,15 @@ public final class ManiaArt {
                 each(p, ss, "Players", out, "player"); // 0 Sonic, 1 Tails, 2 Knuckles, 3 Sonic & Tails, 4 Mighty, 5 Ray
                 each(p, ss, "Life Icons", out, "life");
                 each(p, ss, "Zone Icons", out, "zone"); // Mania Mode order, GameDef.MANIA_ZONES (+ Egg Reverie)
+                // Encore Mode's Green Hill: the same picture with the Encore stage palette (GHZ's ZoneSetup loads EncoreGHZ.act into the
+                // first eight palette rows), for the Encore play-mode tile. Plus content only.
+                byte[] act = p.read("Data/Palettes/EncoreGHZ.act");
+                if (act != null && act.length >= 384) {
+                    int[] ov = new int[256];
+                    java.util.Arrays.fill(ov, -1);
+                    for (int i = 0; i < 128; i++) ov[i] = (act[i * 3] & 0xFF) << 16 | (act[i * 3 + 1] & 0xFF) << 8 | (act[i * 3 + 2] & 0xFF);
+                    save(out, "zone-enc-0", frameBitmap(p, ss, ss.frame("Zone Icons", 0), ov));
+                }
                 each(p, ss, "Emeralds", out, "em");
                 // Plus: whatever Encore art the save select has (the zone pictures and characters of Encore Mode), by animation name
                 StringBuilder names = new StringBuilder();
@@ -224,7 +233,7 @@ public final class ManiaArt {
         for (int j = 0; j < h; j++)
             for (int i = 0; i < w; i++) {
                 int ix = s.idx[(y + j) * s.w + x + i] & 0xFF;
-                if (ix != 0) px[j * w + i] = 0xFF000000 | s.pal[ix];
+                if (ix != 0) px[j * w + i] = 0xFF000000 | (pal != null && pal[ix] >= 0 ? pal[ix] : s.pal[ix]);
             }
         return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888);
     }
