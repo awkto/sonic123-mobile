@@ -38,6 +38,7 @@ namespace sonic123
 	private:
 		float mFactor = 1.0f;
 		bool mInstalled = false;
+		bool mLog = false;
 		int mFrames = 0;
 		uint32_t mLastLogTicks = 0;
 		int mLastLogFrames = 0;

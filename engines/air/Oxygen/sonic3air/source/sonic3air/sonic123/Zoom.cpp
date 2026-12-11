@@ -33,6 +33,7 @@ namespace sonic123
 		{
 			const float factor = (float)atof(parameter.c_str() + 10);
 			mFactor = (factor >= 1.0f && factor <= 1.6f) ? factor : 1.0f;
+			mLog = true;		// also with -s123zoom=1.0: diagnostics for the baseline run
 			return true;
 		}
 		return false;
@@ -47,10 +48,10 @@ namespace sonic123
 
 	void Zoom::update()
 	{
-		if (mFactor <= 1.0f)
+		if (!mLog)
 			return;
 
-		if (!mInstalled)
+		if (!mInstalled && mFactor > 1.0f)
 		{
 			RenderParts::instance().getPlaneManager().setZoomCallbacks(
 				[this](uint16* buffer, int numWords) { fillMargin(buffer, numWords); },
@@ -61,7 +62,6 @@ namespace sonic123
 		++mFrames;
 		EmulatorInterface& emu = EmulatorInterface::instance();
 		const int screenHeight = VideoOut::instance().getScreenHeight();
-		if (zoom::getMarginTop(screenHeight) > 0)
 		{
 			const int colSize = emu.readMemory16(0xffffe380);	// Object collision list size word, right after the 224-line scroll buffer
 			mMinColSize = std::min(mMinColSize, colSize);
