@@ -1249,8 +1249,8 @@ public class LauncherActivity extends Activity {
             if (c.isCd() && id.equals("knuckles")) continue;
             String art, off = "";
             switch (c.id) {
-                case "s1": art = "s1/char-" + id; break;
-                case "s2": art = "s2/char-" + id; break;
+                case "s1": art = id.equals("metal") ? "cd/ig-metal" : "s1/char-" + id; break;
+                case "s2": art = id.equals("metal") ? "cd/ig-metal" : "s2/char-" + id; break;
                 case "cd": art = id.equals("metal") ? "cd/ig-metal" : "cd/face-" + id; break;
                 default: art = id.equals("metal") ? "cd/ig-metal" : "air/char-" + id;
             }
@@ -1643,7 +1643,6 @@ public class LauncherActivity extends Activity {
         GradientDrawable d = ui.roundDp(MenuUi.PANEL2, 40);
         d.setStroke(ui.dp(on ? 3 : 1), on ? MenuUi.GOLD : MenuUi.LINE2);
         ring.setBackground(d);
-        ui.clipRound(ring, 40);
         ArtView a = ui.art(artName, true).mode(ArtView.CONTAIN);
         ring.addView(a, new FrameLayout.LayoutParams(ui.dp(46), ui.dp(46), Gravity.CENTER));
         if (badge != null && !badge.isEmpty()) {

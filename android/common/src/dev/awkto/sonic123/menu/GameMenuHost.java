@@ -253,7 +253,10 @@ public final class GameMenuHost {
             if (period >= 0 && period <= 3) {
                 String[] names = { "Present", "Past", "Good Future", "Bad Future" };
                 int[] cols = { 0xFF4D8DFF, 0xFFFFC429, 0xFF6BE29A, 0xFFFF6B6B };
-                head.addView(Widgets.pill(ui, names[period], cols[period], true));
+                android.widget.TextView tag = Widgets.pill(ui, names[period], cols[period], true);
+                LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(MenuUi.WRAP, MenuUi.WRAP);
+                tp.leftMargin = ui.dp(8);
+                head.addView(tag, tp);
             }
         }
         sheet.body.addView(head);
@@ -327,8 +330,14 @@ public final class GameMenuHost {
             ArtView iv = ui.art(artName, true).mode(ArtView.CONTAIN);
             t.addView(iv, new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)));
         }
-        t.addView(ui.text(label, 15, 0xFFFFFFFF, true));
-        if (subText != null) t.addView(ui.text(subText, 12, MenuUi.MUTE, false));
+        android.widget.TextView lt = ui.text(label, 15, 0xFFFFFFFF, true);
+        lt.setGravity(android.view.Gravity.CENTER);
+        t.addView(lt, new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP));
+        if (subText != null) {
+            android.widget.TextView st = ui.text(subText, 12, MenuUi.MUTE, false);
+            st.setGravity(android.view.Gravity.CENTER);
+            t.addView(st, new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP));
+        }
         t.setContentDescription(label + (subText != null ? ", " + subText : ""));
         if (!enabled) t.setAlpha(0.4f);
         else MenuUi.pressable(t, l);
