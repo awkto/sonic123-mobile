@@ -266,6 +266,7 @@ public class GamePadView extends View {
     private void regroupFaceButtons(int w) {
         if (timeMode != TIME_NONE) return;
         float areaL = dpadX + dpadR, areaR = w - jumpR * 0.25f;
+        if (overlay) areaL = Math.max(areaL, w / 2f); // landscape: the right-hand area is the right half of the screen
         float cx = (areaL + w) / 2f;
         boolean b = secondJump, sp = hasSuper, sw = swap != null;
         if (!b && !sp && !sw) {
