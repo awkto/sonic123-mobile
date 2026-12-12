@@ -184,6 +184,7 @@ public final class GameMenuHost {
     public static GameMenuHost attach(Activity a, SurfaceView surface, Engine engine) {
         Intent i = a.getIntent();
         Scope.setProcess(i != null ? i.getStringExtra(EXTRA_SCOPE) : null); // before anything reads a slot: a launcher's own folder, else the app's
+        Scope.markRun(a, i != null ? i.getStringExtra(EXTRA_SCOPE) : null); // who started this run: a card may only bring back its own (#110)
         GameDef g = i != null ? GameDef.byId(i.getStringExtra(EXTRA_GAME) != null ? i.getStringExtra(EXTRA_GAME) : "") : null;
         if (g == null) return null;
         GameMenuHost h = new GameMenuHost(a, g, i.getIntExtra(EXTRA_SLOT, -1), i.getStringExtra(EXTRA_WHO), surface, engine);
