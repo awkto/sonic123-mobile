@@ -48,4 +48,22 @@ public final class ScopePaths {
             return false;
         }
     }
+
+    /** the file (under files/) where a game process notes the scope it was launched with: a launcher's name, "" for a Classics card */
+    public static final String RUN_FILE = "running-scope";
+
+    /**
+     * Whether a Classics card may bring back the game still running in the background instead of starting it again: only when that
+     * slot's game is the one running ({@code running} = the card's last "game:slot") and the live game process was started by a card
+     * ({@code runScope} = the RUN_FILE contents, "" for a card; null = unknown). A game a launcher started (its own menus or saves,
+     * its own quit) is never handed to a card.
+     */
+    public static boolean cardMayResume(String key, String running, boolean processAlive, String runScope) {
+        return processAlive && key != null && key.equals(running) && runScope != null && runScope.trim().isEmpty();
+    }
+
+    /** what a game process writes to RUN_FILE for its launch scope */
+    public static String runScope(String scope) {
+        return valid(scope) ? scope : "";
+    }
 }

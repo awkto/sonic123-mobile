@@ -33,6 +33,8 @@ import dev.awkto.sonic123.menu.CdPadIcon;
 import dev.awkto.sonic123.menu.EngineStart;
 import dev.awkto.sonic123.menu.OptionsPage;
 import dev.awkto.sonic123.menu.PlayModes;
+import dev.awkto.sonic123.menu.Scope;
+import dev.awkto.sonic123.menu.ScopePaths;
 import dev.awkto.sonic123.menu.S3kSlots;
 import dev.awkto.sonic123.menu.SlotConfig;
 import dev.awkto.sonic123.menu.AirArt;
@@ -2903,8 +2905,9 @@ public class LauncherActivity extends Activity {
 
     private void continueGame(GameDef g, int slot, Slots.Slot s) {
         String key = g.id + ":" + slot;
-        if (key.equals(running()) && processAlive(g.isMania() ? ":mania" : g.isCd() ? ":cd" : g.isAir() ? ":air" : ":rsdk")) {
-            // still running in the background: back to it
+        if (ScopePaths.cardMayResume(key, running(), processAlive(g.isMania() ? ":mania" : g.isCd() ? ":cd" : g.isAir() ? ":air" : ":rsdk"),
+                Scope.runMarker(this))) {
+            // this card's game still running in the background: back to it (never a launcher's run, #110)
             Intent i = new Intent(this, activityFor(g)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
             return;

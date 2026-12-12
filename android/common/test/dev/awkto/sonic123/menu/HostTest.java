@@ -39,6 +39,7 @@ public final class HostTest {
         adoptAndCopy();
         launchPick();
         launcherScopes();
+        cardResume();
         launcherPolicy();
         introStart();
         cdBossActs();
@@ -49,6 +50,18 @@ public final class HostTest {
     }
 
     /** the launchers' own save folders (ScopePaths): the layout under files/launchers/<scope>, the Data.rsdk link */
+    /** #110: a Classics card brings back only a game a card started (the Mania launcher's run leaked into the card) */
+    static void cardResume() {
+        ok(ScopePaths.cardMayResume("mania:0", "mania:0", true, ""), "card run of this slot still running: resume");
+        ok(!ScopePaths.cardMayResume("mania:0", "mania:0", true, "mania"), "the Mania launcher's run is never resumed by the card");
+        ok(!ScopePaths.cardMayResume("mania:0", "mania:0", true, ScopePaths.runScope("mania")), "launcher scope written by the game process");
+        ok(ScopePaths.cardMayResume("mania:0", "mania:0", true, ScopePaths.runScope(null)), "card launch writes the empty scope");
+        ok(!ScopePaths.cardMayResume("mania:0", "mania:0", true, null), "no marker (unknown run): start fresh");
+        ok(!ScopePaths.cardMayResume("mania:0", "mania:0", false, ""), "process gone: start fresh");
+        ok(!ScopePaths.cardMayResume("mania:1", "mania:0", true, ""), "another slot is running: start fresh");
+        ok(!ScopePaths.cardMayResume("cd:0", "cd:0", true, "cd"), "the CD launcher's run is not the CD card's");
+    }
+
     static void launcherScopes() throws Exception {
         File base = tmp();
         eq(ScopePaths.dir(base, null), base, "no scope: the app's own folder");

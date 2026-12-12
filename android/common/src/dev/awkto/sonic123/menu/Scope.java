@@ -30,6 +30,25 @@ public final class Scope extends ContextWrapper {
         process = ScopePaths.valid(scope) ? scope : null;
     }
 
+    /** the game process notes its launch scope (files/RUN_FILE: the launcher's name, "" for a Classics card) for the card's resume check */
+    public static void markRun(Context c, String scope) {
+        try {
+            java.nio.file.Files.write(new File(c.getFilesDir(), ScopePaths.RUN_FILE).toPath(),
+                    ScopePaths.runScope(scope).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** the scope the running (or last) game process was launched with, "" = a Classics card, null = unknown */
+    public static String runMarker(Context c) {
+        try {
+            return new String(java.nio.file.Files.readAllBytes(new File(c.getFilesDir(), ScopePaths.RUN_FILE).toPath()),
+                    java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** the scope the context belongs to, null = the app's own */
     public static String of(Context c) {
         Context x = c;
