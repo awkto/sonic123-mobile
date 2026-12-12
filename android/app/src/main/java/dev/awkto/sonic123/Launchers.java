@@ -41,10 +41,17 @@ public final class Launchers {
 
     public static final Game[] ALL = {
         new Game("sk", "Sonic & Knuckles", ".g.SkLauncher", "the Sonic 3 & Knuckles ROM", ".games.SkMenuActivity", "air/logo-sk"),
+        new Game("mania", "Sonic Mania", ".g.ManiaLauncher", "the Sonic Mania Data.rsdk", ".games.ManiaLaunchActivity", "mania/logo"),
     };
+
+    public static Game byId(String id) {
+        for (Game g : ALL) if (g.id.equals(id)) return g;
+        return null;
+    }
 
     public static boolean imported(Context c, Game g) {
         if (g.id.equals("sk")) return DataImporter.romFile(c).isFile();
+        if (g.id.equals("mania")) return dev.awkto.sonic123.mania.ManiaFiles.hasData(c);
         return false;
     }
 

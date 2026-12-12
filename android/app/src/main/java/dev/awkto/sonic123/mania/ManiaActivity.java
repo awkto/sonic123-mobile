@@ -166,6 +166,14 @@ public class ManiaActivity extends GameActivity {
             nativeSetHostPause(true); // our pause sheet is the only pause menu
         } catch (UnsatisfiedLinkError ignored) {
         }
+        if (getIntent().getBooleanExtra(GameMenuHost.EXTRA_CLOSE, false)) { // from the drawer entry / shortcut: its own Recents card
+            android.graphics.Bitmap ti = null;
+            try {
+                ti = dev.awkto.sonic123.Launchers.icon(this, dev.awkto.sonic123.Launchers.byId("mania"));
+            } catch (RuntimeException ignored) {
+            }
+            setTaskDescription(new android.app.ActivityManager.TaskDescription("Sonic Mania", ti));
+        }
         menuHost = GameMenuHost.attach(this, mSurfaceView, new MenuEngine());
         slotRun = menuHost != null && !java.util.Arrays.asList(GameMenuHost.arguments(this)).contains("menus=1");
         mapsRun = getIntent().getBooleanExtra(EXTRA_MAPS, false) && savedInstanceState == null;
@@ -744,7 +752,7 @@ public class ManiaActivity extends GameActivity {
         // the engine keeps static state, so the ":mania" process ends with the game; the next start is a fresh one. The
         // engine's own Exit finishes the activity (RETRO_ANDROID_FINISH_ON_EXIT): back to the games list then.
         boolean end = isFinishing();
-        if (end) {
+        if (end && !getIntent().getBooleanExtra(GameMenuHost.EXTRA_CLOSE, false)) { // opened from the Mania drawer entry: the task just closes
             try {
                 startActivity(new Intent(this, LauncherActivity.class).putExtra("openTab", "home")
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));

@@ -30,9 +30,13 @@ public final class LauncherIcon {
         public static final Style SK = new Style("Sonic & Knuckles", new int[] { 0xFF6E0A12, 0xFFD23A26, 0xFFFFB347 },
                 0xE6FFF2B0, 0xFF8E1B14, 0xFF4A0A0C, 0xFFF5C518);
 
+        /** Sonic Mania: a blue sky into orange, red and blue hill */
+        public static final Style MANIA = new Style("Sonic Mania", new int[] { 0xFF1B4FB0, 0xFF3F8FE8, 0xFFFFA24A },
+                0xE6FFF2B0, 0xFFE0701C, 0xFF1F3F9E, 0xFF4FB4FF);
+
         /** the style of a skin / game id, or null */
         public static Style byId(String id) {
-            return "sk".equals(id) ? SK : null;
+            return "sk".equals(id) ? SK : "mania".equals(id) ? MANIA : null;
         }
     }
 
