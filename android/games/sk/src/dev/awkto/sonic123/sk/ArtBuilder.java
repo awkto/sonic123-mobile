@@ -26,7 +26,7 @@ final class ArtBuilder {
     /** worker thread; returns null on success or a message */
     static String build(Context c) {
         long t0 = System.currentTimeMillis();
-        File dir = SkPaths.art(c), tmp = new File(c.getFilesDir(), "skart.tmp");
+        File dir = SkPaths.art(c), tmp = new File(dir.getParentFile(), dir.getName() + ".tmp");
         try {
             byte[] rom = readAll(new java.io.FileInputStream(SkPaths.rom(c)));
             if (!SkExtract.isRom(rom)) return "That is not the Sonic 3 & Knuckles ROM (Sonic_Knuckles_wSonic3.bin, 4 MB).";
@@ -34,7 +34,7 @@ final class ArtBuilder {
             try (InputStream in = c.getAssets().open("data/gamedata.bin")) { pkg = readAll(in); }
             final Map<String, int[]> toc = toc(pkg);
             deleteAll(tmp);
-            tmp.mkdirs();
+            tmp.mkdirs(); // also the parent
             SkExtract.Air air = new SkExtract.Air() {
                 public byte[] file(String path) {
                     int[] e = toc.get("data/" + path);
@@ -67,6 +67,7 @@ final class ArtBuilder {
             }).run();
             try (FileOutputStream o = new FileOutputStream(new File(tmp, "stamp"))) { o.write(SkPaths.stamp(c).getBytes(StandardCharsets.UTF_8)); }
             deleteAll(dir);
+            dir.getParentFile().mkdirs(); // a host with its art in a subfolder (Classics: menuart/sk)
             if (!tmp.renameTo(dir)) return "Could not store the pictures.";
             Log.i(TAG, "art: " + n + " pictures in " + (System.currentTimeMillis() - t0) + " ms");
             return null;
