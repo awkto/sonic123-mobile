@@ -11,6 +11,7 @@ import dev.awkto.sonic123.Games;
 import dev.awkto.sonic123.LauncherActivity;
 import dev.awkto.sonic123.RsdkActivity;
 import dev.awkto.sonic123.games.s1.MenuEnv;
+import dev.awkto.sonic123.menu.GameMenuHost;
 
 /**
  * What the shared Sonic 1 menu (games/s1) needs from Sonic Classics: Classics' own imported Sonic 1 Data.rsdk, the art cut lazily into
@@ -25,7 +26,8 @@ public final class ClassicsS1Env implements MenuEnv {
     @Override public ComponentName menu(Context c) { return new ComponentName(c, S1MenuActivity.class); }
 
     @Override public Intent gameIntent(Context c, int stage, int player) {
-        Intent i = new Intent(c, RsdkActivity.class).putExtra(RsdkActivity.EXTRA_GAME, "s1");
+        Intent i = new Intent(c, RsdkActivity.class).putExtra(RsdkActivity.EXTRA_GAME, "s1")
+                .putExtra(GameMenuHost.EXTRA_SCOPE, "s1"); // its own saves, not the Sonic 1 card's
         if (stage >= 0) i.putExtra(RsdkActivity.EXTRA_STAGE, stage).putExtra(RsdkActivity.EXTRA_PLAYER, player);
         return i;
     }

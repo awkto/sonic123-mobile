@@ -39,6 +39,7 @@ import dev.awkto.sonic123.Prefs;
 import dev.awkto.sonic123.menu.GameDef;
 import dev.awkto.sonic123.menu.GameMenuHost;
 import dev.awkto.sonic123.menu.MenuPrefs;
+import dev.awkto.sonic123.menu.Scope;
 import dev.awkto.sonic123.ui.FullScreen;
 import dev.awkto.sonic123.ui.GamePadView;
 
@@ -141,6 +142,7 @@ public class ManiaActivity extends GameActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        Scope.setProcess(getIntent().getStringExtra(GameMenuHost.EXTRA_SCOPE)); // the launcher's own game folder (saves, Settings.ini), else the app's
         baseDir = ManiaFiles.dir(this);
         if (!ManiaFiles.hasData(this)) {
             super.onCreate(savedInstanceState);

@@ -7,6 +7,8 @@
 //   -s123game=s3k|s3|sk   which game: Sonic 3 & Knuckles (from Angel Island), Sonic 3 (ends after Launch Base),
 //                         Sonic & Knuckles (from Mushroom Hill). Each has its own slot file.
 //   -s123slot=0..7        the save slot; -1 = no save
+//   -s123slots=<dir>      the folder (absolute) of the slot file slots-<game>.bin, default <app data>/sonic123; a launcher hosted
+//                         in Sonic Classics keeps its own slots there, apart from the Classics cards
 //   -s123chars=0..4       new game in that slot (or no save) with these characters (0 Sonic & Tails, 1 Sonic,
 //                         2 Tails, 3 Knuckles, 4 Knuckles & Tails); without it the slot is continued
 //   -s123zone=<index>     start zone (data select zone index, 0 = Angel Island .. 13 = Doomsday): for a cleared slot,
@@ -106,6 +108,7 @@ namespace sonic123
 		bool mActive = false;
 		bool mIntro = false;
 		bool mStartPending = false;
+		std::wstring mSlotsDir;			// -s123slots=: the folder of the slot file, with a trailing slash; empty = <app data>/sonic123
 		bool mPaused = false;
 		bool mEnded = false;
 		bool mScriptPaused = false;

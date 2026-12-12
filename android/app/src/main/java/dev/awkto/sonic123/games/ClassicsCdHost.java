@@ -15,6 +15,7 @@ import dev.awkto.sonic123.BuildConfig;
 import dev.awkto.sonic123.Launchers;
 import dev.awkto.sonic123.cd.CdActivity;
 import dev.awkto.sonic123.menu.GameMenuHost;
+import dev.awkto.sonic123.menu.Scope;
 import dev.awkto.sonic123.menu.Slots;
 import dev.awkto.timeflash.FrontHost;
 
@@ -26,8 +27,11 @@ import dev.awkto.timeflash.FrontHost;
 public final class ClassicsCdHost implements FrontHost {
     /** the menus' own settings file, under files/ */
     public static final String PREFS = "menu.cd";
+    /** the save scope of this launcher (menu.Scope): its slots are not the Classics CD card's */
+    public static final String SCOPE = "cd";
 
-    @Override public File gameDir(Context c) { return Slots.cdDir(c); }
+    /** the launcher's own game folder (files/launchers/cd/cd): its saves, settings and a link to Classics' one Data.rsdk */
+    @Override public File gameDir(Context c) { return Slots.cdDir(Scope.wrap(c, SCOPE)); }
 
     @Override public String prefsName() { return PREFS; }
 
@@ -44,12 +48,12 @@ public final class ClassicsCdHost implements FrontHost {
             }
         }
         boolean tails = w.length > 0 && w[w.length - 1].equals("tails");
-        if (slot >= 0) Slots.setLast(c, "cd", slot);
+        if (slot >= 0) Slots.setLast(Scope.wrap(c, SCOPE), "cd", slot);
         c.getSharedPreferences("launcher", Context.MODE_PRIVATE).edit().putString("running", slot >= 0 ? "cd:" + slot : "").commit();
         return new Intent(c, CdActivity.class)
                 .putExtra(CdActivity.EXTRA_START, start == null ? "" : start).putExtra(CdActivity.EXTRA_PLAYER, tails ? 1 : 0)
                 .putExtra(CdActivity.EXTRA_OPEN_MAP, openMap)
-                .putExtra(GameMenuHost.EXTRA_GAME, "cd").putExtra(GameMenuHost.EXTRA_SLOT, slot)
+                .putExtra(GameMenuHost.EXTRA_GAME, "cd").putExtra(GameMenuHost.EXTRA_SCOPE, SCOPE).putExtra(GameMenuHost.EXTRA_SLOT, slot)
                 .putExtra(GameMenuHost.EXTRA_ARGS, new String[0]).putExtra(GameMenuHost.EXTRA_WHO, tails ? "Tails" : "Sonic")
                 .putExtra(GameMenuHost.EXTRA_RETURN, CdMenuActivity.class.getName())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);

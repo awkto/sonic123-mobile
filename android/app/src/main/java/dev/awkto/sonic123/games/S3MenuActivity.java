@@ -2,18 +2,26 @@
 package dev.awkto.sonic123.games;
 
 import android.app.ActivityManager;
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 
 import dev.awkto.sonic123.Launchers;
+import dev.awkto.sonic123.menu.Scope;
 
 /**
  * The Sonic 3 menu inside Sonic Classics: its own task ("Sonic 3" in Recents), main process, not exported (a debug build exports it
  * for adb). All of it is the shared games/s3 menu; the host environment is {@link ClassicsS3Env}.
  */
 public class S3MenuActivity extends dev.awkto.sonic123.games.s3.MenuHostActivity {
+    /** the saves of this launcher are its own: files/launchers/s3 (menu.Scope), not the Classics card's */
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(Scope.wrap(base, "s3"));
+    }
+
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);

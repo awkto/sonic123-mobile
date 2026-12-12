@@ -44,6 +44,8 @@ public final class GameMenuHost {
     public static final String EXTRA_INTRO_DONE = "s123introDone";
     /** #108: this process plays the game's intro before a menu (IntroStart.AIR_ARG): no pad, any tap or key fades it out */
     public static boolean introTap;
+    /** a hosted launcher's own save folder (menu.Scope, files/launchers/&lt;scope&gt;/); absent for the Classics cards */
+    public static final String EXTRA_SCOPE = "s123scope";
     /** per launch, boolean extras: override the noSuperButton / superWithEmeralds statics */
     public static final String EXTRA_NO_SUPER_BUTTON = "s123noSuperBtn", EXTRA_SUPER_EMERALDS = "s123superEmeralds";
 
@@ -181,6 +183,7 @@ public final class GameMenuHost {
 
     public static GameMenuHost attach(Activity a, SurfaceView surface, Engine engine) {
         Intent i = a.getIntent();
+        Scope.setProcess(i != null ? i.getStringExtra(EXTRA_SCOPE) : null); // before anything reads a slot: a launcher's own folder, else the app's
         GameDef g = i != null ? GameDef.byId(i.getStringExtra(EXTRA_GAME) != null ? i.getStringExtra(EXTRA_GAME) : "") : null;
         if (g == null) return null;
         GameMenuHost h = new GameMenuHost(a, g, i.getIntExtra(EXTRA_SLOT, -1), i.getStringExtra(EXTRA_WHO), surface, engine);

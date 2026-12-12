@@ -28,6 +28,7 @@ import dev.awkto.sonic123.menu.Art;
 import dev.awkto.sonic123.menu.GameDef;
 import dev.awkto.sonic123.menu.GameMenuHost;
 import dev.awkto.sonic123.menu.MenuPrefs;
+import dev.awkto.sonic123.menu.Scope;
 import dev.awkto.sonic123.ui.FullScreen;
 import dev.awkto.timeflash.TouchControlsView;
 
@@ -99,6 +100,7 @@ public class CdActivity extends SDLActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         restored = savedInstanceState != null;
+        Scope.setProcess(getIntent().getStringExtra(GameMenuHost.EXTRA_SCOPE)); // the launcher's own game folder (CdFiles.dir), else the app's
         if (!CdFiles.hasData(this)) {
             super.onCreate(savedInstanceState);
             startActivity(new Intent(this, LauncherActivity.class));
