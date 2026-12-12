@@ -372,7 +372,10 @@ public class CdActivity extends SDLActivity {
     private void releasePads() {
         if (padPortrait != null) padPortrait.release();
         if (padLandscape != null) padLandscape.release();
-        padHost.setTouchPad(0);
+        try {
+            nativeSetTouchPad(0);
+        } catch (UnsatisfiedLinkError ignored) {
+        }
     }
 
     // ---------------------------------------------------------------- the menu's pause sheet, slots and settings
