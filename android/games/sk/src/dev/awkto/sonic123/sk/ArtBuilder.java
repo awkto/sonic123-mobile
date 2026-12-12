@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-package dev.awkto.sonicknuckles;
+package dev.awkto.sonic123.sk;
 
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -15,11 +15,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
-import dev.awkto.sonicknuckles.Md.Img;
+import dev.awkto.sonic123.sk.Md.Img;
 
 /** Cuts the menu's pictures out of the imported ROM and A.I.R.'s own data (SkExtract) into files/skart/, as PNG files. */
 final class ArtBuilder {
-    private static final String TAG = "sonicknuckles";
+    private static final String TAG = "sk";
 
     private ArtBuilder() {}
 

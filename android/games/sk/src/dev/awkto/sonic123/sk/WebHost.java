@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-package dev.awkto.sonicknuckles;
+package dev.awkto.sonic123.sk;
 
 import android.annotation.SuppressLint;
 import android.content.Context;

@@ -19,14 +19,14 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
+import dev.awkto.sonic123.sk.SkPaths;
+
 /**
  * The home-screen shortcut: the Sonic &amp; Knuckles logo, cut from the player's own ROM at runtime (art "k-logo"), on the app's red / gold
  * sky and hill, as one adaptive bitmap (the picture inside the middle 66 dp). Plus the long-press shortcuts Continue and New game.
  * Nothing of the game is bundled; without the imported ROM there is no shortcut.
  */
 final class Shortcuts {
-    static final String ACTION_CONTINUE = "dev.awkto.sonicknuckles.CONTINUE", ACTION_NEW = "dev.awkto.sonicknuckles.NEW";
-
     private Shortcuts() {}
 
     static boolean supported(Context c) {
@@ -56,9 +56,9 @@ final class Shortcuts {
         Icon ic = logo != null ? Icon.createWithAdaptiveBitmap(compose(logo)) : Icon.createWithResource(c, R.mipmap.ic_launcher);
         if (hasSave)
             l.add(new ShortcutInfo.Builder(c, "continue").setShortLabel(c.getString(R.string.shortcut_continue)).setLongLabel("Continue your last game").setRank(0).setIcon(ic)
-                    .setIntent(new Intent(ACTION_CONTINUE).setClass(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)).build());
+                    .setIntent(new Intent(SkPaths.env().actionContinue(c)).setClass(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)).build());
         l.add(new ShortcutInfo.Builder(c, "new").setShortLabel(c.getString(R.string.shortcut_new)).setLongLabel("Start a new game").setRank(1).setIcon(ic)
-                .setIntent(new Intent(ACTION_NEW).setClass(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)).build());
+                .setIntent(new Intent(SkPaths.env().actionNew(c)).setClass(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)).build());
         try {
             sm.setDynamicShortcuts(l);
         } catch (Exception ignored) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-package dev.awkto.sonicknuckles;
+package dev.awkto.sonic123.sk;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-import dev.awkto.sonicknuckles.Md.Img;
+import dev.awkto.sonic123.sk.Md.Img;
 
 /**
  * Every picture of the Sonic &amp; Knuckles menu, decoded from the player's own Sonic 3 &amp; Knuckles ROM the way the game loads

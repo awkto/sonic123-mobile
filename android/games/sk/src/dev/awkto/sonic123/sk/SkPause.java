@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-package dev.awkto.sonicknuckles;
+package dev.awkto.sonic123.sk;
 
 import android.app.Activity;
 import android.view.View;
@@ -20,7 +20,7 @@ import dev.awkto.sonic123.menu.MenuPrefs;
  * The pause screen of the game (mockup 9, "Pause"): the same page as the menu in a WebView over the game, in the game's process. Start and
  * Back open it (GameMenuHost's custom pause hook), never A.I.R.'s own pause menu. Options change live.
  */
-final class SkPause implements GameMenuHost.CustomPause {
+public final class SkPause implements GameMenuHost.CustomPause {
     private WebView web;
     private FrameLayout holder;
     private GameMenuHost host;
@@ -58,7 +58,7 @@ final class SkPause implements GameMenuHost.CustomPause {
             web.requestFocus();
             return true;
         } catch (Throwable t) {
-            android.util.Log.w("sonicknuckles", "pause", t);
+            android.util.Log.w("sk", "pause", t);
             return false;
         }
     }
@@ -123,13 +123,13 @@ final class SkPause implements GameMenuHost.CustomPause {
                         return "";
                     }
                     case "soundtrack": {
-                        if (a.optString("op").equals("start")) Soundtrack.start(act); else Soundtrack.delete(act);
+                        SkPaths.env().soundtrack(act, a.optString("op").equals("start"));
                         return "";
                     }
                     default: return "";
                 }
             } catch (Throwable t) {
-                android.util.Log.w("sonicknuckles", "pause bridge " + name, t);
+                android.util.Log.w("sk", "pause bridge " + name, t);
                 return "";
             }
         }
@@ -151,7 +151,7 @@ final class SkPause implements GameMenuHost.CustomPause {
         } catch (NumberFormatException e) {
             if (k.startsWith("skip")) Sonic123Native.setSkipWaiting(v.equals("off") ? 0 : v.equals("on") ? 1 : 2);
         } catch (Throwable t) {
-            android.util.Log.w("sonicknuckles", "live " + k, t);
+            android.util.Log.w("sk", "live " + k, t);
         }
     }
 }

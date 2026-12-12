@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-package dev.awkto.sonicknuckles;
+package dev.awkto.sonic123.sk;
 
 import android.content.Context;
 
@@ -150,7 +150,6 @@ final class SkState {
     }
 
     static JSONObject sound(Context c) throws Exception {
-        Soundtrack.Status st = Soundtrack.status(c);
-        return new JSONObject().put("have", st.state == Soundtrack.DONE).put("state", st.state == Soundtrack.RUNNING ? "downloading" : "none").put("pct", st.percent());
+        return SkPaths.env().soundtrackState(c);
     }
 }
