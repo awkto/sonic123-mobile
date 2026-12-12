@@ -39,6 +39,7 @@ public final class HostTest {
         adoptAndCopy();
         launchPick();
         skPlaces();
+        launcherPolicy();
         System.out.println(checks + " checks, " + fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
     }
@@ -55,6 +56,13 @@ public final class HostTest {
         eq(Arrays.toString(S3kSlots.placesFor(air, meta, "s3k")), "[0, 1, 3, 6, 7]", "s3k: own and free places");
         S3kSlots.setOwner(meta, 3, "sk");
         eq(Arrays.toString(S3kSlots.placesFor(air, meta, "sk")), "[0, 2, 3, 6, 7]", "claiming a free place keeps the list");
+    }
+
+    static void launcherPolicy() {
+        eq(LauncherPolicy.enabled(false, false), Boolean.FALSE, "no data, shown: off");
+        eq(LauncherPolicy.enabled(false, true), Boolean.FALSE, "no data, hidden: off");
+        eq(LauncherPolicy.enabled(true, false), Boolean.TRUE, "data, shown: on");
+        eq(LauncherPolicy.enabled(true, true), Boolean.FALSE, "data, hidden: off");
     }
 
     static void launchPick() {
