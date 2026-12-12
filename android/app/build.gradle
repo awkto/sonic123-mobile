@@ -72,7 +72,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            manifestPlaceholders += [gameMenusExported: 'true']   // adb can start the game menus (am start -n ...)
+        }
         release {
+            manifestPlaceholders += [gameMenusExported: 'false']
             minifyEnabled false
             signingConfig keystore ? signingConfigs.release : signingConfigs.debug
         }
@@ -108,6 +112,9 @@ android {
             java.srcDirs += "${airAndroid}/src/main/java"
             // the menu's and the in-game parts shared by both engines' activities: pause sheet, slots (#9), controls, settings (#24)
             java.srcDirs += '../common/src'
+            // the game menus shared with the standalone apps (games/sk: the Sonic & Knuckles menu, its page under assets/menu/sk)
+            java.srcDirs += '../games/sk/src'
+            assets.srcDirs += '../games/sk/assets'
             // Sonic CD's on-screen controls: TimeFlash's own (its TouchControlsView and MapButton, built from the submodule)
             java.srcDirs += "$buildDir/generated/tfcontrols"
             // the level map's object groups (#10, web/object-groups.json) and the packed A.I.R. data (tools/build-apk.sh)

@@ -110,6 +110,26 @@ public final class S3kSlots {
         if (variant.equals(owner(metaDir, i))) clearOwner(metaDir, i);
     }
 
+    /**
+     * The places a cartridge's own menu (the Sonic &amp; Knuckles launcher) can use, in order: the places it owns, and the free ones
+     * (no owner and no save of another cartridge there). Its menu slot k is the k-th of these.
+     */
+    public static int[] placesFor(File airDir, File metaDir, String variant) {
+        Map8 m = load(metaDir);
+        int[] tmp = new int[PLACES];
+        int n = 0;
+        for (int i = 0; i < PLACES; i++) {
+            String o = m == null ? null : m.owner[i];
+            boolean ok = variant.equals(o);
+            if (!ok && o == null) {
+                ok = true;
+                for (String v : VARIANTS) if (!v.equals(variant) && AirSlotFile.used(AirSlotFile.file(airDir, v), i)) ok = false;
+            }
+            if (ok) tmp[n++] = i;
+        }
+        return java.util.Arrays.copyOf(tmp, n);
+    }
+
     /** make the slot map when there is none (the migration), and say what the list needs */
     public static Result ensure(File airDir, File metaDir, File thumbDir) {
         Map8 m = load(metaDir);

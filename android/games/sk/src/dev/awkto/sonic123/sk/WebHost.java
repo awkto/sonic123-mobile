@@ -15,7 +15,7 @@ import java.io.InputStream;
 import java.util.Collections;
 
 /**
- * The WebView the menu pages run in (the menu and the pause screen). One fake origin serves the app's own pages (assets/menu) and, as
+ * The WebView the menu pages run in (the menu and the pause screen). One fake origin serves the app's own pages (assets/menu/sk) and, as
  * /menu/assets/, the pictures cut from the player's ROM (files/skart); nothing is fetched from the network.
  */
 final class WebHost {
@@ -59,7 +59,7 @@ final class WebHost {
                 if (!f.isFile()) return notFound();
                 in = new FileInputStream(f);
             } else {
-                in = c.getAssets().open("menu/" + rel);
+                in = c.getAssets().open("menu/sk/" + rel); // assets/menu/<game>: the S3 menu will sit next to it in Sonic Classics
             }
             WebResourceResponse r = new WebResourceResponse(mime(rel), "utf-8", in);
             r.setResponseHeaders(Collections.singletonMap("Cache-Control", "no-store"));

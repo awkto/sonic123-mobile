@@ -34,13 +34,22 @@ final class SkState {
 
     private static String charId(int engineId) { return engineId == 3 || engineId == 4 ? "knuckles" : "sonic"; }
 
+    /** the engine place of a menu slot (-1 and below stay as they are: No save, a new slot's defaults) */
+    static int place(Context c, int menuSlot) {
+        return menuSlot < 0 ? menuSlot : SkPaths.env().slotAdapter().engineSlot(c, menuSlot);
+    }
+
     static JSONArray slots(Context c) throws Exception {
+        boolean shared = SkPaths.env().slotAdapter() != MenuEnv.IDENTITY;
+        int was = MenuPrefs.get(c, MenuPrefs.SLOTS);
         MenuPrefs.set(c, MenuPrefs.SLOTS, 1); // the mockup's eight TVs
         Slots.Slot[] all = Slots.read(c, game());
+        if (shared) MenuPrefs.set(c, MenuPrefs.SLOTS, was); // not the host's own slot count
         JSONArray a = new JSONArray();
         File f = Slots.airSlots(c, SkPaths.GAME);
         for (int i = 0; i < 8; i++) {
-            Slots.Slot s = i < all.length ? all[i] : null;
+            int pl = place(c, i);
+            Slots.Slot s = pl >= 0 && pl < all.length ? all[pl] : null;
             if (s == null || s.empty) { a.put(JSONObject.NULL); continue; }
             JSONObject o = new JSONObject();
             o.put("zone", zoneId(s.zoneKey));
@@ -50,7 +59,7 @@ final class SkState {
             o.put("ch", charId(s.character));
             o.put("lives", s.lives);
             o.put("em", s.emMask & 0x7F);
-            byte[] rec = AirSlotFile.read(f, i);
+            byte[] rec = AirSlotFile.read(f, pl);
             o.put("cont", rec != null ? rec[9] & 0xFF : 0);
             o.put("buddy", false);
             if (s.complete) o.put("clear", (charId(s.character).equals("knuckles") ? "zp-cleark" : "zp-clear") + (s.superEmeralds >= 7 ? 1 : 0));
@@ -59,13 +68,13 @@ final class SkState {
         return a;
     }
 
-    /** the slot played last that still has a save, else -1 */
+    /** the menu slot played last that still has a save, else -1 */
     static int last(Context c) {
         String[] l = Slots.last(c);
         if (l != null && SkPaths.GAME.equals(l[0])) {
             try {
                 int i = Integer.parseInt(l[1]);
-                if (i >= 0 && i < 8 && AirSlotFile.used(Slots.airSlots(c, SkPaths.GAME), i)) return i;
+                if (i >= 0 && i < 8 && AirSlotFile.used(Slots.airSlots(c, SkPaths.GAME), i)) return SkPaths.env().slotAdapter().menuSlot(c, i);
             } catch (NumberFormatException ignored) {
             }
         }
@@ -124,12 +133,14 @@ final class SkState {
     /** the engine arguments of a continue / new game / level start (EngineStart, as the main app does) */
     static EngineStart.Launch continueLaunch(Context c, int slot) { return EngineStart.continueSlot(config(c, slot), slot); }
 
+    /** slot: an engine place (or -1, No save) */
     static EngineStart.Launch newLaunch(Context c, int slot, int character) {
         SlotConfig sc = SlotConfig.defaults("s3k", Slots.metaDir(c), slot);
         sc.mode = SkPaths.GAME;
         sc.character = character;
         EngineStart.Launch l = EngineStart.newGame(sc, slot, game().startZone, null);
         if (slot >= 0) {
+            SkPaths.env().slotAdapter().claim(c, slot);
             sc.writeNew(Slots.metaDir(c));
             new File(Slots.thumbDir(c), SkPaths.GAME + "-" + slot + ".png").delete();
         }

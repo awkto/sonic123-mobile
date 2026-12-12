@@ -7,12 +7,23 @@ import android.webkit.WebView;
 
 /**
  * Sonic Classics' Application. A WebView (the embedded games' pause pages) can only be used by one process per data directory,
- * so every process other than the main one gets its own suffix (":air" -> "air").
+ * so every process other than the main one gets its own suffix (":air" -> "air"). It also installs the shared game menus'
+ * environments (main process) and registers their pause skins (":air").
  */
 public class S123App extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        String proc = Build.VERSION.SDK_INT >= 28 ? getProcessName() : null;
+        if (proc == null || proc.equals(getPackageName())) {
+            // the shared game menus' environments (games/<id>): they run in the main process
+            dev.awkto.sonic123.sk.SkPaths.install(new dev.awkto.sonic123.games.ClassicsSkEnv());
+        }
+        if (proc != null && proc.endsWith(":air")) {
+            // the pause skins a menu names in its launch intent (GameMenuHost.EXTRA_SKIN); without one the native sheet shows
+            dev.awkto.sonic123.menu.GameMenuHost.registerSkin(dev.awkto.sonic123.games.ClassicsSkEnv.SKIN, dev.awkto.sonic123.sk.SkPause.factory());
+            dev.awkto.sonic123.sk.SkPaths.install(new dev.awkto.sonic123.games.ClassicsSkEnv()); // the pause page reads the env too (art dir, soundtrack)
+        }
         if (Build.VERSION.SDK_INT >= 28) {
             String p = getProcessName();
             int c = p != null ? p.indexOf(':') : -1;

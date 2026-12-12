@@ -24,7 +24,7 @@ public final class DataImporter {
     private DataImporter() {}
 
     /** the Sonic 3 & Knuckles ROM for A.I.R.: where A.I.R. keeps its copy (its app data = getExternalFilesDir) */
-    public static File romFile(Activity act) {
+    public static File romFile(android.content.Context act) {
         File ext = act.getExternalFilesDir(null);
         return new File(ext != null ? ext : act.getFilesDir(), "Sonic_Knuckles_wSonic3.bin");
     }
