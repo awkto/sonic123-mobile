@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-package dev.awkto.sonic3;
+package dev.awkto.sonic123.games.s3;
 
 import android.app.Activity;
 import android.graphics.Rect;
@@ -24,7 +24,7 @@ import dev.awkto.sonic123.ui.FullScreen;
  * pad's START) reach it through GameMenuHost, which pauses the engine first and never lets A.I.R.'s own pause menu show. Options changes
  * apply to the running game at once.
  */
-final class PauseSkin implements GameMenuHost.PauseSkin {
+public final class PauseSkin implements GameMenuHost.PauseSkin {
     private WebView web;          // kept between pauses: the page is loaded once
     private boolean loaded;
 

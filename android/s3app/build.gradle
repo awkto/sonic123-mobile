@@ -77,6 +77,9 @@ android {
             java.srcDirs += "${airAndroid}/src/main/java"
             // the menu's and the in-game parts shared with Sonic Classics: pause host, slots, controls, settings
             java.srcDirs += '../common/src'
+            // the Sonic 3 menu (WebView host, state, art extraction, pause page) and its page, shared with Sonic Classics: see MenuEnv
+            java.srcDirs += '../games/s3/src'
+            assets.srcDirs += '../games/s3/assets'
             // the packed A.I.R. data (tools/build-s3app.sh) and the licence texts
             assets.srcDirs += "$buildDir/generated/s3assets"
             assets.srcDirs += 'air-assets'

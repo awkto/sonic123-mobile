@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-package dev.awkto.sonic3;
+package dev.awkto.sonic123.games.s3;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
@@ -20,7 +20,7 @@ import java.util.Map;
 
 /**
  * The menu page (assets/menu: html, css, js: drawn by hand, no game art) in a WebView whose pictures come from the extracted ROM art
- * (files/art-s3, requested as assets/&lt;name&gt;.png). Used by the menu activity and by the pause screen over the game. Everything
+ * (the art folder, requested as assets/&lt;name&gt;.png). Used by the menu activity and by the pause screen over the game. Everything
  * is served from one fixed address through shouldInterceptRequest, so the page never touches the network.
  */
 final class PageView {

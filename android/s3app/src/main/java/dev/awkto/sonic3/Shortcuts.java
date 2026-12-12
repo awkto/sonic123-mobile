@@ -16,6 +16,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
+import dev.awkto.sonic123.games.s3.ArtStore;
 import dev.awkto.sonic123.menu.Slots;
 
 /**

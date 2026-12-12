@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import dev.awkto.sonic3.art.*;
+import dev.awkto.sonic123.games.s3.art.*;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
