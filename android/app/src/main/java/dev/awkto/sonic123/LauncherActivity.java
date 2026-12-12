@@ -221,6 +221,7 @@ public class LauncherActivity extends Activity {
     private void extractCdArt() {
         new Thread(() -> {
             CdArt.extract(art, CdFiles.dataFile(this));
+            Launchers.syncShortcuts(this);
             runOnUiThread(this::render);
         }).start();
     }
