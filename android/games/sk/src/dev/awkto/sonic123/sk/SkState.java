@@ -11,6 +11,7 @@ import java.io.File;
 import dev.awkto.sonic123.menu.AirSlotFile;
 import dev.awkto.sonic123.menu.EngineStart;
 import dev.awkto.sonic123.menu.GameDef;
+import dev.awkto.sonic123.menu.IntroStart;
 import dev.awkto.sonic123.menu.MenuPrefs;
 import dev.awkto.sonic123.menu.PlayModes;
 import dev.awkto.sonic123.menu.SlotConfig;
@@ -93,6 +94,18 @@ final class SkState {
         return sc;
     }
 
+    /** #108: the menu option "Play intro on start" (on by default) */
+    static boolean introOn(Context c) {
+        String k = IntroStart.prefKey(SkPaths.GAME);
+        return IntroStart.optionOn(MenuPrefs.has(c, k) ? MenuPrefs.getInt(c, k, 1) : null);
+    }
+
+    /** #108: A.I.R.'s intro arguments with the volume sliders */
+    static String[] introArgs(Context c) {
+        return IntroStart.airArgs(SkPaths.GAME, MenuPrefs.volumeSet(c, MenuPrefs.MUSIC_VOLUME) ? MenuPrefs.volume(c, MenuPrefs.MUSIC_VOLUME) : null,
+                MenuPrefs.volumeSet(c, MenuPrefs.SFX_VOLUME) ? MenuPrefs.volume(c, MenuPrefs.SFX_VOLUME) : null);
+    }
+
     static JSONObject options(Context c, int slot) throws Exception {
         JSONObject o = new JSONObject();
         o.put("zoom", MenuPrefs.get(c, MenuPrefs.ZOOM) >= 1 ? 2 : 1);
@@ -102,6 +115,7 @@ final class SkState {
         o.put("skipCut", sk);
         o.put("music", MenuPrefs.volume(c, MenuPrefs.MUSIC_VOLUME) / 10);
         o.put("sfx", MenuPrefs.volume(c, MenuPrefs.SFX_VOLUME) / 10);
+        o.put("intro", introOn(c));
         int jv = 100;
         try { jv = Integer.parseInt(config(c, slot).get(PlayModes.JUMP_VOL)); } catch (NumberFormatException ignored) {}
         o.put("jump", Math.max(0, Math.min(10, jv / 10)));
@@ -118,6 +132,7 @@ final class SkState {
             case "skipEnd": case "skipCut": MenuPrefs.set(c, MenuPrefs.SKIP, v.equals("off") ? 0 : v.equals("on") ? 1 : 2); break;
             case "music": MenuPrefs.setVolume(c, MenuPrefs.MUSIC_VOLUME, n * 10); break;
             case "sfx": MenuPrefs.setVolume(c, MenuPrefs.SFX_VOLUME, n * 10); break;
+            case "intro": MenuPrefs.putInt(c, IntroStart.prefKey(SkPaths.GAME), n > 0 || v.equals("true") ? 1 : 0); break; // #108
             case "jump": {
                 SlotConfig sc = config(c, slot);
                 sc.set(PlayModes.JUMP_VOL, n >= 10 ? "100" : n >= 5 ? "50" : "20");

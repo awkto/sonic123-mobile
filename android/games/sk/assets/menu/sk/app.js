@@ -87,7 +87,7 @@
     nosaveCh: G.chars[0].id, titleCh: 0,
     ng: { lead: G.chars[0].lead === 'sonic' ? G.chars[0].id : G.chars[0].id, buddy: true, slot: 3 },
     lv: { zone: G.zones[0].id, act: 1 },
-    o: { zoom: 1, ff: 3, skipEnd: 'auto', skipCut: 'auto', music: 10, sfx: 10, jump: 10, assist: false, side: 'helper', air: {} },
+    o: { zoom: 1, ff: 3, skipEnd: 'auto', skipCut: 'auto', music: 10, sfx: 10, jump: 10, assist: false, side: 'helper', intro: true, air: {} },
     p: { sel: 0, assist: false }, main: 0, track: 0, mapFrom: 'extras', bsStage: 1, pz: null, optSlot: -2
   };
   /** the native state into the page: slots, the slot played last, options, the game being played (pause), what the setup needs */
@@ -306,6 +306,7 @@
       '<div class="card opt">' + bm('FAST FORWARD', 'b', 2) + '<div style="margin-top:8px">' + seg('ff', [[2, '2X'], [3, '3X'], [4, '4X']]) + '</div><p class="hint">While the button is held. The music keeps its pitch.</p></div>' +
       '<span id="o-skip"></span>' + sect('SKIP') + '<div class="card opt">' + bm('END OF ACT', 'b', 2) + '<div style="margin-top:8px">' + seg('skipEnd', [['auto', 'AUTO'], ['on', 'ON'], ['off', 'OFF']]) + '</div><p class="hint">Off, on a button press, or automatic: the score tally, the capsule and the title cards.</p></div>' +
       '<div class="card opt">' + bm('CUTSCENES', 'b', 2) + '<div style="margin-top:8px">' + seg('skipCut', [['auto', 'AUTO'], ['on', 'ON'], ['off', 'OFF']]) + '</div><p class="hint">' + (S3 ? 'Knuckles\' ambushes and the zone intros' : 'The Knuckles and Eggrobo scenes') + ', same rule (one setting in the game).</p></div>' +
+      '<button class="card toggle" data-a="optb" data-k="intro" aria-pressed="' + !!o.intro + '"><span class="row"><span>' + bm('PLAY INTRO ON START', 'b', 2) + '<span class="hint" style="display:block">The SEGA logo and the title with its music when the app opens. One tap skips it.</span></span></span>' + onoff(!!o.intro) + '</button>' +
       '<span id="o-sound"></span>' + sect('SOUND') + vol('music', 'MUSIC', 'mon-super') + vol('sfx', 'SOUND FX', 'mon-ring') + vol('jump', 'JUMP', 'mon-shoes') +
       '<span id="o-buddy"></span>' + sect(S3 ? 'TAILS' : 'BUDDY') + (S3 ?
         '<button class="card toggle" data-a="optb" data-k="assist" aria-pressed="' + o.assist + '"><span class="row">' + im('life-tails', 1) + '<span>' + bm('TAILS ASSIST', 'b', 2) + '<span class="hint" style="display:block">Tails flies in and carries you over pits</span></span></span>' + onoff(o.assist) + '</button>' +
@@ -485,6 +486,7 @@
       case 'lva': S.lv.act = +d.n; render(true); break;
       case 'lvgo': NB.call('level', { zone: S.lv.zone, act: S.lv.act, ch: charOf(S.sel >= 0 && S.sel < 8 ? S.sel : -1) }); break;
       case 'opt': o[d.k] = typeof o[d.k] === 'number' ? +d.v : d.v; NB.call('opt', { k: d.k, v: o[d.k], slot: S.optSlot }); render(true); break;
+      case 'optb': o[d.k] = !o[d.k]; NB.call('opt', { k: d.k, v: o[d.k] ? 1 : 0, slot: S.optSlot }); render(true); break;
       case 'vol':
         if (d.k === 'jump') { var ji = JUMPS.indexOf(o.jump); if (ji < 0) ji = 2; o.jump = JUMPS[Math.max(0, Math.min(2, ji + (+d.d)))]; }
         else o[d.k] = Math.max(0, Math.min(10, o[d.k] + (+d.d)));

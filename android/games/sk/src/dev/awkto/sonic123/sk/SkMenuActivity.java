@@ -28,6 +28,7 @@ import java.io.InputStream;
 import dev.awkto.sonic123.menu.EngineStart;
 import dev.awkto.sonic123.menu.GameDef;
 import dev.awkto.sonic123.menu.GameMenuHost;
+import dev.awkto.sonic123.menu.IntroStart;
 import dev.awkto.sonic123.menu.Slots;
 
 /**
@@ -60,6 +61,29 @@ public abstract class SkMenuActivity extends Activity {
         pendingAction = actionOf(getIntent());
         startUp();
         web.loadUrl(WebHost.START);
+        if (b == null && introDue(getIntent())) playIntro(); // #108: the page loads underneath
+    }
+
+    /** #108: a fresh start from the app drawer plays the game's own intro first (IntroStart.shouldPlay) */
+    private boolean introDue(Intent i) {
+        boolean drawer = i != null && Intent.ACTION_MAIN.equals(i.getAction()) && i.hasCategory(Intent.CATEGORY_LAUNCHER);
+        boolean running = false;
+        ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        if (am != null && am.getRunningAppProcesses() != null)
+            for (ActivityManager.RunningAppProcessInfo p : am.getRunningAppProcesses())
+                if (p.processName.equals(getPackageName() + ":air")) running = true;
+        return IntroStart.shouldPlay(drawer, true, SkState.introOn(this), SkPaths.rom(this).isFile() && SkPaths.artReady(this), running);
+    }
+
+    /** A.I.R.'s SEGA logo and title with its music over this menu (same task); GameMenuHost hands back with EXTRA_INTRO_DONE */
+    private void playIntro() {
+        Intent i = new Intent(this, GameActivity.class)
+                .putExtra(GameMenuHost.EXTRA_GAME, SkPaths.GAME).putExtra(GameMenuHost.EXTRA_SLOT, -1)
+                .putExtra(GameMenuHost.EXTRA_ARGS, SkState.introArgs(this))
+                .putExtra(GameMenuHost.EXTRA_RETURN, env().launcher(this).getClassName())
+                .addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        startActivity(i);
+        overridePendingTransition(0, 0);
     }
 
     /** debug builds only: run a script from an intent extra (screenshot loops) */
@@ -71,6 +95,7 @@ public abstract class SkMenuActivity extends Activity {
 
     private String actionOf(Intent i) {
         String a = i != null ? i.getAction() : null;
+        if (i != null && i.getBooleanExtra(GameMenuHost.EXTRA_INTRO_DONE, false)) return "intro"; // #108: the game's title was the title
         return env().actionContinue(this).equals(a) || env().actionNew(this).equals(a) ? a : null;
     }
 
@@ -99,7 +124,8 @@ public abstract class SkMenuActivity extends Activity {
         String a = pendingAction;
         pendingAction = null;
         if (a == null || !SkPaths.artReady(this)) return;
-        if (env().actionContinue(this).equals(a)) {
+        if (a.equals("intro")) js("window.__go&&window.__go('main')");
+        else if (env().actionContinue(this).equals(a)) {
             int s = SkState.last(this);
             int pl = SkState.place(this, s);
             if (s >= 0 && pl >= 0) play(SkState.continueLaunch(this, pl), pl, who(s));
