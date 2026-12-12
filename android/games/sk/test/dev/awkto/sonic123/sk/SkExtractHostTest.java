@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-package dev.awkto.sonicknuckles;
+package dev.awkto.sonic123.sk;
 
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.imageio.ImageIO;
 
-import dev.awkto.sonicknuckles.Md.Img;
+import dev.awkto.sonic123.sk.Md.Img;
 
 /**
  * Host test of the art extractor: java ... SkExtractHostTest ROM AIR_DIR OUT_DIR [REFERENCE_DIR]. AIR_DIR holds A.I.R.'s data

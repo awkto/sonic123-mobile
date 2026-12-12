@@ -77,6 +77,9 @@ android {
             java.srcDirs += "${airAndroid}/src/main/java"
             // the shared pause sheet host, slots, settings and pad (android/common), unchanged
             java.srcDirs += '../common/src'
+            // the Sonic & Knuckles menu shared with other apps (games/sk): the code behind MenuEnv, and assets/menu
+            java.srcDirs += '../games/sk/src'
+            assets.srcDirs += '../games/sk/assets'
             // the packed A.I.R. data (tools/skapp/build-apk.sh)
             assets.srcDirs += 'air-assets'
             assets.srcDirs += "$buildDir/generated/skassets"

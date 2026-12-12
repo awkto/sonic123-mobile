@@ -26,7 +26,7 @@ rm -rf "$ASSETS"; mkdir -p "$ASSETS/data"
 cp "$M/enginedata.bin" "$M/gamedata.bin" "$M/audiodata.bin" "$M/metadata.json" "$M/scripts.bin" "$ASSETS/data/"
 cp "$S/_master_image_template/config.json" "$ASSETS/"
 
-if find "$APP/src" "$ASSETS" -iname '*.rsdk' -o -iname 'SData.bin' -o -iname 'Sonic_Knuckles_wSonic3.bin' -o -iname '*.ogg' -o -iname '*.ogv' | grep -q .; then
+if find "$APP/src" "$ROOT/android/games/sk" "$ASSETS" -iname '*.rsdk' -o -iname 'SData.bin' -o -iname 'Sonic_Knuckles_wSonic3.bin' -o -iname '*.ogg' -o -iname '*.ogv' | grep -q .; then
   echo "ERROR: game data in the app sources" >&2; exit 1
 fi
 
