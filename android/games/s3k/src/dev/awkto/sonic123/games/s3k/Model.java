@@ -283,7 +283,8 @@ public final class Model {
 
     /** A.I.R.'s SEGA logo and title with its music over this menu (same task); GameMenuHost hands back with EXTRA_INTRO_DONE */
     public static void playIntro(Activity a) {
-        String[] args = IntroStart.airArgs("s3", // A.I.R. has Sonic 3's title intro only MenuPrefs.volumeSet(a, MenuPrefs.MUSIC_VOLUME) ? MenuPrefs.volume(a, MenuPrefs.MUSIC_VOLUME) : null,
+        // A.I.R. has Sonic 3's title intro only
+        String[] args = IntroStart.airArgs("s3", MenuPrefs.volumeSet(a, MenuPrefs.MUSIC_VOLUME) ? MenuPrefs.volume(a, MenuPrefs.MUSIC_VOLUME) : null,
                 MenuPrefs.volumeSet(a, MenuPrefs.SFX_VOLUME) ? MenuPrefs.volume(a, MenuPrefs.SFX_VOLUME) : null);
         setRunning(a, "");
         Intent i = new Intent(a, GameActivity.class)
