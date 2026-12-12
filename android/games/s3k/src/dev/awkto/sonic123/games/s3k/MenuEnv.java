@@ -40,6 +40,9 @@ public interface MenuEnv {
     /** the pause skin registered in the game process (GameMenuHost.registerSkin) for a game of a mode (s3, sk, s3k): the Sonic 3 or the S&amp;K pause page; null: none */
     default String skinFor(String mode) { return null; }
 
+    /** the pictures the pause pages of skinFor need (each page reads its own menu's art); worker thread, called when the menu opens */
+    default void prepareSkins(Context c) {}
+
     /** an action or extra key of this app: the package name, a dot and the name */
     default String action(Context c, String name) { return c.getPackageName() + "." + name; }
 

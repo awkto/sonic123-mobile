@@ -54,6 +54,10 @@ public abstract class MenuHostActivity extends Activity implements Bridge.Host {
         if (ArtStore.rom(this).isFile() && !ArtStore.ready(this)) extractThenLoad();
         else loadPage();
         if (b == null && Model.introDue(this, getIntent(), true)) Model.playIntro(this); // #108: the page loads underneath
+        if (ArtStore.rom(this).isFile()) { // the S3 and S&K pause pages read their own menus' art: cut it now if those menus never opened
+            final android.content.Context app = getApplicationContext();
+            new Thread(() -> MenuEnv.get().prepareSkins(app)).start();
+        }
     }
 
     @Override
