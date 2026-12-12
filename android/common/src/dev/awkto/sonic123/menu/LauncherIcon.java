@@ -34,6 +34,10 @@ public final class LauncherIcon {
         public static final Style S3 = new Style("Sonic 3", new int[] { 0xFF0B2A6B, 0xFF1F7FD6, 0xFF9BE3FF },
                 0xE6FFF2B0, 0xFF2F9E3A, 0xFF14552A, 0xFFFFD23A);
 
+        /** Sonic 3 &amp; Knuckles: Sonic 3's blue sky into S&amp;K's dusk, S&amp;K's red checkered hill with Angel Island's green rim */
+        public static final Style S3K = new Style("Sonic 3 & Knuckles", new int[] { 0xFF0B2A6B, 0xFF6A2E9A, 0xFFFF8A47 },
+                0xE6FFF2B0, 0xFFB3202E, 0xFF5E0F24, 0xFF7BE05A);
+
         /** Sonic 1: Green Hill's blue sky and checkered brown hill with a gold rim */
         public static final Style S1 = new Style("Sonic 1", new int[] { 0xFF1038B8, 0xFF2878E8, 0xFF90D0F8 },
                 0xE6FFF2B0, 0xFFC86820, 0xFF683010, 0xFFFFD23A);
@@ -52,7 +56,7 @@ public final class LauncherIcon {
 
         /** the style of a skin / game id, or null */
         public static Style byId(String id) {
-            return "sk".equals(id) ? SK : "s3".equals(id) ? S3 : "s1".equals(id) ? S1 : "s2".equals(id) ? S2 : "mania".equals(id) ? MANIA : "cd".equals(id) ? CD : null;
+            return "sk".equals(id) ? SK : "s3".equals(id) ? S3 : "s3k".equals(id) ? S3K : "s1".equals(id) ? S1 : "s2".equals(id) ? S2 : "mania".equals(id) ? MANIA : "cd".equals(id) ? CD : null;
         }
     }
 

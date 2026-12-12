@@ -128,6 +128,29 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Sonic 3 & Knuckles (games/s3k): each save slot plays Sonic 3, Sonic & Knuckles or Sonic 3 & Knuckles; own task and saves -->
+        <activity
+            android:name=".games.S3kMenuActivity"
+            android:label="Sonic 3 &amp; Knuckles"
+            android:taskAffinity="${applicationId}.g.s3k"
+            android:exported="${gameMenusExported}"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode" />
+
+        <activity-alias
+            android:name=".g.S3kLauncher"
+            android:targetActivity=".games.S3kMenuActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/launcher_s3k"
+            android:icon="@mipmap/ic_g_s3k">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- Sonic CD: TimeFlash's menus (library tfmenus) in their own task; its settings page stays in that task -->
         <activity
             android:name=".games.CdMenuActivity"

@@ -296,6 +296,15 @@ public final class S3Art {
         save(air("sprites/titlescreen/title_background.bmp").opaque(), "air-title-bg");
         sp("t-banner", tv, 0x3501e0, 0, tp, 3, 0x500);
         sp("t-tm", tv, 0x3501e0, 1, tp, 3, 0x500);
+        // the Sonic 3 & Knuckles title (#109): Sonic 3's plus one object, the "& Knuckles" logo (fn00496a: mapping 0x0049ae frame 0,
+        // art 0x0d6498 at VRAM 0x9800, attributes 0xe4c0), drawn at the banner's x and the banner's y + 0x5c; logo-s3k = both as one picture
+        Img kn = sp("t-knuckles", tv, 0x0049ae, 0, tp, 3, 0x4c0), bn = keep.get("t-banner");
+        int[] bb = g.bounds(0x3501e0, 0), kb = g.bounds(0x0049ae, 0);
+        int ky = kb[1] + 0x5c, x0 = Math.min(bb[0], kb[0]), y0 = Math.min(bb[1], ky);
+        Img both = new Img(Math.max(bb[0] + bn.w, kb[0] + kn.w) - x0, Math.max(bb[1] + bn.h, ky + kn.h) - y0);
+        both.over(bn, bb[0] - x0, bb[1] - y0);
+        both.over(kn, kb[0] - x0, ky - y0);
+        save(both, "logo-s3k");
         for (int f = 0; f < 4; f++) sp("t-hand" + f, tv, 0x004f8c, f, tp, 1, 0x400);
         for (int f = 0; f < 6; f++) sp("t-tornado" + f, tv, 0x004fe8, f, tp, 3, 0x400);
         String[] nm = { "t-menu0", "t-menu1", "t-sound", "t-sega" };
