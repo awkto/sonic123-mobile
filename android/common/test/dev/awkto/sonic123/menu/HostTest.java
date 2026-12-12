@@ -40,6 +40,7 @@ public final class HostTest {
         launchPick();
         skPlaces();
         launcherPolicy();
+        s3Places();
         System.out.println(checks + " checks, " + fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
     }
@@ -56,6 +57,27 @@ public final class HostTest {
         eq(Arrays.toString(S3kSlots.placesFor(air, meta, "s3k")), "[0, 1, 3, 6, 7]", "s3k: own and free places");
         S3kSlots.setOwner(meta, 3, "sk");
         eq(Arrays.toString(S3kSlots.placesFor(air, meta, "sk")), "[0, 2, 3, 6, 7]", "claiming a free place keeps the list");
+    }
+
+    static void s3Places() throws Exception {
+        File air = tmp(), meta = tmp();
+        int[] p = S3kSlots.placesFor(air, meta, "s3");
+        eq(Arrays.toString(p), "[0, 1, 2, 3, 4, 5, 6, 7]", "fresh: all places free for s3");
+        eq(PlaceMap.place(p, 3), 3, "fresh: menu slot 3 is place 3");
+        S3kSlots.setOwner(meta, 0, "s3k");
+        S3kSlots.setOwner(meta, 2, "sk");
+        S3kSlots.setOwner(meta, 3, "s3");
+        AirSlotFile.write(AirSlotFile.file(air, "sk"), 5, rec(0, 0, 0, 3));
+        p = S3kSlots.placesFor(air, meta, "s3");
+        eq(Arrays.toString(p), "[1, 3, 4, 6, 7]", "owned by s3k/sk and a free place with an sk save are skipped");
+        eq(PlaceMap.place(p, 0), 1, "menu slot 0 is place 1");
+        eq(PlaceMap.place(p, 4), 7, "menu slot 4 is place 7");
+        eq(PlaceMap.place(p, 5), -1, "menu slot 5 has no place");
+        eq(PlaceMap.place(p, -1), -1, "No save stays -1");
+        eq(PlaceMap.menuSlot(p, 6), 3, "place 6 is menu slot 3");
+        eq(PlaceMap.menuSlot(p, 0), -1, "place 0 (s3k) is not shown");
+        eq(PlaceMap.menuSlot(p, -1), -1, "no place stays -1");
+        for (int k = 0; k < p.length; k++) eq(PlaceMap.menuSlot(p, PlaceMap.place(p, k)), k, "round trip " + k);
     }
 
     static void launcherPolicy() {

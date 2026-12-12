@@ -34,8 +34,17 @@ public interface MenuEnv {
     /** the app's version, shown on the page */
     String versionName(Context c);
 
-    /** menu slot (0..7) to the save slot the shared Slots code reads and writes; the standalone app uses the identity */
+    /** menu slot (0..7) to the save slot the shared Slots code reads and writes (-1: none); the standalone app uses the identity */
     int slot(int menuSlot);
+
+    /** the save slot (a place of the card) back to its menu slot, -1 when the menu does not show it; the inverse of {@link #slot} */
+    default int menuSlot(int place) { return place; }
+
+    /** true when the slots are a share of a bigger list (Sonic Classics' card): the menu then leaves the host's own slot count alone, and a menu slot with no place ({@link #slot} = -1) is empty and cannot start a game */
+    default boolean sharedSlots() { return false; }
+
+    /** the id of the pause skin registered in the game process for this app's launches (GameMenuHost.registerSkin), null: the app sets its own static skin */
+    default String skinId() { return null; }
 
     /** an action or extra key of this app: the package name, a dot and the name */
     default String action(Context c, String name) { return c.getPackageName() + "." + name; }

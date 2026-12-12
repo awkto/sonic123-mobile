@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">Sonic Classics</string>
     <string name="launcher_sk">S&amp;K Classics</string>
+    <string name="launcher_s3">S3 Classics</string>
     <string name="launcher_mania">Mania Classics</string>
 </resources>

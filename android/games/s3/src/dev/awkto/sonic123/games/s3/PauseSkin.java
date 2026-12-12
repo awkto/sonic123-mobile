@@ -95,7 +95,7 @@ public final class PauseSkin implements GameMenuHost.PauseSkin {
                 } catch (Throwable ignored) {
                 }
                 return new JSONObject().put("zone", Model.ZONES[z]).put("act", key >= 0 ? (key & 0xFF) + 1 : 1).put("ch", Model.charId(ch))
-                        .put("lives", Math.max(0, lives)).put("em", Math.max(0, eng.emeralds()) & 0x7F).put("slot", ctl.slot())
+                        .put("lives", Math.max(0, lives)).put("em", Math.max(0, eng.emeralds()) & 0x7F).put("slot", MenuEnv.get().menuSlot(ctl.slot()))
                         .put("tails", PlayModes.hasTailsSidekick("s3k", "s3", ch, -1)).put("assist", sc.on(PlayModes.FLIGHT_ASSIST))
                         .put("map", eng.hasMap()).put("restart", eng.canRestart());
             }
