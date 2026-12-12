@@ -34,6 +34,7 @@
         android:icon="${appIcon}"
         android:allowBackup="true"
         android:hardwareAccelerated="true"
+        android:largeHeap="true"
         android:appCategory="game"
         android:isGame="true"
         android:enableOnBackInvokedCallback="false"
@@ -121,6 +122,28 @@
             android:exported="true"
             android:label="@string/launcher_s3"
             android:icon="@mipmap/ic_g_s3">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity
+            android:name=".games.S1MenuActivity"
+            android:label="Sonic 1"
+            android:taskAffinity="${applicationId}.g.s1"
+            android:exported="${gameMenusExported}"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode" />
+
+        <activity-alias
+            android:name=".g.S1Launcher"
+            android:targetActivity=".games.S1MenuActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/launcher_s1"
+            android:icon="@mipmap/ic_g_s1">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
