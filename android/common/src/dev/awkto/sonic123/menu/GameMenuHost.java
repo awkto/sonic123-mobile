@@ -34,6 +34,29 @@ public final class GameMenuHost {
     public static final String EXTRA_GAME = "s123game", EXTRA_SLOT = "s123slot", EXTRA_ARGS = "s123menuArgs", EXTRA_WHO = "s123who";
     public static final int STATE_PAUSED = 1, STATE_ENDED = 2, STATE_STAGE = 4, STATE_COMPLETE = 8;
 
+    /** the activity the pause sheet's "quit" returns to (the standalone apps name their own); the default is Sonic Classics' menu */
+    public static String launcherClass = "dev.awkto.sonic123.LauncherActivity";
+
+    /**
+     * An app's own pause screen instead of the sheet (the standalone apps, #86): set before a game starts, null = the sheet. The
+     * engine is paused already when show() is called; the screen ends with one of the host's custom* calls.
+     */
+    public interface CustomPause {
+        /** put the screen up over the activity; false = not available, the sheet shows */
+        boolean show(Activity act, GameMenuHost host);
+        /** Back while it is up: true = it went back a page itself, false = the host resumes the game */
+        boolean back();
+        /** take the screen down (resume, restart, leaving) */
+        void close();
+    }
+
+    public static CustomPause customPause;
+    /** the standalone apps play with JUMP alone on the right (the second press in mid-air transforms): no SUPER button */
+    public static boolean noSuperButton;
+    /** with noSuperButton: SUPER still shows while the player can transform (all 7 Chaos Emeralds), the pad polls this */
+    public static boolean superWithEmeralds;
+    private boolean customUp;
+
     /** what the host needs from an engine */
     public interface Engine {
         int state();
@@ -127,7 +150,7 @@ public final class GameMenuHost {
                 String w = engine.where();
                 if (w != null) lastAct = w;
             }
-            if (paused && sheet == null && !settingsOpen) {
+            if (paused && sheet == null && !settingsOpen && !customUp) {
                 stopClock();
                 showPause();
             } else if (!paused && resumed && !settingsOpen && playStart < 0) {
@@ -159,6 +182,10 @@ public final class GameMenuHost {
             backToMenu();
             return true;
         }
+        if (customUp) {
+            if (!customPause.back()) customResume();
+            return true;
+        }
         if (sheet != null) {
             if (page != 0) toPause();
             else resume();
@@ -178,6 +205,10 @@ public final class GameMenuHost {
      */
     public boolean onStart() {
         if (intro) return false;
+        if (customUp) {
+            customResume();
+            return true;
+        }
         if (sheet != null) {
             resume();
             return true;
@@ -193,7 +224,51 @@ public final class GameMenuHost {
 
     /** the pause sheet (or its settings) is up */
     public boolean sheetOpen() {
-        return sheet != null || settingsOpen;
+        return sheet != null || settingsOpen || customUp;
+    }
+
+    // ---------------------------------------------------------------- an app's own pause screen (CustomPause)
+    public Engine engine() { return engine; }
+    public GameDef game() { return game; }
+    public int slot() { return slot; }
+    public String who() { return who; }
+    /** the act being played, "Mushroom Hill Zone 1" (null before the first act) */
+    public String lastAct() { return lastAct; }
+
+    private void customClose() {
+        if (!customUp) return;
+        customUp = false;
+        try {
+            customPause.close();
+        } catch (Throwable t) {
+            Log.w(TAG, "custom pause", t);
+        }
+    }
+
+    /** Resume from the app's pause screen */
+    public void customResume() {
+        customClose();
+        resumeEngine();
+    }
+
+    /** Restart the act */
+    public void customRestart() {
+        customClose();
+        engine.request(2);
+    }
+
+    /** the level map: the game resumes, the map takes over */
+    public void customMap() {
+        customClose();
+        engine.openMap();
+    }
+
+    /** Save and quit to the app's menu */
+    public void customQuit() {
+        customClose();
+        stopClock();
+        saveMeta();
+        backToMenu();
     }
 
     /** the game is over without the sheet (Sonic Mania: the engine's loop ended): record the time and go back to the menu */
@@ -266,6 +341,15 @@ public final class GameMenuHost {
     private void showPause() {
         capture();
         saveMeta();
+        if (customPause != null && !customUp) {
+            try {
+                customUp = customPause.show(act, this);
+            } catch (Throwable t) {
+                Log.w(TAG, "custom pause", t);
+                customUp = false;
+            }
+            if (customUp) return;
+        }
         ViewGroup root = (ViewGroup) act.getWindow().getDecorView();
         page = 0;
         sheet = new Sheet(ui, root, true).onDismiss(this::resumeEngine).intercept(() -> {
@@ -712,6 +796,7 @@ public final class GameMenuHost {
     private void close() {
         if (sheet != null) sheet.close();
         sheet = null;
+        customClose();
     }
 
     private void resume() {
@@ -775,7 +860,7 @@ public final class GameMenuHost {
         }
         // back to the slots, or to Extras after an intro or a game's own menus (Sonic Mania menus)
         boolean toTab = intro || menusOnly;
-        Intent i = new Intent().setComponent(new ComponentName(act.getPackageName(), "dev.awkto.sonic123.LauncherActivity"))
+        Intent i = new Intent().setComponent(new ComponentName(act.getPackageName(), launcherClass))
                 .putExtra(toTab ? "openTab" : "openSlots", toTab ? "extras" : game.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         try {
             act.startActivity(i);

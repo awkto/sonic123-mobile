@@ -40,3 +40,6 @@ dist-web/
 
 # the personal build's launcher icon, made at build time from the player's own data (tools/personal-icon)
 android/app/src/personal/res/mipmap-*dpi/ic_launcher_cd_*.png
+
+# standalone apps: the packed A.I.R. data copied in by tools/skapp/build-apk.sh
+/android/skapp/air-assets/

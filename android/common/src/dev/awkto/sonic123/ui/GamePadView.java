@@ -134,6 +134,16 @@ public class GamePadView extends View {
                 timeMode = tm;
                 relayout();
             }
+            boolean hs;
+            try {
+                hs = host.hasSuper();
+            } catch (UnsatisfiedLinkError e) {
+                hs = hasSuper;
+            }
+            if (hs != hasSuper) {
+                hasSuper = hs;
+                relayout();
+            }
             if (s != state) {
                 state = s;
                 invalidate();

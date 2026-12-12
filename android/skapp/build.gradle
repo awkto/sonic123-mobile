@@ -1,0 +1,101 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Sonic & Knuckles (#86): a standalone app on Sonic 3 A.I.R. (the S&K cartridge, from Mushroom Hill). The menu is a WebView page
+// (assets/menu) whose art is cut from the player's own ROM at runtime; the game runs in A.I.R.'s GameActivity (process ":air")
+// with the shared pause sheet host of android/common. Same release key as Sonic Classics (S123_KEYSTORE ... as in app/build.gradle).
+def prop = { String k -> project.findProperty(k) ?: System.getenv(k) }
+def keystore = prop('S123_KEYSTORE')
+def airAndroid = "${rootDir}/../engines/air/Oxygen/sonic3air/build/_android/app"
+
+android {
+    namespace 'dev.awkto.sonicknuckles'
+    ndkVersion '29.0.14206865'
+    compileSdk 36
+    buildFeatures { buildConfig true }
+
+    defaultConfig {
+        applicationId 'dev.awkto.sonicknuckles'
+        minSdk 26
+        targetSdk 35
+        versionCode 2
+        versionName '1.0.0-beta2'
+        buildConfigField 'String', 'SOURCE_URL', '"' + ((prop('S123_SOURCE_URL') ?: 'https://github.com/awkto/sonic123-mobile').trim().replace('"', '')) + '"'
+        buildConfigField 'String', 'SOUNDTRACK_MIRRORS', '"' + ((prop('S123_SOUNDTRACK_MIRRORS') ?: '').trim().replace('"', '')) + '"'
+        externalNativeBuild {
+            cmake {
+                arguments '-DANDROID_STL=c++_shared', '-DPLATFORM=Android', '-DCMAKE_BUILD_TYPE=Release'
+            }
+        }
+        ndk {
+            abiFilters.addAll(((String) project.property('ABIFILTERS')).split(';').collect { it.trim() }.findAll { it })
+        }
+    }
+
+    signingConfigs {
+        release {
+            if (keystore) {
+                storeFile file(keystore)
+                storePassword prop('S123_KEYSTORE_PASS')
+                keyAlias(prop('S123_KEY_ALIAS') ?: 'sonic123')
+                keyPassword(prop('S123_KEY_PASS') ?: prop('S123_KEYSTORE_PASS'))
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keystore ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path 'jni/CMakeLists.txt'
+            version '3.22.1'
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+
+    packaging {
+        jniLibs { useLegacyPackaging true }
+    }
+
+    androidResources {
+        noCompress 'bin'
+    }
+
+    sourceSets {
+        main {
+            // A.I.R.'s activity and SDL's Java glue (JNI names fix the package: org.eukaryot.sonic3air.GameActivity)
+            java.srcDirs += "${airAndroid}/src/main/java"
+            // the shared pause sheet host, slots, settings and pad (android/common), unchanged
+            java.srcDirs += '../common/src'
+            // the packed A.I.R. data (tools/skapp/build-apk.sh)
+            assets.srcDirs += 'air-assets'
+            assets.srcDirs += "$buildDir/generated/skassets"
+        }
+    }
+}
+
+// the licence texts (tools/licences.txt) as assets "licences/": GPL-3.0 for the A.I.R. part
+tasks.register('skLicences', Copy) {
+    def list = file("${rootDir}/../tools/licences.txt")
+    inputs.file list
+    list.readLines().collect { it.trim() }.findAll { it && !it.startsWith('#') }.each { line ->
+        def (src, dst) = line.split(/\s+/)
+        from("${rootDir}/../${src}") { rename { dst } }
+    }
+    into "$buildDir/generated/skassets/licences"
+}
+preBuild.dependsOn 'skLicences'
+
+dependencies {
+    implementation 'androidx.core:core:1.9.0'
+}
