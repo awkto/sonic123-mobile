@@ -164,7 +164,7 @@ preBuild.dependsOn 's123Licences'
 // Sonic Mania (RSDKv5 on GameActivity): the versions Mania Mobile 0.8.6 builds with
 dependencies {
     // TimeFlash's menus and on-screen controls (Sonic CD): a library module of the engines/timeflash submodule (settings.gradle)
-    implementation project(':tfmenus')
+    if (findProject(':tfmenus') != null) implementation project(':tfmenus') // absent when skapp / s3app build without the submodule
     implementation 'androidx.core:core:1.9.0'
     implementation 'androidx.appcompat:appcompat:1.5.1'
     implementation 'androidx.games:games-activity:1.2.1'
