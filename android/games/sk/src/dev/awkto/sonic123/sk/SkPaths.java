@@ -29,6 +29,9 @@ public final class SkPaths {
         return "v" + ART_VERSION + " " + r.length() + " " + r.lastModified();
     }
 
+    /** cut the S&amp;K menu pictures when they are not there yet (worker thread): another menu that uses the S&amp;K pause page (games/s3k) calls this; null = ready, else a message */
+    public static synchronized String ensureArt(Context c) { return artReady(c) ? null : ArtBuilder.build(c); }
+
     public static boolean artReady(Context c) {
         File s = new File(art(c), "stamp");
         try {

@@ -42,6 +42,8 @@ public final class HostTest {
         launcherPolicy();
         introStart();
         cdBossActs();
+        s3kModes();
+        s3kModeSlots();
         System.out.println(checks + " checks, " + fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
     }
@@ -409,4 +411,64 @@ public final class HostTest {
         ok(r.indexOf(fresh.get(PlayModes.NO_BOSS)) == r.onIndex, "cd boss acts: on by default");
         eq(EngineStart.newGame(fresh, 0, -1, null).cdSettings.get("NoBoss"), "false", "cd boss acts on: NoBoss false");
     }
+    static boolean[] on(boolean s3, boolean sk, boolean s3k) { return new boolean[] { s3, sk, s3k }; }
+
+    /** the S3K launcher's games (#109): enabled modes -> titles, the GAME row of a new game, the preselect, the fallback; the mode -> engine mapping */
+    static void s3kModes() {
+        boolean[] all = on(true, true, true), only = on(false, false, true), noSk = on(true, false, true);
+        eq(S3kModes.titles(all, "all").toString(), "[s3, sk, s3k]", "all: carousel of three");
+        ok(S3kModes.carousel(all, "all") && S3kModes.gameRow(all), "all: arrows and GAME row");
+        eq(S3kModes.titles(only, "all").toString(), "[s3k]", "(a) only S3&K: one title");
+        ok(!S3kModes.carousel(only, "all") && !S3kModes.gameRow(only), "(a) no carousel, no GAME row");
+        eq(S3kModes.newGameModes(only).toString(), "[s3k]", "(a) new game only S3&K");
+        eq(S3kModes.preselect(only, "s3"), "s3k", "(a) preselect falls to S3&K");
+        eq(S3kModes.titles(noSk, "all").toString(), "[s3, s3k]", "(b) S3 + S3&K titles");
+        eq(S3kModes.newGameModes(noSk).toString(), "[s3, s3k]", "(b) new game modes");
+        ok(S3kModes.gameRow(noSk), "(b) GAME row");
+        eq(S3kModes.preselect(noSk, "sk"), "s3", "(b) a disabled title preselects the first enabled");
+        eq(S3kModes.titles(noSk, "sk").toString(), "[s3]", "fixed title of a disabled game: first enabled");
+        eq(S3kModes.titles(all, "sk").toString(), "[sk]", "fixed title");
+        ok(!S3kModes.carousel(all, "s3k"), "fixed title: no arrows");
+        eq(S3kModes.titles(all, "bogus").toString(), "[s3, sk, s3k]", "unknown title setting = all");
+        eq(S3kModes.enabled(on(false, false, false)).toString(), "[s3k]", "none on: S3&K stays");
+        ok(!S3kModes.canTurnOff(only, "s3k") && S3kModes.canTurnOff(noSk, "s3k") && S3kModes.canTurnOff(only, "sk"), "the last switch stays on");
+        // engine: the cartridge, start zone and characters per mode
+        eq(S3kModes.engineGame("sk"), "sk", "sk cartridge");
+        eq(S3kModes.engineGame(null), "s3k", "no mode: S3&K");
+        eq(S3kModes.effectiveLead("sk", "st"), "sonic", "S&K has no Tails");
+        eq(S3kModes.effectiveLead("s3k", "st"), "st", "the choice comes back in S3&K");
+        eq(S3kModes.engineChar("s3", "knuckles"), 1, "S3 alone has no Knuckles");
+        eq(S3kModes.engineChar("s3k", "knuckles"), 3, "Knuckles in S3&K");
+        eq(S3kModes.engineChar("s3", "tails"), 2, "Tails in S3");
+        eq(S3kModes.pageChar(4), "knuckles", "Knuckles & Tails shows as Knuckles");
+        String[][] want = { { "s3", "-s123game=s3", null }, { "sk", "-s123game=sk", "-s123zone=6" }, { "s3k", "-s123game=s3k", null } };
+        for (String[] w : want) {
+            String a = String.join(" ", S3kModes.newGame(SlotConfig.defaults("s3k", new File("/nonexistent"), 2), 2, w[0], "knuckles").argv());
+            ok(a.contains(w[1]) && a.contains("-s123slot=2"), "new " + w[0] + " -> " + a);
+            ok(w[2] == null ? !a.contains("-s123zone=") : a.contains(w[2]), "start zone " + w[0] + ": " + a);
+            ok(a.contains("-s123chars=" + (w[0].equals("s3") ? 1 : 3)), "character " + w[0] + ": " + a);
+        }
+        SlotConfig c = SlotConfig.defaults("s3k", new File("/nonexistent"), 4);
+        c.mode = "sk";
+        ok(String.join(" ", EngineStart.continueSlot(c, 4).argv()).contains("-s123game=sk"), "continue keeps the slot's cartridge");
+    }
+
+    /** the S3K launcher's slot file: the mode per slot (the owner of the place), a new game of another mode replaces the old save */
+    static void s3kModeSlots() throws Exception {
+        File air = tmp(), meta = tmp(), th = tmp();
+        S3kModes.claim(air, meta, th, 0, "s3"); seed(air, "s3", 0, 0, 2, 3);
+        S3kModes.claim(air, meta, th, 1, "sk"); seed(air, "sk", 1, 3, 7, 3);
+        S3kModes.claim(air, meta, th, 2, "s3k"); seed(air, "s3k", 2, 1, 9, 3);
+        eq(S3kModes.slotMode(meta, 0), "s3", "slot 0 S3");
+        eq(S3kModes.slotMode(meta, 1), "sk", "slot 1 S&K");
+        eq(S3kModes.slotMode(meta, 2), "s3k", "slot 2 S3&K");
+        eq(S3kModes.slotMode(meta, 3), null, "slot 3 empty");
+        S3kModes.claim(air, meta, th, 0, "sk");
+        ok(!AirSlotFile.used(AirSlotFile.file(air, "s3"), 0), "the S3 save of slot 0 is replaced");
+        eq(S3kModes.slotMode(meta, 0), "sk", "slot 0 now S&K");
+        ok(AirSlotFile.used(AirSlotFile.file(air, "sk"), 1), "slot 1 untouched");
+        S3kModes.delete(air, meta, th, 2);
+        ok(S3kModes.slotMode(meta, 2) == null && !AirSlotFile.used(AirSlotFile.file(air, "s3k"), 2), "delete clears record and mode");
+    }
+
 }
