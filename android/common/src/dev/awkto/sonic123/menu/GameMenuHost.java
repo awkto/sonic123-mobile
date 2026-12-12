@@ -40,6 +40,8 @@ public final class GameMenuHost {
     public static final String EXTRA_RETURN = "s123return";
     /** per launch, boolean: the game was opened straight from a drawer entry or shortcut, so its quit closes the task instead of opening the app's home */
     public static final String EXTRA_CLOSE = "s123close";
+    /** a hosted launcher's own save folder (menu.Scope, files/launchers/&lt;scope&gt;/); absent for the Classics cards */
+    public static final String EXTRA_SCOPE = "s123scope";
     /** per launch, boolean extras: override the noSuperButton / superWithEmeralds statics */
     public static final String EXTRA_NO_SUPER_BUTTON = "s123noSuperBtn", EXTRA_SUPER_EMERALDS = "s123superEmeralds";
 
@@ -172,6 +174,7 @@ public final class GameMenuHost {
 
     public static GameMenuHost attach(Activity a, SurfaceView surface, Engine engine) {
         Intent i = a.getIntent();
+        Scope.setProcess(i != null ? i.getStringExtra(EXTRA_SCOPE) : null); // before anything reads a slot: a launcher's own folder, else the app's
         GameDef g = i != null ? GameDef.byId(i.getStringExtra(EXTRA_GAME) != null ? i.getStringExtra(EXTRA_GAME) : "") : null;
         if (g == null) return null;
         GameMenuHost h = new GameMenuHost(a, g, i.getIntExtra(EXTRA_SLOT, -1), i.getStringExtra(EXTRA_WHO), surface, engine);

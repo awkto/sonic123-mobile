@@ -56,21 +56,20 @@ public final class Slots {
     private Slots() {}
 
     public static File rsdkSave(Context c, String game) {
-        return new File(new File(c.getFilesDir(), game), "SData.bin");
+        return new File(new File(Scope.files(c), game), "SData.bin");
     }
 
     public static File airSlots(Context c, String game) {
-        File ext = c.getExternalFilesDir(null);
-        return new File(new File(ext != null ? ext : c.getFilesDir(), "sonic123"), "slots-" + game + ".bin");
+        return new File(airDir(c), "slots-" + game + ".bin");
     }
 
     /** Sonic 1 / 2: the save records of slots 5-8 (4 x 32 bytes, as in SData.bin), and the mark of a swapped run */
     public static File rsdkExtra(Context c, String game) {
-        return new File(new File(c.getFilesDir(), game), "SData-5-8.bin");
+        return new File(new File(Scope.files(c), game), "SData-5-8.bin");
     }
 
     private static File rsdkSwapMark(Context c, String game) {
-        return new File(new File(c.getFilesDir(), game), "SData-swapped");
+        return new File(new File(Scope.files(c), game), "SData-swapped");
     }
 
     /** Sonic 1 / 2, before a run of slot 5-8: their records into SData.bin (and 1-4 out), so the engine plays them as 1-4 */
@@ -223,19 +222,25 @@ public final class Slots {
     }
 
     /** Sonic CD's game folder (the engine's base path: Data.rsdk, settings.ini, SData.bin, mods) */
-    public static File cdDir(Context c) {
-        File d = new File(c.getFilesDir(), "cd");
+    public static File cdDir(Context c) { return engineDir(c, "cd"); }
+
+    /**
+     * An RSDK engine's base folder (files/&lt;game&gt;/, or a launcher's own files/launchers/&lt;scope&gt;/&lt;game&gt;/): saves and
+     * settings live there. A launcher's folder gets a link to the one imported Data.rsdk (not a copy), which the engines look for there.
+     */
+    public static File engineDir(Context c, String game) {
+        File d = new File(Scope.files(c), game);
         d.mkdirs();
+        if (Scope.of(c) != null) ScopePaths.link(new File(new File(c.getFilesDir(), game), "Data.rsdk"), new File(d, "Data.rsdk"));
         return d;
     }
 
     public static File airDir(Context c) {
-        File ext = c.getExternalFilesDir(null);
-        return new File(ext != null ? ext : c.getFilesDir(), "sonic123");
+        return new File(Scope.ext(c), "sonic123");
     }
 
     public static File thumbDir(Context c) {
-        return new File(c.getFilesDir(), "art/thumb");
+        return new File(Scope.files(c), "art/thumb");
     }
 
     /** Sonic 3 & Knuckles card: build the slot map on the first start after the update (nothing is deleted) and show 8 places when
@@ -471,7 +476,7 @@ public final class Slots {
         } catch (Exception ignored) {
         }
         new File(metaDir(c), g.id + "-" + slot + ".json").delete();
-        new File(new File(c.getFilesDir(), "art/thumb"), g.id + "-" + slot + ".png").delete();
+        new File(thumbDir(c), g.id + "-" + slot + ".png").delete();
     }
 
     public static void copy(Context c, GameDef g, int from, int to) {
@@ -498,7 +503,7 @@ public final class Slots {
             File m = new File(metaDir(c), g.id + "-" + from + ".json");
             if (m.isFile()) Files.copy(m.toPath(), new File(metaDir(c), g.id + "-" + to + ".json").toPath(),
                     java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            File t = new File(new File(c.getFilesDir(), "art/thumb"), g.id + "-" + from + ".png");
+            File t = new File(thumbDir(c), g.id + "-" + from + ".png");
             if (t.isFile()) Files.copy(t.toPath(), new File(t.getParentFile(), g.id + "-" + to + ".png").toPath(),
                     java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         } catch (Exception ignored) {
@@ -507,7 +512,7 @@ public final class Slots {
 
     // ---------------------------------------------------------------- the menu's own record per slot
     public static File metaDir(Context c) {
-        File d = new File(c.getFilesDir(), "meta");
+        File d = new File(Scope.files(c), "meta");
         d.mkdirs();
         return d;
     }

@@ -38,47 +38,47 @@ public final class HostTest {
         overflow();
         adoptAndCopy();
         launchPick();
-        skPlaces();
+        launcherScopes();
         launcherPolicy();
-        s3Places();
         cdBossActs();
         System.out.println(checks + " checks, " + fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
     }
 
-    static void skPlaces() throws Exception {
-        File air = tmp(), meta = tmp();
-        eq(Arrays.toString(S3kSlots.placesFor(air, meta, "sk")), "[0, 1, 2, 3, 4, 5, 6, 7]", "fresh: all places free for sk");
-        S3kSlots.setOwner(meta, 1, "s3k");
-        S3kSlots.setOwner(meta, 2, "sk");
-        S3kSlots.setOwner(meta, 5, "s3");
-        eq(Arrays.toString(S3kSlots.placesFor(air, meta, "sk")), "[0, 2, 3, 4, 6, 7]", "owned by another cartridge are skipped");
-        AirSlotFile.write(AirSlotFile.file(air, "s3"), 4, rec(0, 0, 0, 3));
-        eq(Arrays.toString(S3kSlots.placesFor(air, meta, "sk")), "[0, 2, 3, 6, 7]", "a free place with another cartridge's save is skipped");
-        eq(Arrays.toString(S3kSlots.placesFor(air, meta, "s3k")), "[0, 1, 3, 6, 7]", "s3k: own and free places");
-        S3kSlots.setOwner(meta, 3, "sk");
-        eq(Arrays.toString(S3kSlots.placesFor(air, meta, "sk")), "[0, 2, 3, 6, 7]", "claiming a free place keeps the list");
-    }
-
-    static void s3Places() throws Exception {
-        File air = tmp(), meta = tmp();
-        int[] p = S3kSlots.placesFor(air, meta, "s3");
-        eq(Arrays.toString(p), "[0, 1, 2, 3, 4, 5, 6, 7]", "fresh: all places free for s3");
-        eq(PlaceMap.place(p, 3), 3, "fresh: menu slot 3 is place 3");
-        S3kSlots.setOwner(meta, 0, "s3k");
-        S3kSlots.setOwner(meta, 2, "sk");
-        S3kSlots.setOwner(meta, 3, "s3");
-        AirSlotFile.write(AirSlotFile.file(air, "sk"), 5, rec(0, 0, 0, 3));
-        p = S3kSlots.placesFor(air, meta, "s3");
-        eq(Arrays.toString(p), "[1, 3, 4, 6, 7]", "owned by s3k/sk and a free place with an sk save are skipped");
-        eq(PlaceMap.place(p, 0), 1, "menu slot 0 is place 1");
-        eq(PlaceMap.place(p, 4), 7, "menu slot 4 is place 7");
-        eq(PlaceMap.place(p, 5), -1, "menu slot 5 has no place");
-        eq(PlaceMap.place(p, -1), -1, "No save stays -1");
-        eq(PlaceMap.menuSlot(p, 6), 3, "place 6 is menu slot 3");
-        eq(PlaceMap.menuSlot(p, 0), -1, "place 0 (s3k) is not shown");
-        eq(PlaceMap.menuSlot(p, -1), -1, "no place stays -1");
-        for (int k = 0; k < p.length; k++) eq(PlaceMap.menuSlot(p, PlaceMap.place(p, k)), k, "round trip " + k);
+    /** the launchers' own save folders (ScopePaths): the layout under files/launchers/<scope>, the Data.rsdk link */
+    static void launcherScopes() throws Exception {
+        File base = tmp();
+        eq(ScopePaths.dir(base, null), base, "no scope: the app's own folder");
+        eq(ScopePaths.dir(base, ""), base, "empty scope: the app's own folder");
+        eq(ScopePaths.dir(base, "../x"), base, "a path is not a scope");
+        eq(ScopePaths.dir(base, "s3"), new File(new File(base, "launchers"), "s3"), "s3 launcher folder");
+        eq(ScopePaths.dir(base, "sk").equals(ScopePaths.dir(base, "s3")), false, "launchers do not share a folder");
+        eq(ScopePaths.dir(base, "sk").equals(base), false, "a launcher is not the card's folder");
+        File real = new File(base, "s1/Data.rsdk");
+        real.getParentFile().mkdirs();
+        File link = new File(ScopePaths.dir(base, "s1"), "s1/Data.rsdk");
+        eq(ScopePaths.link(real, link), false, "no data yet: no link");
+        Files.write(real.toPath(), new byte[] { 1, 2, 3 });
+        eq(ScopePaths.link(real, link), true, "link made");
+        eq(Files.isSymbolicLink(link.toPath()), true, "it is a symbolic link, not a copy");
+        eq(link.length(), 3L, "readable through the link");
+        eq(ScopePaths.link(real, link), true, "again: nothing to do");
+        File other = new File(base, "other.bin");
+        Files.write(other.toPath(), new byte[] { 9 });
+        Files.delete(link.toPath());
+        Files.createSymbolicLink(link.toPath(), other.toPath());
+        eq(ScopePaths.link(real, link), true, "a link that points elsewhere is replaced");
+        eq(Files.readSymbolicLink(link.toPath()).equals(real.toPath()), true, "now points at the imported file");
+        Files.delete(real.toPath());
+        eq(ScopePaths.link(real, link), false, "data deleted: the link goes too");
+        eq(Files.isSymbolicLink(link.toPath()), false, "no dangling link left");
+        File cardSave = new File(base, "s1/SData.bin"), launcherSave = new File(ScopePaths.dir(base, "s1"), "s1/SData.bin");
+        eq(cardSave.equals(launcherSave), false, "separate SData.bin");
+        File air = new File(base, "ext"), a3 = ScopePaths.dir(air, "s3"), ak = ScopePaths.dir(air, "sk");
+        AirSlotFile.write(AirSlotFile.file(new File(a3, "sonic123"), "s3"), 0, rec(0, 0, 0, 3));
+        eq(AirSlotFile.used(AirSlotFile.file(new File(a3, "sonic123"), "s3"), 0), true, "the s3 launcher has its slot");
+        eq(AirSlotFile.used(AirSlotFile.file(new File(ak, "sonic123"), "sk"), 0), false, "the sk launcher does not");
+        eq(AirSlotFile.used(AirSlotFile.file(new File(air, "sonic123"), "s3"), 0), false, "the Classics card's s3 slots do not show it");
     }
 
     static void launcherPolicy() {

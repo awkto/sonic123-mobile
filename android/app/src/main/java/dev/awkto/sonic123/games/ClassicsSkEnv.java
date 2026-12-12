@@ -8,16 +8,14 @@ import java.io.File;
 
 import dev.awkto.sonic123.BuildConfig;
 import dev.awkto.sonic123.DataImporter;
-import dev.awkto.sonic123.menu.S3kSlots;
-import dev.awkto.sonic123.menu.Slots;
 import dev.awkto.sonic123.sk.MenuEnv;
 
 /**
  * What the shared Sonic &amp; Knuckles menu (games/sk) needs from Sonic Classics: Classics' own imported ROM, its art cut lazily into
- * files/menuart/sk, and a slot adapter onto the places of the Sonic 3 &amp; Knuckles card (S3kSlots).
+ * files/menuart/sk. Its save slots are the launcher's own (SkMenuActivity wraps its context in menu.Scope "sk"), not the places of the
+ * Classics Sonic 3 &amp; Knuckles card.
  */
 public final class ClassicsSkEnv implements MenuEnv {
-    public static final String VARIANT = "sk";
     /** the pause skin id registered in the :air process (S123App) and named by the launch intent */
     public static final String SKIN = "sk";
 
@@ -39,26 +37,6 @@ public final class ClassicsSkEnv implements MenuEnv {
 
     @Override public String actionNew(Context c) { return c.getPackageName() + ".SK.NEW"; }
 
-    @Override public SlotAdapter slotAdapter() { return ADAPTER; }
-
-    /** menu slot k = the k-th place that S&amp;K owns or that is free (S3kSlots.placesFor); the others of the card's places are not shown */
-    private static final SlotAdapter ADAPTER = new SlotAdapter() {
-        private int[] places(Context c) {
-            Slots.migrate(c); // the slot map exists before places are handed out
-            return S3kSlots.placesFor(Slots.airDir(c), Slots.metaDir(c), VARIANT);
-        }
-
-        @Override public int engineSlot(Context c, int menuSlot) {
-            int[] p = places(c);
-            return menuSlot >= 0 && menuSlot < p.length ? p[menuSlot] : -1;
-        }
-
-        @Override public int menuSlot(Context c, int place) {
-            int[] p = places(c);
-            for (int i = 0; i < p.length; i++) if (p[i] == place) return i;
-            return -1;
-        }
-
-        @Override public void claim(Context c, int place) { S3kSlots.setOwner(Slots.metaDir(c), place, VARIANT); }
-    };
+    /** the launcher's slots are its own (files/launchers/sk, see Scope): menu slot = engine slot */
+    @Override public SlotAdapter slotAdapter() { return IDENTITY; }
 }

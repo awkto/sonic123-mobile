@@ -8,17 +8,14 @@ import java.io.File;
 
 import dev.awkto.sonic123.DataImporter;
 import dev.awkto.sonic123.games.s3.MenuEnv;
-import dev.awkto.sonic123.menu.PlaceMap;
-import dev.awkto.sonic123.menu.S3kSlots;
-import dev.awkto.sonic123.menu.Slots;
 
 /**
  * What the shared Sonic 3 menu (games/s3) needs from Sonic Classics: Classics' own imported ROM, its art cut lazily into
- * files/menuart/s3, and a slot adapter onto the places of the Sonic 3 &amp; Knuckles card (S3kSlots). No shortcuts of its own
+ * files/menuart/s3. Its save slots are the launcher's own (S3MenuActivity wraps its context in menu.Scope "s3"), not the places of the
+ * Classics Sonic 3 &amp; Knuckles card. No shortcuts of its own
  * (Classics pins them from Settings) and no soundtrack row (Classics has it in Extras).
  */
 public final class ClassicsS3Env implements MenuEnv {
-    public static final String VARIANT = "s3";
     /** the pause skin id registered in the :air process (S123App) and named by the launch intent */
     public static final String SKIN = "s3";
 
@@ -48,14 +45,6 @@ public final class ClassicsS3Env implements MenuEnv {
 
     @Override public boolean sharedSlots() { return true; }
 
-    /** menu slot k = the k-th place that Sonic 3 owns or that is free (S3kSlots.placesFor); -1 when there is none */
-    @Override public int slot(int menuSlot) { return PlaceMap.place(places(), menuSlot); }
-
-    @Override public int menuSlot(int place) { return PlaceMap.menuSlot(places(), place); }
-
-    private int[] places() {
-        Context c = app;
-        Slots.migrate(c); // the slot map exists before places are handed out
-        return S3kSlots.placesFor(Slots.airDir(c), Slots.metaDir(c), VARIANT);
-    }
+    /** the launcher's slots are its own (files/launchers/s3, see Scope): menu slot = engine slot; only the host's slot count setting is not touched */
+    @Override public int slot(int menuSlot) { return menuSlot; }
 }

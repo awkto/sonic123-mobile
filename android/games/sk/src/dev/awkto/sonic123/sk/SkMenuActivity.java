@@ -24,8 +24,10 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.util.Arrays;
 
 import dev.awkto.sonic123.menu.EngineStart;
+import dev.awkto.sonic123.menu.Scope;
 import dev.awkto.sonic123.menu.GameDef;
 import dev.awkto.sonic123.menu.GameMenuHost;
 import dev.awkto.sonic123.menu.Slots;
@@ -206,13 +208,21 @@ public abstract class SkMenuActivity extends Activity {
     private void play(EngineStart.Launch l, int slot, String who) {
         SkState.volumes(this, l);
         killGame();
+        String scope = Scope.of(this);
+        String[] argv = l.argv();
+        if (scope != null) { // a hosted launcher: its own slot file, not the card's (the engine reads -s123slots=)
+            Slots.airDir(this).mkdirs();
+            argv = Arrays.copyOf(argv, argv.length + 1);
+            argv[argv.length - 1] = "-s123slots=" + Slots.airDir(this).getAbsolutePath();
+        }
         Intent i = new Intent(this, GameActivity.class)
                 .putExtra(GameMenuHost.EXTRA_GAME, SkPaths.GAME).putExtra(GameMenuHost.EXTRA_SLOT, slot)
-                .putExtra(GameMenuHost.EXTRA_ARGS, l.argv()).putExtra(GameMenuHost.EXTRA_WHO, who)
+                .putExtra(GameMenuHost.EXTRA_ARGS, argv).putExtra(GameMenuHost.EXTRA_WHO, who)
                 .putExtra(GameMenuHost.EXTRA_RETURN, env().launcher(this).getClassName())
                 .putExtra(GameMenuHost.EXTRA_NO_SUPER_BUTTON, true).putExtra(GameMenuHost.EXTRA_SUPER_EMERALDS, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         if (env().skinId() != null) i.putExtra(GameMenuHost.EXTRA_SKIN, env().skinId());
+        if (scope != null) i.putExtra(GameMenuHost.EXTRA_SCOPE, scope);
         if (slot >= 0) Slots.setLast(this, SkPaths.GAME, slot);
         startActivity(i);
     }

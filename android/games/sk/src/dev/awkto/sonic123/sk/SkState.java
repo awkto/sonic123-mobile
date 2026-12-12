@@ -13,6 +13,7 @@ import dev.awkto.sonic123.menu.EngineStart;
 import dev.awkto.sonic123.menu.GameDef;
 import dev.awkto.sonic123.menu.MenuPrefs;
 import dev.awkto.sonic123.menu.PlayModes;
+import dev.awkto.sonic123.menu.Scope;
 import dev.awkto.sonic123.menu.SlotConfig;
 import dev.awkto.sonic123.menu.Slots;
 
@@ -40,7 +41,7 @@ final class SkState {
     }
 
     static JSONArray slots(Context c) throws Exception {
-        boolean shared = SkPaths.env().slotAdapter() != MenuEnv.IDENTITY;
+        boolean shared = Scope.of(c) != null; // a hosted launcher: not the host's own slot count
         int was = MenuPrefs.get(c, MenuPrefs.SLOTS);
         MenuPrefs.set(c, MenuPrefs.SLOTS, 1); // the mockup's eight TVs
         Slots.Slot[] all = Slots.read(c, game());

@@ -13,6 +13,7 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import dev.awkto.sonic123.menu.AirSlotFile;
@@ -22,6 +23,7 @@ import dev.awkto.sonic123.menu.GameMenuHost;
 import dev.awkto.sonic123.menu.MenuPrefs;
 import dev.awkto.sonic123.menu.PlayModes;
 import dev.awkto.sonic123.menu.S3kSlots;
+import dev.awkto.sonic123.menu.Scope;
 import dev.awkto.sonic123.menu.SlotConfig;
 import dev.awkto.sonic123.menu.Slots;
 
@@ -217,6 +219,12 @@ public final class Model {
 
     private static void launch(Activity a, int slot, String[] args, String who, int ch) {
         killGames(a);
+        String scope = Scope.of(a);
+        if (scope != null) { // a hosted launcher: its own slot file, not the card's (the engine reads -s123slots=)
+            Slots.airDir(a).mkdirs();
+            args = Arrays.copyOf(args, args.length + 1);
+            args[args.length - 1] = "-s123slots=" + Slots.airDir(a).getAbsolutePath();
+        }
         Intent i = new Intent(a, GameActivity.class)
                 .putExtra(GameMenuHost.EXTRA_GAME, GAME).putExtra(GameMenuHost.EXTRA_SLOT, slot)
                 .putExtra(GameMenuHost.EXTRA_ARGS, args).putExtra(GameMenuHost.EXTRA_WHO, who)
@@ -224,6 +232,7 @@ public final class Model {
                 .putExtra("s123noSuper", ch == 2) // Tails has no Super form in Sonic 3: no SUPER button
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         if (MenuEnv.get().skinId() != null) i.putExtra(GameMenuHost.EXTRA_SKIN, MenuEnv.get().skinId());
+        if (scope != null) i.putExtra(GameMenuHost.EXTRA_SCOPE, scope);
         if (slot >= 0) Slots.setLast(a, GAME, slot);
         setRunning(a, slot >= 0 ? GAME + ":" + slot : "");
         a.startActivity(i);
