@@ -34,6 +34,20 @@ public final class GameMenuHost {
     public static final String EXTRA_GAME = "s123game", EXTRA_SLOT = "s123slot", EXTRA_ARGS = "s123menuArgs", EXTRA_WHO = "s123who";
     /** a standalone app: the class name of the activity that is the app's menu (where a game goes back to), default Sonic Classics' */
     public static final String EXTRA_HOME = "s123home";
+    /** per launch (beats the statics below): the id of a registered pause skin; none = the app's static skin / custom pause / the sheet */
+    public static final String EXTRA_SKIN = "s123skin";
+    /** per launch: the component class name the pause's quit returns to (beats EXTRA_HOME and launcherClass) */
+    public static final String EXTRA_RETURN = "s123return";
+    /** per launch, boolean: the game was opened straight from a drawer entry or shortcut, so its quit closes the task instead of opening the app's home */
+    public static final String EXTRA_CLOSE = "s123close";
+    /** #108: set on the menu's intent when the game's own intro (IntroStart) hands over: the menu opens past its own title */
+    public static final String EXTRA_INTRO_DONE = "s123introDone";
+    /** #108: this process plays the game's intro before a menu (IntroStart.AIR_ARG): no pad, any tap or key fades it out */
+    public static boolean introTap;
+    /** a hosted launcher's own save folder (menu.Scope, files/launchers/&lt;scope&gt;/); absent for the Classics cards */
+    public static final String EXTRA_SCOPE = "s123scope";
+    /** per launch, boolean extras: override the noSuperButton / superWithEmeralds statics */
+    public static final String EXTRA_NO_SUPER_BUTTON = "s123noSuperBtn", EXTRA_SUPER_EMERALDS = "s123superEmeralds";
 
     /**
      * A standalone app's own pause screen in place of the sheet (set once in the game process, e.g. from the Application). When it is
@@ -60,6 +74,8 @@ public final class GameMenuHost {
         Engine engine();
         /** the slot of this run (-1 No save) */
         int slot();
+        /** who plays ("Sonic", "Knuckles"), null unknown */
+        default String who() { return null; }
         /** the act being played (A.I.R. zone/act), -1 unknown */
         int zoneKey();
         /** the run's slot setup, with the lead filled in */
@@ -67,6 +83,32 @@ public final class GameMenuHost {
     }
 
     public static volatile PauseSkin skin;
+
+    /** a registered pause skin: how to make it and the pad rules that go with it */
+    public interface Factory {
+        PauseSkin create();
+        default boolean noSuperButton() { return false; }
+        default boolean superWithEmeralds() { return false; }
+    }
+
+    private static final java.util.Map<String, Factory> SKINS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** make a pause skin available to launch intents (EXTRA_SKIN = id); call from the Application */
+    public static void registerSkin(String id, Factory f) {
+        if (id == null) return;
+        if (f == null) SKINS.remove(id);
+        else SKINS.put(id, f);
+    }
+
+    private static Boolean boolExtra(Intent i, String key) {
+        return i != null && i.hasExtra(key) ? Boolean.valueOf(i.getBooleanExtra(key, false)) : null;
+    }
+
+    /** the process-wide pad statics as the app set them, restored when a launch without a skin follows one with */
+    private static boolean baseNoSuper, baseEmeralds, baseSaved;
+    /** this launch's skin from the registry (null: use the static skin / custom pause) */
+    private Factory launchSkin;
+    private String returnClass;
     public static final int STATE_PAUSED = 1, STATE_ENDED = 2, STATE_STAGE = 4, STATE_COMPLETE = 8;
 
     /** the activity the pause sheet's "quit" returns to (the standalone apps name their own); the default is Sonic Classics' menu */
@@ -115,6 +157,8 @@ public final class GameMenuHost {
         default void applyRule(String key, String id) {}
         /** music / SFX volume of all games changed (percent); TODO(engines): RSDKv4, A.I.R., TimeFlash and Mania live setters */
         default void applyVolume(String key, int pct) {}
+        /** the game's mode (A.I.R.: 0xfffff600, IntroStart.MODE_TITLE on the title screen), -1 unknown */
+        default int gameMode() { return -1; }
     }
 
     private final Activity act;
@@ -130,20 +174,51 @@ public final class GameMenuHost {
     private Sheet sheet;
     private Handle custom;
     private boolean leaving, resumed = true, settingsOpen, intro, menusOnly;
+    private boolean introTapMode, titleSeen, fading;
+    private int lastMode = -2;
+    private View fadeView;
     private int page; // in the pause sheet: 0 the pause page, 1 Options, 2 Settings (changed in place, the sheet stays)
     private long playStart = -1, playedMs;
     private String lastAct;
 
     public static GameMenuHost attach(Activity a, SurfaceView surface, Engine engine) {
         Intent i = a.getIntent();
+        Scope.setProcess(i != null ? i.getStringExtra(EXTRA_SCOPE) : null); // before anything reads a slot: a launcher's own folder, else the app's
         GameDef g = i != null ? GameDef.byId(i.getStringExtra(EXTRA_GAME) != null ? i.getStringExtra(EXTRA_GAME) : "") : null;
         if (g == null) return null;
         GameMenuHost h = new GameMenuHost(a, g, i.getIntExtra(EXTRA_SLOT, -1), i.getStringExtra(EXTRA_WHO), surface, engine);
         for (String arg : arguments(a))
-            if (arg.contains("intro=1")) h.intro = true;
+            if (arg.equals(IntroStart.AIR_ARG)) h.intro = h.introTapMode = true;
+            else if (arg.contains("intro=1")) h.intro = true;
             else if (arg.equals("menus=1")) h.menusOnly = true; // the game's own title and menus (Sonic Mania menus)
+        introTap = h.introTapMode;
+        h.resolveLaunch(i);
+        h.taskDescription(a, i.getStringExtra(EXTRA_SKIN));
+        if (h.introTapMode) h.introOverlay();
         h.handler.post(h.poll);
         return h;
+    }
+
+    /** the running game's entry in Recents: the skin's label and its composed logo icon (hosted launchers only) */
+    private void taskDescription(Activity a, String skin) {
+        LauncherIcon.Style st = LauncherIcon.Style.byId(skin);
+        if (st == null) return;
+        try {
+            Bitmap logo = new Art(a).get("air/logo-" + skin);
+            if (logo != null) a.setTaskDescription(new android.app.ActivityManager.TaskDescription(st.label, LauncherIcon.compose(logo, st)));
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    /** skin, return target and the pad flags from the launching intent, falling back to the statics */
+    private void resolveLaunch(Intent i) {
+        if (!baseSaved) { baseNoSuper = noSuperButton; baseEmeralds = superWithEmeralds; baseSaved = true; }
+        String id = i.getStringExtra(EXTRA_SKIN);
+        launchSkin = id != null ? SKINS.get(id) : null;
+        returnClass = LaunchPick.pick(i.getStringExtra(EXTRA_RETURN), i.getStringExtra(EXTRA_HOME), launcherClass);
+        Factory f = launchSkin;
+        noSuperButton = LaunchPick.pick(boolExtra(i, EXTRA_NO_SUPER_BUTTON), f != null ? Boolean.valueOf(f.noSuperButton()) : null, baseNoSuper);
+        superWithEmeralds = LaunchPick.pick(boolExtra(i, EXTRA_SUPER_EMERALDS), f != null ? Boolean.valueOf(f.superWithEmeralds()) : null, baseEmeralds);
     }
 
     /** engine arguments the menu passed (RsdkActivity / GameActivity getArguments) */
@@ -181,6 +256,22 @@ public final class GameMenuHost {
                 // the engine library is not loaded (yet)
             }
             boolean paused = (st & STATE_PAUSED) != 0;
+            if (introTapMode) { // #108: the title (or a gamepad's Start there) ends the intro: fade out, then the menu
+                int mode = -1;
+                try {
+                    mode = engine.gameMode();
+                } catch (Throwable ignored) {
+                }
+                if (mode != lastMode) Log.i(TAG, "intro: game mode " + Integer.toHexString(mode));
+                lastMode = mode;
+                if (mode >= 0 && (mode & 0x7f) == IntroStart.MODE_TITLE) titleSeen = true;
+                if ((st & STATE_ENDED) != 0 || IntroStart.titleOver(titleSeen, mode)) {
+                    finishIntro();
+                    return;
+                }
+                handler.postDelayed(this, 100);
+                return;
+            }
             if ((st & STATE_ENDED) != 0) {
                 ended((st & STATE_COMPLETE) != 0);
                 return;
@@ -218,7 +309,8 @@ public final class GameMenuHost {
     /** Back: open the pause sheet (the engine pauses first), or close it */
     public boolean onBack() {
         if (intro) { // the intro extra: Back ends it
-            backToMenu();
+            if (introTapMode) finishIntro();
+            else backToMenu();
             return true;
         }
         if (custom != null) {
@@ -326,6 +418,11 @@ public final class GameMenuHost {
     }
 
     public boolean dispatchKey(KeyEvent e) {
+        int kc = e.getKeyCode();
+        if (introTapMode && kc != KeyEvent.KEYCODE_VOLUME_UP && kc != KeyEvent.KEYCODE_VOLUME_DOWN && kc != KeyEvent.KEYCODE_VOLUME_MUTE) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN) finishIntro(); // any button skips the intro
+            return true;
+        }
         if (e.getKeyCode() == KeyEvent.KEYCODE_BACK) {
             if (e.getAction() == KeyEvent.ACTION_UP) onBack();
             return true;
@@ -390,7 +487,7 @@ public final class GameMenuHost {
     private void showPause() {
         capture();
         saveMeta();
-        PauseSkin sk = skin;
+        PauseSkin sk = launchSkin != null ? launchSkin.create() : skin;
         if (sk != null) {
             try {
                 custom = sk.show(act, new Control() {
@@ -400,6 +497,7 @@ public final class GameMenuHost {
                     @Override public void quit() { GameMenuHost.this.quit(); }
                     @Override public Engine engine() { return engine; }
                     @Override public int slot() { return slot; }
+                    @Override public String who() { return GameMenuHost.this.who(); }
                     @Override public int zoneKey() { return engine.zoneKey(); }
                     @Override public SlotConfig config() { return currentConfig(); }
                 });
@@ -409,7 +507,7 @@ public final class GameMenuHost {
             }
             if (custom != null) return;
         }
-        if (customPause != null && !customUp) {
+        if (customPause != null && launchSkin == null && !customUp) {
             try {
                 customUp = customPause.show(act, this);
             } catch (Throwable t) {
@@ -929,6 +1027,41 @@ public final class GameMenuHost {
         sheet.show();
     }
 
+    /** #108: the intro's surface: one tap anywhere (also while the engine still loads) skips to the menu */
+    private void introOverlay() {
+        View v = new View(act);
+        v.setClickable(true);
+        v.setBackgroundColor(0xFF000000);
+        v.setAlpha(0f);
+        v.setOnTouchListener((x, ev) -> {
+            if (ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) finishIntro();
+            return true;
+        });
+        ((ViewGroup) act.getWindow().getDecorView()).addView(v, new FrameLayout.LayoutParams(MenuUi.MATCH, MenuUi.MATCH));
+        fadeView = v;
+    }
+
+    /** #108: fade the music, the sound and the picture out (about 0.4 s), then the menu */
+    private void finishIntro() {
+        if (fading || leaving) return;
+        fading = true;
+        final int music = MenuPrefs.volume(act, MenuPrefs.MUSIC_VOLUME), sfx = MenuPrefs.volume(act, MenuPrefs.SFX_VOLUME);
+        final int steps = 8;
+        for (int k = 1; k <= steps; k++) {
+            final int n = k;
+            handler.postDelayed(() -> {
+                float f = 1f - n / (float) steps;
+                try {
+                    engine.applyVolume(MenuPrefs.MUSIC_VOLUME, Math.round(music * f));
+                    engine.applyVolume(MenuPrefs.SFX_VOLUME, Math.round(sfx * f));
+                } catch (Throwable ignored) { // the engine is not loaded yet
+                }
+                if (fadeView != null) fadeView.setAlpha(1f - f);
+                if (n == steps) backToMenu();
+            }, k * 50L);
+        }
+    }
+
     private void backToMenu() {
         if (leaving) return;
         leaving = true;
@@ -938,13 +1071,16 @@ public final class GameMenuHost {
         }
         // back to the slots, or to Extras after an intro or a game's own menus (Sonic Mania menus)
         boolean toTab = intro || menusOnly;
-        String home = act.getIntent() != null ? act.getIntent().getStringExtra(EXTRA_HOME) : null;
-        Intent i = new Intent().setComponent(new ComponentName(act.getPackageName(), home != null ? home : launcherClass))
-                .putExtra(toTab ? "openTab" : "openSlots", toTab ? "extras" : game.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
-        try {
-            act.startActivity(i);
-        } catch (Exception e) {
-            Log.w(TAG, "menu", e);
+        Intent i = new Intent().setComponent(new ComponentName(act.getPackageName(), returnClass))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        if (introTapMode) i.putExtra(EXTRA_INTRO_DONE, true); // the game's intro before a game menu: on to its main screen
+        else i.putExtra(toTab ? "openTab" : "openSlots", toTab ? "extras" : game.id);
+        if (!act.getIntent().getBooleanExtra(EXTRA_CLOSE, false)) {
+            try {
+                act.startActivity(i);
+            } catch (Exception e) {
+                Log.w(TAG, "menu", e);
+            }
         }
         act.finish();
         // the engine keeps static state: this process ends with the game (the next start is a fresh one)

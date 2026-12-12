@@ -1,0 +1,98 @@
+--- a/android/menus/src/main/java/dev/awkto/timeflash/TouchControlsView.java
++++ b/android/menus/src/main/java/dev/awkto/timeflash/TouchControlsView.java
+@@ -28,6 +28,29 @@
+  * The engine side is the TimeFlash RSDKv3 bridge (engine/RSDKv3/TFAndroid.cpp).
+  */
+ public class TouchControlsView extends View {
++    /**
++     * Embedding (Sonic Classics): an app that draws its own pause sheet and keeps its own control settings installs this. Without
++     * it the view behaves as in TimeFlash (settings from {@link Prefs}, gear and map buttons). With it the gear and the map
++     * button are not shown, and the three settings and START come from the embedder.
++     */
++    public interface Embed {
++        /** landscape overlay opacity, percent */
++        int opacity(Context c);
++        boolean haptics(Context c);
++        /** fast-forward speed shown on the >> button */
++        int ffSpeed(Context c);
++        /** START was pressed: true = the embedder took it (its own pause sheet), the engine never sees it */
++        boolean onStart();
++    }
++
++    private static Embed embed;
++    private boolean startEaten;
++
++    /** set before the controls are created; null (the default) = TimeFlash's own behaviour */
++    public static void setEmbed(Embed e) {
++        embed = e;
++    }
++
+     // engine action bits, must match TF_TOUCH_* in engine/RSDKv3/TimeFlash.hpp
+     static final int UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, JUMP = 16, START = 32, PAST = 64, FUTURE = 128, PRESENT = 256;
+     /** #33 fast-forward while held (TF_TOUCH_FF): sent to the engine like a button, it runs FastForwardSpeed frames per shown frame */
+@@ -216,19 +239,19 @@
+         mapX = f("map", "x", 0.2f) * w;
+         mapY = f("map", "y", 0.1f) * h;
+         mapR = f("map", "r", 0.05f) * u;
+-        zoomX = f("zoom", "x", overlay ? 0.18f : 0.32f) * w;
++        zoomX = embed != null ? gearX : f("zoom", "x", overlay ? 0.18f : 0.32f) * w; // embedded: no gear or map, zoom takes the first place
+         zoomY = f("zoom", "y", overlay ? 0.09f : 0.1f) * h;
+         zoomR = f("zoom", "r", 0.05f) * u;
+         ffX = f("ff", "x", overlay ? 0.96f : 0.92f) * w;
+         ffY = f("ff", "y", 0.1f) * h;
+         ffR = f("ff", "r", 0.05f) * u;
+-        opacity = overlay ? Prefs.opacity(getContext()) / 100f : (float) cfg.optDouble("opacity", 1.0);
++        opacity = overlay ? (embed != null ? embed.opacity(getContext()) : Prefs.opacity(getContext())) / 100f : (float) cfg.optDouble("opacity", 1.0);
+         stroke.setStrokeWidth(Math.max(2f, u * 0.006f));
+     }
+ 
+     public void reloadPrefs() {
+-        haptics = Prefs.haptics(getContext());
+-        ffSpeed = Prefs.ffSpeed(getContext());
++        haptics = embed != null ? embed.haptics(getContext()) : Prefs.haptics(getContext());
++        ffSpeed = embed != null ? embed.ffSpeed(getContext()) : Prefs.ffSpeed(getContext());
+         if (getWidth() > 0) onSizeChanged(getWidth(), getHeight(), 0, 0);
+         invalidate();
+     }
+@@ -320,8 +343,8 @@
+     }
+ 
+     private int[] capture(float x, float y) {
+-        if (Math.hypot(x - gearX, y - gearY) < gearR * 1.7f) return new int[] { CTRL_NONE, GEAR };
+-        if (openMap != null && Math.hypot(x - mapX, y - mapY) < mapR * 1.7f) return new int[] { CTRL_NONE, MAPBTN };
++        if (embed == null && Math.hypot(x - gearX, y - gearY) < gearR * 1.7f) return new int[] { CTRL_NONE, GEAR };
++        if (embed == null && openMap != null && Math.hypot(x - mapX, y - mapY) < mapR * 1.7f) return new int[] { CTRL_NONE, MAPBTN };
+         if (cycleZoom != null && Math.hypot(x - zoomX, y - zoomY) < zoomR * 1.7f) return new int[] { CTRL_NONE, ZOOMBTN };
+         if (Math.hypot(x - ffX, y - ffY) < ffR * 1.7f) return new int[] { CTRL_NONE, FF }; // held = fast-forward, also with a gamepad
+         if (gamepadMode) return new int[] { CTRL_NONE, 0 };
+@@ -376,6 +399,10 @@
+         }
+         int newMask = 0;
+         for (int i = 0; i < pointers.size(); i++) newMask |= pointers.valueAt(i)[1];
++        if (embed != null) {
++            if ((newMask & START) != 0 && (mask & START) == 0) startEaten = embed.onStart();
++            else if ((newMask & START) == 0) startEaten = false;
++        }
+         if (newMask != mask) {
+             if (haptics && (newMask & ~mask) != 0)
+                 performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+@@ -388,7 +415,7 @@
+ 
+     private void send() {
+         try {
+-            FrontHost.get().setTouchPad(mask & ~(GEAR | MAPBTN | ZOOMBTN));
++            FrontHost.get().setTouchPad(mask & ~(GEAR | MAPBTN | ZOOMBTN | (startEaten ? START : 0)));
+         } catch (UnsatisfiedLinkError ignored) {
+             // layout preview without the engine
+         }
+@@ -409,8 +436,8 @@
+     @Override
+     protected void onDraw(Canvas c) {
+         int base = Color.rgb(62, 64, 84), lit = Color.rgb(140, 150, 230), edge = Color.rgb(205, 205, 225);
+-        drawGear(c, (mask & GEAR) != 0, base, lit, edge);
+-        if (openMap != null) MapButton.draw(c, mapX, mapY, mapR, (mask & MAPBTN) != 0, fill, stroke, Math.max(opacity, 0.6f));
++        if (embed == null) drawGear(c, (mask & GEAR) != 0, base, lit, edge);
++        if (embed == null && openMap != null) MapButton.draw(c, mapX, mapY, mapR, (mask & MAPBTN) != 0, fill, stroke, Math.max(opacity, 0.6f));
+         if (cycleZoom != null) drawZoom(c, (mask & ZOOMBTN) != 0, base, lit, edge);
+         drawFF(c, (mask & FF) != 0, base, lit, edge);
+         if (gamepadMode) {

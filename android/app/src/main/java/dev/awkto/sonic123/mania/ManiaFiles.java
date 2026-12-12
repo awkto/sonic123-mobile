@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
 import dev.awkto.sonic123.menu.MenuPrefs;
+import dev.awkto.sonic123.menu.Slots;
 
 /**
  * Sonic Mania's folder in the app (files/mania/): the player's Data.rsdk, the engine's Settings.ini, the game's own save files
@@ -16,10 +17,9 @@ import dev.awkto.sonic123.menu.MenuPrefs;
 public final class ManiaFiles {
     private ManiaFiles() {}
 
+    /** files/mania/, or the launcher's own files/launchers/mania/mania/ (its saves and settings, a link to the one Data.rsdk) in a scoped context */
     public static File dir(Context c) {
-        File d = new File(c.getFilesDir(), "mania");
-        d.mkdirs();
-        return d;
+        return Slots.engineDir(c, "mania");
     }
 
     public static File dataFile(Context c) {

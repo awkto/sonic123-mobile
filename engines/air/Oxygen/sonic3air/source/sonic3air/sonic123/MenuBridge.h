@@ -7,6 +7,8 @@
 //   -s123game=s3k|s3|sk   which game: Sonic 3 & Knuckles (from Angel Island), Sonic 3 (ends after Launch Base),
 //                         Sonic & Knuckles (from Mushroom Hill). Each has its own slot file.
 //   -s123slot=0..7        the save slot; -1 = no save
+//   -s123slots=<dir>      the folder (absolute) of the slot file slots-<game>.bin, default <app data>/sonic123; a launcher hosted
+//                         in Sonic Classics keeps its own slots there, apart from the Classics cards
 //   -s123chars=0..4       new game in that slot (or no save) with these characters (0 Sonic & Tails, 1 Sonic,
 //                         2 Tails, 3 Knuckles, 4 Knuckles & Tails); without it the slot is continued
 //   -s123zone=<index>     start zone (data select zone index, 0 = Angel Island .. 13 = Doomsday): for a cleared slot,
@@ -19,6 +21,7 @@
 //   -s123skip=0..2        skip mode for act end waits, skippable cutscenes (#70) and title cards (#71): 0 off, 1 on button press
 //                         (the on-screen Skip), 2 automatic; this run only, the saved setting (Sonic123Native.setSkipWaiting) is the default
 //   -s123intro=1          play the original intro and title screen only; ends when it would open the main menu
+//   -s123intro=2          the same for the engine; the app (GameMenuHost, IntroStart) ends it when the title gives way to the demo (#108)
 //   -s123rules=s3|sk      only the rules of Sonic 3 alone / Sonic & Knuckles alone, without the app's slots and menu (web
 //                         page's ?game=; -s123game= sets them too)
 //   -s123testfinish=N     test aid (#28): N frames into the first level, finish Launch Base 2 as its final boss does
@@ -105,6 +108,7 @@ namespace sonic123
 		bool mActive = false;
 		bool mIntro = false;
 		bool mStartPending = false;
+		std::wstring mSlotsDir;			// -s123slots=: the folder of the slot file, with a trailing slash; empty = <app data>/sonic123
 		bool mPaused = false;
 		bool mEnded = false;
 		bool mScriptPaused = false;

@@ -59,6 +59,15 @@ namespace sonic123
 			mStartPending = !mIntro;
 			return true;
 		}
+		if (startsWith(parameter, "-s123slots="))
+		{
+			// a folder (absolute) for the slot file instead of <app data>/sonic123: a launcher hosted in an app keeps its own slots
+			const std::string value = parameter.substr(11);
+			mSlotsDir.assign(value.begin(), value.end());
+			if (!mSlotsDir.empty() && mSlotsDir.back() != L'/')
+				mSlotsDir += L'/';
+			return true;
+		}
 		if (startsWith(parameter, "-s123rules="))
 		{
 			// #28: the game's rules only (no app slots, A.I.R.'s menus stay)
@@ -160,7 +169,8 @@ namespace sonic123
 	std::wstring MenuBridge::slotFilePath() const
 	{
 		static const wchar_t* NAMES[] = { L"slots-s3k.bin", L"slots-s3.bin", L"slots-sk.bin" };
-		return Configuration::instance().mGameAppDataPath + L"sonic123/" + NAMES[(mGame >= 0 && mGame <= 2) ? mGame : 0];
+		const std::wstring dir = mSlotsDir.empty() ? Configuration::instance().mGameAppDataPath + L"sonic123/" : mSlotsDir;
+		return dir + NAMES[(mGame >= 0 && mGame <= 2) ? mGame : 0];
 	}
 
 	void MenuBridge::loadSlots(uint32_t slotsAddress, uint32_t extAddress)
@@ -190,7 +200,7 @@ namespace sonic123
 		for (uint32_t i = 0; i < EXT_SIZE; ++i)
 			data[SLOTS_SIZE + i] = emu.readMemory8(extAddress + i);
 		const std::wstring path = slotFilePath();
-		FTX::FileSystem->createDirectory(Configuration::instance().mGameAppDataPath + L"sonic123");
+		FTX::FileSystem->createDirectory(mSlotsDir.empty() ? Configuration::instance().mGameAppDataPath + L"sonic123" : mSlotsDir);
 	#if defined(PLATFORM_WEB)
 		// #28: the web build has no app reading the file, and the IndexedDB sync that each save starts fails when a file it
 		// lists is renamed away meanwhile: write it directly

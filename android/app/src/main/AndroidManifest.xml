@@ -29,10 +29,12 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
+        android:name=".S123App"
         android:label="${appLabel}"
         android:icon="${appIcon}"
         android:allowBackup="true"
         android:hardwareAccelerated="true"
+        android:largeHeap="true"
         android:appCategory="game"
         android:isGame="true"
         android:enableOnBackInvokedCallback="false"
@@ -54,6 +56,173 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- a game's menu hosted in Classics (games/<id>): its own task and label, main process; a debug build exports it for adb -->
+        <activity
+            android:name=".games.SkMenuActivity"
+            android:label="Sonic &amp; Knuckles"
+            android:taskAffinity="${applicationId}.g.sk"
+            android:exported="${gameMenusExported}"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode" />
+
+        <!-- the drawer entry of a hosted game (Launchers.sync turns it on once the game's data is imported and not hidden);
+             it opens the game's menu in its own task. Disabled by default; the label differs from the standalone app's. -->
+        <activity-alias
+            android:name=".g.SkLauncher"
+            android:targetActivity=".games.SkMenuActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/launcher_sk"
+            android:icon="@mipmap/ic_g_sk">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- the Sonic Mania drawer entry's trampoline: starts Mania's own title and menus in the game's task, then finishes -->
+        <activity
+            android:name=".games.ManiaLaunchActivity"
+            android:label="Sonic Mania"
+            android:taskAffinity="${applicationId}.g.mania"
+            android:exported="${gameMenusExported}"
+            android:launchMode="singleTask"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity-alias
+            android:name=".g.ManiaLauncher"
+            android:targetActivity=".games.ManiaLaunchActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/launcher_mania"
+            android:icon="@mipmap/ic_g_mania">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity
+            android:name=".games.S3MenuActivity"
+            android:label="Sonic 3"
+            android:taskAffinity="${applicationId}.g.s3"
+            android:exported="${gameMenusExported}"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode" />
+
+        <activity-alias
+            android:name=".g.S3Launcher"
+            android:targetActivity=".games.S3MenuActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/launcher_s3"
+            android:icon="@mipmap/ic_g_s3">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Sonic 3 & Knuckles (games/s3k): each save slot plays Sonic 3, Sonic & Knuckles or Sonic 3 & Knuckles; own task and saves -->
+        <activity
+            android:name=".games.S3kMenuActivity"
+            android:label="Sonic 3 &amp; Knuckles"
+            android:taskAffinity="${applicationId}.g.s3k"
+            android:exported="${gameMenusExported}"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode" />
+
+        <activity-alias
+            android:name=".g.S3kLauncher"
+            android:targetActivity=".games.S3kMenuActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/launcher_s3k"
+            android:icon="@mipmap/ic_g_s3k">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Sonic CD: TimeFlash's menus (library tfmenus) in their own task; its settings page stays in that task -->
+        <activity
+            android:name=".games.CdMenuActivity"
+            android:label="Sonic CD"
+            android:theme="@style/tf_AppTheme"
+            android:taskAffinity="${applicationId}.g.cd"
+            android:exported="${gameMenusExported}"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:configChanges="keyboard|keyboardHidden|navigation" />
+        <activity
+            android:name="dev.awkto.timeflash.SettingsActivity"
+            android:taskAffinity="${applicationId}.g.cd"
+            android:exported="false"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize" />
+
+        <activity-alias
+            android:name=".g.CdLauncher"
+            android:targetActivity=".games.CdMenuActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/launcher_cd"
+            android:icon="@mipmap/ic_g_cd">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity
+            android:name=".games.S1MenuActivity"
+            android:label="Sonic 1"
+            android:taskAffinity="${applicationId}.g.s1"
+            android:exported="${gameMenusExported}"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode" />
+
+        <activity-alias
+            android:name=".g.S1Launcher"
+            android:targetActivity=".games.S1MenuActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/launcher_s1"
+            android:icon="@mipmap/ic_g_s1">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity
+            android:name=".games.S2MenuActivity"
+            android:label="Sonic 2"
+            android:taskAffinity="${applicationId}.g.s2"
+            android:exported="${gameMenusExported}"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode" />
+
+        <activity-alias
+            android:name=".g.S2Launcher"
+            android:targetActivity=".games.S2MenuActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/launcher_s2"
+            android:icon="@mipmap/ic_g_s2">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <activity
             android:name=".RsdkActivity"

@@ -1,3 +1,10 @@
 <resources>
     <string name="app_name">Sonic Classics</string>
+    <string name="launcher_sk">S&amp;K Classics</string>
+    <string name="launcher_s3">S3 Classics</string>
+    <string name="launcher_s3k">S3K Classics</string>
+    <string name="launcher_s1">S1 Classics</string>
+    <string name="launcher_s2">S2 Classics</string>
+    <string name="launcher_mania">Mania Classics</string>
+    <string name="launcher_cd">CD Classics</string>
 </resources>

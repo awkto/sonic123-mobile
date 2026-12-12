@@ -51,7 +51,7 @@ public final class SettingsList {
         segRow(ui, play, MenuPrefs.FF, "Fast-forward speed", "Hold to speed up", new String[] { "2\u00d7", "3\u00d7", "4\u00d7" }, onChange);
         segRow(ui, play, MenuPrefs.SKIP, "Skip end of act", "Jump past the results screen", new String[] { "Off", "On press", "Automatic" }, onChange);
         segRow(ui, play, MenuPrefs.SIDEKICK, "Sidekick when you switch", "What your buddy does after a swap", new String[] { "AI controlled", "Stands still" }, onChange);
-        if (!inGame) segRow(ui, play, MenuPrefs.SLOTS, "Save slots per game", "How many slots each game lists", new String[] { "4", "8" }, onChange);
+        if (!inGame) segRow(ui, play, MenuPrefs.SLOTS, "Save slots per game", "How many slots each game lists; saves in slots 5-8 are kept when only 4 show", new String[] { "4", "8" }, onChange);
         if (game == null || game.isCd()) list.addView(section(ui, "Sonic CD", game != null, false, box -> addCd(ui, box, onChange)));
         if (game == null || game.isMania()) list.addView(section(ui, "Sonic Mania", game != null, false, box -> addMania(ui, box, onChange)));
         return list;

@@ -19,6 +19,8 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
 import dev.awkto.sonic123.menu.MenuPrefs;
+import dev.awkto.sonic123.menu.Scope;
+import dev.awkto.sonic123.menu.Slots;
 import dev.awkto.sonic123.ui.FullScreen;
 import dev.awkto.sonic123.ui.GamePadView;
 import dev.awkto.sonic123.ui.Ui;
@@ -127,6 +129,7 @@ public class RsdkActivity extends SDLActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         restored = savedInstanceState != null;
+        Scope.setProcess(getIntent().getStringExtra(GameMenuHost.EXTRA_SCOPE)); // a launcher's own save folder (engine base path), else the app's
         gameId = getIntent().getStringExtra(EXTRA_GAME);
         if (gameId == null && savedInstanceState != null) gameId = savedInstanceState.getString(EXTRA_GAME);
         if (gameId == null || Games.index(gameId) < 0 || !Games.hasData(this, gameId)) {
@@ -441,7 +444,7 @@ public class RsdkActivity extends SDLActivity {
 
     /** called by the engine through JNI (InitUserdata): the game's folder, with a trailing slash */
     public String getBasePath() {
-        return Games.dir(this, gameId).getAbsolutePath() + "/";
+        return Slots.engineDir(this, gameId).getAbsolutePath() + "/"; // a launcher's own folder when EXTRA_SCOPE is set
     }
 
     // as upstream RSDKv4.java: pause / resume the engine thread also in multi-window mode

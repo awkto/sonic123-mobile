@@ -102,6 +102,7 @@ public class LauncherActivity extends Activity {
         handleIntent(getIntent());
         if (DataImporter.bundledPending(this)) installBundled();
         else extractMissingArt();
+        Launchers.sync(this);
         render();
     }
 
@@ -156,6 +157,7 @@ public class LauncherActivity extends Activity {
         super.onResume();
         restoreBanksWhenDone(0);
         art.forget(); // a game may have captured new pictures
+        Launchers.sync(this);
         FullScreen.apply(this); // #29: the setting may have changed in a game
         render();
     }
@@ -219,6 +221,7 @@ public class LauncherActivity extends Activity {
     private void extractCdArt() {
         new Thread(() -> {
             CdArt.extract(art, CdFiles.dataFile(this));
+            Launchers.syncShortcuts(this);
             runOnUiThread(this::render);
         }).start();
     }
@@ -227,6 +230,7 @@ public class LauncherActivity extends Activity {
     private void extractAirArt() {
         new Thread(() -> {
             AirArt.extract(this, art, DataImporter.romFile(this));
+            Launchers.syncShortcuts(this);
             runOnUiThread(this::render);
         }).start();
     }
@@ -286,6 +290,7 @@ public class LauncherActivity extends Activity {
                     AirArt.forgetRom(art); // #33: the title logos of the new ROM
                     extractAirArt();
                 }
+                Launchers.sync(LauncherActivity.this);
                 render();
             }
         });
@@ -2559,6 +2564,7 @@ public class LauncherActivity extends Activity {
             }
         }
         list.addView(group);
+        addLauncherRows(list);
         // #15: licences and where the source is (GPL-3.0 for the A.I.R. part)
         TextView ak = ui.kicker("About", MenuUi.MUTE);
         ak.setPadding(ui.dp(2), ui.dp(14), 0, ui.dp(8));
@@ -2578,6 +2584,43 @@ public class LauncherActivity extends Activity {
         list.addView(about);
         col.addView(list);
         return scroll(col);
+    }
+
+    // ---------------------------------------------------------------- Game launchers (#93)
+    /** one "Show in app drawer" switch per game with its own launcher; greyed out until that game's data is imported */
+    private void addLauncherRows(LinearLayout list) {
+        TextView k = ui.kicker("Game launchers", MenuUi.MUTE);
+        k.setPadding(ui.dp(2), ui.dp(14), 0, ui.dp(8));
+        list.addView(k);
+        LinearLayout group = ui.column();
+        group.setBackground(ui.roundDp(MenuUi.PANEL2, 14));
+        ui.clipRound(group, 14);
+        for (int i = 0; i < Launchers.ALL.length; i++) {
+            final Launchers.Game g = Launchers.ALL[i];
+            boolean imp = Launchers.imported(this, g);
+            if (i > 0) {
+                View line = new View(this);
+                line.setBackgroundColor(MenuUi.LINE);
+                group.addView(line, new LinearLayout.LayoutParams(MenuUi.MATCH, Math.max(1, ui.dp(1))));
+            }
+            String hint = imp ? "Show in app drawer" : "Import " + g.dataName + " first";
+            View sw = Widgets.sw(ui, imp && !Launchers.hidden(this, g), imp, g.title + " in the app drawer", on -> Launchers.setHidden(this, g, !on));
+            LinearLayout r = Widgets.row(ui, g.title, hint, sw, true, !imp);
+            r.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
+            r.setContentDescription(g.title + " launcher");
+            group.addView(r);
+            if (imp && Launchers.canPin(this, g)) {
+                TextView add = ui.text("Add to home screen", 14, MenuUi.GOLD, true);
+                add.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
+                add.setContentDescription("Add " + g.title + " to home screen");
+                add.setOnClickListener(v -> toast(Launchers.pin(this, g) ? "Confirm the shortcut in your launcher" : "Could not make the shortcut"));
+                group.addView(add);
+            }
+        }
+        list.addView(group);
+        TextView note = ui.text("Hiding closes that game if it's open.", 12, MenuUi.DIM, false);
+        note.setPadding(ui.dp(2), ui.dp(8), ui.dp(2), 0);
+        list.addView(note);
     }
 
     // ---------------------------------------------------------------- remastered soundtrack (#37)

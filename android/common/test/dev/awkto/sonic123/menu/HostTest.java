@@ -37,9 +37,85 @@ public final class HostTest {
         migration();
         overflow();
         adoptAndCopy();
+        launchPick();
+        launcherScopes();
+        launcherPolicy();
+        introStart();
         cdBossActs();
+        s3kModes();
+        s3kModeSlots();
         System.out.println(checks + " checks, " + fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
+    }
+
+    /** the launchers' own save folders (ScopePaths): the layout under files/launchers/<scope>, the Data.rsdk link */
+    static void launcherScopes() throws Exception {
+        File base = tmp();
+        eq(ScopePaths.dir(base, null), base, "no scope: the app's own folder");
+        eq(ScopePaths.dir(base, ""), base, "empty scope: the app's own folder");
+        eq(ScopePaths.dir(base, "../x"), base, "a path is not a scope");
+        eq(ScopePaths.dir(base, "s3"), new File(new File(base, "launchers"), "s3"), "s3 launcher folder");
+        eq(ScopePaths.dir(base, "sk").equals(ScopePaths.dir(base, "s3")), false, "launchers do not share a folder");
+        eq(ScopePaths.dir(base, "sk").equals(base), false, "a launcher is not the card's folder");
+        File real = new File(base, "s1/Data.rsdk");
+        real.getParentFile().mkdirs();
+        File link = new File(ScopePaths.dir(base, "s1"), "s1/Data.rsdk");
+        eq(ScopePaths.link(real, link), false, "no data yet: no link");
+        Files.write(real.toPath(), new byte[] { 1, 2, 3 });
+        eq(ScopePaths.link(real, link), true, "link made");
+        eq(Files.isSymbolicLink(link.toPath()), true, "it is a symbolic link, not a copy");
+        eq(link.length(), 3L, "readable through the link");
+        eq(ScopePaths.link(real, link), true, "again: nothing to do");
+        File other = new File(base, "other.bin");
+        Files.write(other.toPath(), new byte[] { 9 });
+        Files.delete(link.toPath());
+        Files.createSymbolicLink(link.toPath(), other.toPath());
+        eq(ScopePaths.link(real, link), true, "a link that points elsewhere is replaced");
+        eq(Files.readSymbolicLink(link.toPath()).equals(real.toPath()), true, "now points at the imported file");
+        Files.delete(real.toPath());
+        eq(ScopePaths.link(real, link), false, "data deleted: the link goes too");
+        eq(Files.isSymbolicLink(link.toPath()), false, "no dangling link left");
+        File cardSave = new File(base, "s1/SData.bin"), launcherSave = new File(ScopePaths.dir(base, "s1"), "s1/SData.bin");
+        eq(cardSave.equals(launcherSave), false, "separate SData.bin");
+        File air = new File(base, "ext"), a3 = ScopePaths.dir(air, "s3"), ak = ScopePaths.dir(air, "sk");
+        AirSlotFile.write(AirSlotFile.file(new File(a3, "sonic123"), "s3"), 0, rec(0, 0, 0, 3));
+        eq(AirSlotFile.used(AirSlotFile.file(new File(a3, "sonic123"), "s3"), 0), true, "the s3 launcher has its slot");
+        eq(AirSlotFile.used(AirSlotFile.file(new File(ak, "sonic123"), "sk"), 0), false, "the sk launcher does not");
+        eq(AirSlotFile.used(AirSlotFile.file(new File(air, "sonic123"), "s3"), 0), false, "the Classics card's s3 slots do not show it");
+    }
+
+    static void introStart() {
+        ok(IntroStart.shouldPlay(true, true, true, true, false), "intro: drawer, fresh, on, ready, idle");
+        ok(!IntroStart.shouldPlay(false, true, true, true, false), "intro: never from a shortcut");
+        ok(!IntroStart.shouldPlay(true, false, true, true, false), "intro: not on a recreated activity");
+        ok(!IntroStart.shouldPlay(true, true, false, true, false), "intro: option off");
+        ok(!IntroStart.shouldPlay(true, true, true, false, false), "intro: no ROM / art yet");
+        ok(!IntroStart.shouldPlay(true, true, true, true, true), "intro: a game runs in the background");
+        ok(IntroStart.optionOn(null), "intro option on by default");
+        ok(!IntroStart.optionOn(0), "intro option off");
+        eq(IntroStart.prefKey("sk"), "introOnStart.sk", "intro pref key");
+        eq(String.join(" ", IntroStart.airArgs("s3", null, null)), "-s123game=s3 -s123intro=2", "intro args, default volumes");
+        eq(String.join(" ", IntroStart.airArgs("sk", 50, 100)), "-s123game=sk -s123intro=2 -s123musicvol=40 -s123sfxvol=80", "intro args with volumes");
+        ok(!IntroStart.titleOver(false, 0x08), "intro: demo before the title was seen is not the end");
+        ok(!IntroStart.titleOver(true, 0x04), "intro: still on the title");
+        ok(!IntroStart.titleOver(true, 0x84), "intro: title (loading bit)");
+        ok(IntroStart.titleOver(true, 0x08), "intro: the demo after the title ends it");
+        ok(!IntroStart.titleOver(true, -1), "intro: unknown mode");
+    }
+
+    static void launcherPolicy() {
+        eq(LauncherPolicy.enabled(false, false), Boolean.FALSE, "no data, shown: off");
+        eq(LauncherPolicy.enabled(false, true), Boolean.FALSE, "no data, hidden: off");
+        eq(LauncherPolicy.enabled(true, false), Boolean.TRUE, "data, shown: on");
+        eq(LauncherPolicy.enabled(true, true), Boolean.FALSE, "data, hidden: off");
+    }
+
+    static void launchPick() {
+        eq(LaunchPick.pick("intent", "static", "dflt"), "intent", "intent beats static");
+        eq(LaunchPick.pick(null, "static", "dflt"), "static", "static beats default");
+        eq(LaunchPick.pick(null, null, "dflt"), "dflt", "default last");
+        eq(LaunchPick.pick(Boolean.FALSE, Boolean.TRUE, true), Boolean.FALSE, "intent false beats static true");
+        eq(LaunchPick.pick(null, null, false), Boolean.FALSE, "flag default");
     }
 
     static void json() {
@@ -335,4 +411,64 @@ public final class HostTest {
         ok(r.indexOf(fresh.get(PlayModes.NO_BOSS)) == r.onIndex, "cd boss acts: on by default");
         eq(EngineStart.newGame(fresh, 0, -1, null).cdSettings.get("NoBoss"), "false", "cd boss acts on: NoBoss false");
     }
+    static boolean[] on(boolean s3, boolean sk, boolean s3k) { return new boolean[] { s3, sk, s3k }; }
+
+    /** the S3K launcher's games (#109): enabled modes -> titles, the GAME row of a new game, the preselect, the fallback; the mode -> engine mapping */
+    static void s3kModes() {
+        boolean[] all = on(true, true, true), only = on(false, false, true), noSk = on(true, false, true);
+        eq(S3kModes.titles(all, "all").toString(), "[s3, sk, s3k]", "all: carousel of three");
+        ok(S3kModes.carousel(all, "all") && S3kModes.gameRow(all), "all: arrows and GAME row");
+        eq(S3kModes.titles(only, "all").toString(), "[s3k]", "(a) only S3&K: one title");
+        ok(!S3kModes.carousel(only, "all") && !S3kModes.gameRow(only), "(a) no carousel, no GAME row");
+        eq(S3kModes.newGameModes(only).toString(), "[s3k]", "(a) new game only S3&K");
+        eq(S3kModes.preselect(only, "s3"), "s3k", "(a) preselect falls to S3&K");
+        eq(S3kModes.titles(noSk, "all").toString(), "[s3, s3k]", "(b) S3 + S3&K titles");
+        eq(S3kModes.newGameModes(noSk).toString(), "[s3, s3k]", "(b) new game modes");
+        ok(S3kModes.gameRow(noSk), "(b) GAME row");
+        eq(S3kModes.preselect(noSk, "sk"), "s3", "(b) a disabled title preselects the first enabled");
+        eq(S3kModes.titles(noSk, "sk").toString(), "[s3]", "fixed title of a disabled game: first enabled");
+        eq(S3kModes.titles(all, "sk").toString(), "[sk]", "fixed title");
+        ok(!S3kModes.carousel(all, "s3k"), "fixed title: no arrows");
+        eq(S3kModes.titles(all, "bogus").toString(), "[s3, sk, s3k]", "unknown title setting = all");
+        eq(S3kModes.enabled(on(false, false, false)).toString(), "[s3k]", "none on: S3&K stays");
+        ok(!S3kModes.canTurnOff(only, "s3k") && S3kModes.canTurnOff(noSk, "s3k") && S3kModes.canTurnOff(only, "sk"), "the last switch stays on");
+        // engine: the cartridge, start zone and characters per mode
+        eq(S3kModes.engineGame("sk"), "sk", "sk cartridge");
+        eq(S3kModes.engineGame(null), "s3k", "no mode: S3&K");
+        eq(S3kModes.effectiveLead("sk", "st"), "sonic", "S&K has no Tails");
+        eq(S3kModes.effectiveLead("s3k", "st"), "st", "the choice comes back in S3&K");
+        eq(S3kModes.engineChar("s3", "knuckles"), 1, "S3 alone has no Knuckles");
+        eq(S3kModes.engineChar("s3k", "knuckles"), 3, "Knuckles in S3&K");
+        eq(S3kModes.engineChar("s3", "tails"), 2, "Tails in S3");
+        eq(S3kModes.pageChar(4), "knuckles", "Knuckles & Tails shows as Knuckles");
+        String[][] want = { { "s3", "-s123game=s3", null }, { "sk", "-s123game=sk", "-s123zone=6" }, { "s3k", "-s123game=s3k", null } };
+        for (String[] w : want) {
+            String a = String.join(" ", S3kModes.newGame(SlotConfig.defaults("s3k", new File("/nonexistent"), 2), 2, w[0], "knuckles").argv());
+            ok(a.contains(w[1]) && a.contains("-s123slot=2"), "new " + w[0] + " -> " + a);
+            ok(w[2] == null ? !a.contains("-s123zone=") : a.contains(w[2]), "start zone " + w[0] + ": " + a);
+            ok(a.contains("-s123chars=" + (w[0].equals("s3") ? 1 : 3)), "character " + w[0] + ": " + a);
+        }
+        SlotConfig c = SlotConfig.defaults("s3k", new File("/nonexistent"), 4);
+        c.mode = "sk";
+        ok(String.join(" ", EngineStart.continueSlot(c, 4).argv()).contains("-s123game=sk"), "continue keeps the slot's cartridge");
+    }
+
+    /** the S3K launcher's slot file: the mode per slot (the owner of the place), a new game of another mode replaces the old save */
+    static void s3kModeSlots() throws Exception {
+        File air = tmp(), meta = tmp(), th = tmp();
+        S3kModes.claim(air, meta, th, 0, "s3"); seed(air, "s3", 0, 0, 2, 3);
+        S3kModes.claim(air, meta, th, 1, "sk"); seed(air, "sk", 1, 3, 7, 3);
+        S3kModes.claim(air, meta, th, 2, "s3k"); seed(air, "s3k", 2, 1, 9, 3);
+        eq(S3kModes.slotMode(meta, 0), "s3", "slot 0 S3");
+        eq(S3kModes.slotMode(meta, 1), "sk", "slot 1 S&K");
+        eq(S3kModes.slotMode(meta, 2), "s3k", "slot 2 S3&K");
+        eq(S3kModes.slotMode(meta, 3), null, "slot 3 empty");
+        S3kModes.claim(air, meta, th, 0, "sk");
+        ok(!AirSlotFile.used(AirSlotFile.file(air, "s3"), 0), "the S3 save of slot 0 is replaced");
+        eq(S3kModes.slotMode(meta, 0), "sk", "slot 0 now S&K");
+        ok(AirSlotFile.used(AirSlotFile.file(air, "sk"), 1), "slot 1 untouched");
+        S3kModes.delete(air, meta, th, 2);
+        ok(S3kModes.slotMode(meta, 2) == null && !AirSlotFile.used(AirSlotFile.file(air, "s3k"), 2), "delete clears record and mode");
+    }
+
 }

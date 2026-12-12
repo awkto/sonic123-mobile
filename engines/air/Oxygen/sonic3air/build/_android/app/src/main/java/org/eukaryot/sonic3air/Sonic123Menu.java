@@ -45,6 +45,7 @@ public final class Sonic123Menu implements GameMenuHost.Engine
 	@Override public String where()					{ return GameDef.airZoneAct(nativeInfo(0)); }
 	@Override public int zoneKey()					{ return nativeInfo(0); }
 	@Override public boolean canRestart()			{ return true; }
+	@Override public int gameMode()					{ return nativeInfo(5); }	// sonic123 (#108): the intro ends after the title
 	@Override public boolean hasMap()				{ return Sonic123MapView.isAvailable(); }
 
 	@Override public void request(int r)			{ nativeRequest(r); }

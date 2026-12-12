@@ -129,8 +129,9 @@ final class Sonic123Controls implements GamePadView.Host
 		}
 		final int top = safe.top, bottom = safe.bottom;
 		final int iw = Math.max(1, w - safe.left - safe.right);
+		final boolean intro = dev.awkto.sonic123.menu.GameMenuHost.introTap;
 
-		final String key = w + "x" + h + ":" + safe.toShortString();
+		final String key = w + "x" + h + ":" + safe.toShortString() + (intro ? ":intro" : "");
 		if (!key.equals(lastLayout))
 		{
 			lastLayout = key;
@@ -141,6 +142,8 @@ final class Sonic123Controls implements GamePadView.Host
 				final int band = Math.min(Math.round(iw * 224f / 320f), (h - top - bottom) * 55 / 100);
 				sp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, band);
 				sp.topMargin = top;
+				if (intro)		// sonic123 (#108): the game's intro before a menu has no controls: the picture in the middle
+					sp.topMargin = top + Math.max(0, (h - top - bottom - band) / 2);
 				cp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, Math.max(0, h - top - band - bottom));
 				cp.topMargin = top + band;
 				cp.leftMargin = sp.leftMargin = safe.left;
@@ -157,8 +160,8 @@ final class Sonic123Controls implements GamePadView.Host
 			}
 			padPortrait.release();
 			padLandscape.release();
-			padPortrait.setVisibility(portrait ? View.VISIBLE : View.GONE);
-			padLandscape.setVisibility(portrait ? View.GONE : View.VISIBLE);
+			padPortrait.setVisibility(portrait && !intro ? View.VISIBLE : View.GONE);
+			padLandscape.setVisibility(portrait || intro ? View.GONE : View.VISIBLE);
 			surface.setLayoutParams(sp);
 			padPortrait.setLayoutParams(cp);
 			padLandscape.setLayoutParams(op);
