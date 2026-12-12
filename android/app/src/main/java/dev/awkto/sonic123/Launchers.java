@@ -43,6 +43,8 @@ public final class Launchers {
         new Game("sk", "Sonic & Knuckles", ".g.SkLauncher", "the Sonic 3 & Knuckles ROM", ".games.SkMenuActivity", "air/logo-sk"),
         new Game("s3", "Sonic 3", ".g.S3Launcher", "the Sonic 3 & Knuckles ROM", ".games.S3MenuActivity", "air/logo-s3"),
         new Game("mania", "Sonic Mania", ".g.ManiaLauncher", "the Sonic Mania Data.rsdk", ".games.ManiaLaunchActivity", "mania/logo"),
+        // Sonic CD: TimeFlash's menus (tfmenus); the logo is the one its CdArt cuts into the menu art folder
+        new Game("cd", "Sonic CD", ".g.CdLauncher", "Sonic CD's Data.rsdk", ".games.CdMenuActivity", "cd:cdart/t-logo.png"),
     };
 
     public static Game byId(String id) {
@@ -53,6 +55,7 @@ public final class Launchers {
     public static boolean imported(Context c, Game g) {
         if (g.id.equals("sk") || g.id.equals("s3")) return DataImporter.romFile(c).isFile();
         if (g.id.equals("mania")) return dev.awkto.sonic123.mania.ManiaFiles.hasData(c);
+        if (g.id.equals("cd")) return dev.awkto.sonic123.cd.CdFiles.hasData(c);
         return false;
     }
 
@@ -83,6 +86,11 @@ public final class Launchers {
     // A pinned shortcut starts the game's menu activity itself (not the alias), so hiding the drawer entry keeps the shortcuts.
 
     private static Bitmap logo(Context c, Game g) {
+        // "cd:<file>": a file in files/menuart/cd (cut by the TimeFlash menus), not one of Classics' Art names
+        if (g.logo.startsWith("cd:")) {
+            java.io.File f = new java.io.File(c.getFilesDir(), "menuart/cd/" + g.logo.substring(3));
+            return f.isFile() ? android.graphics.BitmapFactory.decodeFile(f.getPath()) : null;
+        }
         return new Art(c).get(g.logo);
     }
 

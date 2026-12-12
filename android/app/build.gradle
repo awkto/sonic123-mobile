@@ -118,8 +118,6 @@ android {
             // the Sonic 3 menu (games/s3: its page under assets/menu/s3)
             java.srcDirs += '../games/s3/src'
             assets.srcDirs += '../games/s3/assets'
-            // Sonic CD's on-screen controls: TimeFlash's own (its TouchControlsView and MapButton, built from the submodule)
-            java.srcDirs += "$buildDir/generated/tfcontrols"
             // the level map's object groups (#10, web/object-groups.json) and the packed A.I.R. data (tools/build-apk.sh)
             assets.srcDirs += "$buildDir/generated/s123assets"
             assets.srcDirs += 'air-assets'
@@ -133,16 +131,6 @@ android {
         }
     }
 }
-
-// TimeFlash's Android touch controls for Sonic CD (CdActivity), compiled from the engines/timeflash submodule as they are
-// (with engines/timeflash-patches applied by tools/build-apk.sh: the view's Host hook)
-tasks.register('s123TfControls', Copy) {
-    from("${rootDir}/../engines/timeflash/android/app/src/main/java/dev/awkto/timeflash") {
-        include 'TouchControlsView.java', 'MapButton.java'
-    }
-    into "$buildDir/generated/tfcontrols/dev/awkto/timeflash"
-}
-preBuild.dependsOn 's123TfControls'
 
 tasks.register('s123MapAssets', Copy) {
     from "${rootDir}/../web/object-groups.json"
@@ -165,6 +153,8 @@ preBuild.dependsOn 's123Licences'
 
 // Sonic Mania (RSDKv5 on GameActivity): the versions Mania Mobile 0.8.6 builds with
 dependencies {
+    // TimeFlash's menus and on-screen controls (Sonic CD): a library module of the engines/timeflash submodule (settings.gradle)
+    implementation project(':tfmenus')
     implementation 'androidx.core:core:1.9.0'
     implementation 'androidx.appcompat:appcompat:1.5.1'
     implementation 'androidx.games:games-activity:1.2.1'

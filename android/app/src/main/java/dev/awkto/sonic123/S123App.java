@@ -15,6 +15,8 @@ public class S123App extends Application {
     public void onCreate() {
         super.onCreate();
         String proc = Build.VERSION.SDK_INT >= 28 ? getProcessName() : null;
+        // the TimeFlash menus' host (Sonic CD): the menu is in the main process, its on-screen controls in ":cd"
+        dev.awkto.timeflash.FrontHost.install(new dev.awkto.sonic123.games.ClassicsCdHost());
         if (proc == null || proc.equals(getPackageName())) {
             // the shared game menus' environments (games/<id>): they run in the main process
             dev.awkto.sonic123.sk.SkPaths.install(new dev.awkto.sonic123.games.ClassicsSkEnv());

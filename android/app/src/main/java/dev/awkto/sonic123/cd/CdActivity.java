@@ -336,7 +336,7 @@ public class CdActivity extends SDLActivity {
         root.setBackgroundColor(0xFF000000);
         setContentView(root);
         root.addView(sdl);
-        TouchControlsView.setHost(padHost);
+        TouchControlsView.setEmbed(padHost);
         padPortrait = new TouchControlsView(this, false, () -> openSettings(null));
         root.addView(padPortrait);
         padLandscape = new TouchControlsView(this, true, () -> openSettings(null));
@@ -350,14 +350,7 @@ public class CdActivity extends SDLActivity {
 
     // ---------------------------------------------------------------- the controls
     /** TimeFlash's controls: the engine's play mode and touch bits (TimeFlash.hpp TF_TOUCH_*, the same bits), the app's settings */
-    private final TouchControlsView.Host padHost = new TouchControlsView.Host() {
-        @Override public int controlMode() { return nativeControlMode(); }
-        @Override public void setTouchPad(int mask) {
-            try {
-                nativeSetTouchPad(mask);
-            } catch (UnsatisfiedLinkError ignored) {
-            }
-        }
+    private final TouchControlsView.Embed padHost = new TouchControlsView.Embed() {
         @Override public int opacity(Context c) { return Math.round(Prefs.OPACITIES[Prefs.controlOpacity(c)] * 100); }
         @Override public boolean haptics(Context c) { return Prefs.haptics(c); }
         @Override public int ffSpeed(Context c) { return MenuPrefs.ffSpeed(c); }
