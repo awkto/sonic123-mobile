@@ -64,6 +64,8 @@ public class CdActivity extends SDLActivity {
     public static native void nativeSetSfxVolume(int percent);
     public static native void nativeSetFastForwardSpeed(int speed);
     public static native void nativeSetSkipActEnd(int on);
+    public static native int nativeSkipKind(); // what the SKIP pill would skip now (TimeFlash TF_SKIP_*: 1 act end, 2 title card, 3 video, 4 credits)
+    public static native void nativeSkip();    // skip it: the game's own Start skip (never a pause), or run through the title card
     public static native void nativeSetZoom(int level);
     public static native void nativeBackKey(boolean mayQuit);
     public static native void nativeQuit();
@@ -355,6 +357,17 @@ public class CdActivity extends SDLActivity {
         @Override public boolean haptics(Context c) { return Prefs.haptics(c); }
         @Override public int ffSpeed(Context c) { return MenuPrefs.ffSpeed(c); }
         @Override public boolean onStart() { return menuHost != null && menuHost.onStart(); }
+        /** the SKIP pill (polled ~4 Hz by the controls): hidden while the app's pause sheet has the parked loop */
+        @Override public int skipKind() {
+            if ((nativeMenuState() & 3) != 0) return 0; // paused / ended (S123Cd.cpp)
+            int k = nativeSkipKind();
+            if (k == 1 && MenuPrefs.get(CdActivity.this, MenuPrefs.SKIP) == 2) { // Skip end of act: Automatic
+                nativeSkip();
+                return 0;
+            }
+            return k;
+        }
+        @Override public void skip() { nativeSkip(); }
     };
 
     /** the zoom button on the controls: the next of the three levels, at once and for the next start */

@@ -301,6 +301,17 @@ Sonic CD's fixes and features belong in TimeFlash; this app pins a TimeFlash rel
   its gear (the app's settings sheet), map, zoom and fast-forward (held) buttons. The view reaches the engine and the settings
   through its `Host` hook (in `engines/timeflash-patches`, proposed in TimeFlash's PR); CdActivity's host passes the touch bits
   to `nativeSetTouchPad` and the app's opacity, vibration and fast-forward speed.
+- **SKIP pill** (1.2.0, `engines/timeflash-patches/0003-onscreen-skip.patch`): Start is the app's pause, so the game's own Start
+  skips cannot be pressed. The engine reports what is skippable (`nativeSkipKind`: 1 the act end, i.e. sign post spin, boss
+  capsule, results tally, special stage results, only with Skip end of act on; 2 the zone title card; 3 a video; 4 the credits) and
+  `nativeSkip` skips it: one Start press for the game's scripts that is never a pause, or, for the title card (not skippable in the
+  game), 16 engine steps per shown frame until it is gone. The controls poll it with the play mode (4 Hz) and fade a "SKIP" pill in
+  under START (clear of START's touch margin); with Skip end of act = Automatic the act end is skipped without the pill.
+  The pill lives in TimeFlash's library `TouchControlsView` (`android/menus`) and shows only for an embedder: the patch adds
+  `skipKind()` / `skip()` defaults to `TouchControlsView.Embed`, which CdActivity implements (so the CD launcher has it too).
+  The engine part is TimeFlash PR #58.
+  Not skippable: the time travel (TimeFlash's instant swap and transition, or the original warp, where the player still steers),
+  the Stardust Speedway 3 Amy / Metal Sonic scene and the game's ending scenes (scripted).
 - **Menu**: the Sonic CD card after Sonic 2 (logo, Sonic & Amy), 4 or 8 slots as Settings > Save slots per game says
   (TimeFlash's 8: SData.bin + TimeFlashSaves.ini in `files/cd/`, `CdSlots`; with 4, slots 5-8 keep their saves, hidden), each with its zone, a Past / Future badge, mode, time stones, Good Futures, play time and a tick once
   finished; New game: Sonic, Tails (once a game was finished in any slot), Metal Sonic (locked), drawn with their in-game
