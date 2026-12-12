@@ -38,6 +38,8 @@ public final class GameMenuHost {
     public static final String EXTRA_SKIN = "s123skin";
     /** per launch: the component class name the pause's quit returns to (beats EXTRA_HOME and launcherClass) */
     public static final String EXTRA_RETURN = "s123return";
+    /** per launch, boolean: the game was opened straight from a drawer entry or shortcut, so its quit closes the task instead of opening the app's home */
+    public static final String EXTRA_CLOSE = "s123close";
     /** per launch, boolean extras: override the noSuperButton / superWithEmeralds statics */
     public static final String EXTRA_NO_SUPER_BUTTON = "s123noSuperBtn", EXTRA_SUPER_EMERALDS = "s123superEmeralds";
 
@@ -999,10 +1001,12 @@ public final class GameMenuHost {
         boolean toTab = intro || menusOnly;
         Intent i = new Intent().setComponent(new ComponentName(act.getPackageName(), returnClass))
                 .putExtra(toTab ? "openTab" : "openSlots", toTab ? "extras" : game.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
-        try {
-            act.startActivity(i);
-        } catch (Exception e) {
-            Log.w(TAG, "menu", e);
+        if (!act.getIntent().getBooleanExtra(EXTRA_CLOSE, false)) {
+            try {
+                act.startActivity(i);
+            } catch (Exception e) {
+                Log.w(TAG, "menu", e);
+            }
         }
         act.finish();
         // the engine keeps static state: this process ends with the game (the next start is a fresh one)

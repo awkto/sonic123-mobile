@@ -81,6 +81,30 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- the Sonic Mania drawer entry's trampoline: starts Mania's own title and menus in the game's task, then finishes -->
+        <activity
+            android:name=".games.ManiaLaunchActivity"
+            android:label="Sonic Mania"
+            android:taskAffinity="${applicationId}.g.mania"
+            android:exported="${gameMenusExported}"
+            android:launchMode="singleTask"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity-alias
+            android:name=".g.ManiaLauncher"
+            android:targetActivity=".games.ManiaLaunchActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/launcher_mania"
+            android:icon="@mipmap/ic_g_mania">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <activity
             android:name=".RsdkActivity"
             android:process=":rsdk"
