@@ -38,6 +38,10 @@ public final class LauncherIcon {
         public static final Style S1 = new Style("Sonic 1", new int[] { 0xFF1038B8, 0xFF2878E8, 0xFF90D0F8 },
                 0xE6FFF2B0, 0xFFC86820, 0xFF683010, 0xFFFFD23A);
 
+        /** Sonic 2: Emerald Hill's teal sky and orange checkered hill with a green rim */
+        public static final Style S2 = new Style("Sonic 2", new int[] { 0xFF0A7C92, 0xFF22B8B0, 0xFFC8F4DC },
+                0xE6FFF2B0, 0xFFF08C20, 0xFFA84410, 0xFF18B050);
+
         /** Sonic Mania: a blue sky into orange, red and blue hill */
         public static final Style MANIA = new Style("Sonic Mania", new int[] { 0xFF1B4FB0, 0xFF3F8FE8, 0xFFFFA24A },
                 0xE6FFF2B0, 0xFFE0701C, 0xFF1F3F9E, 0xFF4FB4FF);
@@ -48,7 +52,7 @@ public final class LauncherIcon {
 
         /** the style of a skin / game id, or null */
         public static Style byId(String id) {
-            return "sk".equals(id) ? SK : "s3".equals(id) ? S3 : "s1".equals(id) ? S1 : "mania".equals(id) ? MANIA : "cd".equals(id) ? CD : null;
+            return "sk".equals(id) ? SK : "s3".equals(id) ? S3 : "s1".equals(id) ? S1 : "s2".equals(id) ? S2 : "mania".equals(id) ? MANIA : "cd".equals(id) ? CD : null;
         }
     }
 

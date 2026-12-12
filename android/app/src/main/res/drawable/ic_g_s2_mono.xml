@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawer icon of the Sonic 2 launcher, themed (monochrome) layer. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <path android:strokeColor="#FF000000" android:strokeWidth="11" android:fillColor="#00000000" android:pathData="M48,46 m-19,0 a19,16 -15 1,0 38,0 a19,16 -15 1,0 -38,0"/>
+  <path android:fillColor="#FF000000" android:pathData="M10,80 Q32,70 60,80 Q84,88 98,76 L98,83 Q84,95 60,87 Q32,77 10,87 Z"/>
+</vector>

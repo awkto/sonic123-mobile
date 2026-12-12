@@ -22,6 +22,7 @@ public class S123App extends Application {
             dev.awkto.sonic123.sk.SkPaths.install(new dev.awkto.sonic123.games.ClassicsSkEnv());
             dev.awkto.sonic123.games.s3.MenuEnv.install(new dev.awkto.sonic123.games.ClassicsS3Env(this));
             dev.awkto.sonic123.games.s1.MenuEnv.install(new dev.awkto.sonic123.games.ClassicsS1Env());
+            dev.awkto.sonic123.games.s2.MenuEnv.install(new dev.awkto.sonic123.games.ClassicsS2Env());
         }
         if (proc != null && proc.endsWith(":air")) {
             // the pause skins a menu names in its launch intent (GameMenuHost.EXTRA_SKIN); without one the native sheet shows

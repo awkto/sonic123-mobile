@@ -121,6 +121,9 @@ android {
             // the Sonic 1 menu (games/s1: its page under assets/menu/s1) and the art cutter of the 2013 Sonic 1 / 2 (games/rsdk4art)
             java.srcDirs += '../games/s1/src'
             assets.srcDirs += '../games/s1/assets'
+            // the Sonic 2 menu (games/s2: its page under assets/menu/s2)
+            java.srcDirs += '../games/s2/src'
+            assets.srcDirs += '../games/s2/assets'
             java.srcDirs += '../games/rsdk4art/src'
             // the level map's object groups (#10, web/object-groups.json) and the packed A.I.R. data (tools/build-apk.sh)
             assets.srcDirs += "$buildDir/generated/s123assets"
