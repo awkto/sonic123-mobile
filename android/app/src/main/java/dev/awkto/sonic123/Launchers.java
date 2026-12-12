@@ -43,6 +43,7 @@ public final class Launchers {
         new Game("sk", "Sonic & Knuckles", ".g.SkLauncher", "the Sonic 3 & Knuckles ROM", ".games.SkMenuActivity", "air/logo-sk"),
         new Game("s3", "Sonic 3", ".g.S3Launcher", "the Sonic 3 & Knuckles ROM", ".games.S3MenuActivity", "air/logo-s3"),
         new Game("s1", "Sonic 1", ".g.S1Launcher", "the Sonic 1 Data.rsdk", ".games.S1MenuActivity", "s1/logo"),
+        new Game("s2", "Sonic 2", ".g.S2Launcher", "the Sonic 2 Data.rsdk", ".games.S2MenuActivity", "s2/logo"),
         new Game("mania", "Sonic Mania", ".g.ManiaLauncher", "the Sonic Mania Data.rsdk", ".games.ManiaLaunchActivity", "mania/logo"),
         // Sonic CD: TimeFlash's menus (tfmenus); the logo is the one its CdArt cuts into the menu art folder
         new Game("cd", "Sonic CD", ".g.CdLauncher", "Sonic CD's Data.rsdk", ".games.CdMenuActivity", "cd:cdart/t-logo.png"),
@@ -55,7 +56,7 @@ public final class Launchers {
 
     public static boolean imported(Context c, Game g) {
         if (g.id.equals("sk") || g.id.equals("s3")) return DataImporter.romFile(c).isFile();
-        if (g.id.equals("s1")) return Games.hasData(c, "s1");
+        if (g.id.equals("s1") || g.id.equals("s2")) return Games.hasData(c, g.id);
         if (g.id.equals("mania")) return dev.awkto.sonic123.mania.ManiaFiles.hasData(c);
         if (g.id.equals("cd")) return dev.awkto.sonic123.cd.CdFiles.hasData(c);
         return false;

@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: MIT
+package dev.awkto.sonic123.games;
+
+import android.app.ActivityManager;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
+import android.os.Bundle;
+
+import dev.awkto.sonic123.Launchers;
+
+/**
+ * The Sonic 2 menu inside Sonic Classics: its own task ("Sonic 2" in Recents), main process, not exported (a debug build exports it
+ * for adb). All of it is the shared games/s2 menu; the host environment is {@link ClassicsS2Env}.
+ */
+public class S2MenuActivity extends dev.awkto.sonic123.games.s2.MenuHostActivity {
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        setTaskDescription(new ActivityManager.TaskDescription("Sonic 2", taskIcon()));
+    }
+
+    /** the composed shortcut icon (S2 logo on its sky and hill) when Classics has already cut the logo from Data.rsdk, else the app's icon */
+    private Bitmap taskIcon() {
+        try {
+            for (Launchers.Game g : Launchers.ALL) {
+                Bitmap b = g.id.equals("s2") ? Launchers.icon(this, g) : null;
+                if (b != null) return b;
+            }
+        } catch (RuntimeException ignored) {
+        }
+        Drawable d = getApplicationInfo().loadIcon(getPackageManager());
+        int w = Math.max(1, d.getIntrinsicWidth()), h = Math.max(1, d.getIntrinsicHeight());
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        d.setBounds(0, 0, w, h);
+        d.draw(new Canvas(b));
+        return b;
+    }
+}
