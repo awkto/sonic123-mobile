@@ -17,6 +17,7 @@ import java.util.List;
 
 import dev.awkto.sonic123.menu.AirSlotFile;
 import dev.awkto.sonic123.menu.EngineStart;
+import dev.awkto.sonic123.menu.IntroStart;
 import dev.awkto.sonic123.menu.GameDef;
 import dev.awkto.sonic123.menu.GameMenuHost;
 import dev.awkto.sonic123.menu.MenuPrefs;
@@ -95,6 +96,7 @@ public final class Model {
             op.put("side", MenuPrefs.get(c, MenuPrefs.SIDEKICK));
             op.put("music", Math.round(MenuPrefs.volume(c, MenuPrefs.MUSIC_VOLUME) / 10f));
             op.put("sfx", Math.round(MenuPrefs.volume(c, MenuPrefs.SFX_VOLUME) / 10f));
+            op.put("intro", introOn(c));
             SlotConfig sc = config(c, ctxSlot >= 0 ? MenuEnv.get().slot(ctxSlot) : -1);
             op.put("jump", sc.getInt(PlayModes.JUMP_VOL));
             op.put("assist", sc.on(PlayModes.FLIGHT_ASSIST));
@@ -150,6 +152,7 @@ public final class Model {
             case "side": MenuPrefs.set(c, MenuPrefs.SIDEKICK, v != 0 ? 1 : 0); return true;
             case "music": MenuPrefs.setVolume(c, MenuPrefs.MUSIC_VOLUME, v * 10); return true;
             case "sfx": MenuPrefs.setVolume(c, MenuPrefs.SFX_VOLUME, v * 10); return true;
+            case "intro": MenuPrefs.putInt(c, IntroStart.prefKey(GAME), v != 0 ? 1 : 0); return true;
             case "jump":
             case "assist": {
                 if (slot >= 0 && (slot = MenuEnv.get().slot(slot)) < 0) return false; // a menu slot with no place
@@ -227,6 +230,32 @@ public final class Model {
         if (slot >= 0) Slots.setLast(a, GAME, slot);
         setRunning(a, slot >= 0 ? GAME + ":" + slot : "");
         a.startActivity(i);
+    }
+
+    // ---------------------------------------------------------------- the game's intro (#108)
+    static boolean introOn(Context c) {
+        String k = IntroStart.prefKey(GAME);
+        return IntroStart.optionOn(MenuPrefs.has(c, k) ? MenuPrefs.getInt(c, k, 1) : null);
+    }
+
+    /** a fresh start from the app drawer: the game's own intro first (IntroStart.shouldPlay) */
+    public static boolean introDue(Activity a, Intent i, boolean fresh) {
+        boolean drawer = i != null && Intent.ACTION_MAIN.equals(i.getAction()) && i.hasCategory(Intent.CATEGORY_LAUNCHER)
+                && i.getStringExtra(MenuHostActivity.EXTRA_SHORTCUT) == null && i.getStringExtra(MenuHostActivity.EXTRA_GO) == null;
+        return IntroStart.shouldPlay(drawer, fresh, introOn(a), ArtStore.rom(a).isFile() && ArtStore.ready(a), processAlive(a, ":air"));
+    }
+
+    /** A.I.R.'s SEGA logo and title with its music over this menu (same task); GameMenuHost hands back with EXTRA_INTRO_DONE */
+    public static void playIntro(Activity a) {
+        String[] args = IntroStart.airArgs(GAME, MenuPrefs.volumeSet(a, MenuPrefs.MUSIC_VOLUME) ? MenuPrefs.volume(a, MenuPrefs.MUSIC_VOLUME) : null,
+                MenuPrefs.volumeSet(a, MenuPrefs.SFX_VOLUME) ? MenuPrefs.volume(a, MenuPrefs.SFX_VOLUME) : null);
+        setRunning(a, "");
+        Intent i = new Intent(a, GameActivity.class)
+                .putExtra(GameMenuHost.EXTRA_GAME, GAME).putExtra(GameMenuHost.EXTRA_SLOT, -1).putExtra(GameMenuHost.EXTRA_ARGS, args)
+                .putExtra(GameMenuHost.EXTRA_RETURN, MenuEnv.get().menu(a).getClassName())
+                .addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        a.startActivity(i);
+        a.overridePendingTransition(0, 0);
     }
 
     /** A.I.R.'s own menus, untouched (its Options, Extras, sound test) */

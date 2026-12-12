@@ -87,7 +87,7 @@
     nosaveCh: G.chars[0].id, titleCh: 0,
     ng: { lead: G.chars[0].lead === 'sonic' ? G.chars[0].id : G.chars[0].id, buddy: true, slot: 3 },
     lv: { zone: G.zones[0].id, act: 1 },
-    o: { zoom: 0, ff: 1, skip: 1, music: 10, sfx: 10, jump: 100, assist: true, side: 0 },
+    o: { zoom: 0, ff: 1, skip: 1, music: 10, sfx: 10, jump: 100, assist: true, side: 0, intro: true },
     ps: { zone: 'aiz', act: 1, ch: 'st', lives: 3, em: 0, slot: -1, tails: true, assist: true, map: true, restart: true },
     p: { sel: 0 }, main: 0, track: 0, mapFrom: 'extras', bsStage: 1, busy: '', err: ''
   };
@@ -337,6 +337,7 @@
       '<span id="o-view"></span>' + sect('VIEW') + '<div class="card opt">' + bm('ZOOM', 'b', 2) + '<div style="margin-top:8px">' + seg('zoom', [[0, '1X'], [1, '1.25X']]) + '</div><p class="hint">Shows more of the level around you; the menus stay sharp.</p></div>' +
       '<div class="card opt">' + bm('FAST FORWARD', 'b', 2) + '<div style="margin-top:8px">' + seg('ff', [[0, '2X'], [1, '3X'], [2, '4X']]) + '</div><p class="hint">While the button is held. The music keeps its pitch.</p></div>' +
       '<span id="o-skip"></span>' + sect('SKIP') + '<div class="card opt">' + bm('END OF ACT', 'b', 2) + '<div style="margin-top:8px">' + seg('skip', [[2, 'AUTO'], [1, 'ON PRESS'], [0, 'OFF']]) + '</div><p class="hint">Automatic: the score tally and the capsule skip by themselves. On press: any button skips them.</p></div>' +
+      '<button class="card toggle" data-a="optb" data-k="intro" aria-pressed="' + !!o.intro + '"><span class="row"><span>' + bm('PLAY INTRO ON START', 'b', 2) + '<span class="hint" style="display:block">The SEGA logo and the title with its music when the app opens. One tap skips it.</span></span></span>' + onoff(!!o.intro) + '</button>' +
       '<span id="o-sound"></span>' + sect('SOUND') + vol('music', 'MUSIC', 'mon-super') + vol('sfx', 'SOUND FX', 'mon-ring') +
       '<div class="card opt"><span class="row" style="gap:8px">' + im('mon-shoes', 1) + bm('JUMP SOUND', 'b', 2) + '</span><div style="margin-top:8px">' + seg('jump', [[100, '100'], [50, '50'], [20, '20']]) + '</div><p class="hint">How loud the jump is against everything else, for this save.</p></div>' +
       '<span id="o-buddy"></span>' + sect('TAILS') +

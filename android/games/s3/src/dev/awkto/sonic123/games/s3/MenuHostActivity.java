@@ -10,6 +10,7 @@ import android.view.WindowManager;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
 
+import dev.awkto.sonic123.menu.GameMenuHost;
 import org.json.JSONObject;
 
 import java.io.File;
@@ -53,6 +54,7 @@ public abstract class MenuHostActivity extends Activity implements Bridge.Host {
         handleIntent(getIntent());
         if (ArtStore.rom(this).isFile() && !ArtStore.ready(this)) extractThenLoad();
         else loadPage();
+        if (b == null && Model.introDue(this, getIntent(), true)) Model.playIntro(this); // #108: the page loads underneath
     }
 
     @Override
@@ -68,6 +70,7 @@ public abstract class MenuHostActivity extends Activity implements Bridge.Host {
         if ("continue".equals(s)) pendingGo = "continue";
         else if ("new".equals(s)) pendingGo = "new";
         else if (slots != null) pendingGo = "saves"; // back from a game
+        else if (i.getBooleanExtra(GameMenuHost.EXTRA_INTRO_DONE, false)) pendingGo = "main"; // #108: the game's title was the title
         else if (go != null && go.matches("[a-z]+")) pendingGo = go;
     }
 

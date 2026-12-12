@@ -41,6 +41,7 @@ public final class HostTest {
         skPlaces();
         launcherPolicy();
         s3Places();
+        introStart();
         cdBossActs();
         System.out.println(checks + " checks, " + fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
@@ -79,6 +80,25 @@ public final class HostTest {
         eq(PlaceMap.menuSlot(p, 0), -1, "place 0 (s3k) is not shown");
         eq(PlaceMap.menuSlot(p, -1), -1, "no place stays -1");
         for (int k = 0; k < p.length; k++) eq(PlaceMap.menuSlot(p, PlaceMap.place(p, k)), k, "round trip " + k);
+    }
+
+    static void introStart() {
+        ok(IntroStart.shouldPlay(true, true, true, true, false), "intro: drawer, fresh, on, ready, idle");
+        ok(!IntroStart.shouldPlay(false, true, true, true, false), "intro: never from a shortcut");
+        ok(!IntroStart.shouldPlay(true, false, true, true, false), "intro: not on a recreated activity");
+        ok(!IntroStart.shouldPlay(true, true, false, true, false), "intro: option off");
+        ok(!IntroStart.shouldPlay(true, true, true, false, false), "intro: no ROM / art yet");
+        ok(!IntroStart.shouldPlay(true, true, true, true, true), "intro: a game runs in the background");
+        ok(IntroStart.optionOn(null), "intro option on by default");
+        ok(!IntroStart.optionOn(0), "intro option off");
+        eq(IntroStart.prefKey("sk"), "introOnStart.sk", "intro pref key");
+        eq(String.join(" ", IntroStart.airArgs("s3", null, null)), "-s123game=s3 -s123intro=2", "intro args, default volumes");
+        eq(String.join(" ", IntroStart.airArgs("sk", 50, 100)), "-s123game=sk -s123intro=2 -s123musicvol=40 -s123sfxvol=80", "intro args with volumes");
+        ok(!IntroStart.titleOver(false, 0x08), "intro: demo before the title was seen is not the end");
+        ok(!IntroStart.titleOver(true, 0x04), "intro: still on the title");
+        ok(!IntroStart.titleOver(true, 0x84), "intro: title (loading bit)");
+        ok(IntroStart.titleOver(true, 0x08), "intro: the demo after the title ends it");
+        ok(!IntroStart.titleOver(true, -1), "intro: unknown mode");
     }
 
     static void launcherPolicy() {

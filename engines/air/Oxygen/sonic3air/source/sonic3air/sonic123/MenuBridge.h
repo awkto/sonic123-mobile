@@ -19,6 +19,7 @@
 //   -s123skip=0..2        skip mode for act end waits, skippable cutscenes (#70) and title cards (#71): 0 off, 1 on button press
 //                         (the on-screen Skip), 2 automatic; this run only, the saved setting (Sonic123Native.setSkipWaiting) is the default
 //   -s123intro=1          play the original intro and title screen only; ends when it would open the main menu
+//   -s123intro=2          the same for the engine; the app (GameMenuHost, IntroStart) ends it when the title gives way to the demo (#108)
 //   -s123rules=s3|sk      only the rules of Sonic 3 alone / Sonic & Knuckles alone, without the app's slots and menu (web
 //                         page's ?game=; -s123game= sets them too)
 //   -s123testfinish=N     test aid (#28): N frames into the first level, finish Launch Base 2 as its final boss does
