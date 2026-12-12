@@ -37,8 +37,17 @@ public final class HostTest {
         migration();
         overflow();
         adoptAndCopy();
+        launchPick();
         System.out.println(checks + " checks, " + fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
+    }
+
+    static void launchPick() {
+        eq(LaunchPick.pick("intent", "static", "dflt"), "intent", "intent beats static");
+        eq(LaunchPick.pick(null, "static", "dflt"), "static", "static beats default");
+        eq(LaunchPick.pick(null, null, "dflt"), "dflt", "default last");
+        eq(LaunchPick.pick(Boolean.FALSE, Boolean.TRUE, true), Boolean.FALSE, "intent false beats static true");
+        eq(LaunchPick.pick(null, null, false), Boolean.FALSE, "flag default");
     }
 
     static void json() {

@@ -34,6 +34,12 @@ public final class GameMenuHost {
     public static final String EXTRA_GAME = "s123game", EXTRA_SLOT = "s123slot", EXTRA_ARGS = "s123menuArgs", EXTRA_WHO = "s123who";
     /** a standalone app: the class name of the activity that is the app's menu (where a game goes back to), default Sonic Classics' */
     public static final String EXTRA_HOME = "s123home";
+    /** per launch (beats the statics below): the id of a registered pause skin; none = the app's static skin / custom pause / the sheet */
+    public static final String EXTRA_SKIN = "s123skin";
+    /** per launch: the component class name the pause's quit returns to (beats EXTRA_HOME and launcherClass) */
+    public static final String EXTRA_RETURN = "s123return";
+    /** per launch, boolean extras: override the noSuperButton / superWithEmeralds statics */
+    public static final String EXTRA_NO_SUPER_BUTTON = "s123noSuperBtn", EXTRA_SUPER_EMERALDS = "s123superEmeralds";
 
     /**
      * A standalone app's own pause screen in place of the sheet (set once in the game process, e.g. from the Application). When it is
@@ -67,6 +73,32 @@ public final class GameMenuHost {
     }
 
     public static volatile PauseSkin skin;
+
+    /** a registered pause skin: how to make it and the pad rules that go with it */
+    public interface Factory {
+        PauseSkin create();
+        default boolean noSuperButton() { return false; }
+        default boolean superWithEmeralds() { return false; }
+    }
+
+    private static final java.util.Map<String, Factory> SKINS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** make a pause skin available to launch intents (EXTRA_SKIN = id); call from the Application */
+    public static void registerSkin(String id, Factory f) {
+        if (id == null) return;
+        if (f == null) SKINS.remove(id);
+        else SKINS.put(id, f);
+    }
+
+    private static Boolean boolExtra(Intent i, String key) {
+        return i != null && i.hasExtra(key) ? Boolean.valueOf(i.getBooleanExtra(key, false)) : null;
+    }
+
+    /** the process-wide pad statics as the app set them, restored when a launch without a skin follows one with */
+    private static boolean baseNoSuper, baseEmeralds, baseSaved;
+    /** this launch's skin from the registry (null: use the static skin / custom pause) */
+    private Factory launchSkin;
+    private String returnClass;
     public static final int STATE_PAUSED = 1, STATE_ENDED = 2, STATE_STAGE = 4, STATE_COMPLETE = 8;
 
     /** the activity the pause sheet's "quit" returns to (the standalone apps name their own); the default is Sonic Classics' menu */
@@ -142,8 +174,20 @@ public final class GameMenuHost {
         for (String arg : arguments(a))
             if (arg.contains("intro=1")) h.intro = true;
             else if (arg.equals("menus=1")) h.menusOnly = true; // the game's own title and menus (Sonic Mania menus)
+        h.resolveLaunch(i);
         h.handler.post(h.poll);
         return h;
+    }
+
+    /** skin, return target and the pad flags from the launching intent, falling back to the statics */
+    private void resolveLaunch(Intent i) {
+        if (!baseSaved) { baseNoSuper = noSuperButton; baseEmeralds = superWithEmeralds; baseSaved = true; }
+        String id = i.getStringExtra(EXTRA_SKIN);
+        launchSkin = id != null ? SKINS.get(id) : null;
+        returnClass = LaunchPick.pick(i.getStringExtra(EXTRA_RETURN), i.getStringExtra(EXTRA_HOME), launcherClass);
+        Factory f = launchSkin;
+        noSuperButton = LaunchPick.pick(boolExtra(i, EXTRA_NO_SUPER_BUTTON), f != null ? Boolean.valueOf(f.noSuperButton()) : null, baseNoSuper);
+        superWithEmeralds = LaunchPick.pick(boolExtra(i, EXTRA_SUPER_EMERALDS), f != null ? Boolean.valueOf(f.superWithEmeralds()) : null, baseEmeralds);
     }
 
     /** engine arguments the menu passed (RsdkActivity / GameActivity getArguments) */
@@ -390,7 +434,7 @@ public final class GameMenuHost {
     private void showPause() {
         capture();
         saveMeta();
-        PauseSkin sk = skin;
+        PauseSkin sk = launchSkin != null ? launchSkin.create() : skin;
         if (sk != null) {
             try {
                 custom = sk.show(act, new Control() {
@@ -409,7 +453,7 @@ public final class GameMenuHost {
             }
             if (custom != null) return;
         }
-        if (customPause != null && !customUp) {
+        if (customPause != null && launchSkin == null && !customUp) {
             try {
                 customUp = customPause.show(act, this);
             } catch (Throwable t) {
@@ -938,8 +982,7 @@ public final class GameMenuHost {
         }
         // back to the slots, or to Extras after an intro or a game's own menus (Sonic Mania menus)
         boolean toTab = intro || menusOnly;
-        String home = act.getIntent() != null ? act.getIntent().getStringExtra(EXTRA_HOME) : null;
-        Intent i = new Intent().setComponent(new ComponentName(act.getPackageName(), home != null ? home : launcherClass))
+        Intent i = new Intent().setComponent(new ComponentName(act.getPackageName(), returnClass))
                 .putExtra(toTab ? "openTab" : "openSlots", toTab ? "extras" : game.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         try {
             act.startActivity(i);
