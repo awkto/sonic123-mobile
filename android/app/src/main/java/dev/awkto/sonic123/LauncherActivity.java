@@ -1584,7 +1584,7 @@ public class LauncherActivity extends Activity {
         if (n.card.isCd()) {
             if (sc.isSet(PlayModes.SOUNDTRACK) && sc.get(PlayModes.SOUNDTRACK).equals("us")) p.add("US music");
             if (sc.isSet(PlayModes.JUMP_SOUND) && !sc.get(PlayModes.JUMP_SOUND).equals("cd")) p.add(sc.get(PlayModes.JUMP_SOUND).equals("hybrid") ? "Jump: Hybrid" : "Jump: Sonic 3");
-            if (sc.on(PlayModes.NO_BOSS)) p.add("No bosses");
+            if (sc.on(PlayModes.NO_BOSS)) p.add("No act 3");
             if (sc.isSet(PlayModes.SPIN_STYLE) && sc.get(PlayModes.SPIN_STYLE).equals("modern")) p.add("Modern spin dash");
         }
         if (n.card.id.equals("s1") && sc.isSet(PlayModes.SPIN_DASH) && sc.get(PlayModes.SPIN_DASH).equals("0")) p.add("No spin dash");
@@ -1983,7 +1983,7 @@ public class LauncherActivity extends Activity {
             top.addView(cdModeChip(s.mode), mp);
         }
         if (s.noBoss) { // the slot's rule, as a chip beside its mode
-            TextView nb = ui.text("NO BOSS", 9.5f, 0xFFFF7B7B, true);
+            TextView nb = ui.text("NO ACT 3", 9.5f, 0xFFFF7B7B, true);
             GradientDrawable nd = ui.roundDp(0, 6);
             nd.setStroke(Math.max(1, ui.dp(1)), 0xFFFF7B7B);
             nb.setBackground(nd);
@@ -2089,7 +2089,7 @@ public class LauncherActivity extends Activity {
             lv.setOnClickListener(v -> toast("Finish this game first (Free mode: always)"));
         }
         sh.body.addView(lv, gap(10));
-        sh.body.addView(cdActionButton("Options", "Jump volume and sound, Tails flight, bosses", false, v -> slotOptions(g, s)), gap(8));
+        sh.body.addView(cdActionButton("Options", "Jump volume and sound, spin dash, music, boss acts", false, v -> slotOptions(g, s)), gap(8));
         sh.body.addView(cdActionButton("Change mode", "Now " + modeName + "; the slot plays in its own mode", false, v -> {
             closeSheet();
             cdChangeMode(g, s);
@@ -2197,7 +2197,7 @@ public class LauncherActivity extends Activity {
         for (int a = 0; a < 3; a++) {
             final int ai = a;
             TextView t = segment("Act " + (a + 1), v -> {
-                if (ai == 2 && s.noBoss) { toast("No bosses: act 3 is skipped in this slot"); return; }
+                if (ai == 2 && s.noBoss) { toast("Boss acts are off: act 3 is skipped in this slot"); return; }
                 sel[1] = ai;
                 if (ai == 2 && sel[2] < 2) sel[2] = 2;
                 if (ai < 2 && lock >= 0) sel[2] = lock;
