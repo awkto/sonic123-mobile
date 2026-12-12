@@ -37,7 +37,7 @@ public abstract class MenuHostActivity extends Activity implements Bridge.Host {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        if (!MenuPrefs.has(this, MenuPrefs.SLOTS.key)) MenuPrefs.set(this, MenuPrefs.SLOTS, 1); // 8 slots
+        if (!MenuEnv.get().sharedSlots() && !MenuPrefs.has(this, MenuPrefs.SLOTS.key)) MenuPrefs.set(this, MenuPrefs.SLOTS, 1); // 8 slots
         dev.awkto.sonic123.ui.FullScreen.apply(this);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
         FrameLayout root = new FrameLayout(this);

@@ -41,10 +41,11 @@ public final class Launchers {
 
     public static final Game[] ALL = {
         new Game("sk", "Sonic & Knuckles", ".g.SkLauncher", "the Sonic 3 & Knuckles ROM", ".games.SkMenuActivity", "air/logo-sk"),
+        new Game("s3", "Sonic 3", ".g.S3Launcher", "the Sonic 3 & Knuckles ROM", ".games.S3MenuActivity", "air/logo-s3"),
     };
 
     public static boolean imported(Context c, Game g) {
-        if (g.id.equals("sk")) return DataImporter.romFile(c).isFile();
+        if (g.id.equals("sk") || g.id.equals("s3")) return DataImporter.romFile(c).isFile();
         return false;
     }
 

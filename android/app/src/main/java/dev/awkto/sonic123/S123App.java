@@ -18,11 +18,15 @@ public class S123App extends Application {
         if (proc == null || proc.equals(getPackageName())) {
             // the shared game menus' environments (games/<id>): they run in the main process
             dev.awkto.sonic123.sk.SkPaths.install(new dev.awkto.sonic123.games.ClassicsSkEnv());
+            dev.awkto.sonic123.games.s3.MenuEnv.install(new dev.awkto.sonic123.games.ClassicsS3Env(this));
         }
         if (proc != null && proc.endsWith(":air")) {
             // the pause skins a menu names in its launch intent (GameMenuHost.EXTRA_SKIN); without one the native sheet shows
             dev.awkto.sonic123.menu.GameMenuHost.registerSkin(dev.awkto.sonic123.games.ClassicsSkEnv.SKIN, dev.awkto.sonic123.sk.SkPause.factory());
             dev.awkto.sonic123.sk.SkPaths.install(new dev.awkto.sonic123.games.ClassicsSkEnv()); // the pause page reads the env too (art dir, soundtrack)
+            final dev.awkto.sonic123.games.s3.PauseSkin s3Pause = new dev.awkto.sonic123.games.s3.PauseSkin(); // one page for every pause; Sonic 3 pad rules (SUPER button shown, as in the standalone app)
+            dev.awkto.sonic123.menu.GameMenuHost.registerSkin(dev.awkto.sonic123.games.ClassicsS3Env.SKIN, () -> s3Pause);
+            dev.awkto.sonic123.games.s3.MenuEnv.install(new dev.awkto.sonic123.games.ClassicsS3Env(this));
         }
         if (Build.VERSION.SDK_INT >= 28) {
             String p = getProcessName();

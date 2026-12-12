@@ -76,9 +76,16 @@ public final class Model {
             o.put("ver", MenuEnv.get().versionName(c));
             o.put("rom", ArtStore.rom(c).isFile());
             o.put("art", ArtStore.ready(c));
+            MenuEnv env = MenuEnv.get();
+            int was = MenuPrefs.get(c, MenuPrefs.SLOTS);
+            if (env.sharedSlots()) MenuPrefs.set(c, MenuPrefs.SLOTS, 1); // the menu's eight TVs, whatever the host shows
             Slots.Slot[] all = Slots.read(c, game());
+            if (env.sharedSlots()) MenuPrefs.set(c, MenuPrefs.SLOTS, was);
             JSONArray sl = new JSONArray();
-            for (int i = 0; i < 8; i++) sl.put(i < all.length ? slotJson(c, all[i]) : null);
+            for (int i = 0; i < 8; i++) {
+                int pl = env.slot(i);
+                sl.put(pl >= 0 && pl < all.length ? slotJson(c, all[pl]) : null);
+            }
             o.put("slots", sl);
             o.put("last", lastSlot(c, all));
             JSONObject op = new JSONObject();
@@ -93,7 +100,6 @@ public final class Model {
             op.put("assist", sc.on(PlayModes.FLIGHT_ASSIST));
             o.put("o", op);
             o.put("nosave", MenuPrefs.getInt(c, "s3NoSaveChar", 0));
-            MenuEnv env = MenuEnv.get();
             o.put("st", env.soundtrack(c));
             o.put("shortcut", env.shortcutSupported(c));
             o.put("pinned", env.shortcutAsked(c));
@@ -103,25 +109,29 @@ public final class Model {
         return o;
     }
 
-    /** the slot Continue resumes: the one played last if it has a save, else the most recently played used one, else -1 */
+    /** the menu slot Continue resumes (of the places this menu shows): the one played last if it has a save, else the most recently played used one, else -1 */
     public static int lastSlot(Context c, Slots.Slot[] all) {
+        MenuEnv env = MenuEnv.get();
         String[] l = Slots.last(c);
         if (l != null && l[0].equals(GAME)) {
             try {
                 int i = Integer.parseInt(l[1]);
-                if (i >= 0 && i < all.length && !all[i].empty) return i;
+                if (i >= 0 && i < all.length && !all[i].empty && env.menuSlot(i) >= 0) return env.menuSlot(i);
             } catch (NumberFormatException ignored) {
             }
         }
-        int best = -1;
+        int best = -1, first = -1;
         long bl = -1;
-        for (int i = 0; i < all.length; i++)
-            if (!all[i].empty && all[i].lastPlayed > bl) {
+        for (int i = 0; i < all.length; i++) {
+            int m = env.menuSlot(i);
+            if (all[i].empty || m < 0) continue;
+            if (first < 0 || m < first) first = m;
+            if (all[i].lastPlayed > bl) {
                 bl = all[i].lastPlayed;
-                best = i;
+                best = m;
             }
-        if (best < 0) for (int i = 0; i < all.length; i++) if (!all[i].empty) return i;
-        return best;
+        }
+        return best < 0 ? first : best;
     }
 
     // ---------------------------------------------------------------- options
@@ -142,7 +152,7 @@ public final class Model {
             case "sfx": MenuPrefs.setVolume(c, MenuPrefs.SFX_VOLUME, v * 10); return true;
             case "jump":
             case "assist": {
-                if (slot >= 0) slot = MenuEnv.get().slot(slot);
+                if (slot >= 0 && (slot = MenuEnv.get().slot(slot)) < 0) return false; // a menu slot with no place
                 SlotConfig sc = config(c, slot);
                 sc.set(key.equals("jump") ? PlayModes.JUMP_VOL : PlayModes.FLIGHT_ASSIST, key.equals("jump") ? Integer.toString(v) : (v != 0 ? "1" : "0"));
                 if (slot >= 0) sc.write(Slots.metaDir(c));
@@ -158,7 +168,7 @@ public final class Model {
 
     /** a new game in a slot (-1: No save) with a character (0 Sonic and Tails, 1 Sonic, 2 Tails) */
     public static void startNew(Activity a, int slot, int ch) {
-        if (slot >= 0) slot = MenuEnv.get().slot(slot);
+        if (slot >= 0 && (slot = MenuEnv.get().slot(slot)) < 0) return; // a menu slot with no place: ignored, never started as No save
         SlotConfig sc = SlotConfig.defaults("s3k", Slots.metaDir(a), slot);
         sc.mode = GAME;
         sc.character = ch;
@@ -213,6 +223,7 @@ public final class Model {
                 .putExtra(GameMenuHost.EXTRA_HOME, MenuEnv.get().menu(a).getClassName())
                 .putExtra("s123noSuper", ch == 2) // Tails has no Super form in Sonic 3: no SUPER button
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        if (MenuEnv.get().skinId() != null) i.putExtra(GameMenuHost.EXTRA_SKIN, MenuEnv.get().skinId());
         if (slot >= 0) Slots.setLast(a, GAME, slot);
         setRunning(a, slot >= 0 ? GAME + ":" + slot : "");
         a.startActivity(i);
@@ -228,6 +239,7 @@ public final class Model {
     public static void delete(Context c, int slot) {
         if (slot < 0 || slot >= 8) return;
         slot = MenuEnv.get().slot(slot);
+        if (slot < 0) return;
         S3kSlots.clearPlace(Slots.airDir(c), Slots.metaDir(c), Slots.thumbDir(c), GAME, slot);
         S3kSlots.clearOwnerIf(Slots.metaDir(c), slot, GAME);
         String[] l = Slots.last(c);

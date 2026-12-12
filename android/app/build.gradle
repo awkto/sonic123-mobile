@@ -115,6 +115,9 @@ android {
             // the game menus shared with the standalone apps (games/sk: the Sonic & Knuckles menu, its page under assets/menu/sk)
             java.srcDirs += '../games/sk/src'
             assets.srcDirs += '../games/sk/assets'
+            // the Sonic 3 menu (games/s3: its page under assets/menu/s3)
+            java.srcDirs += '../games/s3/src'
+            assets.srcDirs += '../games/s3/assets'
             // Sonic CD's on-screen controls: TimeFlash's own (its TouchControlsView and MapButton, built from the submodule)
             java.srcDirs += "$buildDir/generated/tfcontrols"
             // the level map's object groups (#10, web/object-groups.json) and the packed A.I.R. data (tools/build-apk.sh)

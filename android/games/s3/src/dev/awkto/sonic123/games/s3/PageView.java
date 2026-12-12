@@ -19,7 +19,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The menu page (assets/menu: html, css, js: drawn by hand, no game art) in a WebView whose pictures come from the extracted ROM art
+ * The menu page (assets/menu/s3: html, css, js: drawn by hand, no game art) in a WebView whose pictures come from the extracted ROM art
  * (the art folder, requested as assets/&lt;name&gt;.png). Used by the menu activity and by the pause screen over the game. Everything
  * is served from one fixed address through shouldInterceptRequest, so the page never touches the network.
  */
@@ -82,7 +82,7 @@ final class PageView {
                 if (!f.isFile()) return notFound();
                 in = new FileInputStream(f);
             } else {
-                in = c.getAssets().open("menu" + path);
+                in = c.getAssets().open("menu/s3" + path);
             }
             WebResourceResponse r = new WebResourceResponse(mime, "utf-8", in);
             Map<String, String> h = new HashMap<>();

@@ -30,9 +30,13 @@ public final class LauncherIcon {
         public static final Style SK = new Style("Sonic & Knuckles", new int[] { 0xFF6E0A12, 0xFFD23A26, 0xFFFFB347 },
                 0xE6FFF2B0, 0xFF8E1B14, 0xFF4A0A0C, 0xFFF5C518);
 
+        /** Sonic 3: Angel Island's blue sky and green hill with a gold rim */
+        public static final Style S3 = new Style("Sonic 3", new int[] { 0xFF0B2A6B, 0xFF1F7FD6, 0xFF9BE3FF },
+                0xE6FFF2B0, 0xFF2F9E3A, 0xFF14552A, 0xFFFFD23A);
+
         /** the style of a skin / game id, or null */
         public static Style byId(String id) {
-            return "sk".equals(id) ? SK : null;
+            return "sk".equals(id) ? SK : "s3".equals(id) ? S3 : null;
         }
     }
 
