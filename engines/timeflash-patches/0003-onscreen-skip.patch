@@ -1,0 +1,365 @@
+diff --git a/android/app/src/main/java/dev/awkto/timeflash/GameActivity.java b/android/app/src/main/java/dev/awkto/timeflash/GameActivity.java
+index 2281364..624d17b 100644
+--- a/android/app/src/main/java/dev/awkto/timeflash/GameActivity.java
++++ b/android/app/src/main/java/dev/awkto/timeflash/GameActivity.java
+@@ -41,6 +41,8 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
+     public static native void nativeSetJumpSound(int sound);         // #60: 0 Sonic CD, 1 Sonic 3 style, 2 hybrid
+     public static native void nativeSetFastForwardSpeed(int speed);  // #33: 2 / 3 / 4 / 6 (TFFast.cpp; the >> button is a touch bit)
+     public static native void nativeSetSkipActEnd(int on);           // #32: 1 Start skips the act end (#48)
++    public static native int nativeSkipKind();                       // what an on-screen SKIP would skip now (TF_SKIP_*), 0 = nothing
++    public static native void nativeSkip();                          // skip it (the game's own Start skip, or run through the title card)
+     public static native void nativeSetZoom(int level);              // #52: 0 default, 1 (1.25x), 2 (1.5x); zones only
+     public static native void nativeBackKey(boolean mayQuit);
+     public static native void nativeQuit(); // end the run cleanly from the engine thread (saves the slot's play time), then SDL closes us       // Back: the title menus' back / quit on the title / settings in a stage
+@@ -171,6 +173,8 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
+             @Override public int opacity(android.content.Context c) { return Prefs.opacity(c); }
+             @Override public boolean haptics(android.content.Context c) { return Prefs.haptics(c); }
+             @Override public int ffSpeed(android.content.Context c) { return Prefs.ffSpeed(c); }
++            @Override public int skipKind() { return nativeSkipKind(); }
++            @Override public void skip() { nativeSkip(); }
+         });
+         if (portrait) {
+             LinearLayout root = new LinearLayout(this);
+diff --git a/android/app/src/main/java/dev/awkto/timeflash/TouchControlsView.java b/android/app/src/main/java/dev/awkto/timeflash/TouchControlsView.java
+index f8bad19..a859009 100644
+--- a/android/app/src/main/java/dev/awkto/timeflash/TouchControlsView.java
++++ b/android/app/src/main/java/dev/awkto/timeflash/TouchControlsView.java
+@@ -44,6 +44,10 @@ public class TouchControlsView extends View {
+         int ffSpeed(Context c);
+         /** START was pressed: true = the host took it (its own pause sheet), the engine never sees it */
+         default boolean onStart() { return false; }
++        /** what an on-screen SKIP would skip now (engine TF_SKIP_*, GameActivity.nativeSkipKind), 0 = nothing: the pill is hidden */
++        default int skipKind() { return 0; }
++        /** the SKIP pill was tapped (GameActivity.nativeSkip) */
++        default void skip() {}
+     }
+ 
+     private static Host host;
+@@ -60,6 +64,7 @@ public class TouchControlsView extends View {
+     private static final int GEAR = 1 << 30; // UI only, never sent to the engine
+     private static final int MAPBTN = 1 << 29; // UI only: level map (#26)
+     private static final int ZOOMBTN = 1 << 28; // UI only: zoom out (#52)
++    private static final int SKIPBTN = 1 << 27; // UI only: the SKIP pill (shown only while the engine has something to skip)
+ 
+     private static final int CTRL_NONE = 0, CTRL_DPAD = 1, CTRL_BUTTONS = 2;
+     private static final String[] FACE = { "A", "B", "X", "Y" };
+@@ -90,6 +95,9 @@ public class TouchControlsView extends View {
+     private Runnable openMap;
+     private final RectF startRect = new RectF();
+     private boolean startEaten; // the host took this START press
++    private final RectF skipRect = new RectF(); // under START, clear of its touch margin
++    private boolean skipWanted; // the engine has something to skip (polled with the play mode)
++    private float skipAlpha; // 0 hidden .. 1 shown, faded towards skipWanted
+     private float opacity = 1f;
+ 
+     private final SparseArray<int[]> pointers = new SparseArray<>(); // pointer id -> {control, mask}
+@@ -183,6 +191,7 @@ public class TouchControlsView extends View {
+             try {
+                 if (host == null) return; // no engine (layout preview): keep the configured buttons
+                 applyControlMode(host.controlMode());
++                setSkipWanted(host.skipKind() != 0);
+             } catch (UnsatisfiedLinkError e) {
+                 return; // no engine (layout preview): keep the configured buttons
+             }
+@@ -190,6 +199,24 @@ public class TouchControlsView extends View {
+         }
+     };
+ 
++    private void setSkipWanted(boolean on) {
++        if (on == skipWanted) return;
++        skipWanted = on;
++        removeCallbacks(fadeSkip);
++        postOnAnimation(fadeSkip);
++    }
++
++    /** the SKIP pill fades in / out over ~150 ms */
++    private final Runnable fadeSkip = new Runnable() {
++        @Override
++        public void run() {
++            float to = skipWanted ? 1f : 0f;
++            skipAlpha = skipAlpha < to ? Math.min(to, skipAlpha + 0.12f) : Math.max(to, skipAlpha - 0.12f);
++            invalidate();
++            if (skipAlpha != to) postOnAnimation(this);
++        }
++    };
++
+     @Override
+     protected void onAttachedToWindow() {
+         super.onAttachedToWindow();
+@@ -200,6 +227,7 @@ public class TouchControlsView extends View {
+     @Override
+     protected void onDetachedFromWindow() {
+         removeCallbacks(pollMode);
++        removeCallbacks(fadeSkip);
+         super.onDetachedFromWindow();
+     }
+ 
+@@ -233,6 +261,8 @@ public class TouchControlsView extends View {
+         float cx = f("start", "x", 0.5f) * w, cy = f("start", "y", 0.1f) * h;
+         float hw = f("start", "w", 0.18f) * u / 2, hh = f("start", "h", 0.06f) * u / 2;
+         startRect.set(cx - hw, cy - hh, cx + hw, cy + hh);
++        float sy = cy + hh * 2.9f; // below START's touch margin (inStart), centred under it
++        skipRect.set(cx - hw * 1.1f, sy - hh * 1.05f, cx + hw * 1.1f, sy + hh * 1.05f);
+         gearX = f("settings", "x", 0.08f) * w;
+         gearY = f("settings", "y", 0.1f) * h;
+         gearR = f("settings", "r", 0.05f) * u;
+@@ -368,7 +398,14 @@ public class TouchControlsView extends View {
+         return x >= startRect.left - pad && x <= startRect.right + pad && y >= startRect.top - pad && y <= startRect.bottom + pad;
+     }
+ 
++    private boolean inSkip(float x, float y) {
++        if (!skipWanted || skipAlpha < 0.3f) return false;
++        float pad = skipRect.height() * 0.3f;
++        return x >= skipRect.left - pad && x <= skipRect.right + pad && y >= skipRect.top - pad && y <= skipRect.bottom + pad;
++    }
++
+     private int[] capture(float x, float y) {
++        if (inSkip(x, y)) return new int[] { CTRL_NONE, SKIPBTN };
+         if (cycleZoom != null && Math.hypot(x - zoomX, y - zoomY) < zoomR * 1.7f) return new int[] { CTRL_NONE, ZOOMBTN };
+         if (Math.hypot(x - ffX, y - ffY) < ffR * 1.7f) return new int[] { CTRL_NONE, FF }; // held = fast-forward, also with a gamepad
+         if (gamepadMode) return new int[] { CTRL_NONE, 0 };
+@@ -415,6 +452,13 @@ public class TouchControlsView extends View {
+                 if (p != null && p[1] == GEAR && openSettings != null) openSettings.run();
+                 if (p != null && p[1] == MAPBTN && openMap != null) openMap.run();
+                 if (p != null && p[1] == ZOOMBTN && cycleZoom != null) cycleZoom.run();
++                if (p != null && p[1] == SKIPBTN && host != null) {
++                    try {
++                        host.skip();
++                    } catch (UnsatisfiedLinkError ignored) {
++                    }
++                    setSkipWanted(false); // fades out at once; the next poll brings it back if there is still something to skip
++                }
+                 break;
+             }
+             case MotionEvent.ACTION_CANCEL:
+@@ -437,7 +481,7 @@ public class TouchControlsView extends View {
+ 
+     private void send() {
+         try {
+-            if (host != null) host.setTouchPad(mask & ~(GEAR | MAPBTN | ZOOMBTN | (startEaten ? START : 0)));
++            if (host != null) host.setTouchPad(mask & ~(GEAR | MAPBTN | ZOOMBTN | SKIPBTN | (startEaten ? START : 0)));
+         } catch (UnsatisfiedLinkError ignored) {
+             // layout preview without the engine
+         }
+@@ -460,6 +504,7 @@ public class TouchControlsView extends View {
+         int base = Color.rgb(62, 64, 84), lit = Color.rgb(140, 150, 230), edge = Color.rgb(205, 205, 225);
+         if (cycleZoom != null) drawZoom(c, (mask & ZOOMBTN) != 0, base, lit, edge);
+         drawFF(c, (mask & FF) != 0, base, lit, edge);
++        if (skipAlpha > 0) drawSkip(c, (mask & SKIPBTN) != 0, base, lit, edge);
+         if (gamepadMode) {
+             if (!overlay && !hint.isEmpty()) {
+                 text.setTextSize(Math.min(getWidth(), getHeight()) * 0.042f);
+@@ -527,6 +572,34 @@ public class TouchControlsView extends View {
+         return false;
+     }
+ 
++    /** the SKIP pill: START's pill style with two small triangles, faded with skipAlpha */
++    private void drawSkip(Canvas c, boolean on, int base, int lit, int edge) {
++        float op = opacity;
++        opacity = Math.max(opacity, 0.6f) * skipAlpha; // findable at low overlay opacity, like the >> button
++        fill.setColor(col(on ? lit : base, 1f));
++        float rad = skipRect.height() / 2;
++        c.drawRoundRect(skipRect, rad, rad, fill);
++        stroke.setColor(col(lit, 0.9f));
++        c.drawRoundRect(skipRect, rad, rad, stroke);
++        text.setTextSize(skipRect.height() * 0.48f);
++        float s = skipRect.height() * 0.2f, gap = s * 0.5f;
++        float tw = text.measureText("SKIP"), total = tw + gap + s * 1.9f;
++        float x0 = skipRect.centerX() - total / 2, cy = skipRect.centerY();
++        text.setColor(col(on ? Color.WHITE : edge, 1f));
++        c.drawText("SKIP", x0 + tw / 2, cy - (text.descent() + text.ascent()) / 2, text);
++        fill.setColor(col(on ? Color.WHITE : edge, 0.95f));
++        for (int i = 0; i < 2; i++) {
++            float ox = x0 + tw + gap + i * s * 0.95f;
++            path.reset();
++            path.moveTo(ox, cy - s);
++            path.lineTo(ox + s, cy);
++            path.lineTo(ox, cy + s);
++            path.close();
++            c.drawPath(path, fill);
++        }
++        opacity = op;
++    }
++
+     /** #33: round button with two triangles, lit with the speed under it while held */
+     private void drawFF(Canvas c, boolean on, int base, int lit, int edge) {
+         float op = opacity;
+diff --git a/engine/RSDKv3/RetroEngine.cpp b/engine/RSDKv3/RetroEngine.cpp
+index 6af5f56..a506d17 100644
+--- a/engine/RSDKv3/RetroEngine.cpp
++++ b/engine/RSDKv3/RetroEngine.cpp
+@@ -551,11 +551,16 @@ void RetroEngine::Run()
+             steps = TF_FastSteps();
+             if (gameSpeed > steps)
+                 steps = gameSpeed;
++            int hurry = TF_SkipHurrySteps(); // an on-screen skip running through the title card
++            if (hurry > steps)
++                steps = hurry;
+ #else
+             steps = gameSpeed;
+ #endif
+             for (int s = 0; s < steps; ++s) {
+ #if !RETRO_USE_ORIGINAL_CODE
++                if (s > 0 && hurry > 0 && TF_SkipHurryOver())
++                    break; // the title card is gone: show this step, the rest at normal speed
+                 if (s > 0) {
+                     TH_EndFrame();
+                     if (TH_ShouldExit()) {
+diff --git a/engine/RSDKv3/TFAndroid.cpp b/engine/RSDKv3/TFAndroid.cpp
+index 03e09e9..ad98638 100644
+--- a/engine/RSDKv3/TFAndroid.cpp
++++ b/engine/RSDKv3/TFAndroid.cpp
+@@ -33,7 +33,7 @@ static std::atomic<int> tfReqQuit(0);  // the settings page's Quit game / Restar
+ static std::atomic<int> tfReqBack(0);  // a Back key press: 1 from a gamepad, 2 the system Back (TF_FrontBackKey decides what it does)
+ static int tfTouchStep = 0; // what this engine step sees
+ 
+-void TF_TouchStep() { tfTouchStep = tfTouchMask.load() | tfTouchLatch.exchange(0); }
++void TF_TouchStep() { tfTouchStep = tfTouchMask.load() | tfTouchLatch.exchange(0) | TF_SkipInput(); }
+ int TF_TouchMask() { return tfTouchStep; }
+ int TF_TouchHeldRaw() { return tfTouchMask.load(); }
+ 
+diff --git a/engine/RSDKv3/TFFast.cpp b/engine/RSDKv3/TFFast.cpp
+index da47179..685ba50 100644
+--- a/engine/RSDKv3/TFFast.cpp
++++ b/engine/RSDKv3/TFFast.cpp
+@@ -110,16 +110,111 @@ void TF_FastPushGlobals()
+         globalVariables[id] = 0;
+ }
+ 
++static bool tfSkipStart = false; // this step's Start is the on-screen skip's (TF_SkipInput below)
++
+ // #48: Start skips the act end. While the sign post spins / the capsule explodes the player still has control and Start
+ // would pause, so the scripts set TimeFlash.SkipOpen there and the pause is left to the skip.
+ bool TF_SkipOwnsStart()
+ {
++    if (tfSkipStart) // the on-screen skip's press (below)
++        return true;
+     if (!tfSkipActEnd)
+         return false;
+     int id = TF_FindGlobal("TimeFlash.SkipOpen");
+     return id >= 0 && globalVariables[id] != 0;
+ }
+ 
++// ---- On-screen skip: what a skip button would skip right now, and the skip itself
++// An embedding app whose Start is taken by its own pause (or a touch-only player) cannot press the game's own skip. TF_SkipKind
++// says what is skippable this step; TF_SkipRequest skips it on the next step, the way the game itself does:
++// - the act end (sign post / capsule / results / special stage results, #32) and the credits: one Start press, as from the pad,
++//   that is never also a pause (TF_SkipOwnsStart); with SkipActEnd off the act end is not offered (the scripts would ignore it)
++// - a video (OGV): the same press (ProcessVideo skips on any press)
++// - the zone title card: not skippable in the game, so it is run through at TF_SKIP_HURRY steps per shown frame (the same
++//   whole engine steps as fast-forward, so the result is exactly the normal one) until the card is gone
++static std::atomic<int> tfSkipKindNow(TF_SKIP_NONE), tfSkipReq(0);
++static bool tfSkipHurry = false; // running through the title card
++
++static bool TF_SkipIsType(int slot, const char *name)
++{
++    int t = objectEntityList[slot].type;
++    return t > 0 && t < OBJECT_COUNT && StrComp(typeNames[t], name);
++}
++
++static int TF_SkipTypeId(const char *name)
++{
++    for (int t = 1; t < OBJECT_COUNT; ++t)
++        if (typeNames[t][0] && StrComp(typeNames[t], name))
++            return t;
++    return -1;
++}
++
++static bool TF_SkipAnyOf(int type)
++{
++    if (type <= 0)
++        return false;
++    for (int e = 0; e < ENTITY_COUNT; ++e)
++        if (objectEntityList[e].type == type)
++            return true;
++    return false;
++}
++
++static bool TF_SkipTitleCard() { return TF_SkipIsType(20, "TitleCard"); } // every TitleCards/*.txt lives in slot 20
++
++static int TF_SkipCompute()
++{
++    if (Engine.gameMode == ENGINE_VIDEOWAIT && videoPlaying == 1)
++        return TF_SKIP_VIDEO;
++    if (Engine.gameMode != ENGINE_MAINGAME || stageMode != STAGEMODE_NORMAL || TF_FrontActive())
++        return TF_SKIP_NONE;
++    if (activeStageList == STAGELIST_PRESENTATION)
++        return TF_SkipAnyOf(TF_SkipTypeId("CreditsControl")) ? TF_SKIP_CREDITS : TF_SKIP_NONE;
++    if (tfSkipActEnd) {
++        int sk = TF_FindGlobal("TimeFlash.Skipping"), op = TF_FindGlobal("TimeFlash.SkipOpen");
++        if (sk >= 0 && !globalVariables[sk]) {
++            if ((op >= 0 && globalVariables[op]) || TF_SkipIsType(30, "ActFinish"))
++                return TF_SKIP_ACTEND;
++            if (activeStageList == STAGELIST_SPECIAL && TF_SkipAnyOf(TF_SkipTypeId("StageFinish")))
++                return TF_SKIP_ACTEND;
++        }
++    }
++    if (TF_SkipTitleCard()) {
++        int st = objectEntityList[20].state; // TITLECARD_SLIDEIN 1, TITLECARD_DISPLAY 2 (the fade in and slide out are short)
++        if (st == 1 || st == 2)
++            return TF_SKIP_TITLECARD;
++    }
++    return TF_SKIP_NONE;
++}
++
++int TF_SkipInput()
++{
++    tfSkipStart = false;
++    if (tfSkipHurry && (Engine.gameMode != ENGINE_MAINGAME || !TF_SkipTitleCard()))
++        tfSkipHurry = false;
++    int kind = TF_SkipCompute();
++    tfSkipKindNow.store(tfSkipHurry ? TF_SKIP_NONE : kind);
++    if (!tfSkipReq.exchange(0) || kind == TF_SKIP_NONE)
++        return 0;
++    printf("TF: skip (kind %d)\n", kind);
++    if (kind == TF_SKIP_TITLECARD) {
++        tfSkipHurry = true;
++        tfSkipKindNow.store(TF_SKIP_NONE);
++        return 0;
++    }
++    tfSkipStart = true;
++    return TF_TOUCH_START;
++}
++
++int TF_SkipKind() { return tfSkipKindNow.load(); }
++void TF_SkipRequest() { tfSkipReq.store(1); }
++
++int TF_SkipHurrySteps()
++{
++    return tfSkipHurry && Engine.gameMode == ENGINE_MAINGAME && stageMode == STAGEMODE_NORMAL && !Engine.masterPaused ? TF_SKIP_HURRY : 0;
++}
++
++bool TF_SkipHurryOver() { return !tfSkipHurry || !TF_SkipTitleCard(); }
++
+ void TF_SetSkipActEnd(int on)
+ {
+     tfSkipActEnd = on ? 1 : 0;
+@@ -153,6 +248,9 @@ extern "C" {
+ JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetFastForwardSpeed)(JNIEnv *, jclass, jint speed) { tfReqFFSpeed.store(speed); }
+ // #32: 1 on, 0 off
+ JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetSkipActEnd)(JNIEnv *, jclass, jint on) { tfReqSkip.store(on ? 1 : 0); }
++// on-screen skip: TF_SKIP_* now (polled by the controls), and the skip itself
++JNIEXPORT jint JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSkipKind)(JNIEnv *, jclass) { return TF_SkipKind(); }
++JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSkip)(JNIEnv *, jclass) { TF_SkipRequest(); }
+ }
+ #endif
+ 
+diff --git a/engine/RSDKv3/TimeFlash.hpp b/engine/RSDKv3/TimeFlash.hpp
+index 9a1381d..0b6ca39 100644
+--- a/engine/RSDKv3/TimeFlash.hpp
++++ b/engine/RSDKv3/TimeFlash.hpp
+@@ -351,6 +351,14 @@ bool TF_SkipOwnsStart();        // #48: Start is the act-end skip right now (no
+ void TF_SetSkipActEnd(int on);   // live
+ void TF_FastPushGlobals();       // from TF_PushGlobals: TimeFlash.SkipEnd
+ void TF_FastPoll();              // once per frame: Android / web requests
++// On-screen skip (TFFast.cpp): what a skip button would skip now and the skip, for hosts whose Start is their own pause
++enum TFSkipKinds { TF_SKIP_NONE = 0, TF_SKIP_ACTEND = 1, TF_SKIP_TITLECARD = 2, TF_SKIP_VIDEO = 3, TF_SKIP_CREDITS = 4 };
++#define TF_SKIP_HURRY (16)       // engine steps per shown frame while running through the title card
++int TF_SkipKind();               // any thread: TF_SKIP_* as of the last engine step
++void TF_SkipRequest();           // any thread: skip what is skippable at the next step (ignored when nothing is)
++int TF_SkipInput();              // ProcessInput, every step: TF_TOUCH_START when this step presses the skip's Start
++int TF_SkipHurrySteps();         // engine steps per shown frame while running through the title card, 0 = none
++bool TF_SkipHurryOver();         // between those steps: the title card is gone, show this frame
+ 
+ // ---- Front end (#36, TFFront.cpp; UI toolkit TFUI.cpp) ----
+ // Our own title / new game / load game with 8 save slots, drawn by TFUI over the game picture. It replaces every load of the
