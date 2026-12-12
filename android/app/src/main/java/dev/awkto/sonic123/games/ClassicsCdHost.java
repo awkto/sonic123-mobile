@@ -35,6 +35,12 @@ public final class ClassicsCdHost implements FrontHost {
 
     @Override public String prefsName() { return PREFS; }
 
+    /**
+     * The launcher's game shows the library's three-page pause (its Options and Sound pages write {@link #PREFS}); the Classics CD
+     * card keeps the Classics pause sheet, which is the app's pause for every card. CdActivity decides per run (":cd" process).
+     */
+    @Override public boolean usesLibraryPause() { return CdActivity.libraryPause; }
+
     @Override public File artDir(Context c) { return new File(c.getFilesDir(), "menuart/cd"); }
 
     @Override public Intent startGame(Context c, String start, boolean openMap) {
