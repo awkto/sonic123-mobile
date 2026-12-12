@@ -150,6 +150,10 @@ final class SkExtract {
             st.over(m.plane(words, 10, 7, DSV, DSPAL, true), 80 * k, 0);
         }
         save("tv-static", st);
+        // the empty slot's screen: the game draws the 10 x 7 map at 0x3a20de ("NEW") instead of the static (dataselect.lemon fn00c890)
+        int[] nw = new int[70];
+        for (int i = 0; i < 70; i++) nw[i] = m.w16(0x3a20de + 2 * i);
+        save("tv-new", m.plane(nw, 10, 7, DSV, DSPAL, true));
         // the menu font (Nemesis 0x0ca5e0): 0-9, x, (c), :, ., A-Z as 8 x 8 cells; lines 0 and 1 of the data select palette
         byte[] fa = m.nemesis(0x0ca5e0);
         String chars = "0123456789*@:.ABCDEFGHIJKLMNOPQRSTUVWXYZ";
