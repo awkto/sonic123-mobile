@@ -45,8 +45,8 @@ public final class Launchers {
         new Game("s1", "Sonic 1", ".g.S1Launcher", "the Sonic 1 Data.rsdk", ".games.S1MenuActivity", "s1/logo"),
         new Game("s2", "Sonic 2", ".g.S2Launcher", "the Sonic 2 Data.rsdk", ".games.S2MenuActivity", "s2/logo"),
         new Game("mania", "Sonic Mania", ".g.ManiaLauncher", "the Sonic Mania Data.rsdk", ".games.ManiaLaunchActivity", "mania/logo"),
-        // Sonic CD: TimeFlash's menus (tfmenus); the logo is the one its CdArt cuts into the menu art folder
-        new Game("cd", "Sonic CD", ".g.CdLauncher", "Sonic CD's Data.rsdk", ".games.CdMenuActivity", "cd:cdart/t-logo.png"),
+        // Sonic CD: TimeFlash's menus (tfmenus); the logo is the one Classics' CdArt cuts for its own card (cd/logo)
+        new Game("cd", "Sonic CD", ".g.CdLauncher", "Sonic CD's Data.rsdk", ".games.CdMenuActivity", "cd/logo"),
     };
 
     public static Game byId(String id) {
@@ -89,11 +89,6 @@ public final class Launchers {
     // A pinned shortcut starts the game's menu activity itself (not the alias), so hiding the drawer entry keeps the shortcuts.
 
     private static Bitmap logo(Context c, Game g) {
-        // "cd:<file>": a file in files/menuart/cd (cut by the TimeFlash menus), not one of Classics' Art names
-        if (g.logo.startsWith("cd:")) {
-            java.io.File f = new java.io.File(c.getFilesDir(), "menuart/cd/" + g.logo.substring(3));
-            return f.isFile() ? android.graphics.BitmapFactory.decodeFile(f.getPath()) : null;
-        }
         return new Art(c).get(g.logo);
     }
 
