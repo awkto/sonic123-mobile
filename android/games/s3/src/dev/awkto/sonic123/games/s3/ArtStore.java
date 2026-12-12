@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-package dev.awkto.sonic3;
+package dev.awkto.sonic123.games.s3;
 
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -15,8 +15,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
-import dev.awkto.sonic3.art.Img;
-import dev.awkto.sonic3.art.S3Art;
+import dev.awkto.sonic123.games.s3.art.Img;
+import dev.awkto.sonic123.games.s3.art.S3Art;
 
 /**
  * The menu's pictures: decoded at runtime from the player's Sonic 3 &amp; Knuckles ROM (S3Art) plus a few pictures of A.I.R.'s own data
@@ -29,11 +29,10 @@ public final class ArtStore {
 
     private ArtStore() {}
 
-    public static File dir(Context c) { return new File(c.getFilesDir(), "art-s3"); }
+    public static File dir(Context c) { return MenuEnv.get().artDir(c); }
 
     public static File rom(Context c) {
-        File ext = c.getExternalFilesDir(null);
-        return new File(ext != null ? ext : c.getFilesDir(), "Sonic_Knuckles_wSonic3.bin");
+        return MenuEnv.get().rom(c);
     }
 
     private static String stamp(File rom) { return VERSION + ":" + rom.length() + ":" + rom.lastModified(); }
@@ -54,7 +53,7 @@ public final class ArtStore {
         if (ready(c)) return true;
         long t0 = System.currentTimeMillis();
         File rom = rom(c);
-        File out = new File(c.getFilesDir(), "art-s3.tmp");
+        File out = new File(dir(c).getPath() + ".tmp");
         try {
             byte[] bytes = readAll(new FileInputStream(rom));
             if (!S3Art.isRom(bytes)) throw new IllegalArgumentException("not the Sonic 3 & Knuckles ROM");

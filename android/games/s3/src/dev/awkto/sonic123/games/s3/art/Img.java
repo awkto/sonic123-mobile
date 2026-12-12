@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-package dev.awkto.sonic3.art;
+package dev.awkto.sonic123.games.s3.art;
 
 /** A small ARGB picture (non-premultiplied): plain Java so the extraction can run on the host in tests. */
 public final class Img {

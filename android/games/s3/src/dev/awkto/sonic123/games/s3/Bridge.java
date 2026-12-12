@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-package dev.awkto.sonic3;
+package dev.awkto.sonic123.games.s3;
 
 import android.app.Activity;
 import android.content.Context;
@@ -55,11 +55,10 @@ public final class Bridge {
                     ui.post(() -> Model.airMenus(act));
                     return "{}";
                 case "soundtrack":
-                    if ("delete".equals(a.optString("op"))) Soundtrack.delete(act);
-                    else Soundtrack.start(act);
+                    MenuEnv.get().soundtrackAction(act, "delete".equals(a.optString("op")));
                     return "{}";
                 case "shortcut":
-                    return new JSONObject().put("ok", Shortcuts.pin(act)).toString();
+                    return new JSONObject().put("ok", MenuEnv.get().pinShortcut(act)).toString();
                 default: {
                     JSONObject r = host.command(cmd, a);
                     return r != null ? r.toString() : "{\"error\":\"unknown\"}";

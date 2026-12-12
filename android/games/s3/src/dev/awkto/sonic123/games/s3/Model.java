@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-package dev.awkto.sonic3;
+package dev.awkto.sonic123.games.s3;
 
 import android.app.Activity;
 import android.app.ActivityManager;
@@ -73,7 +73,7 @@ public final class Model {
     public static JSONObject state(Context c, int ctxSlot) {
         JSONObject o = new JSONObject();
         try {
-            o.put("ver", BuildConfig.VERSION_NAME);
+            o.put("ver", MenuEnv.get().versionName(c));
             o.put("rom", ArtStore.rom(c).isFile());
             o.put("art", ArtStore.ready(c));
             Slots.Slot[] all = Slots.read(c, game());
@@ -88,15 +88,15 @@ public final class Model {
             op.put("side", MenuPrefs.get(c, MenuPrefs.SIDEKICK));
             op.put("music", Math.round(MenuPrefs.volume(c, MenuPrefs.MUSIC_VOLUME) / 10f));
             op.put("sfx", Math.round(MenuPrefs.volume(c, MenuPrefs.SFX_VOLUME) / 10f));
-            SlotConfig sc = config(c, ctxSlot);
+            SlotConfig sc = config(c, ctxSlot >= 0 ? MenuEnv.get().slot(ctxSlot) : -1);
             op.put("jump", sc.getInt(PlayModes.JUMP_VOL));
             op.put("assist", sc.on(PlayModes.FLIGHT_ASSIST));
             o.put("o", op);
             o.put("nosave", MenuPrefs.getInt(c, "s3NoSaveChar", 0));
-            Soundtrack.Status st = Soundtrack.status(c);
-            o.put("st", new JSONObject().put("state", st.state).put("pct", st.percent()));
-            o.put("shortcut", Shortcuts.supported(c));
-            o.put("pinned", c.getSharedPreferences("s3", Context.MODE_PRIVATE).getBoolean("shortcutAsked", false));
+            MenuEnv env = MenuEnv.get();
+            o.put("st", env.soundtrack(c));
+            o.put("shortcut", env.shortcutSupported(c));
+            o.put("pinned", env.shortcutAsked(c));
         } catch (Exception e) {
             android.util.Log.w("sonic3", "state", e);
         }
@@ -142,6 +142,7 @@ public final class Model {
             case "sfx": MenuPrefs.setVolume(c, MenuPrefs.SFX_VOLUME, v * 10); return true;
             case "jump":
             case "assist": {
+                if (slot >= 0) slot = MenuEnv.get().slot(slot);
                 SlotConfig sc = config(c, slot);
                 sc.set(key.equals("jump") ? PlayModes.JUMP_VOL : PlayModes.FLIGHT_ASSIST, key.equals("jump") ? Integer.toString(v) : (v != 0 ? "1" : "0"));
                 if (slot >= 0) sc.write(Slots.metaDir(c));
@@ -157,6 +158,7 @@ public final class Model {
 
     /** a new game in a slot (-1: No save) with a character (0 Sonic and Tails, 1 Sonic, 2 Tails) */
     public static void startNew(Activity a, int slot, int ch) {
+        if (slot >= 0) slot = MenuEnv.get().slot(slot);
         SlotConfig sc = SlotConfig.defaults("s3k", Slots.metaDir(a), slot);
         sc.mode = GAME;
         sc.character = ch;
@@ -173,6 +175,7 @@ public final class Model {
     }
 
     public static void continueSlot(Activity a, int slot) {
+        if (slot >= 0) slot = MenuEnv.get().slot(slot);
         Slots.Slot[] all = Slots.read(a, game());
         if (slot < 0 || slot >= all.length || all[slot].empty) return;
         int ch = all[slot].character;
@@ -207,7 +210,7 @@ public final class Model {
         Intent i = new Intent(a, GameActivity.class)
                 .putExtra(GameMenuHost.EXTRA_GAME, GAME).putExtra(GameMenuHost.EXTRA_SLOT, slot)
                 .putExtra(GameMenuHost.EXTRA_ARGS, args).putExtra(GameMenuHost.EXTRA_WHO, who)
-                .putExtra(GameMenuHost.EXTRA_HOME, MenuActivity.class.getName())
+                .putExtra(GameMenuHost.EXTRA_HOME, MenuEnv.get().menu(a).getClassName())
                 .putExtra("s123noSuper", ch == 2) // Tails has no Super form in Sonic 3: no SUPER button
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         if (slot >= 0) Slots.setLast(a, GAME, slot);
@@ -224,6 +227,7 @@ public final class Model {
 
     public static void delete(Context c, int slot) {
         if (slot < 0 || slot >= 8) return;
+        slot = MenuEnv.get().slot(slot);
         S3kSlots.clearPlace(Slots.airDir(c), Slots.metaDir(c), Slots.thumbDir(c), GAME, slot);
         S3kSlots.clearOwnerIf(Slots.metaDir(c), slot, GAME);
         String[] l = Slots.last(c);

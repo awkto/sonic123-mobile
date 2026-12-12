@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-package dev.awkto.sonic3.art;
+package dev.awkto.sonic123.games.s3.art;
 
 import java.util.ArrayList;
 import java.util.Arrays;
