@@ -74,7 +74,7 @@
             android:enabled="false"
             android:exported="true"
             android:label="@string/launcher_sk"
-            android:icon="@drawable/ic_g_sk">
+            android:icon="@mipmap/ic_g_sk">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
