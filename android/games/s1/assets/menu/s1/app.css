@@ -133,8 +133,8 @@ img.hd { display: block; max-width: none; }
 /* ---------------- new game */
 .chars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .char { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px 10px; min-height: 176px; }
-.char .portrait { width: 96px; height: 96px; display: grid; place-items: center; overflow: hidden; }
-.char .portrait img { width: 96px; height: 96px; }
+.char .portrait { width: 96px; height: 120px; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
+.char .portrait img { width: auto; height: auto; max-width: 96px; max-height: 120px; } /* keep the art's own proportions */
 .char .sp { height: 44px; display: flex; align-items: flex-end; }
 .strip { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .sopt { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 10px; min-height: 92px; text-align: left; }
