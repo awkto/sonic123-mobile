@@ -7,7 +7,7 @@ import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 
-import dev.awkto.sonic123.menu.Art;
+import dev.awkto.sonic123.Launchers;
 
 /**
  * The Sonic &amp; Knuckles menu inside Sonic Classics: its own task ("Sonic &amp; Knuckles" in Recents), main process, not exported
@@ -20,10 +20,10 @@ public class SkMenuActivity extends dev.awkto.sonic123.sk.SkMenuActivity {
         setTaskDescription(new ActivityManager.TaskDescription("Sonic & Knuckles", taskIcon()));
     }
 
-    /** the S&amp;K title logo when Classics has already cut it from the ROM (air/logo-sk), else the app's icon */
+    /** the composed shortcut icon (S&amp;K logo on its sky and hill) when Classics has already cut the logo from the ROM, else the app's icon */
     private Bitmap taskIcon() {
         try {
-            Bitmap b = new Art(this).get("air/logo-sk");
+            Bitmap b = Launchers.icon(this, Launchers.ALL[0]);
             if (b != null) return b;
         } catch (RuntimeException ignored) {
         }

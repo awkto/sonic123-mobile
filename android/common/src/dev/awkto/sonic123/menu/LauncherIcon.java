@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: MIT
+package dev.awkto.sonic123.menu;
+
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.Shader;
+
+/**
+ * The icon of a game's home-screen shortcut and task: the game's own logo (cut from the player's data at runtime) on a drawn
+ * sky and hill, as one adaptive bitmap (the picture inside the middle 66 dp). Nothing of the game is bundled.
+ */
+public final class LauncherIcon {
+    private LauncherIcon() {}
+
+    /** the colours of one game's sky and hill */
+    public static final class Style {
+        public final String label;
+        public final int[] sky;       // three gradient stops, top to bottom
+        public final int sun, checkA, checkB, rim;
+
+        public Style(String label, int[] sky, int sun, int checkA, int checkB, int rim) {
+            this.label = label; this.sky = sky; this.sun = sun; this.checkA = checkA; this.checkB = checkB; this.rim = rim;
+        }
+
+        /** Sonic &amp; Knuckles: the red and gold sky of the standalone app */
+        public static final Style SK = new Style("Sonic & Knuckles", new int[] { 0xFF6E0A12, 0xFFD23A26, 0xFFFFB347 },
+                0xE6FFF2B0, 0xFF8E1B14, 0xFF4A0A0C, 0xFFF5C518);
+
+        /** the style of a skin / game id, or null */
+        public static Style byId(String id) {
+            return "sk".equals(id) ? SK : null;
+        }
+    }
+
+    public static Bitmap compose(Bitmap logo, Style st) {
+        final int S = 432;
+        float u = S / 108f;
+        Bitmap out = Bitmap.createBitmap(S, S, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new LinearGradient(0, 0, 0, S * 0.7f, st.sky, new float[] { 0, 0.55f, 1 }, Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, S, S, p);
+        p.setShader(null);
+        p.setColor(st.sun);
+        c.drawCircle(84 * u, 24 * u, 7 * u, p);
+        Path hill = new Path();
+        hill.moveTo(0, 76 * u);
+        hill.quadTo(30 * u, 64 * u, 54 * u, 71 * u);
+        hill.quadTo(78 * u, 78 * u, 108 * u, 67 * u);
+        Path ground = new Path(hill);
+        ground.lineTo(S, S);
+        ground.lineTo(0, S);
+        ground.close();
+        c.save();
+        c.clipPath(ground);
+        float sq = 6 * u;
+        for (int y = 0; y * sq < S; y++)
+            for (int x = 0; x * sq < S; x++) {
+                p.setColor(((x + y) & 1) == 0 ? st.checkA : st.checkB);
+                c.drawRect(x * sq, 56 * u + y * sq, (x + 1) * sq, 56 * u + (y + 1) * sq, p);
+            }
+        c.restore();
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(7 * u);
+        p.setColor(st.rim);
+        c.drawPath(hill, p);
+        p.setStyle(Paint.Style.FILL);
+        float lw = 60 * u, lh = lw * logo.getHeight() / logo.getWidth();
+        if (lh > 40 * u) { lh = 40 * u; lw = lh * logo.getWidth() / logo.getHeight(); }
+        Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        bp.setFilterBitmap(false);
+        c.drawBitmap(logo, null, new RectF(54 * u - lw / 2, 54 * u - lh / 2, 54 * u + lw / 2, 54 * u + lh / 2), bp);
+        return out;
+    }
+}

@@ -229,6 +229,7 @@ public class LauncherActivity extends Activity {
     private void extractAirArt() {
         new Thread(() -> {
             AirArt.extract(this, art, DataImporter.romFile(this));
+            Launchers.syncShortcuts(this);
             runOnUiThread(this::render);
         }).start();
     }
@@ -2607,7 +2608,13 @@ public class LauncherActivity extends Activity {
             r.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
             r.setContentDescription(g.title + " launcher");
             group.addView(r);
-            // issue 6: "Add to home screen" goes here, one button per game
+            if (imp && Launchers.canPin(this, g)) {
+                TextView add = ui.text("Add to home screen", 14, MenuUi.GOLD, true);
+                add.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
+                add.setContentDescription("Add " + g.title + " to home screen");
+                add.setOnClickListener(v -> toast(Launchers.pin(this, g) ? "Confirm the shortcut in your launcher" : "Could not make the shortcut"));
+                group.addView(add);
+            }
         }
         list.addView(group);
         TextView note = ui.text("Hiding closes that game if it's open.", 12, MenuUi.DIM, false);

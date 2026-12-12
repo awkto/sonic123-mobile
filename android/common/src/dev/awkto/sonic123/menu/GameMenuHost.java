@@ -177,8 +177,20 @@ public final class GameMenuHost {
             if (arg.contains("intro=1")) h.intro = true;
             else if (arg.equals("menus=1")) h.menusOnly = true; // the game's own title and menus (Sonic Mania menus)
         h.resolveLaunch(i);
+        h.taskDescription(a, i.getStringExtra(EXTRA_SKIN));
         h.handler.post(h.poll);
         return h;
+    }
+
+    /** the running game's entry in Recents: the skin's label and its composed logo icon (hosted launchers only) */
+    private void taskDescription(Activity a, String skin) {
+        LauncherIcon.Style st = LauncherIcon.Style.byId(skin);
+        if (st == null) return;
+        try {
+            Bitmap logo = new Art(a).get("air/logo-" + skin);
+            if (logo != null) a.setTaskDescription(new android.app.ActivityManager.TaskDescription(st.label, LauncherIcon.compose(logo, st)));
+        } catch (RuntimeException ignored) {
+        }
     }
 
     /** skin, return target and the pad flags from the launching intent, falling back to the statics */
