@@ -304,3 +304,20 @@ html, body { overscroll-behavior: none; -webkit-user-select: none; user-select: 
   .pause .ppanel { box-shadow: inset 3px 0 0 var(--frame); }
   .phone { max-width: none; }
 }
+/* S3 new game: one row, Sonic (+) Tails; the + lights up and pulses when they play together */
+.duo { display: grid; grid-template-columns: 1fr 64px 1fr; align-items: stretch; gap: 0; }
+.pchip { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; min-height: 112px; padding: 8px 4px; border: 2px solid var(--fshadow); background: #0008; opacity: .55; transition: opacity .2s; }
+.pchip.sel { opacity: 1; border-color: #ffd800; background: #000a; }
+.pfig { height: 84px; display: flex; align-items: flex-end; justify-content: center; }
+.pfig .who { position: static; }
+.pfig .hop { animation: hopv .6s ease-in-out infinite alternate; }
+@keyframes hopv { from { transform: translateY(0); } to { transform: translateY(-6px); } }
+.join { position: relative; display: flex; align-items: center; justify-content: center; min-height: 112px; background: none; border: 0; padding: 0; }
+.join .jl { flex: 1; height: 4px; background: var(--fshadow); transition: background .2s; }
+.join .plus { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font: 700 26px/1 system-ui, sans-serif; color: #fff8; border: 3px solid #fff5; background: #0009; transition: all .25s; }
+.join.on .jl { background: linear-gradient(90deg, #ffd800, #fff, #ffd800); background-size: 200% 100%; animation: flow 1.2s linear infinite; }
+.join.on .plus { color: #000; background: #ffd800; border-color: #fff; transform: rotate(180deg); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes flow { to { background-position: -200% 0; } }
+@keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 #ffd80080; } 50% { box-shadow: 0 0 0 8px #ffd80000; } }
+.duohint { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px 0; min-height: 58px; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .join.on .jl, .join.on .plus, .pfig .hop { animation: none; } }

@@ -264,6 +264,19 @@
     var n = S.ng, z0 = G.zones[0].id;
     var leads = S3 ? [['st', 'Sonic and Tails', 'Tails follows; a second player can take him over'], ['sonic', 'Sonic', 'Spin dash, insta-shield'], ['tails', 'Tails', 'Flies and swims']] :
       [['sonic', 'Sonic', 'Insta-shield, Super forms'], ['knuckles', 'Knuckles', 'Glides and climbs, his own routes']];
+    // S3: one compact row: Sonic (+) Tails. The + joins them (Sonic and Tails); tapping a character alone picks him solo.
+    if (S3) {
+      var duo = n.lead === 'st', hint = duo ? leads[0][2] : n.lead === 'tails' ? leads[2][2] : leads[1][2];
+      var pc = function (id, nm) {
+        var on = duo || n.lead === id;
+        return '<button class="pchip' + (on ? ' sel' : '') + '" data-a="nglead" data-c="' + id + '" aria-pressed="' + (n.lead === id) + '" aria-label="' + nm + ' only">' +
+          '<span class="pfig">' + im('dc-' + id, 2, 'who' + (on ? ' hop' : ' held'), nm) + '</span><span class="nm">' + bm(nm.toUpperCase(), on ? 'by' : 'b', 2) + '</span></button>';
+      };
+      var cards = '<div class="duo' + (duo ? ' on' : '') + '">' + pc('sonic', 'Sonic') +
+        '<button class="join' + (duo ? ' on' : '') + '" data-a="nglead" data-c="' + (duo ? 'sonic' : 'st') + '" aria-pressed="' + duo + '" aria-label="Play together: Sonic and Tails">' +
+        '<span class="jl"></span><span class="plus">+</span><span class="jl"></span></button>' + pc('tails', 'Tails') + '</div>' +
+        '<div class="duohint">' + bm(duo ? 'SONIC AND TAILS' : n.lead === 'tails' ? 'TAILS ALONE' : 'SONIC ALONE', 'b', 2) + '<span class="hint">' + hint + '</span></div>';
+    } else
     var cards = leads.map(function (l, k) {
       var on = n.lead === l[0];
       // the Data Select picture of the choice, trimmed to its pixels and centred on a shared baseline; the picked one hops
@@ -272,7 +285,7 @@
         '<span class="stagepic">' + (S3 && k === 0 ? im('pv-' + z0 + '1', 2, 'pano') : im('zp-' + z0, 2)) + who + '</span><span class="nm">' + bm(l[1], on ? 'by' : 'b', 2) + '</span><span class="hint">' + l[2] + '</span></button>';
     }).join('');
     return '<section class="screen" data-s="newgame" aria-label="New game">' + head('PLAYER SELECT', bm('SLOT ' + (n.slot + 1), 'b', 2)) +
-      '<div class="body">' + sect('PLAYER') + '<div class="chars">' + cards + '</div>' +
+      '<div class="body">' + sect('PLAYER') + (S3 ? cards : '<div class="chars">' + cards + '</div>') +
       (S3 ? '' : '<div class="later" aria-label="Room for a second character, coming later">' + bm('SECOND PLAYER', 'b', 2) + '<span class="hint">Coming later: a buddy and how he follows you.</span></div>') +
       sect('START') + '<div class="card opt"><div class="row" style="gap:8px;flex-wrap:wrap">' + tcName(z0) + im('tc-zone', 1) + im('tc-act1', 1) + '</div></div>' +
       '<button class="card mbtn" data-a="ngopts" aria-label="Options"><span class="ic">' + im('mon-shield', 1) + '</span><span>' + bm('OPTIONS', 'b', 2) + '<span class="hint" style="display:block">' + (S3 ? 'Zoom, skip, sound, Tails, A.I.R. tweaks' : 'Zoom, cutscenes, speed, sound, A.I.R. tweaks') + '</span></span><span class="cur">' + arr('r', 2) + '</span></button></div>' +
