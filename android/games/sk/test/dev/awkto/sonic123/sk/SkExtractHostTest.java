@@ -64,6 +64,17 @@ public final class SkExtractHostTest {
             }
         });
         int n = ex.run();
+        File tn = new File(out, "tv-new.png");
+        if (!tn.isFile()) diffs.add("tv-new (empty slot screen) missing");
+        else {
+            BufferedImage tb = ImageIO.read(tn);
+            int dark = 0, lit = 0;
+            for (int y = 0; y < tb.getHeight(); y++) for (int x = 0; x < tb.getWidth(); x++) {
+                int p = tb.getRGB(x, y); if ((p >>> 24) == 0) continue;
+                if ((p & 0xFF) < 100) dark++; else lit++;
+            }
+            if (tb.getWidth() != 80 || tb.getHeight() != 56 || dark < 50 || lit < 50) diffs.add("tv-new is blank: " + dark + "/" + lit);
+        }
         System.out.println(n + " pictures in " + (System.currentTimeMillis() - t0) + " ms");
         for (String d : diffs) System.out.println("DIFF " + d);
         System.out.println(diffs.isEmpty() ? "OK" : diffs.size() + " differences");

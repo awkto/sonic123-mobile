@@ -39,6 +39,11 @@ public class ExtractTest {
             b.setRGB(0, 0, im.w, im.h, im.px, 0, im.w);
             try { ImageIO.write(b, "png", new File(out, name + ".png")); } catch (Exception e) { throw new RuntimeException(e); }
         });
+        if (!names.contains("tv-new")) throw new Exception("tv-new (empty slot screen) missing");
+        Img tvn = read(new File(out, "tv-new.png"));
+        int dark = 0, lit = 0;
+        for (int p : tvn.px) { if ((p >>> 24) == 0) continue; if ((p & 0xFF) < 100) dark++; else lit++; }
+        if (tvn.w != 80 || tvn.h != 56 || dark < 50 || lit < 50) throw new Exception("tv-new is blank: " + dark + "/" + lit);
         Files.write(new File(out, "sizes.js").toPath(), js.getBytes("UTF-8"));
         System.out.println(names.size() + " pictures in " + (System.currentTimeMillis() - t0) + " ms");
         if (a.length > 3) {

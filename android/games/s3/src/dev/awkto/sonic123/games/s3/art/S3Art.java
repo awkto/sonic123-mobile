@@ -144,6 +144,10 @@ public final class S3Art {
             st.over(Gfx.plane(w, 10, 7, dsv, dspal, true), 80 * k, 0);
         }
         save(st, "tv-static");
+        // the empty slot's screen: the game draws the 10 x 7 map at 0x3a20de ("NEW") instead of the static (dataselect.lemon fn00c890)
+        int[] nw = new int[70];
+        for (int i = 0; i < 70; i++) nw[i] = g.w16(0x3a20de + 2 * i);
+        save(Gfx.plane(nw, 10, 7, dsv, dspal, true), "tv-new");
         // the menu font (Nemesis 0x0ca5e0): 0-9, x, (c), :, ., A-Z as 8 x 8 cells; lines 0 and 1 of the data select palette
         byte[] fa = g.nemesis(0x0ca5e0);
         String chars = "0123456789*@:.ABCDEFGHIJKLMNOPQRSTUVWXYZ";
