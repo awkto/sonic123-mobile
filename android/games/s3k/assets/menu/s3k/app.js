@@ -218,6 +218,28 @@
     car.querySelectorAll('.tpane').forEach(function (p) { layoutStage(p.querySelector('.tstage'), p.dataset.m); });
     car.scrollLeft = S.titles.indexOf(S.tmode) * car.clientWidth;
     if (car.dataset.bound) return; car.dataset.bound = 1;
+    // one gesture = at most one title: the carousel does not scroll by itself, the drag is followed by hand and a release snaps one step
+    var x0 = null, base = 0, moved = false, t0 = 0, dragEnd = 0;
+    car.addEventListener('touchstart', function (e) { if (e.touches.length !== 1) return; x0 = e.touches[0].clientX; base = car.scrollLeft; moved = false; t0 = Date.now(); }, { passive: true });
+    car.addEventListener('touchmove', function (e) {
+      if (x0 === null) return; var dx = e.touches[0].clientX - x0;
+      if (!moved && Math.abs(dx) < 8) return; moved = true;
+      car.style.scrollSnapType = 'none'; car.scrollLeft = base - dx;
+    }, { passive: true });
+    function release(e) {
+      if (x0 === null) return;
+      var dx = (e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : x0) - x0, was = moved; x0 = null; moved = false;
+      if (!was) return;
+      dragEnd = Date.now();
+      var i = S.titles.indexOf(S.tmode), w = car.clientWidth, fast = Math.abs(dx) > 30 && Date.now() - t0 < 300;
+      var step = (Math.abs(dx) > w / 4 || fast) ? (dx < 0 ? 1 : -1) : 0;
+      var m = S.titles[Math.max(0, Math.min(S.titles.length - 1, i + step))];
+      S.tmode = m; titleChrome();
+      car.scrollTo({ left: S.titles.indexOf(m) * w, behavior: 'smooth' });
+    }
+    car.addEventListener('click', function (e) { if (Date.now() - dragEnd < 500) { e.stopPropagation(); e.preventDefault(); } }, true); // the end of a swipe is not a tap
+    car.addEventListener('touchend', release, { passive: true });
+    car.addEventListener('touchcancel', release, { passive: true });
     var t;
     car.addEventListener('scroll', function () {
       clearTimeout(t);
@@ -225,6 +247,7 @@
         if (!car.isConnected || !car.clientWidth) return;
         var m = S.titles[Math.max(0, Math.min(S.titles.length - 1, Math.round(car.scrollLeft / car.clientWidth)))];
         if (m !== S.tmode) { S.tmode = m; titleChrome(); }
+        if (x0 === null) car.style.scrollSnapType = '';
       }, 90);
     }, { passive: true });
   }
@@ -494,7 +517,7 @@
       '<button class="card xrow" data-go="bspheres"><span class="xpic">' + im('air-sec-bluesphere', 1, '', 'Blue Spheres') + '</span><span>' + bm('BLUE SPHERES', 'b', 2) + '<span class="hint" style="display:block">' + (K ? 'Both games\' special stages, plus the lock-on\'s endless ones' : S3 ? 'The special stages on their own' : 'The lock-on game: endless stages by number') + '</span></span></button>' +
       '<button class="card xrow" data-go="sound"><span class="xpic">' + (S3 ? im('t-sound', 1, '', 'Sound test') : im('mon-super', 2, '', 'Sound test')) + '</span><span>' + bm('SOUND TEST', 'b', 2) + '<span class="hint" style="display:block">Every track; original or A.I.R. remastered</span></span></button>' +
       '<button class="card xrow" data-go="credits"><span class="xpic">' + im('zp-cleark1', 1, '', 'Ending picture') + '</span><span>' + bm('CREDITS', 'b', 2) + '<span class="hint" style="display:block">Who made what</span></span></button>' +
-      (S.canShortcut ? '<button class="card xrow" data-a="pin"><span class="xpic">' + im('t-banner', 1, '', 'Sonic 3') + '</span><span>' + bm('HOME SCREEN', 'b', 2) + '<span class="hint" style="display:block">Add a shortcut with the Sonic 3 logo</span></span></button>' : '') +
+      (S.canShortcut ? '<button class="card xrow" data-a="pin"><span class="xpic">' + logo(S.tmode, 64) + '</span><span>' + bm('HOME SCREEN', 'b', 2) + '<span class="hint" style="display:block">Add a shortcut with the game logo</span></span></button>' : '') +
       '<button class="card xrow" data-a="classic"><span class="xpic">' + im('air-sec-levelselect', 1) + '</span><span>' + bm('AIR MENUS', 'b', 2) + '<span class="hint" style="display:block">A.I.R.\'s own main menu, untouched</span></span></button>' +
       '</div>' + foot('main') + '</section>';
   }

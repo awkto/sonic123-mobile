@@ -31,6 +31,13 @@ public class S123App extends Application {
             dev.awkto.sonic123.sk.SkPaths.install(new dev.awkto.sonic123.games.ClassicsSkEnv()); // the pause page reads the env too (art dir, soundtrack)
             final dev.awkto.sonic123.games.s3.PauseSkin s3Pause = new dev.awkto.sonic123.games.s3.PauseSkin(); // one page for every pause; Sonic 3 pad rules (SUPER button shown, as in the standalone app)
             dev.awkto.sonic123.menu.GameMenuHost.registerSkin(dev.awkto.sonic123.games.ClassicsS3Env.SKIN, () -> s3Pause);
+            // an S3&K game: Sonic 3's page in Sonic 3's zones, the S&K page (zone names and pictures, Knuckles) in the rest, chosen at each pause
+            final dev.awkto.sonic123.menu.GameMenuHost.PauseSkin skPause = dev.awkto.sonic123.sk.SkPause.factory().create();
+            dev.awkto.sonic123.menu.GameMenuHost.registerSkin(dev.awkto.sonic123.games.ClassicsS3kEnv.SKIN, () -> (act, ctl) -> {
+                int z = ctl.zoneKey() >> 8;
+                boolean s3Zone = ctl.zoneKey() >= 0 && (z <= 3 || z == 5 || z == 6);
+                return (s3Zone ? s3Pause : skPause).show(act, ctl);
+            });
             dev.awkto.sonic123.games.s3.MenuEnv.install(new dev.awkto.sonic123.games.ClassicsS3Env(this));
         }
         if (Build.VERSION.SDK_INT >= 28) {

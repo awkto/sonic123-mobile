@@ -38,7 +38,10 @@ public final class ClassicsS3kEnv implements MenuEnv {
         }
     }
 
-    @Override public String skinFor(String mode) { return "sk".equals(mode) ? ClassicsSkEnv.SKIN : ClassicsS3Env.SKIN; }
+    public static final String SKIN = "s3k";
+
+    /** S3 slots pause on the S3 page, S&K slots on the S&K page, S3&K slots on the "s3k" chooser (S123App) */
+    @Override public String skinFor(String mode) { return "sk".equals(mode) ? ClassicsSkEnv.SKIN : "s3k".equals(mode) ? SKIN : ClassicsS3Env.SKIN; }
 
     /** the Sonic 3 pause page reads files/menuart/s3 and the S&amp;K one files/menuart/sk: cut them if those launchers were never opened */
     @Override public void prepareSkins(Context c) {
