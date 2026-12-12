@@ -38,9 +38,13 @@ public final class LauncherIcon {
         public static final Style MANIA = new Style("Sonic Mania", new int[] { 0xFF1B4FB0, 0xFF3F8FE8, 0xFFFFA24A },
                 0xE6FFF2B0, 0xFFE0701C, 0xFF1F3F9E, 0xFF4FB4FF);
 
+        /** Sonic CD: a teal to pink sky, teal checkered hill, pink rim */
+        public static final Style CD = new Style("Sonic CD", new int[] { 0xFF1C6E7A, 0xFF5CC8C0, 0xFFFF9EC4 },
+                0xE6FFF2B0, 0xFF0F5D63, 0xFF0A3F47, 0xFFFF6FA8);
+
         /** the style of a skin / game id, or null */
         public static Style byId(String id) {
-            return "sk".equals(id) ? SK : "s3".equals(id) ? S3 : "mania".equals(id) ? MANIA : null;
+            return "sk".equals(id) ? SK : "s3".equals(id) ? S3 : "mania".equals(id) ? MANIA : "cd".equals(id) ? CD : null;
         }
     }
 

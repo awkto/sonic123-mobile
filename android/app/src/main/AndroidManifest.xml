@@ -127,6 +127,35 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Sonic CD: TimeFlash's menus (library tfmenus) in their own task; its settings page stays in that task -->
+        <activity
+            android:name=".games.CdMenuActivity"
+            android:label="Sonic CD"
+            android:theme="@style/tf_AppTheme"
+            android:taskAffinity="${applicationId}.g.cd"
+            android:exported="${gameMenusExported}"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:configChanges="keyboard|keyboardHidden|navigation" />
+        <activity
+            android:name="dev.awkto.timeflash.SettingsActivity"
+            android:taskAffinity="${applicationId}.g.cd"
+            android:exported="false"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize" />
+
+        <activity-alias
+            android:name=".g.CdLauncher"
+            android:targetActivity=".games.CdMenuActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/launcher_cd"
+            android:icon="@mipmap/ic_g_cd">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <activity
             android:name=".RsdkActivity"
             android:process=":rsdk"

@@ -15,3 +15,9 @@ rootProject.name = 'Sonic123'
 include ':app'
 include ':skapp'
 include ':s3app'
+// TimeFlash's menus as a library (the Sonic CD launcher): from the engines/timeflash submodule, resources prefixed tf_
+// (only the Classics app needs it, so skapp / s3app still build without the submodule)
+if (file('../engines/timeflash/android/menus/build.gradle').exists()) {
+    include ':tfmenus'
+    project(':tfmenus').projectDir = file('../engines/timeflash/android/menus')
+}

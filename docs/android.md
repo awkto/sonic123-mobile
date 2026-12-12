@@ -294,8 +294,8 @@ Sonic CD's fixes and features belong in TimeFlash; this app pins a TimeFlash rel
   the native front would quit the engine (game over, the end of the credits, the end of the intro) the loop parks with the
   state "ended" and the app returns to the slots. `nativeSetScreenWidth` changes the engine's width live (320 = 4:3 in
   portrait, up to 424 in landscape, following the surface), so the game follows the device rotation.
-- **Controls** (1.1.0): TimeFlash's own on-screen controls, its `TouchControlsView` and `MapButton` compiled from the submodule
-  (Gradle task `s123TfControls`, with `controls_layout.json` from TimeFlash's assets): the dark round d-pad and the coloured face
+- **Controls** (1.1.0): TimeFlash's own on-screen controls, its `TouchControlsView` and `MapButton` from the TimeFlash menus
+  library (module `:tfmenus` = engines/timeflash/android/menus, resources `tf_`; patch 0002 adds `TouchControlsView.setEmbed`): the dark round d-pad and the coloured face
   buttons, A JUMP (green), X PAST / BACK (blue), Y PRESENT (yellow), B FUTURE / AHEAD (red), labelled by the time travel mode the
   engine reports (Free: PAST / PRESENT / FUTURE, Rings and Modern: BACK / AHEAD, Classic: only JUMP, the menus: OK / BACK), with
   its gear (the app's settings sheet), map, zoom and fast-forward (held) buttons. The view reaches the engine and the settings

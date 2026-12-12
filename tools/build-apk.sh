@@ -129,7 +129,6 @@ sed -e 's/^DevMenu=.*/DevMenu=false/' \
     "$TF/tools/native/settings.native.ini" > "$CDA/game/settings.ini"
 cp "$TF/web/object-groups.json" "$CDA/object-groups-cd.json"
 # TimeFlash's touch controls (CdActivity builds its TouchControlsView): their layout
-cp "$TF/android/app/src/main/assets/controls_layout.json" "$CDA/controls_layout.json"
 
 # Sonic Mania: the level map's object groups (Mania Mobile's) -> android/app/mania-assets (gitignored)
 SMA="$APP/mania-assets"
