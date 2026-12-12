@@ -14,6 +14,7 @@
 #include "oxygen/helper/Logging.h"
 #include "oxygen/rendering/Geometry.h"
 #include "oxygen/rendering/RenderResources.h"
+#include "oxygen/rendering/ZoomMargin.h"
 #include "oxygen/rendering/opengl/OpenGLRenderer.h"
 #include "oxygen/rendering/software/SoftwareRenderer.h"
 #include "oxygen/rendering/parts/RenderParts.h"
@@ -326,6 +327,7 @@ void VideoOut::collectGeometries(std::vector<Geometry*>& geometries)
 	{
 		SpriteManager& spriteManager = mRenderParts->getSpriteManager();
 		const Vec2i worldSpaceOffset = mRenderParts->getSpacesManager().getWorldSpaceOffset();
+		const Vec2i zoomShift(0, zoom::getMarginTop(mGameResolution.y));		// sonic123 zoom spike: the game's picture sits in the middle of the taller screen
 		FontCollection& fontCollection = FontCollection::instance();
 
 		for (int index = 0; index < RenderItem::NUM_LIFETIME_CONTEXTS; ++index)
@@ -347,7 +349,14 @@ void VideoOut::collectGeometries(std::vector<Geometry*>& geometries)
 							mRenderParts->getPaletteManager().applyGlobalComponentTint(color);
 						}
 
-						Geometry& geometry = mGeometryFactory.createRectGeometry(Recti(rectangle.mPosition, rectangle.mSize), color);
+						Recti rectRect(rectangle.mPosition + zoomShift, rectangle.mSize);
+						if (zoomShift.y > 0 && rectangle.mPosition.y <= 0 && rectangle.mSize.y >= zoom::WINDOW_HEIGHT)
+						{
+							// Fades and flashes that cover the whole game picture cover the taller screen
+							rectRect.y = 0;
+							rectRect.height = mGameResolution.y;
+						}
+						Geometry& geometry = mGeometryFactory.createRectGeometry(rectRect, color);
 						geometry.mRenderQueue = rectangle.mRenderQueue;
 						geometries.push_back(&geometry);
 						break;
@@ -372,7 +381,7 @@ void VideoOut::collectGeometries(std::vector<Geometry*>& geometries)
 								cacheItem = &cache.addCacheItem(key, *font, text.mTextString);
 							}
 							const Vec2i drawPosition = Font::applyAlignment(Recti(text.mPosition, Vec2i(0, 0)), cacheItem->mInnerRect, text.mAlignment);
-							const Recti rect(drawPosition, cacheItem->mTexture.getSize());
+							const Recti rect(drawPosition + zoomShift, cacheItem->mTexture.getSize());
 
 							Color tintColor = text.mColor;
 							Color addedColor = Color::TRANSPARENT;
@@ -417,7 +426,12 @@ void VideoOut::collectGeometries(std::vector<Geometry*>& geometries)
 
 						if (accept)
 						{
-							sprite.mInterpolatedPosition = sprite.mPosition;
+							sprite.mInterpolatedPosition = sprite.mPosition + zoomShift;
+							if (sprite.mZoomAnchored && zoomShift.y > 0)
+							{
+								// HUD: top items to the top of the screen, bottom items to the bottom
+								sprite.mInterpolatedPosition.y = sprite.mPosition.y + ((sprite.mPosition.y < zoom::WINDOW_HEIGHT / 2) ? 0 : 2 * zoomShift.y);
+							}
 							if (mFrameInterpolation.mCurrentlyInterpolating)
 							{
 								Vec2i difference;
@@ -453,7 +467,7 @@ void VideoOut::collectGeometries(std::vector<Geometry*>& geometries)
 					{
 						const renderitems::Viewport& viewport = static_cast<const renderitems::Viewport&>(*renderItem);
 
-						Geometry& geometry = mGeometryFactory.createViewportGeometry(Recti(viewport.mPosition, viewport.mSize));
+						Geometry& geometry = mGeometryFactory.createViewportGeometry(Recti(viewport.mPosition + zoomShift, viewport.mSize));
 						geometry.mRenderQueue = viewport.mRenderQueue;
 						geometries.push_back(&geometry);
 						break;

@@ -60,6 +60,8 @@ public class CdActivity extends SDLActivity {
     public static native void nativeSetCameraStyle(int mania);
     public static native void nativeSetJumpVolume(int percent);
     public static native void nativeSetJumpSound(int sound);
+    public static native void nativeSetMusicVolume(int percent); // 0-100, live (TimeFlash wave 2)
+    public static native void nativeSetSfxVolume(int percent);
     public static native void nativeSetFastForwardSpeed(int speed);
     public static native void nativeSetSkipActEnd(int on);
     public static native void nativeSetZoom(int level);
@@ -118,7 +120,8 @@ public class CdActivity extends SDLActivity {
         boolean appMenu = !classic && in.getStringExtra(GameMenuHost.EXTRA_GAME) != null;
         int o = Prefs.orientation(this);
         boolean portraitStart = o == 1 || (o == 0 && getResources().getConfiguration().orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE);
-        CdFiles.prepare(this, start, in.getIntExtra(EXTRA_PLAYER, 0), appMenu, classic, portraitStart ? PORTRAIT_GAME_WIDTH : 424);
+        CdFiles.prepare(this, start, in.getIntExtra(EXTRA_PLAYER, 0), appMenu, classic, portraitStart ? PORTRAIT_GAME_WIDTH : 424,
+                GameMenuHost.arguments(this));
         rememberApplied();
         // test aid (adb as root only: the activity is not exported): TimeFlash's test harness variables for this run, e.g.
         // --es s123testenv "RSDK_INPUT=<file>" to spawn the ending's FadeScreen (engines/timeflash tests/check_ending.sh)
@@ -184,6 +187,7 @@ public class CdActivity extends SDLActivity {
             if (cam != appliedCam) nativeSetCameraStyle(cam);
             int js = MenuPrefs.get(this, MenuPrefs.CD_JUMP);
             if (js != appliedJump) nativeSetJumpSound(js);
+            applyVolumes();
             int jv = MenuPrefs.get(this, MenuPrefs.CD_JUMP_VOLUME);
             if (jv != appliedJumpVol) nativeSetJumpVolume(MenuPrefs.CD_JUMP_VOLUMES[jv]);
         } catch (UnsatisfiedLinkError e) {
@@ -191,6 +195,16 @@ public class CdActivity extends SDLActivity {
         }
         rememberApplied();
         applyPadStyle();
+    }
+
+    /** the sliders of all games (music / SFX volume, percent): only once the player has moved them */
+    private void applyVolumes() {
+        try {
+            if (MenuPrefs.volumeSet(this, MenuPrefs.MUSIC_VOLUME)) nativeSetMusicVolume(MenuPrefs.volume(this, MenuPrefs.MUSIC_VOLUME));
+            if (MenuPrefs.volumeSet(this, MenuPrefs.SFX_VOLUME)) nativeSetSfxVolume(MenuPrefs.volume(this, MenuPrefs.SFX_VOLUME));
+        } catch (UnsatisfiedLinkError e) {
+            Log.e(TAG, "cd: volume bridge missing", e);
+        }
     }
 
     private void applyPadStyle() {
@@ -347,6 +361,7 @@ public class CdActivity extends SDLActivity {
         @Override public int opacity(Context c) { return Math.round(Prefs.OPACITIES[Prefs.controlOpacity(c)] * 100); }
         @Override public boolean haptics(Context c) { return Prefs.haptics(c); }
         @Override public int ffSpeed(Context c) { return MenuPrefs.ffSpeed(c); }
+        @Override public boolean onStart() { return menuHost != null && menuHost.onStart(); }
     };
 
     /** the zoom button on the controls: the next of the three levels, at once and for the next start */
@@ -394,6 +409,21 @@ public class CdActivity extends SDLActivity {
         }
         @Override public int info(int what) { return nativeMenuInfo(what); }
         @Override public void leaving() { nativeMenuRequest(5); }
+        @Override public int emeralds() { int m = nativeMenuInfo(15); return m < 0 ? -1 : m; } // the time stones, bit 0 = stone 1
+        @Override public boolean liveRule(String key) {
+            return key.equals("soundtrack") || key.equals("jumpVol") || key.equals("jumpSound") || key.equals("spinStyle");
+        }
+        @Override public void applyRule(String key, String id) {
+            try {
+                if (key.equals("soundtrack")) nativeSetSoundtrack("us".equals(id) ? 1 : 0);
+                else if (key.equals("spinStyle")) nativeSetSpindash("classic".equals(id) ? 1 : 0); // 1 = Classic (Sega CD), 0 = Modern
+                else if (key.equals("jumpVol")) nativeSetJumpVolume(Integer.parseInt(id));
+                else if (key.equals("jumpSound")) nativeSetJumpSound(java.util.Arrays.asList(MenuPrefs.CD_JUMP_IDS).indexOf(id));
+            } catch (UnsatisfiedLinkError | NumberFormatException e) {
+                Log.e(TAG, "cd: rule " + key, e);
+            }
+        }
+        @Override public void applyVolume(String key, int pct) { applyVolumes(); }
     }
 
     /** the gear and the pause sheet's Settings: the shared settings sheet (with Sonic CD's groups) over the paused game */

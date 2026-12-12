@@ -43,6 +43,22 @@ function bool Sonic123.skipWaiting()
 #endif
 }
 
+// #71: the title card's hold (also the act 1 to 2 card). Like skipWaiting, but a press is not latched: it ends this card only
+function bool Sonic123.skipTitleCard()
+{
+#if GAMEAPP
+	u8 mode = Sonic123Native.getSkipWaitingMode()
+	if (mode == 0)
+		return false
+	if (mode >= 2)
+		return true
+	Sonic123Native.markSkippable()
+	return ((control.pad1.pressed & (CONTROL_ABC | CONTROL_START)) != 0) || (Sonic123Native.takeSkipRequest() != 0)
+#else
+	return false
+#endif
+}
+
 function void Sonic123.resetSkip()
 {
 	Sonic123.skipLatched = false
@@ -105,8 +121,11 @@ function void Sonic123.debugWarp()
 	checkpoint.y = Sonic123Native.getDebugValue(1)
 	checkpoint.camera.x = (checkpoint.x > getScreenWidth() / 2) ? (checkpoint.x - getScreenWidth() / 2) : 0
 	checkpoint.camera.y = (checkpoint.y > 0x70) ? (checkpoint.y - 0x70) : 0
-	if (checkpoint.move_area.bottom < checkpoint.y + 0x100)
-		checkpoint.move_area.bottom = checkpoint.y + 0x100
+	// The bottom limit is the lowest the camera may go (the screen height is already taken off): keep the level's own unless the warp
+	// point is below the screen that limit allows. Raising it to y + 0x100 put it past the layout's last row in AIZ 1 (y > 0x56a):
+	// the restart read memory beyond the level data ("Invalid memory access at 0x400000").
+	if (checkpoint.move_area.bottom + 0xc0 < checkpoint.y)
+		checkpoint.move_area.bottom = checkpoint.y - 0xc0
 	level.restart = 1
 #endif
 }

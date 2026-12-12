@@ -98,6 +98,20 @@ function void Character.BaseUpdate.Knuckles()
 	A5 = addressof(camera.yoffset.player)	// Address: 0xffffee2c
 	A6 = 0xffffcc54							// Base address of dust cloud object
 
+#if STANDALONE
+	// sonic123 (#75): Knuckles as the CPU sidekick (Knuckles & Tails swap), as for Sonic in Character.BaseUpdate.Sonic
+	if (Sonic123.isSidekickSonic())
+	{
+		u16 backupPlayer1 = control.player1
+		u16 backupTails = control.tails
+		Sonic123.updateSonicSidekick()
+		call tableLookupAddress(0x01649c, char.base_state)
+		control.player1 = backupPlayer1
+		control.tails = backupTails
+		return
+	}
+#endif
+
 	// Check for debug mode
 	if (debug_mode.state == 0)
 	{
@@ -466,6 +480,14 @@ function void Character.UpdateNormalState.Knuckles()
 	if (updateDebugModeInput(false))
 		return
 
+#if STANDALONE
+	if (Sonic123.isSidekickSonic())
+	{
+		// sonic123 (#75): Knuckles as the CPU sidekick: AI input (no glide / climb: the AI never presses jump in the air)
+		control.player1 = (player2.control_override == 0) ? Sonic123.sidekickControl : control.tails
+	}
+	else
+#endif
 	if (player1.control_override == 0)
 	{
 		// Set player 1 control state
@@ -1088,8 +1110,8 @@ function void Tails.CheckCatchSonic()
 #if STANDALONE
 	if (A1 == 0xffffb04a)
 	{
-		// sonic123 (#32): Tails as player 1 catching the CPU Sonic: not while his AI presses down
-		if ((Sonic123.sidekickControl >> 8) & CONTROL_DOWN)
+		// sonic123 (#32): Tails as player 1 catching the CPU Sonic: not while his AI presses down; never Knuckles (#75)
+		if (((Sonic123.sidekickControl >> 8) & CONTROL_DOWN) || Sonic123.swapMode() == 2)
 			return
 	}
 	else
@@ -1824,7 +1846,7 @@ function void fn016da8()
 				D1 = 1
 				if (level.vertical_wrap != 0xff00)
 				{
-					D0.u16 = move_area.bottom.current + getScreenHeight()
+					D0.u16 = move_area.bottom.current + getScreenHeight() + getScreenMarginY()
 					if (s16(char.position.y.u16) > D0.s16)
 					{
 						char.position.y.u16 = D0.u16
@@ -2885,7 +2907,8 @@ function bool onCharacterPressedJumpInMidAir(u8 input_state, u8 input_pressed)
 	if (A0 == 0xffffb000 && isSecondCharacter(CHARACTER_TAILS))
 	{
 		// Start Tails Assist flight?
-		if (Game.getSetting(SETTING_TAILS_ASSIST_MODE) != 0 && (input_state & CONTROL_UP))
+		// sonic123 (#49): not with the slot's option "no flight assist" (-s123opt=noflightassist)
+		if (Game.getSetting(SETTING_TAILS_ASSIST_MODE) != 0 && (input_state & CONTROL_UP) && !Sonic123Menu.optionOn(SONIC123_OPTION_NOFLIGHTASSIST))
 		{
 			// Tails must be AI controlled and not too far away
 			s16 dx = s16[0xffffb04a + 0x10] - s16[0xffffb000 + 0x10]
@@ -5023,7 +5046,7 @@ function void Character.CheckAgainstMoveBorders()
 		}
 		else
 		{
-			D0.s16 = move_area.bottom.current + getScreenHeight()
+			D0.s16 = move_area.bottom.current + getScreenHeight() + getScreenMarginY()
 			hitBottom = (s16(char.position.y.u16) > D0.s16)
 		}
 
@@ -6691,7 +6714,7 @@ function void Character.HurtCheckForStateChange()
 	{
 		if (global.inv_gravity == 0)
 		{
-			if (s16(char.position.y.u16) > s16(move_area.bottom.current + getScreenHeight()))
+			if (s16(char.position.y.u16) > s16(move_area.bottom.current + getScreenHeight() + getScreenMarginY()))
 			{
 				Character.Die()
 				return

@@ -41,6 +41,7 @@
 
 namespace
 {
+	const constexpr float CUTSCENE_SKIPPING_SPEED_FAST = 8.0f;	// sonic123 (#70): the on-screen Skip / the "automatic" skip setting
 	const constexpr float CUTSCENE_SKIPPING_SPEED = 4.0f;	// Should be more or less "unique", not one of the debug game speeds (3.0f or 5.0f)
 
 	void setDiscordDetails(lemon::StringRef text)
@@ -525,18 +526,22 @@ void Game::onPostUpdateFrame()
 		}
 		else
 		{
+			// sonic123 (#70): Skip (on-screen button, or the "automatic" setting) runs the cutscene at 8x; holding Y still runs it at 4x
 			Simulation& simulation = Application::instance().getSimulation();
-			if (mButtonYPressedDuringSkippableCutscene)
+			const float wantedSpeed = sonic123::Features::instance().wantsCutsceneSkip() ? CUTSCENE_SKIPPING_SPEED_FAST : mButtonYPressedDuringSkippableCutscene ? CUTSCENE_SKIPPING_SPEED : 0.0f;
+			const float currentSpeed = simulation.getSpeed();
+			if (wantedSpeed > 0.0f)
 			{
-				if (simulation.getSpeed() == 1.0f)
+				if (currentSpeed == simulation.getDefaultSpeed() || currentSpeed == CUTSCENE_SKIPPING_SPEED || currentSpeed == CUTSCENE_SKIPPING_SPEED_FAST)
 				{
-					simulation.setSpeed(CUTSCENE_SKIPPING_SPEED);
+					if (currentSpeed != wantedSpeed)
+						simulation.setSpeed(wantedSpeed);
 					GameApp::instance().showSkippableCutsceneWindow(true);
 				}
 			}
 			else
 			{
-				if (simulation.getSpeed() == CUTSCENE_SKIPPING_SPEED)
+				if (currentSpeed == CUTSCENE_SKIPPING_SPEED || currentSpeed == CUTSCENE_SKIPPING_SPEED_FAST)
 				{
 					simulation.setSpeed(simulation.getDefaultSpeed());
 				}
@@ -1099,7 +1104,7 @@ void Game::endSkippableCutscene()
 
 	// Back to normal
 	Simulation& simulation = Application::instance().getSimulation();
-	if (simulation.getSpeed() == CUTSCENE_SKIPPING_SPEED)
+	if (simulation.getSpeed() == CUTSCENE_SKIPPING_SPEED || simulation.getSpeed() == CUTSCENE_SKIPPING_SPEED_FAST)
 		simulation.setSpeed(simulation.getDefaultSpeed());
 
 	GameApp::instance().showSkippableCutsceneWindow(false);

@@ -10,6 +10,7 @@
 #include "sonic3air/scriptimpl/ScriptImplementations.h"
 
 #include "oxygen/application/video/VideoOut.h"
+#include "oxygen/rendering/ZoomMargin.h"
 #include "oxygen/rendering/utils/Kosinski.h"
 #include "oxygen/simulation/EmulatorInterface.h"
 #include "oxygen/simulation/RuntimeEnvironment.h"
@@ -44,7 +45,7 @@ namespace s3air
 	void writeScrollOffsetsShared(uint32 value)
 	{
 		EmulatorInterface& emulatorInterface = getEmulatorInterface();
-		const int height = VideoOut::instance().getScreenHeight();
+		const int height = zoom::getScriptHeight(VideoOut::instance().getScreenHeight());		// sonic123 zoom spike: never more than the 224 lines of the scroll buffer
 		for (int line = 0; line < height; ++line)
 		{
 			emulatorInterface.writeMemory32(0xffffe000 + line * 4, value);

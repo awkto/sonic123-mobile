@@ -52,6 +52,15 @@ uniform float PaletteOffset;
 uniform ivec4 PlayfieldSize;
 uniform int PriorityFlag;		// 0 or 1
 
+// sonic123 zoom spike: x = margin above the game window (0 = off), y = game window height, z = mode (1 = margins from the margin plane,
+// 2 = scaled up to fill the taller screen, 3 = only moved down by the margin, 4 = margins from the margin plane, background from the layout), w = game screen width
+uniform ivec4 ZoomInfo;
+#ifdef USE_BUFFER_TEXTURES
+	uniform isamplerBuffer MarginIndexTexture;
+#else
+	uniform sampler2D MarginIndexTexture;
+#endif
+
 #ifdef HORIZONTAL_SCROLLING
 	#ifdef USE_BUFFER_TEXTURES
 		uniform isamplerBuffer HScrollOffsetsTexture;
@@ -93,11 +102,49 @@ void main()
 	int ix = int(LocalOffset.x);
 	int iy = int(LocalOffset.y);
 
+	// sonic123 zoom spike: game space coordinates of this pixel (gy: line in the game's picture, may be outside 0 .. window height)
+	int gy = iy;
+	int lineY = iy;
+	bool inMargin = false;
+	ivec4 pf = PlayfieldSize;
+	if (ZoomInfo.z != 0)
+	{
+		if (ZoomInfo.z == 2)
+		{
+			float s = float(ZoomInfo.y) / float(ZoomInfo.y + 2 * ZoomInfo.x);
+			int cx = ZoomInfo.w / 2;
+			ix = cx + int(floor((float(ix - cx) + 0.5) * s));
+			gy = int(floor((float(iy) + 0.5) * s));
+		}
+		else
+		{
+			gy = iy - ZoomInfo.x;
+			if (gy < 0 || gy >= ZoomInfo.y)
+			{
+				if (ZoomInfo.z == 1 || ZoomInfo.z == 4)
+				{
+					inMargin = true;
+					pf = ivec4(512, 512, 64, 64);
+				}
+				else
+				{
+					discard;
+				}
+			}
+		}
+		// (no int min / max in GLSL ES 1.00, which the Android build translates this shader to)
+		lineY = gy;
+		if (lineY < 0)
+			lineY = 0;
+		if (lineY > ZoomInfo.y - 1)
+			lineY = ZoomInfo.y - 1;
+	}
+
 #ifdef HORIZONTAL_SCROLLING
 	#ifdef USE_BUFFER_TEXTURES
-		int scrollOffsetLookupX = texelFetch(HScrollOffsetsTexture, iy).x;
+		int scrollOffsetLookupX = texelFetch(HScrollOffsetsTexture, lineY).x;
 	#else
-		vec2 texelScrollX = texture(HScrollOffsetsTexture, vec2((float(iy) + 0.5) / 256.0, 0.5)).ra;
+		vec2 texelScrollX = texture(HScrollOffsetsTexture, vec2((float(lineY) + 0.5) / 256.0, 0.5)).ra;
 		int scrollOffsetLookupXH = int(mod(texelScrollX.y * 256.0, 16.0));
 		int scrollOffsetLookupXL = int(texelScrollX.x * 256.0);
 		int scrollOffsetLookupX = scrollOffsetLookupXL + scrollOffsetLookupXH * 256;
@@ -126,23 +173,23 @@ void main()
 #endif
 
 	ix += scrollOffsetLookupX;
-	iy += scrollOffsetLookupY;
+	iy = gy + scrollOffsetLookupY;
 #ifdef GL_ES
 	ix = ix - int(ix / 0x1000) * 0x1000;
-	iy = iy - int(iy / PlayfieldSize.y) * PlayfieldSize.y;
+	iy = iy - int(iy / pf.y) * pf.y;
 #else
 	ix = ix & 0x0fff;
-	iy = iy & (PlayfieldSize.y - 1);
+	iy = iy & (pf.y - 1);
 #endif
 
 #ifdef NOREPEAT_SCROLLOFFSETS
-	if (ix >= PlayfieldSize.x)
+	if (ix >= pf.x)
 		discard;
 #else
 	#ifdef GL_ES
-		ix -= int(ix / PlayfieldSize.x) * PlayfieldSize.x;
+		ix -= int(ix / pf.x) * pf.x;
 	#else
-		ix &= (PlayfieldSize.x - 1);
+		ix &= (pf.x - 1);
 	#endif
 #endif
 
@@ -152,12 +199,20 @@ void main()
 	int localY = iy - patternY * 8;
 
 #ifdef USE_BUFFER_TEXTURES
-	int patternIndex = texelFetch(IndexTexture, patternX + patternY * PlayfieldSize.z).x;
+	int patternIndex;
+	if (inMargin)
+		patternIndex = texelFetch(MarginIndexTexture, patternX + patternY * pf.z).x;
+	else
+		patternIndex = texelFetch(IndexTexture, patternX + patternY * pf.z).x;
 	if (int(patternIndex / 0x8000) != PriorityFlag)
 		discard;
 	// No support for GL_ES here
 #else
-	vec2 texel = texture(IndexTexture, vec2((float(patternX + patternY * PlayfieldSize.z) + 0.5) / float(PlayfieldSize.z * PlayfieldSize.w), 0.5)).ra;
+	vec2 texel;
+	if (inMargin)
+		texel = texture(MarginIndexTexture, vec2((float(patternX + patternY * pf.z) + 0.5) / float(pf.z * pf.w), 0.5)).ra;
+	else
+		texel = texture(IndexTexture, vec2((float(patternX + patternY * pf.z) + 0.5) / float(pf.z * pf.w), 0.5)).ra;
 	int patternIndexH = int(texel.y * 255.5);
 	int patternIndexL = int(texel.x * 255.5);
 	if ((patternIndexH >= 0x80) != (PriorityFlag >= 1))

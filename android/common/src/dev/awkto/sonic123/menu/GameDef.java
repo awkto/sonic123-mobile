@@ -70,11 +70,9 @@ public final class GameDef {
     public static final String[] CD_ZONES = { "Palmtree Panic", "Collision Chaos", "Tidal Tempest", "Quartz Quadrant", "Wacky Workbench",
         "Stardust Speedway", "Metallic Madness" };
     public static final String[] CD_ZONE_KEYS = { "pp", "cc", "tt", "qq", "ww", "ss", "mm" };
-    private static final String[] CD_FOLDER = { "R1", "R3", "R4", "R5", "R6", "R7", "R8" };
     /** the stage folder of an act in a time period (0 Present, 1 Past, 2 Good Future, 3 Bad Future); act 3 has no Present / Past */
     public static String cdFolder(int zone, int act, int period) {
-        if (act == 3 && period < 2) period = 2;
-        return CD_FOLDER[zone] + act + (char) ('A' + period);
+        return PlayModes.cdFolder(zone, act, period);
     }
     private static final String[][] CD_ACTS = cdActs();
     private static String[][] cdActs() {
@@ -158,21 +156,24 @@ public final class GameDef {
         new GameDef("s2", RSDK, "s2", "Sonic the Hedgehog 2", "Sonic 2", "2013 remaster · RSDKv4", 0xFFF5A623, 7, S2_ACTS, indices(S2_ACTS.length), -1,
             new Char("Sonic & Tails", "Tails follows", 3, "s2/char-sonic", "s2/char-tails"), new Char("Sonic", "Alone", 0, "s2/char-sonic"),
             new Char("Tails", "Alone", 1, "s2/char-tails"), new Char("Knuckles", "Glides, climbs", 2, "s2/char-knuckles")),
-        // Sonic CD (TimeFlash): after Sonic 2, in release order (the mockup's default); Tails is unlocked by a finished game
-        new GameDef("cd", CD, "cd", "Sonic CD", "Sonic CD", "2011 remaster · RSDKv3 · TimeFlash", 0xFF8E5CF7, 7, CD_ACTS[0], CD_ACTS[1], -1,
-            new Char("Sonic", "The game's hero", 0, "cd/ig-sonic"), new Char("Tails", "Finish the game", 1, "cd/ig-tails")),
-        new GameDef("s3k", AIR, "s3", "Sonic 3 & Knuckles", "Sonic 3 & K", "Sonic 3 A.I.R. · from Angel Island", 0xFFE5484D, 7,
+        new GameDef("s3k", AIR, "s3", "Sonic 3 & Knuckles", "Sonic 3 & K", "Sonic 3 A.I.R. · three ways to play", 0xFFE5484D, 7,
             S3K_ACTS[0], S3K_ACTS[1], -1,
             new Char("Sonic & Tails", "Tails follows", 0, "air/char-sonic_tails"), new Char("Sonic", "Alone", 1, "air/char-sonic"),
-            new Char("Tails", "Alone", 2, "air/char-tails"), new Char("Knuckles", "Own route", 3, "air/char-knuckles")),
+            new Char("Tails", "Alone", 2, "air/char-tails"), new Char("Knuckles", "Own route", 3, "air/char-knuckles"),
+            new Char("Knuckles & Tails", "Tails follows", 4, "air/char-knuckles_tails")),
         // #28: the two cartridges on their own, with their own rules (the engine's -s123game=s3 / sk) and their own characters:
-        // Sonic 3 has no Knuckles to play, Sonic & Knuckles no Tails
+        // Sonic 3 has no Knuckles to play
         new GameDef("s3", AIR, "s3", "Sonic 3", "Sonic 3", "Sonic 3 A.I.R. · ends after Launch Base", 0xFF2E9BD6, 7, S3_ACTS[0], S3_ACTS[1], -1,
             new Char("Sonic & Tails", "Tails follows", 0, "air/char-sonic_tails"), new Char("Sonic", "Alone", 1, "air/char-sonic"),
             new Char("Tails", "Alone", 2, "air/char-tails")),
         new GameDef("sk", AIR, "s3", "Sonic & Knuckles", "Sonic & Knuckles", "Sonic 3 A.I.R. · from Mushroom Hill", 0xFF19A974, 7,
             SK_ACTS[0], SK_ACTS[1], 6,
-            new Char("Sonic", "Alone", 1, "air/char-sonic"), new Char("Knuckles", "Own story", 3, "air/char-knuckles")),
+            new Char("Sonic & Tails", "Tails follows", 0, "air/char-sonic_tails"), new Char("Sonic", "Alone", 1, "air/char-sonic"),
+            new Char("Tails", "Alone", 2, "air/char-tails"), new Char("Knuckles", "Own story", 3, "air/char-knuckles"),
+            new Char("Knuckles & Tails", "Tails follows", 4, "air/char-knuckles_tails")),
+        // Sonic CD (TimeFlash): after Sonic 3 & Knuckles, before Sonic Mania; Tails is unlocked by a finished game
+        new GameDef("cd", CD, "cd", "Sonic CD", "Sonic CD", "2011 remaster · RSDKv3 · TimeFlash", 0xFF8E5CF7, 7, CD_ACTS[0], CD_ACTS[1], -1,
+            new Char("Sonic", "The game's hero", 0, "cd/ig-sonic"), new Char("Tails", "Finish the game", 1, "cd/ig-tails")),
         // Sonic Mania (RSDKv5, Mania Mobile): the card starts the game's own title and menus; Plus content (Mighty, Ray, Encore)
         // is off, as in Mania Mobile's releases. The characters are Mania's save select choices (for a later menu-side pick).
         new GameDef("mania", MANIA, "mania", "Sonic Mania", "Sonic Mania", "2017 · RSDKv5 · Mania Mobile", 0xFF1D6FE5, 7,
@@ -183,6 +184,28 @@ public final class GameDef {
 
     /** Sonic Mania's Plus characters (with Plus content on): Mania's save select ids 4 and 5 */
     public static final Char[] MANIA_PLUS_CHARS = { new Char("Mighty", "Hammer Drop", 4, "mania/player-4"), new Char("Ray", "Glides", 5, "mania/player-5") };
+
+    /** the five cards of the menu (home, carousel, Extras, soundtrack lines): the three A.I.R. cartridges are variants of the
+     *  s3k card. ALL keeps every id: the :air process, meta files, thumbnails, last.txt and the running key use the variant's id. */
+    public static final GameDef[] CARDS = cards();
+
+    private static GameDef[] cards() {
+        java.util.ArrayList<GameDef> l = new java.util.ArrayList<>();
+        for (GameDef g : ALL)
+            if (!g.id.equals("s3") && !g.id.equals("sk")) l.add(g);
+        return l.toArray(new GameDef[0]);
+    }
+
+    /** the card a game id belongs to (s3 and sk: the s3k card) */
+    public static GameDef cardOf(GameDef g) {
+        return g != null && (g.id.equals("s3") || g.id.equals("sk")) ? byId("s3k") : g;
+    }
+
+    /** the card has play modes that are separate A.I.R. cartridges (one list of places, a slot map) */
+    public boolean hasVariants() { return id.equals("s3k"); }
+
+    /** the PlayModes card id (the same as the id of a card) */
+    public String card() { return cardOf(this).id; }
 
     public static GameDef byId(String id) {
         for (GameDef g : ALL)

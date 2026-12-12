@@ -30,7 +30,7 @@ public final class CdSlots {
     public static final int SLOTS = 8;
     static final int SAVEDATA_SIZE = 0x2000;
     /** engine ids (TFGameMode): 0 debug, 1 classic, 2 modern, 3 free, 4 rings */
-    static final String[] ENGINE_MODES = { "original", "classic", "modern", "free", "rings" };
+    static final String[] ENGINE_MODES = { "original", "classic", "modern", "free", "rings", "future", "past", "present", "badfuture" };
     public static final String[] ZONES = { "Palmtree Panic", "Collision Chaos", "Tidal Tempest", "Quartz Quadrant", "Wacky Workbench",
                                            "Stardust Speedway", "Metallic Madness" };
 
@@ -45,6 +45,7 @@ public final class CdSlots {
         public int lives, score, secs;
         public String mode = null; // rings / free / modern / classic / debug, null = not set (a save from the original menus)
         public boolean completed;   // the ending was reached once
+        public boolean noBoss, noFlightAssist; // the slot's rules (sidecar NoBoss=1 / NoFlightAssist=1)
         public int period;          // time period at the last save: 0 Present, 1 Past, 2 Good Future, 3 Bad Future
         public int player;          // 0 Sonic, 1 Tails
 
@@ -57,6 +58,7 @@ public final class CdSlots {
 
     private static final class Side {
         String mode;
+        boolean noBoss, noFlightAssist;   // TimeFlash #73: the slot's rules
         int done, playSecs, period;
         long saved;
     }
@@ -125,6 +127,8 @@ public final class CdSlots {
                     case "LastPeriod": s.period = atoi(v); break;
                     case "LastSaved": s.saved = atol(v); break;
                     case "Completed": s.done = atoi(v) != 0 ? 1 : 0; break;
+                    case "NoBoss": s.noBoss = atoi(v) != 0; break;
+                    case "NoFlightAssist": s.noFlightAssist = atoi(v) != 0; break;
                 }
             }
         } catch (Exception ignored) {}
@@ -136,6 +140,8 @@ public final class CdSlots {
         if (v == null || v.isEmpty()) return null;
         for (String m : ENGINE_MODES) if (m.equalsIgnoreCase(v)) return m;
         if (v.equalsIgnoreCase("debug") || v.equalsIgnoreCase("vanilla")) return "original";
+        if (v.equalsIgnoreCase("goodfuture") || v.equalsIgnoreCase("good")) return "future"; // the engine's aliases
+        if (v.equalsIgnoreCase("bad")) return "badfuture";
         if (Character.isDigit(v.charAt(0))) {
             int n = atoi(v);
             if (n < ENGINE_MODES.length) return ENGINE_MODES[n];
@@ -184,6 +190,8 @@ public final class CdSlots {
         v.score = ram[b + 2];
         v.secs = side[n].playSecs;
         v.mode = side[n].mode;
+        v.noBoss = side[n].noBoss;
+        v.noFlightAssist = side[n].noFlightAssist;
         v.completed = side[n].done != 0 || v.zone < 0;
         v.period = side[n].period;
         v.player = ram[b] == 1 ? 1 : 0;
@@ -207,6 +215,8 @@ public final class CdSlots {
         System.arraycopy(ram, base(from), ram, base(to), 8);
         Side s = side[from], d = new Side();
         d.mode = s.mode;
+        d.noBoss = s.noBoss;
+        d.noFlightAssist = s.noFlightAssist;
         d.done = s.done;
         d.playSecs = s.playSecs;
         d.period = s.period;
@@ -222,6 +232,14 @@ public final class CdSlots {
         for (int s = 1; s <= SLOTS; s++)
             if (used(s) && slot(s).completed) return true;
         return false;
+    }
+
+    /** a slot's rules (the sidecar the engine reads at the continue) */
+    public boolean setRules(int n, boolean noBoss, boolean noFlightAssist) {
+        if (!used(n)) return false;
+        side[n].noBoss = noBoss;
+        side[n].noFlightAssist = noFlightAssist;
+        return writeSide();
     }
 
     /** Load game > Change mode */
@@ -251,6 +269,8 @@ public final class CdSlots {
             if (d.mode != null) f.append("Mode=").append(d.mode).append('\n');
             f.append("PlayTime=").append(d.playSecs).append("\nLastPeriod=").append(d.period).append("\nLastSaved=").append(d.saved).append('\n');
             if (d.done != 0) f.append("Completed=1\n");
+            if (d.noBoss) f.append("NoBoss=1\n");
+            if (d.noFlightAssist) f.append("NoFlightAssist=1\n");
         }
         return replace(new File(dir, "TimeFlashSaves.ini"), f.toString().getBytes(StandardCharsets.UTF_8));
     }

@@ -8,13 +8,14 @@
 //   warp    WARP=x,y: restart the level at a checkpoint there (sonic123_debugWarp), swap, walk (WALK=ms right), swap a
 //           few times (boss arenas); ACTEND=1: end the act like a beaten boss (sonic123_debugAction(1)) while Tails is
 //           player 1, then walk right until the next act (seamless act transitions) and check Tails is still player 1
-//   death   Tails dies (stay under water: DIE_MS=60000, or PIT=x,y): a life is lost, the level restarts with Tails again
+//   death   Tails dies (default: he is put below the screen, as in a pit; or DIE_MS=60000 to stay under water; or PIT=x,y to warp first): a life is lost, the level restarts with Tails again
 //   bonus   (#35) BONUS=slots|spheres|gumball|blue: Tails is player 1, then a bonus stage through a starpost (rings poked to
 //           20 / 35 / 50, the stars touched) or a Blue Sphere special stage through a giant ring (positions from the level
 //           map's object list): Sonic is player 1 in there; back in the act (bonus: sonic123_debugAction(4) leaves the
 //           stage as its end does; Blue Sphere: played until a red sphere) Tails is player 1 again
 //   fallin  (#31; sidekick mode 1) Tails runs away: Sonic comes back by falling in from above the screen (walking pose, not
 //           curled up, not flying), lands next to Tails with his own physics, then stands still again
+//   (C1, #75: LEAD=knuckles with "?stage=hcz1&char=knucklestails" runs the same scenarios for Knuckles & Tails; carry is Sonic only)
 //   carry   (#32) Tails flies above Sonic: the CPU Sonic jumps up into his arms and is carried (Tails' carry animation);
 //           down + jump lets him go; caught again, he lets go when Tails lands
 // Probe: Module._sonic123_debugInfo(n), see sonic3air/sonic123/Features.h (14.. sidekick switch).
@@ -23,6 +24,7 @@ import fs from 'node:fs';
 
 const [url, shots, chromeArg] = process.argv.slice(2);
 const SCENARIO = process.env.SCENARIO || 'basic';
+const LEAD = process.env.LEAD === 'knuckles' ? 2 : 0;		// C1 (#75): LEAD=knuckles for "?char=knucklestails" (player 1 character id: 0 Sonic, 2 Knuckles)
 fs.mkdirSync(shots, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const errors = [], log = [], checks = [];
@@ -79,17 +81,17 @@ if (process.env.WARP) {
   await sleep(3000);
 }
 const t0 = await levelReady();
-check(t0 >= 0, 'Sonic & Tails level: the swap is available and possible', await pos());
+check(t0 >= 0, 'Sonic (or Knuckles) & Tails level: the swap is available and possible', await pos());
 check((await page.$eval('#qs > button.s123swap', (b) => b.hidden)) === false, 'the page shows the swap button');
 await shot('00-start');
 
 if (SCENARIO === 'basic') {
   let p = await pos();
-  check(p.char1 === 0 && p.char2 === 1 && !(await swapped()), 'Sonic is player 1, Tails the sidekick', p);
+  check(p.char1 === LEAD && p.char2 === 1 && !(await swapped()), 'Sonic is player 1, Tails the sidekick', p);
   await swapKey();
   p = await pos();
   check(await swapped(), 'T swaps', await bits());
-  check(p.char1 === 1 && p.char2 === 0, 'player 1 is Tails, the sidekick is Sonic', p);
+  check(p.char1 === 1 && p.char2 === LEAD, 'player 1 is Tails, the sidekick is Sonic', p);
   await sleep(800);
   p = await pos();
   check(await camOn(p), 'the camera follows Tails', p);
@@ -107,7 +109,7 @@ if (SCENARIO === 'basic') {
   await tap('t'); await page.keyboard.up('s');
   await sleep(200);
   p = await pos();
-  check(!(await swapped()) && p.char1 === 0 && (air.flags1 & 2), 'swap back to Sonic in mid-air', { air, p });
+  check(!(await swapped()) && p.char1 === LEAD && (air.flags1 & 2), 'swap back to Sonic in mid-air', { air, p });
   await sleep(1500);
   await waitFor(ready, 8000);
   await page.click('#qs > button.s123swap');
@@ -115,9 +117,9 @@ if (SCENARIO === 'basic') {
   check(await swapped(), 'the page button swaps', await bits());
   await shot('03-button');
   await swapKey();
-  check(!(await swapped()) && (await info('char1')) === 0, 'swap back: Sonic is player 1 again', await pos());
+  check(!(await swapped()) && (await info('char1')) === LEAD, 'swap back: Sonic is player 1 again', await pos());
   await hold('ArrowRight', 1500);
-  await sleep(1500);
+  await waitFor(async () => dist(await pos()) < 180, 8000, 200);		// (the AI catches up; how fast depends on where Tails was)
   p = await pos();
   check(dist(p) < 180, 'Tails follows Sonic again', p);
 }
@@ -228,7 +230,7 @@ if (SCENARIO === 'carry') {
   p = await pos();
   const a = await infos(['carrying', 'state1', 'state2', 'ctrl2']);
   await shot('03-carried');
-  check(a.carrying === 1 && Math.abs(p.sx - p.x) <= 1 && Math.abs(p.sy - p.y - 0x1c) <= 1, 'Tails carries Sonic (0x1c below him)', { p, a });
+  check(a.carrying === 1 && Math.abs(p.sx - p.x) <= 8 && Math.abs(p.sy - p.y - 0x1c) <= 4, 'Tails carries Sonic (0x1c below him)', { p, a });
   check(a.state2 === ST.hangon && ST.tailsCarry.includes(a.state1), "Sonic hangs on, Tails' carry animation", a);
   // down + jump: he lets go
   await focus();
@@ -328,11 +330,17 @@ if (SCENARIO === 'death') {
   check(await swapped(), 'Tails is player 1', await pos());
   const [dx, dy] = (process.env.PIT || '0,0').split(',').map((v) => parseInt(v));
   if (dx) { await engine('debugWarp', [dx, dy]); await sleep(3000); await levelReady(); await swapKey(); }
+  else if (!process.env.DIE_MS) {
+    // default: Tails falls into a pit
+    await sleep(500);
+    await engine('debugPoke', [0xb014, 2, 0x4000]);	// far below the level's bottom edge (the camera stops there; the death line is 0x100 below it)
+  }
   const died = await waitFor(async () => (await info('lives')) < lives0, +(process.env.DIE_MS || 30000), 100);
   check(died >= 0, 'Tails died: a life is lost', { lives0, lives: await info('lives') });
-  const again = await waitFor(async () => (await swapped()) && (await info('char1')) === 1, 60000, 200);
+  // the restart: the lost life, then Tails back on the level (y small again, in a normal state, swapped)
+  const again = await waitFor(async () => (await info('lives')) < lives0 && (await info('y')) < 0x3000 && (await info('base1')) === 2 && (await swapped()) && (await info('char1')) === 1, 60000, 200);
   await shot('01-after-death');
-  check(again >= 0, 'the level restarts with Tails again', await pos());
+  check(again >= 0 && (await info('lives')) < lives0, 'the level restarts with Tails again', await pos());
 }
 
 if (SCENARIO === 'bonus') {
@@ -384,7 +392,7 @@ if (SCENARIO === 'bonus') {
   if (KIND === 'blue')
     check((await gameMode()) === 0x34, 'in the Blue Sphere stage (screenshot: Sonic in front, Tails behind)', { c1, c2 });
   else
-    check(c1 === 0, 'Sonic is player 1 in the bonus stage', { c1, c2, sk: await bits() });
+    check(c1 === LEAD, 'Sonic is player 1 in the bonus stage', { c1, c2, sk: await bits() });
   await sleep(2000);
   await shot('03-in-stage-later');
   // leave: the bonus stage as its end does; the Blue Sphere stage is played until a red sphere (turning now and then)

@@ -27,11 +27,13 @@ public final class MenuPrefs {
     }
 
     public static final Row HOME = new Row("home", "Home screen", 0, false, "Card list", "Big carousel");
+    /** the home screen's Continue card (quick resume of the last slot played): on by default */
+    public static final Row CONTINUE_CARD = new Row("continueCard", "Continue card", 1, false, "Off", "On");
     public static final Row ORIENTATION = new Row("orientation", "Orientation", 0, true, "Rotate with device", "Portrait", "Landscape");
     /** #29: on hides the status and navigation bars (immersive), off keeps them visible (dev.awkto.sonic123.ui.FullScreen).
      *  Off by default (#34); stored only once the player changes it, so installs that never did get the new default. */
     public static final Row FULLSCREEN = new Row("fullscreen", "Full screen", 0, true, "Off", "On");
-    public static final Row ZOOM = new Row("zoom", "Zoom (all but S3&K)", 0, true, "Normal", "Out 1", "Out 2");
+    public static final Row ZOOM = new Row("zoom", "Zoom", 0, true, "Normal", "Out 1", "Out 2");
     public static final Row SIZE = new Row("controlSize", "Button size", 1, true, "Small", "Normal", "Large");
     public static final Row OPACITY = new Row("controlOpacity", "Opacity (landscape)", 1, true, "Faint", "Normal", "Solid");
     public static final Row HAPTICS = new Row("haptics", "Vibration", 1, true, "Off", "On");
@@ -48,13 +50,15 @@ public final class MenuPrefs {
 
     // ---- Sonic CD (TimeFlash's settings page, as two groups; the rows above cover its zoom, fast-forward and act end skip)
     /** the time travel mode of No save games (a save slot keeps its own); TimeFlash's ids */
-    public static final Row CD_MODE = new Row("cdMode", "Mode for No save", 0, false, "Rings", "Free", "Modern", "Classic");
-    public static final String[] CD_MODE_IDS = { "rings", "free", "modern", "classic" };
-    public static final String[] CD_MODE_CAPS = { "10 rings", "no cost", "post credits", "vanilla" };
+    public static final Row CD_MODE = new Row("cdMode", "Mode for No save", 0, false, "Rings", "Free", "Modern", "Classic", "Good Future", "Past", "Present", "Bad Future");
+    public static final String[] CD_MODE_IDS = { "rings", "free", "modern", "classic", "future", "past", "present", "badfuture" };
+    public static final String[] CD_MODE_CAPS = { "10 rings", "no cost", "post credits", "vanilla", "Good Future only", "Past only", "Present only", "Bad Future only" };
     public static final String[] CD_MODE_HINTS = { "BACK one period back, AHEAD one forward, 10 rings a trip",
         "PAST, NOW, FUTURE: go to that period, as often as you like", "Time posts give credits; BACK / AHEAD arm a trip, then run",
-        "The original time posts: hit one, keep running at top speed" };
-    public static final int[] CD_MODE_COLORS = { 0xFFFFC429, 0xFF6BE29A, 0xFF4D8DFF, 0xFFC89CFF };
+        "The original time posts: hit one, keep running at top speed",
+        "Every act in its Good Future: no time travel, no Past, no Bad Future",
+        "Every act in the Past: no time travel", "Every act in the Present: no time travel", "Every act in the Bad Future: no time travel" };
+    public static final int[] CD_MODE_COLORS = { 0xFFFFC429, 0xFF6BE29A, 0xFF4D8DFF, 0xFFC89CFF, 0xFF4DD0E1, 0xFFFFC429, 0xFF4D8DFF, 0xFFFF6B6B };
     public static final Row CD_SPEED = new Row("cdSpeed", "Transition speed", 0, true, "Slow (1.3 s)", "Normal (0.7 s)", "Slower (2 s)");
     public static final String[] CD_SPEED_IDS = { "slow", "normal", "slower" };
     public static final int[] CD_SPEED_ENGINE = { 1, 0, 2 };
@@ -120,6 +124,10 @@ public final class MenuPrefs {
         if ("classic".equals(mode)) return 1;
         if ("modern".equals(mode)) return 2;
         if ("free".equals(mode)) return 3;
+        if ("future".equals(mode)) return 5;
+        if ("past".equals(mode)) return 6;
+        if ("present".equals(mode)) return 7;
+        if ("badfuture".equals(mode)) return 8;
         return 4;
     }
 
@@ -181,6 +189,17 @@ public final class MenuPrefs {
         if (sidekick >= 0 && sidekick <= 1) e.putInt(SIDEKICK.key, sidekick);
         e.commit();
     }
+
+    // ---- sound, all games (P11): percent, 100 = the game's own level; only stored once the player moves a slider
+    public static final String MUSIC_VOLUME = "musicVolume", SFX_VOLUME = "sfxVolume";
+
+    public static int volume(Context c, String key) {
+        return Math.max(0, Math.min(100, sp(c).getInt(key, 100)));
+    }
+
+    public static void setVolume(Context c, String key, int pct) { sp(c).edit().putInt(key, Math.max(0, Math.min(100, pct))).commit(); }
+
+    public static boolean volumeSet(Context c, String key) { return sp(c).contains(key); }
 
     public static int ffSpeed(Context c) { return 2 + get(c, FF); }
 }

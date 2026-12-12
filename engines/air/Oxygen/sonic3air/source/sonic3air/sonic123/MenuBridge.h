@@ -11,10 +11,18 @@
 //                         2 Tails, 3 Knuckles, 4 Knuckles & Tails); without it the slot is continued
 //   -s123zone=<index>     start zone (data select zone index, 0 = Angel Island .. 13 = Doomsday): for a cleared slot,
 //                         and Sonic & Knuckles' new games (6 = Mushroom Hill)
+//   -s123opt=<name>[:<name>...]  per-slot options (#49), 'noflightassist' = the CPU Tails does not fly or carry in play (no Tails Assist); his respawn fly-in stays (Sonic123Menu.getOption(0));
+//                         ':' separates (the web page's ?args= list uses ','), unknown names are ignored; without it all off
+//   -s123musicvol=0..100, -s123sfxvol=0..100   music / sound effect volume (#60), A.I.R.'s own Music / Sound volume options; this run only
+//   -s123jumpvol=0..100   volume of the jump sound only, percent of the sound effect volume (#48); this run only, the saved
+//                         setting (settings.json Sonic123.JumpVolume, Sonic123Native.setJumpVolume) is the default
+//   -s123skip=0..2        skip mode for act end waits, skippable cutscenes (#70) and title cards (#71): 0 off, 1 on button press
+//                         (the on-screen Skip), 2 automatic; this run only, the saved setting (Sonic123Native.setSkipWaiting) is the default
 //   -s123intro=1          play the original intro and title screen only; ends when it would open the main menu
 //   -s123rules=s3|sk      only the rules of Sonic 3 alone / Sonic & Knuckles alone, without the app's slots and menu (web
 //                         page's ?game=; -s123game= sets them too)
 //   -s123testfinish=N     test aid (#28): N frames into the first level, finish Launch Base 2 as its final boss does
+//   -s123testending=N     test aid: N frames into the first level, go to the Death Egg's final boss and defeat it (the ending, credits)
 //
 // Rules (#28): Sonic & Knuckles alone sets the original's "S&K alone" flag (scripts/sonic123/menu.lemon, applyGameRules), so the
 // scripts translated from the original take their S&K-alone paths. Sonic 3 alone has no such flag in the S&K code: the scripts
@@ -72,6 +80,7 @@ namespace sonic123
 		int mSlot = -1;
 		int mChars = -1;
 		int mStartZone = -1;
+		std::atomic<uint32_t> mOptions { 0 };	// -s123opt=, bit per option name (#49); live changes by sonic123_setNoFlightAssist (#67)
 
 	private:
 		std::wstring slotFilePath() const;
@@ -84,6 +93,7 @@ namespace sonic123
 		static uint8_t scriptGetGame();
 		static uint8_t scriptGetSlot();
 		static uint8_t scriptGetChars();
+		static uint8_t scriptGetOption(uint8_t option);
 		static uint8_t scriptGetStartZone();
 		static void scriptLoadSlots(uint32_t slotsAddress, uint32_t extAddress);
 		static void scriptSaveSlots(uint32_t slotsAddress, uint32_t extAddress);
@@ -102,6 +112,7 @@ namespace sonic123
 		bool mSonic3Ending = false;		// #28: Sonic 3 alone is in its ending (after Launch Base 2)
 		bool mSKEnding = false;			// #38: Sonic & Knuckles alone is in an ending (Sonic's, Knuckles')
 		int mTestFinishFrames = 0;		// #28: -s123testfinish=
+		int mTestEndingFrames = 0, mTestEndingBossFrames = 0;	// -s123testending=
 	};
 }
 
@@ -110,5 +121,7 @@ extern "C"
 {
 	int  sonic123_menuGetState();
 	void sonic123_menuRequest(int request);			// 1 resume, 2 restart act, 3 pause (as the pause button)
-	int  sonic123_menuInfo(int what);				// 0 zone/act, 1 characters, 2 lives, 3 emeralds (bits), 4 score, 5 game mode
+	int  sonic123_menuInfo(int what);
+	int  sonic123_getEmeralds();					// #66: live, bits 0-6 Chaos Emeralds, bits 8-14 Super Emeralds
+	void sonic123_setNoFlightAssist(int on);		// #67: the option noflightassist, live (read by the scripts every time; the fly-in stays)				// 0 zone/act, 1 characters, 2 lives, 3 emeralds (bits), 4 score, 5 game mode
 }

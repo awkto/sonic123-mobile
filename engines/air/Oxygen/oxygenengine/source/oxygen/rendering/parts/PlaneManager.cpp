@@ -93,6 +93,9 @@ void PlaneManager::reset()
 
 void PlaneManager::refresh()
 {
+	if (mMarginFiller)
+		mMarginFiller(mMarginPatternsBuffer[1], mMarginPatternsBuffer[0], mZoomBackgroundFromLayout);		// sonic123 zoom spike: does nothing unless the screen is taller than 224 lines
+
 	// Build plane pattern textures
 	const bool isDeveloperMode = EngineMain::getDelegate().useDeveloperFeatures();
 	const int numPatterns = mPlayfieldSize.x * mPlayfieldSize.y;
@@ -131,6 +134,11 @@ void PlaneManager::refresh()
 			}
 		}
 	}
+}
+
+int PlaneManager::mapSplitPosition(int splitPositionY) const
+{
+	return mSplitMapper ? mSplitMapper(splitPositionY) : splitPositionY;
 }
 
 void PlaneManager::resetCustomPlanes()

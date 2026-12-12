@@ -69,8 +69,11 @@ static int padSwap      = 3;  // SDL_CONTROLLER_BUTTON_Y (not used by the 2013 g
 static int argMode = -1, argSwapAt = -1, argRings = -1;
 static std::atomic<int> reqSwap(0);
 static std::atomic<int> reqMode(-1);
+static std::atomic<int> noAssist(0); // #47
 
 void S123_SwapCharacter() { reqSwap.fetch_add(1); }
+void S123_SetNoFlightAssist(int on) { noAssist.store(on ? 1 : 0); }
+int S123_NoFlightAssist() { return noAssist.load(); }
 void S123_SetSidekickMode(int mode) { reqMode.store(mode == S123_SIDEKICK_STILL ? S123_SIDEKICK_STILL : S123_SIDEKICK_AI); }
 
 void S123_SidekickReadSettings(IniParser *ini)
@@ -96,6 +99,8 @@ bool S123_SidekickParseArgument(const char *a)
         argMode = atoi(a + 13) == S123_SIDEKICK_STILL ? S123_SIDEKICK_STILL : S123_SIDEKICK_AI;
     else if (!strncmp(a, "s123swap=", 9))
         argSwapAt = atoi(a + 9);
+    else if (!strncmp(a, "s123noflightassist=", 19))
+        noAssist.store(atoi(a + 19) ? 1 : 0);
     else if (!strncmp(a, "s123rings=", 10))
         argRings = atoi(a + 10);
     else
@@ -610,6 +615,8 @@ void S123_SidekickStageLoad()
         wantSwapped = false; // back to the menus: start the next game as Sonic
 }
 
+static bool TailsFlying(const Entity *a);
+
 void S123_SidekickStep()
 {
     int v;
@@ -657,6 +664,39 @@ void S123_SidekickStep()
     }
     else if (req) {
         printf("sonic123: sidekick switch not possible now (%d)\n", notReady);
+    }
+    // sonic123 (#47): no flight assist. The CPU Tails (slot 1) flies in play by his own jump ability (Player2_Action_DblJumpTailsAI), which is
+    // what lets him follow in the air and carry player 1; the do-nothing function replaces it, so he walks and jumps only. His respawn
+    // (the script's fly-in state after being left behind) is a state of its own and stays as the game has it.
+    // Tails as player 1 (alone, or after the switch) has another ability and is not touched.
+    {
+        // live switch (#67): put the CPU Tails' own ability back when the option is turned off (not while Sonic is the sidekick)
+        static bool replaced = false;
+        if (swapped)
+            replaced = false;
+        if (ids.valid && noAssist.load() && objectEntityList[1].values[32] == ids.fnTailsAIJump) {
+            objectEntityList[1].values[32] = ids.fnNone;
+            replaced = true;
+        }
+        else if (ids.valid && !noAssist.load() && replaced && !swapped) {
+            if (objectEntityList[1].values[32] == ids.fnNone)
+                objectEntityList[1].values[32] = ids.fnTailsAIJump;
+            replaced = false;
+        }
+        if (!ids.valid)
+            replaced = false;
+    }
+    if (ids.valid && getenv("S123_TRACE_FLIGHT")) { // test aid: player 1's flight / jump ability and the CPU sidekick's fly-in and flight, on every change
+        static int lastFly = -1, lastAbility = -2, lastFlyIn = -1, lastAbility2 = -2;
+        int fly = TailsFlying(&objectEntityList[0]), ability = objectEntityList[0].values[32], flyIn = (objectEntityList[1].state == ids.stFlyIn) | (objectEntityList[1].state == ids.stFly) << 1;
+        int ability2 = objectEntityList[1].values[32];
+        if (fly != lastFly || ability != lastAbility || flyIn != lastFlyIn || ability2 != lastAbility2)
+            printf("sonic123: flight trace: flying %d, jump ability %d (flight %d, none %d), y %d, type %d; sidekick fly-in/flying bits %d, sidekick ability %d (CPU flight %d)\n", fly, ability, ids.fnDblJumpTails,
+                   ids.fnNone, objectEntityList[0].ypos >> 16, objectEntityList[0].type, flyIn, ability2, ids.fnTailsAIJump);
+        lastFly = fly;
+        lastAbility = ability;
+        lastFlyIn = flyIn;
+        lastAbility2 = ability2;
     }
 }
 
@@ -960,6 +1000,12 @@ int S123_SidekickInfo(int what)
         case 9: return sidekickMode;
         case 10: return b->state == ids.stFlyIn || fallIn; // coming back (flying in, or falling in: #31)
         case 11: return objectEntityList[0].type == ids.tTails ? 1 : objectEntityList[0].type == ids.tPlayer ? 0 : -1;
+        case 25: return b->values[32] == ids.fnNone ? 1 : b->values[32] == ids.fnTailsAIJump ? 2 : 0; // #67: the CPU Tails' jump ability: none / his flight / other
+        case 26: return saveRAM[35]; // #67: Sonic 1's spin dash option
+        case 27: return b->values[32]; // test probes #67
+        case 28: return ids.fnNone;
+        case 29: return ids.fnTailsAIJump;
+        case 24: return objectEntityList[0].values[32] == ids.fnNone ? 1 : objectEntityList[0].values[32] == ids.fnDblJumpTails ? 2 : 0; // #47: player 1's jump ability: none / Tails' flight / other
         case 12: return b->values[44] == ids.fnNone ? 1 : b->values[44] == ids.fnAIFollow ? 2 : 3; // sidekick input: none / AI / other
         case 13: return b->up | b->down << 1 | b->left << 2 | b->right << 3 | b->jumpPress << 4 | b->jumpHold << 5;
         case 14: return notReady;
@@ -985,6 +1031,7 @@ int S123_SidekickInfo(int what)
 extern "C" {
 EMSCRIPTEN_KEEPALIVE void s123_swap_character() { S123_SwapCharacter(); }
 EMSCRIPTEN_KEEPALIVE void s123_set_sidekick_mode(int mode) { S123_SetSidekickMode(mode); }
+EMSCRIPTEN_KEEPALIVE void s123_set_no_flight_assist(int on) { S123_SetNoFlightAssist(on); }
 EMSCRIPTEN_KEEPALIVE int s123_sidekick_info(int what) { return S123_SidekickInfo(what); }
 }
 #endif
@@ -993,6 +1040,7 @@ EMSCRIPTEN_KEEPALIVE int s123_sidekick_info(int what) { return S123_SidekickInfo
 extern "C" {
 JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSwapCharacter(JNIEnv *, jclass) { S123_SwapCharacter(); }
 JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetSidekickMode(JNIEnv *, jclass, jint mode) { S123_SetSidekickMode(mode); }
+JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetNoFlightAssist(JNIEnv *, jclass, jint on) { S123_SetNoFlightAssist(on); }
 }
 #endif
 

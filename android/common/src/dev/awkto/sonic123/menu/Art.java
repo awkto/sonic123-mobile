@@ -23,7 +23,7 @@ import java.util.Map;
  */
 public final class Art {
     private static final String TAG = "sonic123";
-    private static final int VERSION = 1;
+    private static final int VERSION = 2; // 2: the seventh emerald
     private final File root;
     private final Map<String, Bitmap> cache = new HashMap<>();
     private final Map<String, BmFont> fonts = new HashMap<>();
@@ -114,7 +114,10 @@ public final class Art {
             }
             Bitmap help = png(p, m + "HelpGraphics.png");
             if (help != null) {
-                for (int k = 0; k < 6; k++) save(out, "emerald-" + k, crop(help, 16 + 72 * k, 448, 48, 48, true));
+                for (int k = 0; k < 7; k++) { // Sonic 2 has a seventh emerald in the same row (Sonic 1 six)
+                    Bitmap em = crop(help, 16 + 72 * k, 448, 48, 48, true);
+                    if (em != null && !empty(em)) save(out, "emerald-" + k, em);
+                }
                 String[] mon = { "a", "b", "c", "d", "e" };
                 for (int k = 0; k < 5; k++) save(out, "monitor-" + mon[k], crop(help, 155 + 104 * k, 10, 90, 90, true));
                 save(out, "starpost", crop(help, 56, 152, 84, 84, true));

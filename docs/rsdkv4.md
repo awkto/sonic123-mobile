@@ -285,3 +285,8 @@ tools/build-apk.sh                         # dist/sonic123-<ver>-debug.apk and -
 - Release signing: `S123_KEYSTORE`, `S123_KEYSTORE_PASS` (+ `S123_KEY_ALIAS`, `S123_KEY_PASS`); otherwise the debug key.
 - Emulator helpers: `tools/emu.sh tap-text '<regex>'`, `wait-text`, `tap x y`, `shot out.png`
   (`ANDROID_SERIAL`, default `emulator-5554`).
+
+## Per-slot options and volumes (wave 2: #46, #47, #60)
+
+Jump volume, music / sound effect volume and "no flight assist" (the CPU Tails never flies) arrive as engine arguments and live setters; names, values and defaults
+are in [engine-options.md](engine-options.md). Linux checks used `SDL_AUDIODRIVER=disk` (RMS of the jump sound at 100 / 50 / 20 %) and `S123_TRACE_FLIGHT=1`.

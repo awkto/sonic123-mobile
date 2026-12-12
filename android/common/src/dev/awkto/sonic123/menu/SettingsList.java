@@ -17,81 +17,134 @@ public final class SettingsList {
 
     /**
      * game: the game being played (in-game settings) or null (the menu's Settings, shared by all games). Zoom only exists on
-     * Sonic 1 / 2 (S3&K has none, #22): its row is left out in an A.I.R. game and says so in the menu.
+     * Sonic 1 / 2 (S3&K has none, #22). 1.2 design: Sound first (two sliders), then Screen, Controls, Gameplay as switches and
+     * segmented controls, then one collapsible section per game. Removed: Original title and menus, Second jump button, the Sonic CD
+     * No-save mode (they keep their stored values), and the per-slot rows (spin dash, soundtrack, jump sound and volume).
      */
     public static LinearLayout build(MenuUi ui, boolean inGame, GameDef game, java.util.function.Consumer<String> onChange) {
         LinearLayout list = ui.column();
-        for (int g = 0; g < MenuPrefs.GROUPS.length; g++) {
-            LinearLayout group = null;
-            for (MenuPrefs.Row r : MenuPrefs.ROWS[g]) {
-                if (inGame && !r.inGame) continue;
-                if (r == MenuPrefs.ZOOM && game != null && game.isAir()) continue;
-                if (group == null) {
-                    TextView k = ui.kicker(MenuPrefs.GROUPS[g], MenuUi.MUTE);
-                    k.setPadding(ui.dp(2), ui.dp(14), 0, ui.dp(8));
-                    list.addView(k);
-                    group = ui.column();
-                    group.setBackground(ui.roundDp(MenuUi.PANEL2, 14));
-                    ui.clipRound(group, 14);
-                    list.addView(group, new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP));
-                } else {
-                    View line = new View(ui.c);
-                    line.setBackgroundColor(MenuUi.LINE);
-                    group.addView(line, new LinearLayout.LayoutParams(MenuUi.MATCH, Math.max(1, ui.dp(1))));
-                }
-                group.addView(row(ui, r, onChange));
+        list.addView(OptionsPage.soundGroup(ui, new OptionsPage.Listener() {
+            @Override
+            public void rule(PlayModes.Rule r, String id) {}
+
+            @Override
+            public void volume(String key, int pct) {
+                if (onChange != null) onChange.accept(key);
             }
-        }
-        if (game == null || game.isCd()) addCd(ui, list, inGame, onChange);
-        if (game == null || game.isMania()) addMania(ui, list, inGame, onChange);
+        }));
+        LinearLayout screen = group(ui, list, "Screen");
+        if (!inGame) segRow(ui, screen, MenuPrefs.HOME, "Home screen", "Card list or one big card", new String[] { "Card list", "Carousel" }, onChange);
+        if (!inGame) switchRow(ui, screen, MenuPrefs.CONTINUE_CARD, "Continue card", "Quick resume of the last slot you played, on the home screen", onChange);
+        segRow(ui, screen, MenuPrefs.ORIENTATION, "Orientation", "Games turn with the phone", new String[] { "Auto", "Portrait", "Landscape" }, onChange);
+        switchRow(ui, screen, MenuPrefs.FULLSCREEN, "Full screen", "Hide the system bars", onChange);
+        if (game != null && game.isAir()) // S3&K: 1.25x (Out 1); Out 2 comes later
+            segRow(ui, screen, MenuPrefs.ZOOM, "Zoom", "Out 1 shows 1.25x of the level. Out 2: coming later", new String[] { "Normal", "Out 1", "Out 2" },
+                    new boolean[] { true, true, false }, 1, onChange);
+        else segRow(ui, screen, MenuPrefs.ZOOM, "Zoom", game == null ? "Out 2 is not in Sonic 3 & Knuckles yet" : "Zoom the picture out",
+                new String[] { "Normal", "Out 1", "Out 2" }, onChange);
+        LinearLayout ctl = group(ui, list, "Controls");
+        segRow(ui, ctl, MenuPrefs.SIZE, "Button size", "Touch buttons on screen", new String[] { "Small", "Normal", "Large" }, onChange);
+        segRow(ui, ctl, MenuPrefs.OPACITY, "Opacity", "Landscape only", new String[] { "Faint", "Normal", "Solid" }, onChange);
+        switchRow(ui, ctl, MenuPrefs.HAPTICS, "Vibration", "Buzz on button presses", onChange);
+        switchRow(ui, ctl, MenuPrefs.SECOND_JUMP, "Second jump button", "A B button left of JUMP, for two thumbs", onChange);
+        LinearLayout play = group(ui, list, "Gameplay");
+        segRow(ui, play, MenuPrefs.FF, "Fast-forward speed", "Hold to speed up", new String[] { "2\u00d7", "3\u00d7", "4\u00d7" }, onChange);
+        segRow(ui, play, MenuPrefs.SKIP, "Skip end of act", "Jump past the results screen", new String[] { "Off", "On press", "Automatic" }, onChange);
+        segRow(ui, play, MenuPrefs.SIDEKICK, "Sidekick when you switch", "What your buddy does after a swap", new String[] { "AI controlled", "Stands still" }, onChange);
+        if (!inGame) segRow(ui, play, MenuPrefs.SLOTS, "Save slots per game", "How many slots each game lists", new String[] { "4", "8" }, onChange);
+        if (game == null || game.isCd()) list.addView(section(ui, "Sonic CD", game != null, false, box -> addCd(ui, box, onChange)));
+        if (game == null || game.isMania()) list.addView(section(ui, "Sonic Mania", game != null, false, box -> addMania(ui, box, onChange)));
         return list;
     }
 
-    /** Sonic Mania's group (Mania Mobile's settings that the shared rows do not cover) */
-    private static void addMania(MenuUi ui, LinearLayout list, boolean inGame, java.util.function.Consumer<String> onChange) {
-        TextView k = ui.kicker(MenuPrefs.MANIA_GROUP, MenuUi.MUTE);
-        k.setPadding(ui.dp(2), ui.dp(14), 0, ui.dp(8));
+    private interface Fill { void fill(LinearLayout box); }
+
+    /** a titled card; returns its inside */
+    private static LinearLayout group(MenuUi ui, LinearLayout list, String title) {
+        TextView k = ui.kicker(title, MenuUi.MUTE);
+        k.setPadding(ui.dp(2), ui.dp(16), 0, ui.dp(6));
         list.addView(k);
-        LinearLayout group = ui.column();
-        group.setBackground(ui.roundDp(MenuUi.PANEL2, 14));
-        ui.clipRound(group, 14);
-        list.addView(group, new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP));
-        boolean first = true;
-        for (MenuPrefs.Row r : MenuPrefs.MANIA_ROWS) {
-            if (inGame && !r.inGame) continue;
-            if (!first) line(ui, group);
-            first = false;
-            group.addView(row(ui, r, onChange));
-        }
+        LinearLayout box = ui.column();
+        box.setBackground(ui.roundDp(MenuUi.PANEL2, 14));
+        box.setPadding(ui.dp(14), ui.dp(4), ui.dp(14), ui.dp(12));
+        list.addView(box, new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP));
+        return box;
     }
 
-    /** sonic123: Sonic CD's groups (TimeFlash's settings page): the time travel mode, transitions, speed; its game options */
-    private static void addCd(MenuUi ui, LinearLayout list, boolean inGame, java.util.function.Consumer<String> onChange) {
-        for (int g = 0; g < MenuPrefs.CD_GROUPS.length; g++) {
-            TextView k = ui.kicker(MenuPrefs.CD_GROUPS[g], MenuUi.MUTE);
-            k.setPadding(ui.dp(2), ui.dp(14), 0, ui.dp(8));
-            list.addView(k);
-            LinearLayout group = ui.column();
-            group.setBackground(ui.roundDp(MenuUi.PANEL2, 14));
-            ui.clipRound(group, 14);
-            list.addView(group, new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP));
-            boolean first = true;
-            for (MenuPrefs.Row r : MenuPrefs.CD_ROWS[g]) {
-                if (inGame && !r.inGame) continue;
-                if (!first) line(ui, group);
-                first = false;
-                group.addView(row(ui, r, onChange));
-                if (r == MenuPrefs.CD_MODE) {
-                    TextView h = ui.text("Save slots keep the mode they were started in", 12, MenuUi.DIM, false);
-                    h.setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(10));
-                    group.addView(h);
-                }
-            }
-            if (g == 0) {
-                if (!first) line(ui, group);
-                group.addView(transitionChips(ui, onChange));
-            }
-        }
+    /** a collapsible card per game; open = open from the start */
+    private static View section(MenuUi ui, String title, boolean open, boolean unused, Fill fill) {
+        LinearLayout wrap = ui.column();
+        wrap.setPadding(0, ui.dp(16), 0, 0);
+        LinearLayout box = ui.column();
+        box.setBackground(ui.roundDp(MenuUi.PANEL2, 14));
+        box.setPadding(ui.dp(14), 0, ui.dp(14), ui.dp(12));
+        LinearLayout inner = ui.column();
+        final boolean[] state = { open };
+        LinearLayout head = ui.row();
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setMinimumHeight(ui.dp(52));
+        head.addView(ui.kicker(title, 0xFFE6EBFA), new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
+        View chev = ui.glyph('>', MenuUi.DIM, 2.2f);
+        head.addView(chev, new LinearLayout.LayoutParams(ui.dp(18), ui.dp(18)));
+        Runnable paint = () -> {
+            inner.setVisibility(state[0] ? View.VISIBLE : View.GONE);
+            chev.setRotation(state[0] ? 90 : 0);
+            head.setContentDescription(title + (state[0] ? ", expanded" : ", collapsed"));
+        };
+        fill.fill(inner);
+        MenuUi.pressable(head, v -> {
+            state[0] = !state[0];
+            paint.run();
+        });
+        paint.run();
+        box.addView(head);
+        box.addView(inner);
+        wrap.addView(box, new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP));
+        return wrap;
+    }
+
+    private static void segRow(MenuUi ui, LinearLayout box, MenuPrefs.Row r, String label, String hint, String[] labels,
+                               java.util.function.Consumer<String> onChange) {
+        segRow(ui, box, r, label, hint, labels, null, -1, onChange);
+    }
+
+    /** enabled: the options that can be picked (null = all); max: the highest value shown as picked (-1 = no limit) */
+    private static void segRow(MenuUi ui, LinearLayout box, MenuPrefs.Row r, String label, String hint, String[] labels, boolean[] enabled, int max,
+                               java.util.function.Consumer<String> onChange) {
+        android.widget.FrameLayout holder = ui.frame();
+        Runnable[] paint = new Runnable[1];
+        paint[0] = () -> {
+            holder.removeAllViews();
+            View control = Widgets.seg(ui, labels, max >= 0 ? Math.min(max, MenuPrefs.get(ui.c, r)) : MenuPrefs.get(ui.c, r), enabled, label, i -> {
+                MenuPrefs.set(ui.c, r, i);
+                if (onChange != null) onChange.accept(r.key);
+                paint[0].run();
+            });
+            holder.addView(Widgets.row(ui, label, hint, control, false, false));
+        };
+        paint[0].run();
+        box.addView(holder, new LinearLayout.LayoutParams(MenuUi.MATCH, MenuUi.WRAP));
+    }
+
+    private static void switchRow(MenuUi ui, LinearLayout box, MenuPrefs.Row r, String label, String hint, java.util.function.Consumer<String> onChange) {
+        View s = Widgets.sw(ui, MenuPrefs.get(ui.c, r) == 1, true, label, on -> {
+            MenuPrefs.set(ui.c, r, on ? 1 : 0);
+            if (r == MenuPrefs.FULLSCREEN && ui.c instanceof android.app.Activity) dev.awkto.sonic123.ui.FullScreen.apply((android.app.Activity) ui.c);
+            if (onChange != null) onChange.accept(r.key);
+        });
+        box.addView(Widgets.row(ui, label, hint, s, true, false));
+    }
+
+    private static void addMania(MenuUi ui, LinearLayout box, java.util.function.Consumer<String> onChange) {
+        switchRow(ui, box, MenuPrefs.MANIA_LOOSE, "Loose camera", "The camera lags behind you a little", onChange);
+        segRow(ui, box, MenuPrefs.MANIA_MENUS, "Menus in portrait", "Mania's own touch menus or the original ones", new String[] { "Touch", "Original" }, onChange);
+    }
+
+    /** Sonic CD's global rows: the transition picker and speed, the camera (spin dash, soundtrack and jump are per slot now) */
+    private static void addCd(MenuUi ui, LinearLayout box, java.util.function.Consumer<String> onChange) {
+        box.addView(transitionChips(ui, onChange));
+        segRow(ui, box, MenuPrefs.CD_SPEED, "Transition speed", "How long the effect takes", new String[] { "Slow", "Normal", "Slower" }, onChange);
+        segRow(ui, box, MenuPrefs.CD_CAMERA, "Camera", "How the screen follows Sonic", new String[] { "Classic", "Mania" }, onChange);
     }
 
     private static void line(MenuUi ui, LinearLayout group) {

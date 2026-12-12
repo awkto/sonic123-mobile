@@ -41,6 +41,11 @@ public final class ManiaFiles {
         int zoom = Math.max(0, Math.min(2, MenuPrefs.get(c, MenuPrefs.ZOOM)));
         setIni(c, "Video", "pixHeight", String.valueOf(MenuPrefs.MANIA_ZOOM_LINES[zoom]));
         setIni(c, "Game", "plusContent", plusOn(c) ? "y" : "n");
+        // music / SFX volume of all games (P11; the start value, TODO: live JNI setters): 100% is Mania's own default levels
+        if (MenuPrefs.volumeSet(c, MenuPrefs.MUSIC_VOLUME))
+            setIni(c, "Audio", "streamVolume", String.format(java.util.Locale.ROOT, "%.3f", 0.8 * MenuPrefs.volume(c, MenuPrefs.MUSIC_VOLUME) / 100));
+        if (MenuPrefs.volumeSet(c, MenuPrefs.SFX_VOLUME))
+            setIni(c, "Audio", "sfxVolume", String.format(java.util.Locale.ROOT, "%.3f", MenuPrefs.volume(c, MenuPrefs.SFX_VOLUME) / 100.0));
     }
 
     /** Plus content in the game: the player's choice, and only for a Data.rsdk that has it */
@@ -84,6 +89,32 @@ public final class ManiaFiles {
      * in the game folder, used once): slot 0-7 or -1 = no save, a new game with a character (0 Sonic & Tails, 1 Sonic,
      * 2 Tails, 3 Knuckles, 4 Mighty, 5 Ray), a finished slot's zone (-1 = its own). null = no request (the title and menus).
      */
+    /** DirectStart.bin version 2 (Mania Mobile wave2-mania; README): reserved[0] = mode 0 Mania / 1 Encore (+ the Encore bank 0-7
+     *  in bits 8-15), reserved[1] = the setup word. Off until the pinned engine reads it: an older engine ignores a v2 file. */
+    public static final boolean DIRECTSTART_V2 = true;
+
+    /** req: slot, new game, character, zone, mode, setup word (EngineStart.Launch.mania) */
+    public static void requestFull(Context c, int[] req) {
+        if (!DIRECTSTART_V2 || req == null || req.length < 6 || (req[4] == 0 && req[5] == 0)) {
+            request(c, req == null ? null : java.util.Arrays.copyOf(req, 4));
+            return;
+        }
+        File f = new File(dir(c), "DirectStart.bin");
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(32).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        int mode = req[4] & 0xFF | (req[4] == 1 ? Math.max(0, req[0]) << 8 : 0);
+        b.putInt(0x54525344).putInt(2).putInt(req[0]).putInt(req[1]).putInt(req[2]).putInt(req[3]).putInt(mode).putInt(req[5]);
+        try {
+            Files.write(f.toPath(), b.array());
+        } catch (Exception e) {
+            android.util.Log.w("sonic123", "mania: DirectStart.bin v2", e);
+        }
+    }
+
+    /** this slot's jump volume (percent of the sound effect volume) for the next run: Settings.ini [Audio] jumpVolume */
+    public static void setJumpVolume(Context c, int pct) {
+        setIni(c, "Audio", "jumpVolume", String.valueOf(pct));
+    }
+
     public static void request(Context c, int[] req) {
         File f = new File(dir(c), "DirectStart.bin");
         if (req == null) {

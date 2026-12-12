@@ -49,7 +49,7 @@ if (process.env.AIR_FAKEPAD) {
 const errors = [];
 page.on('console', (m) => {
   const t = m.text();
-  if (m.type() === 'error') errors.push(t);
+  if (m.type() === 'error' && !(process.env.AIR_IGNORE_404 && /status of 404/.test(t))) errors.push(t);		// AIR_IGNORE_404=1: builds without the remastered soundtrack request a missing file
   console.log(`[${m.type()}] ${t.slice(0, 200)}`);
 });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));

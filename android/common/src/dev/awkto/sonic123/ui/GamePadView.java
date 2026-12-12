@@ -21,7 +21,7 @@ import android.view.View;
  * second jump button (B) for two-thumb players sits left of JUMP (setting, off by default). Down + jump (spin dash)
  * works by holding the d-pad's lower half with the left thumb and tapping JUMP with the right.
  *
- * Utility row (small, the same in both apps): settings gear, level map, zoom out (dots show the level; only when the host has
+ * Utility row (small, the same in both apps): zoom out (dots show the level; only when the host has
  * zoom levels: S1/S2, not S3&K, #22), a reserved slot for
  * the character swap (#12, shown only when the host provides it), START (pause) and fast-forward. Fast-forward: fast only
  * while held (#34: no long press / double tap that keeps it on).
@@ -71,6 +71,8 @@ public class GamePadView extends View {
         boolean hasSuper();
         /** Sonic CD: which time buttons to show (TIME_*), polled with state() */
         default int timeButtons() { return TIME_NONE; }
+        /** START was pressed: true = the host took it (it opens its own pause sheet) and the engine never sees it */
+        default boolean onStart() { return false; }
         /** Sonic CD: the time post sprite for a time button (PAST / FUTURE), or null */
         default android.graphics.Bitmap timeIcon(int button) { return null; }
     }
@@ -95,11 +97,12 @@ public class GamePadView extends View {
     private float dpadX, dpadY, dpadR;
     private float jumpX, jumpY, jumpR, bX, bY, bR, superX, superY, superR;
     private final RectF startRect = new RectF(), skipRect = new RectF();
-    private float tbY, tbR, gearX, mapX, zoomX, swapX, ffX;
+    private float tbY, tbR, gearX, mapX, zoomX, swapX, swapY, swapR, ffX;
     private float opacity = 1f;
 
     private final SparseArray<int[]> pointers = new SparseArray<>(); // pointer id -> {control, mask}
     private int mask;
+    private boolean startEaten; // the host took this START press (its pause sheet), the game gets none of it
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -129,6 +132,16 @@ public class GamePadView extends View {
             }
             if (tm != timeMode) {
                 timeMode = tm;
+                relayout();
+            }
+            boolean hs;
+            try {
+                hs = host.hasSuper();
+            } catch (UnsatisfiedLinkError e) {
+                hs = hasSuper;
+            }
+            if (hs != hasSuper) {
+                hasSuper = hs;
                 relayout();
             }
             if (s != state) {
@@ -232,19 +245,19 @@ public class GamePadView extends View {
         superX = jumpX - jumpR * 1.2f;
         superY = jumpY - jumpR * 1.35f;
         if (!secondJump) superX = jumpX - jumpR * 1.05f;
+        // the character swap sits at the Y position (above and left of JUMP), as in Sonic Mania; SUPER (S3&K) moves to its left
+        swapR = superR * 1.1f;
+        swapX = superX - jumpR * 0.12f;
+        swapY = superY - jumpR * 0.12f;
+        if (swap != null) superX = swapX - swapR * 2.4f;
+        regroupFaceButtons(w);
 
-        // utility row: gear, map, zoom, swap, START pill, fast-forward
+        // utility row: gear, map, zoom, START pill, fast-forward (the swap button is by JUMP, at the Y position)
         float step = tbR * 2.45f, sw = u * (overlay ? 0.075f : 0.095f), sh = u * 0.03f;
-        float rowW = step * (1 + (openMap != null ? 1 : 0) + (hasZoom() ? 1 : 0) + (swap != null ? 1 : 0)) + tbR * 1.4f + sw * 2 + tbR * 1.4f + tbR;
+        float rowW = step * ((hasZoom() ? 1 : 0)) + tbR * 1.4f + sw * 2 + tbR * 1.4f + tbR;
         float x = overlay ? w / 2f - rowW / 2f + tbR : tbR * 1.6f;
-        gearX = x;
-        x += step;
-        mapX = x;
-        if (openMap != null) x += step;
         zoomX = x;
         if (hasZoom()) x += step;
-        swapX = x;
-        if (swap != null) x += step;
         float startCx = overlay ? x - tbR + tbR * 0.4f + sw : (x - tbR + (w - tbR * 1.6f - tbR)) / 2f;
         startRect.set(startCx - sw, tbY - sh, startCx + sw, tbY + sh);
         ffX = overlay ? startRect.right + tbR * 1.4f : w - tbR * 1.6f;
@@ -253,6 +266,35 @@ public class GamePadView extends View {
         float kw = u * 0.13f, kh = u * 0.035f, ky = tbY + tbR * (overlay ? 2.7f : 2.9f);
         skipRect.set(w / 2f - kw, ky - kh, w / 2f + kw, ky + kh);
         stroke.setStrokeWidth(Math.max(2f, u * 0.006f));
+    }
+
+    /**
+     * The right-hand cluster re-lays out whenever a button is not there (no second jump, no SUPER, no swap): JUMP alone moves to the
+     * middle of the right-hand area and grows (1.3x); two or three buttons are re-centred as a group. Sonic CD's time buttons
+     * keep their own row above JUMP, so a pad with those is left as it is.
+     */
+    private void regroupFaceButtons(int w) {
+        if (timeMode != TIME_NONE) return;
+        float areaL = dpadX + dpadR, areaR = w - jumpR * 0.25f;
+        if (overlay) areaL = Math.max(areaL, w / 2f); // landscape: the right-hand area is the right half of the screen
+        float cx = (areaL + w) / 2f;
+        boolean b = secondJump, sp = hasSuper, sw = swap != null;
+        if (!b && !sp && !sw) {
+            jumpR *= 1.3f;
+            jumpX = Math.min(cx, w - jumpR * 1.1f);
+            return;
+        }
+        float lo = jumpX - jumpR, hi = jumpX + jumpR;
+        if (b) { lo = Math.min(lo, bX - bR); hi = Math.max(hi, bX + bR); }
+        if (sp) { lo = Math.min(lo, superX - superR); hi = Math.max(hi, superX + superR); }
+        if (sw) { lo = Math.min(lo, swapX - swapR); hi = Math.max(hi, swapX + swapR); }
+        float d = cx - (lo + hi) / 2f;
+        if (hi + d > areaR) d = areaR - hi;
+        if (lo + d < areaL) d = areaL - lo;
+        jumpX += d;
+        bX += d;
+        superX += d;
+        swapX += d;
     }
 
     /** Sonic CD's time buttons: a row above JUMP, right-aligned with it */
@@ -339,10 +381,8 @@ public class GamePadView extends View {
 
     private int[] capture(float x, float y) {
         float tr = tbR * 1.25f;
-        if (near(x, y, gearX, tbY, tr)) return new int[] { CTRL_NONE, GEAR };
-        if (openMap != null && near(x, y, mapX, tbY, tr)) return new int[] { CTRL_NONE, MAP };
         if (hasZoom() && near(x, y, zoomX, tbY, tr)) return new int[] { CTRL_NONE, ZOOM };
-        if (swap != null && near(x, y, swapX, tbY, tr)) return new int[] { CTRL_NONE, SWAP };
+        if (swap != null && near(x, y, swapX, swapY, swapR * 1.3f)) return new int[] { CTRL_NONE, SWAP };
         if (near(x, y, ffX, tbY, tr)) return new int[] { CTRL_NONE, FF };
         if (inRect(startRect, x, y, startRect.height() * 0.4f)) return new int[] { CTRL_NONE, START };
         if ((state & STATE_SKIPPABLE) != 0 && inRect(skipRect, x, y, skipRect.height() * 0.4f)) return new int[] { CTRL_NONE, SKIP };
@@ -394,9 +434,7 @@ public class GamePadView extends View {
                 int[] p = pointers.get(e.getPointerId(idx));
                 pointers.remove(e.getPointerId(idx));
                 if (p != null) {
-                    if (p[1] == GEAR) host.openSettings();
-                    else if (p[1] == MAP && openMap != null) openMap.run();
-                    else if (p[1] == ZOOM && hasZoom()) host.cycleZoom();
+                    if (p[1] == ZOOM && hasZoom()) host.cycleZoom();
                     else if (p[1] == SWAP && swap != null) swap.run();
                     else if (p[1] == SKIP) host.requestSkip();
                     else if (p[1] == FF && !anyHeld(FF)) host.setFastForwardHeld(false);
@@ -415,6 +453,8 @@ public class GamePadView extends View {
             if (haptics && (newMask & ~mask) != 0)
                 performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
             boolean game = (newMask & ~UTILITY) != (mask & ~UTILITY);
+            if ((newMask & START) != 0 && (mask & START) == 0) startEaten = host.onStart();
+            else if ((newMask & START) == 0) startEaten = false;
             mask = newMask;
             if (game) send();
             invalidate();
@@ -429,7 +469,7 @@ public class GamePadView extends View {
 
     private void send() {
         try {
-            host.setButtons(mask & ~UTILITY);
+            host.setButtons(mask & ~UTILITY & ~(startEaten ? START : 0));
         } catch (UnsatisfiedLinkError ignored) {
         }
     }
@@ -439,6 +479,7 @@ public class GamePadView extends View {
         boolean ff = anyHeld(FF);
         pointers.clear();
         mask = 0;
+        startEaten = false;
         try {
             if (ff) host.setFastForwardHeld(false);
         } catch (UnsatisfiedLinkError ignored) {
@@ -457,8 +498,6 @@ public class GamePadView extends View {
         // the utility row stays findable at a low overlay opacity
         float op = opacity;
         opacity = Math.max(opacity, 0.6f);
-        drawGear(c, (mask & GEAR) != 0);
-        if (openMap != null) drawMap(c, (mask & MAP) != 0);
         if (hasZoom()) drawZoom(c, (mask & ZOOM) != 0);
         if (swap != null) drawSwap(c, (mask & SWAP) != 0);
         drawStart(c, (mask & START) != 0);
@@ -625,24 +664,26 @@ public class GamePadView extends View {
     /** two arrows in a circle (character swap) */
     private void drawSwap(Canvas c, boolean on) {
         fill.setColor(col(on ? LIT : BASE, 1f));
-        c.drawCircle(swapX, tbY, tbR, fill);
-        float sw = stroke.getStrokeWidth();
-        stroke.setStrokeWidth(Math.max(2f, tbR * 0.12f));
+        c.drawCircle(swapX, swapY, swapR, fill);
         stroke.setColor(col(EDGE, 0.95f));
-        float r = tbR * 0.45f;
-        c.drawArc(swapX - r, tbY - r, swapX + r, tbY + r, 200, 140, false, stroke);
-        c.drawArc(swapX - r, tbY - r, swapX + r, tbY + r, 20, 140, false, stroke);
+        float sw = stroke.getStrokeWidth();
+        stroke.setStrokeWidth(Math.max(2f, swapR * 0.07f));
+        c.drawCircle(swapX, swapY, swapR, stroke);
+        stroke.setStrokeWidth(Math.max(2f, swapR * 0.12f));
+        float r = swapR * 0.45f;
+        c.drawArc(swapX - r, swapY - r, swapX + r, swapY + r, 200, 140, false, stroke);
+        c.drawArc(swapX - r, swapY - r, swapX + r, swapY + r, 20, 140, false, stroke);
         stroke.setStrokeWidth(sw);
         fill.setColor(col(EDGE, 0.95f));
-        float s = tbR * 0.2f;
+        float s = swapR * 0.2f;
         path.reset(); // arrow heads at the arcs' ends
-        path.moveTo(swapX + r + s, tbY - s * 0.2f);
-        path.lineTo(swapX + r - s, tbY - s * 0.2f);
-        path.lineTo(swapX + r, tbY + s);
+        path.moveTo(swapX + r + s, swapY - s * 0.2f);
+        path.lineTo(swapX + r - s, swapY - s * 0.2f);
+        path.lineTo(swapX + r, swapY + s);
         path.close();
-        path.moveTo(swapX - r - s, tbY + s * 0.2f);
-        path.lineTo(swapX - r + s, tbY + s * 0.2f);
-        path.lineTo(swapX - r, tbY - s);
+        path.moveTo(swapX - r - s, swapY + s * 0.2f);
+        path.lineTo(swapX - r + s, swapY + s * 0.2f);
+        path.lineTo(swapX - r, swapY - s);
         path.close();
         c.drawPath(path, fill);
     }

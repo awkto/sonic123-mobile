@@ -5,9 +5,11 @@
 #include "sonic3air/sonic123/Features.h"
 #include "sonic3air/sonic123/Map.h"
 #include "sonic3air/sonic123/MenuBridge.h"	// #28: sonic123_menuGetState for debugInfo
+#include "sonic3air/sonic123/Zoom.h"	// zoom spike (#78)
 #include "sonic3air/Game.h"
 
 #include "oxygen/application/Application.h"
+#include "oxygen/application/audio/AudioPlayer.h"
 #include "oxygen/application/input/InputManager.h"
 #include "oxygen/application/video/VideoOut.h"
 #include "oxygen/helper/JsonSerializer.h"
@@ -36,6 +38,7 @@ namespace sonic123
 	namespace
 	{
 		int clampSpeed(int speed)		{ return (speed < 2) ? 2 : (speed > 4) ? 4 : speed; }
+		int clampPercent(int v)			{ return (v < 0) ? 0 : (v > 100) ? 100 : v; }
 		int clampSkip(int mode)			{ return (mode < 0) ? 0 : (mode > 2) ? 2 : mode; }
 
 		// Script bindings
@@ -56,7 +59,7 @@ namespace sonic123
 		void scriptOnSwapped(uint8 swapped)
 		{
 			++Features::instance().mSwapCount;
-			LogDisplay::instance().setLogDisplay(String(swapped ? "Playing Tails" : "Playing Sonic"), 1.0f);
+			LogDisplay::instance().setLogDisplay(String((swapped & 1) ? "Playing Tails" : (swapped & 2) ? "Playing Knuckles" : "Playing Sonic"), 1.0f);
 		}
 		void scriptMarkSkippable()						{ Features::instance().mSkippableFrames = 10; }
 		uint8 scriptTakeSkipRequest()					{ return Features::instance().mSkipRequest.exchange(0) ? 1 : 0; }
@@ -88,6 +91,45 @@ namespace sonic123
 				mSidekickMode = sidekick ? 1 : 0;
 				mSettingsChanged = true;
 			}
+			if (mArgSkipWaiting >= 0)		// -s123skip=, after settings.json was read
+			{
+				mSkipWaiting = clampSkip(mArgSkipWaiting);
+				mArgSkipWaiting = -1;
+			}
+			if (mArgJumpVolume >= 0)		// -s123jumpvol=, after settings.json was read
+			{
+				mJumpVolume = mArgJumpVolume;
+				mArgJumpVolume = -1;
+				applyJumpVolume();
+			}
+			Configuration& config = Configuration::instance();
+			if (mArgMusicVolume >= 0 || mArgSoundVolume >= 0)		// -s123musicvol= / -s123sfxvol=, after settings.json was read
+			{
+				if (mArgMusicVolume >= 0)
+					config.mAudio.mMusicVolume = (float)mArgMusicVolume / 100.0f;
+				if (mArgSoundVolume >= 0)
+					config.mAudio.mSoundVolume = (float)mArgSoundVolume / 100.0f;
+				mArgMusicVolume = mArgSoundVolume = -1;
+			}
+			const int musicVolume = mRequestedMusicVolume.exchange(-1);
+			if (musicVolume >= 0)
+			{
+				config.mAudio.mMusicVolume = (float)clampPercent(musicVolume) / 100.0f;
+				mSettingsChanged = true;
+			}
+			const int soundVolume = mRequestedSoundVolume.exchange(-1);
+			if (soundVolume >= 0)
+			{
+				config.mAudio.mSoundVolume = (float)clampPercent(soundVolume) / 100.0f;
+				mSettingsChanged = true;
+			}
+			const int jumpVolume = mRequestedJumpVolume.exchange(-1);
+			if (jumpVolume >= 0 && clampPercent(jumpVolume) != mJumpVolume)
+			{
+				mJumpVolume = clampPercent(jumpVolume);
+				applyJumpVolume();
+				mSettingsChanged = true;
+			}
 			const int skip = mRequestedSkipWaiting.exchange(-1);
 			if (skip >= 0 && clampSkip(skip) != mSkipWaiting)
 			{
@@ -96,6 +138,13 @@ namespace sonic123
 			}
 			for (int toggles = mToggleRequests.exchange(0); toggles > 0; --toggles)
 				mFastForwardToggled = !mFastForwardToggled;
+
+			const int zoomRequest = mRequestedZoom.exchange(-1);
+			if (zoomRequest >= 0)
+			{
+				Zoom::instance().setFactor((float)zoomRequest / 100.0f);
+				applyScreenSize();
+			}
 
 			const int shape = mRequestedShape.exchange(-1);
 			if (shape >= 0 && shape != mShape)
@@ -139,6 +188,7 @@ namespace sonic123
 
 		if (mLevelSettleFrames > 0 && --mLevelSettleFrames == 0)
 			applyScreenSize();
+		Zoom::instance().update();
 
 		if (!Map::instance().isOpen())		// Keys pressed while the map is open belong to the map
 			updateInput();
@@ -274,6 +324,12 @@ namespace sonic123
 		const Vec2i& screen = Configuration::instance().mGameScreen;
 		width = (mShape == SHAPE_4_3) ? MIN_SCREEN_WIDTH : std::max(screen.x, MIN_SCREEN_WIDTH);
 		height = std::min(screen.y, MAX_SCREEN_HEIGHT);
+		if (Zoom::instance().getFactor() > 1.0f)
+		{
+			// Zoom spike (#78, -s123zoom=): the scripts keep 224 lines (getScreenHeight() reports 224), the render target is taller
+			width = std::max(width, 400);
+			height = Zoom::instance().getScreenHeightInLevels();
+		}
 	}
 
 	void Features::getScreenSizeOutsideLevels(int& width, int& height) const
@@ -312,14 +368,35 @@ namespace sonic123
 		}
 	}
 
+	bool Features::wantsCutsceneSkip()
+	{
+		if (mSkipWaiting >= 2)
+			return true;
+		if (mSkipWaiting == 1 && mSkipRequest.exchange(0))
+			mCutsceneSkipLatched = true;
+		return mSkipWaiting == 1 && mCutsceneSkipLatched;
+	}
+
 	void Features::publishState()
 	{
 		if (mSkippableFrames > 0)
 			--mSkippableFrames;
+
+		// #70: a skippable cutscene (upstream's) is a skippable wait too, until Skip was pressed
+		const bool inCutscene = Game::hasInstance() && Game::instance().hasSkippableCutscene();
+		if (!inCutscene)
+			mCutsceneSkipLatched = false;
+		else if (mSkipWaiting == 1 && !mCutsceneSkipLatched)
+			mSkippableFrames = std::max(mSkippableFrames, 1);
 		const int state = (mFastForwardActive ? 0x01 : 0) | (mFastForwardToggled ? 0x02 : 0) | (mFastForwardSpeed << 16) | (mSkipWaiting << 24)
 						| ((mLevelContext && Map::isLevelReady()) ? 0x04 : 0) | (Map::instance().isOpen() ? 0x08 : 0)		// Bit 2: in a normal level (map available), bit 3: map open
 						| (mSkippableFrames > 0 ? 0x10 : 0);		// Bit 4: a skippable wait runs (on-screen Skip, #24)
 		mPublishedState.store(state);
+	}
+
+	void Features::applyJumpVolume()
+	{
+		AudioPlayer::setKeyVolumeScale(0x62, (float)mJumpVolume / 100.0f);		// 0x62 = SFX_JUMP
 	}
 
 	void Features::serialize(JsonSerializer& serializer)
@@ -329,6 +406,7 @@ namespace sonic123
 			serializer.serialize("FastForwardSpeed", mFastForwardSpeed);
 			serializer.serialize("SkipWaiting", mSkipWaiting);
 			serializer.serialize("SidekickMode", mSidekickMode);
+			serializer.serialize("JumpVolume", mJumpVolume);
 			serializer.endObject();
 		}
 		if (serializer.isReading())
@@ -336,6 +414,8 @@ namespace sonic123
 			mFastForwardSpeed = clampSpeed(mFastForwardSpeed);
 			mSkipWaiting = clampSkip(mSkipWaiting);
 			mSidekickMode = (mSidekickMode == 1) ? 1 : 0;
+			mJumpVolume = clampPercent(mJumpVolume);
+			applyJumpVolume();
 		}
 		publishState();
 	}
@@ -369,9 +449,17 @@ extern "C"
 	SONIC123_EXPORT void sonic123_setFastForwardHeld(int held)	{ sonic123::Features::instance().mExternalHold.store(held ? 1 : 0); }
 	SONIC123_EXPORT void sonic123_toggleFastForward()			{ ++sonic123::Features::instance().mToggleRequests; }
 	SONIC123_EXPORT void sonic123_setFastForwardSpeed(int speed)	{ sonic123::Features::instance().mRequestedSpeed.store(speed); }
+	SONIC123_EXPORT void sonic123_setJumpVolume(int percent)	{ sonic123::Features::instance().mRequestedJumpVolume.store(percent); }
+	SONIC123_EXPORT void sonic123_setMusicVolume(int percent)	{ sonic123::Features::instance().mRequestedMusicVolume.store(percent); }
+	SONIC123_EXPORT void sonic123_setSoundVolume(int percent)	{ sonic123::Features::instance().mRequestedSoundVolume.store(percent); }
+	SONIC123_EXPORT int sonic123_getMusicVolume()				{ return (int)(Configuration::instance().mAudio.mMusicVolume * 100.0f + 0.5f); }
+	SONIC123_EXPORT int sonic123_getSoundVolume()				{ return (int)(Configuration::instance().mAudio.mSoundVolume * 100.0f + 0.5f); }
+	SONIC123_EXPORT int sonic123_getJumpVolume()				{ return sonic123::Features::instance().mJumpVolume; }
 	SONIC123_EXPORT void sonic123_setSkipWaiting(int mode)		{ sonic123::Features::instance().mRequestedSkipWaiting.store(mode); }
 	SONIC123_EXPORT void sonic123_requestSkip()					{ sonic123::Features::instance().mSkipRequest.store(1); }
 	SONIC123_EXPORT void sonic123_setScreenShape(int shape)		{ sonic123::Features::instance().mRequestedShape.store(shape); }
+	SONIC123_EXPORT void sonic123_setZoom(int percent)			{ sonic123::Features::instance().mRequestedZoom.store(percent); }
+	SONIC123_EXPORT int  sonic123_getZoom()						{ return (int)(sonic123::Zoom::instance().getFactor() * 100.0f + 0.5f); }
 	SONIC123_EXPORT void sonic123_resumeFromFocusLoss()			{ Application::instance().requestResumeFromFocusLoss(); }	// #30
 	SONIC123_EXPORT int  sonic123_getState()					{ return sonic123::Features::instance().mPublishedState.load(); }
 	SONIC123_EXPORT int  sonic123_getSkipWaiting()				{ return (sonic123::Features::instance().mPublishedState.load() >> 24) & 0xff; }
@@ -480,6 +568,12 @@ extern "C"
 			case 41: return emu.readMemory8(0xffffb04a + 0x20);	// sidekick's state (animation): 0 running, 2 rolling, 0x22 Sonic hanging on Tails
 			case 42: return emu.readMemory8(0xffffb000 + 0x20);	// player 1's state: Tails 0x20 / 0x21 flying, 0x22 / 0x23 / 0x27 carrying
 			case 43: return (int16)emu.readMemory16(0xffffb04a + 0x1a);	// sidekick's y velocity
+			// #70: upstream's skippable cutscene runs, #74: the player's x speed, player 1's control_override
+			case 44: return (Game::hasInstance() && Game::instance().hasSkippableCutscene()) ? 1 : 0;
+			case 45: return (int16)emu.readMemory16(0xffffb000 + 0x18);
+			case 46: return emu.readMemory8(0xfffff7ca);		// player1.control_override
+			case 60: return (int)VideoOut::instance().getScreenHeight();	// #79: real render height (280 at 1.25x); case 13 is the same
+			case 61: return sonic123_getZoom();
 			default: return -1;
 		}
 	}
@@ -496,12 +590,16 @@ extern "C"
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_toggleFastForward(JNIEnv*, jclass)					{ sonic123_toggleFastForward(); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setFastForwardSpeed(JNIEnv*, jclass, jint speed)		{ sonic123_setFastForwardSpeed(speed); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setSkipWaiting(JNIEnv*, jclass, jint mode)			{ sonic123_setSkipWaiting(mode); }
+		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setMusicVolume(JNIEnv*, jclass, jint percent)			{ sonic123_setMusicVolume(percent); }
+		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setSoundVolume(JNIEnv*, jclass, jint percent)			{ sonic123_setSoundVolume(percent); }
+		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setJumpVolume(JNIEnv*, jclass, jint percent)			{ sonic123_setJumpVolume(percent); }
 		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_getState(JNIEnv*, jclass)							{ return sonic123_getState(); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_swapCharacter(JNIEnv*, jclass)						{ sonic123_swapCharacter(); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setSidekickMode(JNIEnv*, jclass, jint mode)		{ sonic123_setSidekickMode(mode); }
 		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_getSidekickState(JNIEnv*, jclass)					{ return sonic123_getSidekickState(); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_requestSkip(JNIEnv*, jclass)						{ sonic123_requestSkip(); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setScreenShape(JNIEnv*, jclass, jint shape)		{ sonic123_setScreenShape(shape); }
+		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setZoom(JNIEnv*, jclass, jint percent)			{ sonic123_setZoom(percent); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_resumeFromFocusLoss(JNIEnv*, jclass)				{ sonic123_resumeFromFocusLoss(); }
 	}
 #endif

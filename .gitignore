@@ -15,6 +15,7 @@ engines/air/**/build/_emscripten/build/
 engines/air/**/build/_android/**/build/
 engines/air/**/build/_android/app/.cxx/
 engines/air/**/build/_android/app/src/main/assets/
+/android/s3app/air-assets/
 # A.I.R. audio is fetched by tools/fetch-air-audio.sh, not committed
 engines/air/Oxygen/sonic3air/data/audio/
 # sonic123: packed data from tools/air/pack-data.sh
@@ -37,3 +38,9 @@ engines/rsdkv4/dependencies/android/*/
 # test output and screenshots (never committed: they can contain game graphics)
 shots/
 dist-web/
+
+# the personal build's launcher icon, made at build time from the player's own data (tools/personal-icon)
+android/app/src/personal/res/mipmap-*dpi/ic_launcher_cd_*.png
+
+# standalone apps: the packed A.I.R. data copied in by tools/skapp/build-apk.sh
+/android/skapp/air-assets/

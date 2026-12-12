@@ -74,9 +74,25 @@ public class ManiaActivity extends GameActivity {
     public static native void nativeSetGameSpeed(int speed);
     public static native void nativeSetZoom(int lines);
     public static native void nativeSetLooseCamera(int on);
+    // Mania Mobile wave2-mania (PR 5): live volumes, percent 0-100, 100 = full; an older engine lacks them (UnsatisfiedLinkError is caught)
+    public static native void nativeSetMusicVolume(int percent);
+    public static native void nativeSetSfxVolume(int percent);
+    public static native void nativeSetJumpVolume(int percent);
     public static native void nativeSetMenuScreen(int w, int h);
     public static native int nativeMenuActive(); // 0 level, 1 menu, 2 logos / title, 3 title video
     public static native boolean nativeInLevel();
+    public static native boolean nativeInPlay(); // an act, a special stage or a bonus stage is on (Mania Mobile #8)
+    public static native void nativeSetHostPause(boolean on); // Start never opens the game's own PauseMenu in a stage (Mania Mobile #8)
+
+    /** a stage is on: acts, and special / bonus stages with an engine that says so */
+    private static boolean inPlay() {
+        if (nativeInLevel()) return true;
+        try {
+            return nativeInPlay();
+        } catch (UnsatisfiedLinkError e) {
+            return false;
+        }
+    }
     public static native boolean nativeMapPause(boolean pause);
     public static native String nativeMapInfo();
     public static native void nativeMapRender(int layer, int px, int py, int w, int h, int shift, int[] out);
@@ -146,6 +162,10 @@ public class ManiaActivity extends GameActivity {
         applyFullScreen();
         // the engine sets its own window flags (full screen) when it starts: the setting again once it has
         for (int d : new int[] { 300, 1200, 3000 }) handler.postDelayed(this::applyFullScreen, d);
+        try {
+            nativeSetHostPause(true); // our pause sheet is the only pause menu
+        } catch (UnsatisfiedLinkError ignored) {
+        }
         menuHost = GameMenuHost.attach(this, mSurfaceView, new MenuEngine());
         slotRun = menuHost != null && !java.util.Arrays.asList(GameMenuHost.arguments(this)).contains("menus=1");
         mapsRun = getIntent().getBooleanExtra(EXTRA_MAPS, false) && savedInstanceState == null;
@@ -365,6 +385,16 @@ public class ManiaActivity extends GameActivity {
     }
 
     /** the shared settings the engine takes live: zoom (lines), loose camera; the controls' look */
+    /** the sliders of all games (percent of Mania's own levels: music 0.8, effects 1.0), once the player has moved them */
+    private void applyVolumes() {
+        try {
+            if (MenuPrefs.volumeSet(this, MenuPrefs.MUSIC_VOLUME)) nativeSetMusicVolume(Math.round(MenuPrefs.volume(this, MenuPrefs.MUSIC_VOLUME) * 0.8f));
+            if (MenuPrefs.volumeSet(this, MenuPrefs.SFX_VOLUME)) nativeSetSfxVolume(MenuPrefs.volume(this, MenuPrefs.SFX_VOLUME));
+        } catch (UnsatisfiedLinkError e) {
+            Log.e(TAG, "mania: volume bridge missing", e);
+        }
+    }
+
     private void applyFeaturePrefs() {
         int z = Math.max(0, Math.min(2, MenuPrefs.get(this, MenuPrefs.ZOOM)));
         int loose = MenuPrefs.get(this, MenuPrefs.MANIA_LOOSE);
@@ -376,6 +406,7 @@ public class ManiaActivity extends GameActivity {
         } catch (UnsatisfiedLinkError e) {
             Log.e(TAG, "mania: engine bridge missing", e);
         }
+        applyVolumes();
         ManiaFiles.prepare(this); // the zoom for the next start too
         applyPadStyle();
     }
@@ -428,6 +459,7 @@ public class ManiaActivity extends GameActivity {
         @Override public int zoomLevels() { return 3; }
         @Override public void openSettings() { ManiaActivity.this.openSettings(null); }
         @Override public void requestSkip() {}
+        @Override public boolean onStart() { return menuHost != null && menuHost.onStart(); } // our pause sheet, as Back
         @Override public boolean hasSuper() { return false; }
         @Override public int state() {
             return (ffHeld ? GamePadView.STATE_FF_ACTIVE : 0) | (MenuPrefs.get(ManiaActivity.this, MenuPrefs.ZOOM) << 8)
@@ -501,7 +533,7 @@ public class ManiaActivity extends GameActivity {
     private class MenuEngine implements GameMenuHost.Engine {
         @Override public int state() {
             int s = menuPaused ? GameMenuHost.STATE_PAUSED : 0;
-            boolean level = nativeInLevel();
+            boolean level = inPlay();
             if (level) {
                 s |= GameMenuHost.STATE_STAGE;
                 seenLevel = true;
@@ -530,6 +562,25 @@ public class ManiaActivity extends GameActivity {
             }
         }
         @Override public int zoneKey() { return -1; }
+        @Override public boolean liveRule(String key) { return key.equals("jumpVol") || key.equals("flightAssist"); }
+        @Override public int emeralds() { return dev.awkto.sonic123.menu.Native.getInt("dev.awkto.sonic123.mania.ManiaActivity", "nativeGetEmeralds"); }
+        @Override public void applyRule(String key, String id) {
+            try {
+                if (key.equals("jumpVol")) nativeSetJumpVolume(Integer.parseInt(id));
+                else if (key.equals("flightAssist")) dev.awkto.sonic123.menu.Native.setFlag("dev.awkto.sonic123.mania.ManiaActivity", "nativeSetNoFlightAssist", "0".equals(id));
+            } catch (UnsatisfiedLinkError | NumberFormatException e) {
+                android.util.Log.w("sonic123", "mania rule " + key, e);
+            }
+        }
+        /** the sliders are percent of Mania's own default levels (music 0.8, effects 1.0) */
+        @Override public void applyVolume(String key, int pct) {
+            try {
+                if (key.equals(dev.awkto.sonic123.menu.MenuPrefs.MUSIC_VOLUME)) nativeSetMusicVolume(Math.round(pct * 0.8f));
+                else if (key.equals(dev.awkto.sonic123.menu.MenuPrefs.SFX_VOLUME)) nativeSetSfxVolume(pct);
+            } catch (UnsatisfiedLinkError e) {
+                android.util.Log.w("sonic123", "mania volume " + key, e);
+            }
+        }
         @Override public boolean canRestart() { return false; } // Mania's own pause menu (Start) restarts
         @Override public boolean hasMap() {
             try {
@@ -551,10 +602,28 @@ public class ManiaActivity extends GameActivity {
     }
 
     /** the swap button on the pad while the act has a buddy (Mania Mobile's play setup: the game swaps on its Y button) */
+    private long swapReadAt;
+    private boolean swapStyleOn = true;
+
+    /** the slot's Swap style is not None (read from the slot's record, so a change in the pause Options shows at once) */
+    private boolean swapAllowed() {
+        long now = SystemClock.uptimeMillis();
+        if (now - swapReadAt > 400) {
+            swapReadAt = now;
+            try {
+                int slot = getIntent().getIntExtra(GameMenuHost.EXTRA_SLOT, -1);
+                dev.awkto.sonic123.menu.SlotConfig sc = dev.awkto.sonic123.menu.Slots.config(this, GameDef.byId("mania"), slot);
+                swapStyleOn = !"none".equals(sc.get(dev.awkto.sonic123.menu.PlayModes.SWAP));
+            } catch (RuntimeException ignored) {
+            }
+        }
+        return swapStyleOn;
+    }
+
     private void updateSwap() {
         boolean on = false;
         try {
-            on = nativeBuddy();
+            on = nativeBuddy() && swapAllowed();
         } catch (UnsatisfiedLinkError ignored) {
         }
         if (on == swapShown || padPortrait == null) return;
@@ -611,6 +680,7 @@ public class ManiaActivity extends GameActivity {
             if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) tapButton(TP_B); // Mania's menus: its back button
             return true;
         }
+        if (menuHost != null && !settingsOpen && (k == KeyEvent.KEYCODE_BUTTON_START || k == KeyEvent.KEYCODE_ENTER) && menuHost.dispatchKey(e)) return true; // Start: our sheet, as Back
         if (menuPaused && fromGamepad(e)) return true; // the sheet is up: the game gets no buttons
         return super.dispatchKeyEvent(e);
     }
@@ -618,7 +688,7 @@ public class ManiaActivity extends GameActivity {
     /** where Back opens the pause sheet: in an act, and on the title / logos (the way back to Sonic Classics) */
     private boolean pauseHere() {
         try {
-            if (nativeInLevel()) return true;
+            if (inPlay()) return true;
             String f = nativeSceneFolder();
             return "Title".equals(f) || "Logos".equals(f);
         } catch (UnsatisfiedLinkError e) {

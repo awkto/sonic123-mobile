@@ -1,0 +1,101 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Sonic 3: a standalone app on Sonic 3 A.I.R. (applicationId dev.awkto.sonic3). Its menu is a WebView page (src/main/assets/menu) whose
+// pictures are cut at runtime from the player's own Sonic 3 & Knuckles ROM; no game art is in the repository or the APK.
+// Build with tools/build-s3app.sh. Release signing as for Sonic Classics (docs/ci.md): S123_KEYSTORE=... S123_KEYSTORE_PASS=...
+def prop = { String k -> project.findProperty(k) ?: System.getenv(k) }
+def keystore = prop('S123_KEYSTORE')
+def airAndroid = "${rootDir}/../engines/air/Oxygen/sonic3air/build/_android/app"
+
+android {
+    namespace 'dev.awkto.sonic3'
+    ndkVersion '29.0.14206865'
+    compileSdk 36
+    buildFeatures { buildConfig true }
+
+    defaultConfig {
+        applicationId 'dev.awkto.sonic3'
+        minSdk 26
+        targetSdk 35
+        versionCode 3
+        versionName '1.0.0-beta3'
+        buildConfigField 'String', 'SOURCE_URL', '"' + ((prop('S123_SOURCE_URL') ?: 'https://github.com/awkto/sonic123-mobile').trim().replace('"', '')) + '"'
+        buildConfigField 'String', 'SOUNDTRACK_MIRRORS', '"' + ((prop('S123_SOUNDTRACK_MIRRORS') ?: '').trim().replace('"', '')) + '"'
+        externalNativeBuild {
+            cmake {
+                arguments '-DANDROID_STL=c++_shared', '-DCMAKE_BUILD_TYPE=Release'
+            }
+        }
+        ndk {
+            abiFilters.addAll(((String) project.property('ABIFILTERS')).split(';').collect { it.trim() }.findAll { it })
+        }
+    }
+
+    signingConfigs {
+        release {
+            if (keystore) {
+                storeFile file(keystore)
+                storePassword prop('S123_KEYSTORE_PASS')
+                keyAlias(prop('S123_KEY_ALIAS') ?: 'sonic123')
+                keyPassword(prop('S123_KEY_PASS') ?: prop('S123_KEYSTORE_PASS'))
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keystore ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path 'jni/CMakeLists.txt'
+            version '3.22.1'
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+
+    packaging {
+        jniLibs { useLegacyPackaging true }
+    }
+
+    androidResources {
+        noCompress 'bin'
+    }
+
+    sourceSets {
+        main {
+            // A.I.R.'s activity (JNI names fix the package and class: org.eukaryot.sonic3air.GameActivity) and SDL's Java glue
+            java.srcDirs += "${airAndroid}/src/main/java"
+            // the menu's and the in-game parts shared with Sonic Classics: pause host, slots, controls, settings
+            java.srcDirs += '../common/src'
+            // the packed A.I.R. data (tools/build-s3app.sh) and the licence texts
+            assets.srcDirs += "$buildDir/generated/s3assets"
+            assets.srcDirs += 'air-assets'
+        }
+    }
+}
+
+// The licence texts (tools/licences.txt) as assets "licences/": GPL-3.0 for the A.I.R. part, the text and where the source is go with every copy
+tasks.register('s3Licences', Copy) {
+    def list = file("${rootDir}/../tools/licences.txt")
+    inputs.file list
+    list.readLines().collect { it.trim() }.findAll { it && !it.startsWith('#') && (it.startsWith('engines/air') || it.startsWith('LICENSE') || it.startsWith('NOTICE')) }.each { line ->
+        def (src, dst) = line.split(/\s+/)
+        from("${rootDir}/../${src}") { rename { dst } }
+    }
+    into "$buildDir/generated/s3assets/licences"
+}
+preBuild.dependsOn 's3Licences'
+
+dependencies {
+    implementation 'androidx.core:core:1.9.0'
+}

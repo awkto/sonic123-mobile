@@ -1,0 +1,320 @@
+// SPDX-License-Identifier: MIT
+package dev.awkto.sonic123.menu;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Host test of the menu's plain-Java data classes (no Android): MiniJson, PlayModes, SlotConfig, EngineStart, AirSlotFile and
+ * S3kSlots with the 1.1.2 -> wave 2 save migration. tools/host-test.sh compiles and runs it.
+ */
+public final class HostTest {
+    static int checks, fails;
+
+    static void ok(boolean cond, String what) {
+        checks++;
+        if (!cond) {
+            fails++;
+            System.out.println("FAIL: " + what);
+        }
+    }
+
+    static void eq(Object a, Object b, String what) {
+        ok(a == null ? b == null : a.equals(b), what + " (got " + a + ", want " + b + ")");
+    }
+
+    static File tmp() throws Exception {
+        return Files.createTempDirectory("s123host").toFile();
+    }
+
+    public static void main(String[] args) throws Exception {
+        json();
+        configRoundTrip();
+        launchArgs();
+        migration();
+        overflow();
+        adoptAndCopy();
+        System.out.println(checks + " checks, " + fails + " failed");
+        System.exit(fails == 0 ? 0 : 1);
+    }
+
+    static void json() {
+        Map<String, Object> m = MiniJson.parseObject("{\"a\":1,\"b\":\"x\\\"y\\/z\",\"c\":[1,\"s\",null,true],\"d\":{\"e\":-2.5}}");
+        eq(m.get("a"), 1L, "int");
+        eq(m.get("b"), "x\"y/z", "escapes");
+        eq(((List<?>) m.get("c")).size(), 4, "list");
+        eq(MiniJson.write(MiniJson.parse(MiniJson.write(m))), MiniJson.write(m), "write/parse/write");
+        ok(MiniJson.parse("{bad") == null, "invalid json is null");
+    }
+
+    // every card, every mode, rule values on and off: write, read back, the record's other keys survive
+    static void configRoundTrip() throws Exception {
+        File meta = tmp();
+        int n = 0;
+        for (String card : PlayModes.CARDS) {
+            for (PlayModes.Mode mode : PlayModes.modes(card)) {
+                for (int idx : new int[] { -1, 0, 3 }) {
+                    SlotConfig c = new SlotConfig(card, idx);
+                    c.mode = mode.id;
+                    c.character = mode.chars != null ? mode.chars[0] : 1;
+                    if (card.equals("mania")) c.buddy = c.character == 0 ? -1 : 2;
+                    for (PlayModes.Rule r : PlayModes.rules(card, mode.id, c.character, c.buddy)) c.set(r.key, r.ids[r.ids.length - 1]);
+                    if (card.equals("s3k")) S3kSlots.setOwner(meta, Math.max(idx, 0), mode.id);
+                    if (idx >= 0) { // the record already has the game's keys
+                        File f = new File(meta, c.fileBase() + ".json");
+                        Files.write(f.toPath(), "{\"played\":123456,\"last\":99,\"act\":\"Green Hill Zone 2\",\"who\":\"Sonic\"}".getBytes());
+                    }
+                    c.write(meta);
+                    SlotConfig back = SlotConfig.read(card, idx, meta);
+                    if (card.equals("cd")) { // the mode and a save's no-boss rule live in TimeFlash's sidecar
+                        back.mode = c.mode;
+                        if (idx >= 0) back.set(PlayModes.NO_BOSS, c.get(PlayModes.NO_BOSS));
+                    }
+                    eq(back, c, "roundtrip " + c);
+                    if (idx >= 0) {
+                        Map<String, Object> raw = SlotConfig.readMap(new File(meta, c.fileBase() + ".json"));
+                        eq(raw.get("played"), 123456L, "played kept " + c);
+                        eq(raw.get("who"), "Sonic", "who kept " + c);
+                        ok(card.equals("cd") != raw.containsKey("mode"), "cd mode never in meta " + c);
+                    }
+                    n++;
+                }
+            }
+        }
+        // a record of 1.1.2 (no setup keys) reads as the defaults
+        File old = new File(meta, "s1-1.json");
+        Files.write(old.toPath(), "{\"played\":5}".getBytes());
+        SlotConfig d = SlotConfig.read("s1", 1, meta);
+        eq(d.get(PlayModes.JUMP_VOL), "100", "default jump volume");
+        ok(!d.isSet(PlayModes.JUMP_VOL) && !SlotConfig.hasRecord("s1", 1, meta), "old record has no setup");
+        // writeNew: the old time played goes
+        SlotConfig nw = new SlotConfig("s1", 1);
+        nw.character = 1;
+        nw.set(PlayModes.JUMP_VOL, "50");
+        nw.writeNew(meta);
+        Map<String, Object> raw = SlotConfig.readMap(old);
+        ok(!raw.containsKey("played") && "50".equals(raw.get("o.jumpVol")) && raw.get("char").equals(1L), "writeNew replaces the record");
+        // new slots start from the last values chosen
+        nw.remember(meta);
+        SlotConfig def = SlotConfig.defaults("s1", meta, 2);
+        eq(def.get(PlayModes.JUMP_VOL), "50", "defaults follow the last choice");
+        eq(def.character, -1, "character is picked again");
+        System.out.println("config roundtrips: " + n);
+    }
+
+    static SlotConfig plain(String card, int idx, String mode, int ch) {
+        SlotConfig c = new SlotConfig(card, idx);
+        c.mode = mode;
+        c.character = ch;
+        return c;
+    }
+
+    // 1.1.2 launch arguments, exactly, for a slot with no setup record
+    static void launchArgs() {
+        eq(Arrays.asList(EngineStart.continueSlot(plain("s1", 2, "normal", 0), 2).argv()), Arrays.asList("s123slot=2"), "s1 continue");
+        eq(Arrays.asList(EngineStart.newGame(plain("s2", 1, "normal", 3), 1, -1, null).argv()), Arrays.asList("s123slot=1", "s123new=3"), "s2 new");
+        eq(Arrays.asList(EngineStart.newGame(plain("s2", -1, "normal", 1), -1, -1, null).argv()), Arrays.asList("s123nosave=1"), "s2 nosave");
+        eq(Arrays.asList(EngineStart.continueSlot(plain("s3k", 4, "sk", 3), 4).argv()), Arrays.asList("-s123game=sk", "-s123slot=4"), "sk continue");
+        eq(Arrays.asList(EngineStart.newGame(plain("s3k", 0, "s3k", 2), 0, -1, null).argv()),
+                Arrays.asList("-s123game=s3k", "-s123slot=0", "-s123chars=2"), "s3k new");
+        eq(Arrays.asList(EngineStart.newGame(plain("s3k", 5, "sk", 3), 5, 6, null).argv()),
+                Arrays.asList("-s123game=sk", "-s123slot=5", "-s123chars=3", "-s123zone=6"), "sk new with start zone");
+        eq(Arrays.asList(EngineStart.airZone(plain("s3k", 1, "s3", 0), 1, 4).argv()),
+                Arrays.asList("-s123game=s3", "-s123slot=1", "-s123zone=4"), "air zone pick");
+        eq(Arrays.asList(EngineStart.quick(plain("s3k", -1, "s3", 1), "aiz1", 0, "sonic").argv()),
+                Arrays.asList("-s123game=s3", "-s123slot=-1", "-stage=aiz1", "-char=sonic"), "air quick");
+        eq(Arrays.asList(EngineStart.quick(plain("s1", -1, "normal", 1), "0", 0, null).argv()), Arrays.asList("s123menu=1"), "rsdk quick");
+        eq(EngineStart.continueSlot(plain("cd", 3, "rings", 0), 3).nativeStart, "continue 4", "cd continue");
+        eq(EngineStart.newGame(plain("cd", 2, "free", 0), 2, -1, null).nativeStart, "new 3 free", "cd new");
+        eq(EngineStart.newGame(plain("cd", 2, "free", 0), 2, -1, "R31A").nativeStart, "newlevel 3 free R31A", "cd newlevel");
+        eq(EngineStart.newGame(plain("cd", -1, "modern", 1), -1, -1, "R11A").nativeStart, "nosave modern R11A", "cd nosave");
+        eq(Arrays.toString(EngineStart.continueSlot(plain("mania", 1, "mania", 0), 1).mania), "[1, 0, 0, -1, 0, 0]", "mania continue");
+        eq(Arrays.toString(EngineStart.newGame(plain("mania", 0, "mania", 3), 0, -1, null).mania), "[0, 1, 3, -1, 0, 0]", "mania new = v1 numbers");
+        // rules add arguments only when set to a non-default
+        SlotConfig r = plain("s2", 0, "normal", 0);
+        r.set(PlayModes.JUMP_VOL, "20");
+        r.set(PlayModes.FLIGHT_ASSIST, "0");
+        eq(Arrays.asList(EngineStart.continueSlot(r, 0).argv()), Arrays.asList("s123slot=0", "s123jumpvol=20"), "rsdk: a Tails-less slot has no assist rule");
+        r.character = 3; // Sonic & Tails
+        eq(Arrays.asList(EngineStart.continueSlot(r, 0).argv()), Arrays.asList("s123slot=0", "s123jumpvol=20", "s123noflightassist=1"), "rsdk rules");
+        SlotConfig a = plain("s3k", 0, "s3k", 0);
+        a.set(PlayModes.JUMP_VOL, "50");
+        a.set(PlayModes.FLIGHT_ASSIST, "0");
+        eq(Arrays.asList(EngineStart.continueSlot(a, 0).argv()),
+                Arrays.asList("-s123game=s3k", "-s123slot=0", "-s123jumpvol=50", "-s123opt=noflightassist"), "air rules");
+        SlotConfig k = plain("s3k", 0, "sk", 3);
+        k.set(PlayModes.FLIGHT_ASSIST, "0");
+        eq(Arrays.asList(EngineStart.continueSlot(k, 0).argv()), Arrays.asList("-s123game=sk", "-s123slot=0"), "Knuckles alone has no Tails sidekick");
+        ok(PlayModes.hasTailsSidekick("s3k", "sk", 0, -1) && PlayModes.hasTailsSidekick("s3k", "sk", 4, -1) && !PlayModes.hasTailsSidekick("s3k", "sk", 2, -1), "Tails sidekick in Sonic & Knuckles (Sonic & Tails, Knuckles & Tails)");
+        ok(PlayModes.mode("s3k", "sk").allows(0) && PlayModes.mode("s3k", "sk").allows(4), "Sonic & Knuckles allows every character");
+        eq(PlayModes.cdFolder(0, 1, 0), "R11A", "Palmtree Panic 1: A is the Present");
+        eq(PlayModes.cdFolder(0, 1, 1), "R11B", "Palmtree Panic 1: B is the Past");
+        eq(PlayModes.cdFolder(0, 1, 2) + PlayModes.cdFolder(0, 1, 3), "R11CR11D", "Palmtree Panic 1: C Good, D Bad Future");
+        SlotConfig cd = plain("cd", 0, "rings", 0);
+        cd.set(PlayModes.JUMP_VOL, "20");
+        cd.set(PlayModes.JUMP_SOUND, "hybrid");
+        cd.set(PlayModes.NO_BOSS, "1");
+        eq(EngineStart.continueSlot(cd, 0).cdSettings.get("JumpVolume"), "20", "cd jump volume");
+        eq(EngineStart.continueSlot(cd, 0).cdSettings.get("JumpSound"), "hybrid", "cd jump sound");
+        eq(EngineStart.continueSlot(cd, 0).cdSettings.get("NoBoss"), "true", "cd no boss");
+        for (String pm : new String[] { "past", "present", "future", "badfuture" }) {
+            eq(EngineStart.newGame(plain("cd", 1, pm, 0), 1, -1, null).nativeStart, "new 2 " + pm, "cd one-period new " + pm);
+            ok(PlayModes.isPeriodMode(pm), "period mode " + pm);
+        }
+        ok(!PlayModes.isPeriodMode("free"), "free is not a period mode");
+        eq(PlayModes.periodOf("badfuture"), 3, "bad future period");
+        eq(CdSlots.modeName("goodfuture"), "future", "alias goodfuture");
+        eq(CdSlots.modeName("bad"), "badfuture", "alias bad");
+        eq(CdSlots.modeName("6"), "past", "engine id 6");
+        SlotConfig sd = plain("s1", 0, "normal", 0);
+        sd.set(PlayModes.SPIN_DASH, "0");
+        eq(Arrays.asList(EngineStart.continueSlot(sd, 0).argv()), Arrays.asList("s123slot=0", "s123spindash=0"), "s1 spin dash off");
+        SlotConfig sd1 = plain("s1", 0, "normal", 0);
+        sd1.set(PlayModes.SPIN_DASH, "1");
+        eq(Arrays.asList(EngineStart.continueSlot(sd1, 0).argv()), Arrays.asList("s123slot=0", "s123spindash=1"), "s1 spin dash on is sent too (the game keeps its last value)");
+        SlotConfig cs = plain("cd", 0, "rings", 0);
+        cs.set(PlayModes.SPIN_STYLE, "classic");
+        eq(EngineStart.continueSlot(cs, 0).cdSettings.get("OriginalControls"), "1", "cd classic spin dash");
+        // volumes: the sliders are 100% = the engine's own level
+        EngineStart.Launch vl = EngineStart.continueSlot(plain("s2", 0, "normal", 0), 0);
+        EngineStart.volumes(vl, "s2", 70, null);
+        eq(Arrays.asList(vl.argv()), Arrays.asList("s123slot=0", "s123musicvol=70"), "rsdk music volume");
+        EngineStart.Launch va = EngineStart.continueSlot(plain("s3k", 0, "s3k", 0), 0);
+        EngineStart.volumes(va, "s3k", 100, 50);
+        eq(Arrays.asList(va.argv()), Arrays.asList("-s123game=s3k", "-s123slot=0", "-s123musicvol=80", "-s123sfxvol=40"), "air volumes normalised");
+        EngineStart.Launch vn = EngineStart.continueSlot(plain("s1", 0, "normal", 0), 0);
+        EngineStart.volumes(vn, "s1", null, null);
+        eq(Arrays.asList(vn.argv()), Arrays.asList("s123slot=0"), "no slider moved, no argument");
+        // Mania setup word, as SAVEGAME_SETUP_PACK: Knuckles lead, Tails buddy, free swap, no sidekick flight assist
+        SlotConfig m = plain("mania", 0, "mania", 3);
+        m.buddy = 2;
+        m.set(PlayModes.SWAP, "free");
+        m.set(PlayModes.FLIGHT_ASSIST, "0");
+        eq(EngineStart.maniaSetup(m), 0x5E000000 | 4 | 2 << 8 | 1 << 16 | 1 << 21, "mania setup word");
+        SlotConfig e = plain("mania", 0, "encore", 0);
+        e.set(PlayModes.SWAP, "encore");
+        eq(EngineStart.maniaSetup(e), 0x5E000000 | 1 | 2 << 8 | 2 << 16 | 1 << 20, "encore setup word");
+        eq(PlayModes.swapChoices("mania").length, 2, "no Encore swap in Mania mode");
+        eq(PlayModes.swapChoices("encore").length, 3, "Encore swap in Encore mode");
+    }
+
+    // ---------------------------------------------------------------- S3K migration
+    static byte[] rec(int status, int ch, int zoneIdx, int lives) {
+        byte[] d = new byte[AirSlotFile.RECORD + AirSlotFile.SCORE];
+        d[0] = (byte) status;
+        d[2] = (byte) (ch << 4);
+        d[3] = (byte) zoneIdx;
+        d[8] = (byte) lives;
+        d[10] = (byte) (zoneIdx + 1); // a score marker
+        return d;
+    }
+
+    static void seed(File air, String v, int i, int ch, int zone, int lives) throws Exception {
+        AirSlotFile.write(AirSlotFile.file(air, v), i, rec(0, ch, zone, lives));
+    }
+
+    static void meta(File meta, String v, int i, long last) throws Exception {
+        Files.write(new File(meta, v + "-" + i + ".json").toPath(), ("{\"played\":60000,\"last\":" + last + ",\"act\":\"x\"}").getBytes());
+    }
+
+    static void migration() throws Exception {
+        File air = tmp(), meta = tmp(), th = tmp();
+        // 1.1.2 with saves in all three cards; place 0 used by all three, place 1 by s3k and s3, place 2 by sk, place 5 by s3
+        seed(air, "s3k", 0, 0, 0, 3);
+        seed(air, "s3", 0, 1, 3, 4);
+        seed(air, "sk", 0, 3, 7, 5);
+        seed(air, "s3k", 1, 2, 1, 6);
+        seed(air, "s3", 1, 0, 2, 7);
+        seed(air, "sk", 2, 1, 8, 8);
+        seed(air, "s3", 5, 0, 5, 9);
+        meta(meta, "s3k", 0, 100);
+        meta(meta, "s3", 0, 300); // the most recent of place 0
+        meta(meta, "sk", 0, 200);
+        meta(meta, "s3k", 1, 500);
+        meta(meta, "s3", 1, 400);
+        Files.write(new File(th, "sk-0.png").toPath(), new byte[] { 1, 2, 3 });
+        Files.write(new File(meta, "last.txt").toPath(), "sk:0".getBytes());
+        byte[][] before = new byte[3][];
+        for (int k = 0; k < 3; k++) before[k] = Files.readAllBytes(AirSlotFile.file(air, S3kSlots.VARIANTS[k]).toPath());
+
+        S3kSlots.Result r = S3kSlots.ensure(air, meta, th);
+        ok(r.migrated, "migrated");
+        eq(S3kSlots.owner(meta, 0), "s3", "most recent keeps place 0");
+        eq(S3kSlots.owner(meta, 1), "s3k", "most recent keeps place 1");
+        eq(S3kSlots.owner(meta, 2), "sk", "place 2 stays with sk");
+        eq(S3kSlots.owner(meta, 5), "s3", "place 5 stays with s3");
+        ok(r.earlier.isEmpty(), "nothing earlier: every save has a place");
+        ok(r.needs8, "a save beyond the fourth place: 8 slots");
+        // every one of the 7 old saves is reachable in some place, as its own record
+        int reach = 0;
+        for (int i = 0; i < 8; i++) {
+            String o = S3kSlots.owner(meta, i);
+            if (o != null && AirSlotFile.used(AirSlotFile.file(air, o), i)) reach++;
+        }
+        eq(reach, 7, "7 saves reachable");
+        // s3k's place 0 (older) was copied to a free place, with its meta, and sk's too (sk's thumbnail follows it)
+        boolean s3kMoved = false, skMoved = false;
+        for (int i = 0; i < 8; i++) {
+            if (i != 0 && "s3k".equals(S3kSlots.owner(meta, i)) && Arrays.equals(AirSlotFile.read(AirSlotFile.file(air, "s3k"), i), rec(0, 0, 0, 3))) s3kMoved = true;
+            if (i != 0 && "sk".equals(S3kSlots.owner(meta, i)) && Arrays.equals(AirSlotFile.read(AirSlotFile.file(air, "sk"), i), rec(0, 3, 7, 5))) {
+                skMoved = true;
+                ok(new File(th, "sk-" + i + ".png").isFile(), "thumbnail followed the move");
+                ok(new File(meta, "sk-" + i + ".json").isFile(), "meta followed the move");
+                eq(new String(Files.readAllBytes(new File(meta, "last.txt").toPath())), "sk:" + i, "last.txt follows the moved save");
+            }
+        }
+        ok(s3kMoved && skMoved, "colliding saves copied to free places");
+        // nothing deleted: the old files still hold every old record
+        for (int k = 0; k < 3; k++) {
+            byte[] now = Files.readAllBytes(AirSlotFile.file(air, S3kSlots.VARIANTS[k]).toPath());
+            for (int i = 0; i < 8; i++)
+                if ((before[k][i * 10] & 0x80) == 0) ok(Arrays.equals(Arrays.copyOfRange(before[k], i * 10, i * 10 + 10), Arrays.copyOfRange(now, i * 10, i * 10 + 10)), "old record kept " + S3kSlots.VARIANTS[k] + i);
+        }
+        // idempotent, and the slot config follows the map
+        S3kSlots.Result r2 = S3kSlots.ensure(air, meta, th);
+        ok(!r2.migrated, "second start does not migrate again");
+        eq(SlotConfig.read("s3k", 0, meta).variant(), "s3", "config variant from the map");
+        eq(SlotConfig.read("s3k", 2, meta).variant(), "sk", "config variant from the map (2)");
+        eq(SlotConfig.read("s3k", 2, meta, "s3").variant(), "s3", "an earlier save reads its own cartridge");
+    }
+
+    static void overflow() throws Exception {
+        File air = tmp(), meta = tmp(), th = tmp();
+        for (String v : S3kSlots.VARIANTS)
+            for (int i = 0; i < 8; i++) {
+                seed(air, v, i, 1, i, 3);
+                meta(meta, v, i, 10 + i + (v.equals("s3") ? 100 : v.equals("sk") ? 200 : 0));
+            }
+        S3kSlots.Result r = S3kSlots.ensure(air, meta, th);
+        eq(r.earlier.size(), 16, "24 saves, 8 places: 16 earlier");
+        for (int i = 0; i < 8; i++) eq(S3kSlots.owner(meta, i), "sk", "sk is the most recent everywhere " + i);
+        for (String v : S3kSlots.VARIANTS)
+            for (int i = 0; i < 8; i++) ok(AirSlotFile.used(AirSlotFile.file(air, v), i), "nothing deleted " + v + i);
+        // an earlier save can be copied into a place (the save there is replaced and cleared), then it leaves the list
+        S3kSlots.Earlier e = r.earlier.get(0);
+        ok(!S3kSlots.adopt(air, meta, th, e.variant, e.index, (e.index + 1) % 8), "no copy over another save of its own cartridge");
+        ok(S3kSlots.adopt(air, meta, th, e.variant, e.index, e.index), "an earlier save takes its place over");
+        eq(S3kSlots.owner(meta, e.index), e.variant, "adopted place");
+        eq(S3kSlots.earlier(air, meta).size(), 15, "one fewer earlier");
+        ok(!AirSlotFile.used(AirSlotFile.file(air, "sk"), e.index), "the replaced save was cleared");
+    }
+
+    static void adoptAndCopy() throws Exception {
+        File air = tmp(), meta = tmp(), th = tmp();
+        S3kSlots.ensure(air, meta, th); // a fresh install: an empty map
+        eq(S3kSlots.owner(meta, 0), null, "fresh: no owner");
+        ok(!S3kSlots.ensure(air, meta, th).needs8, "fresh: 4 slots");
+        S3kSlots.setOwner(meta, 0, "sk");
+        eq(SlotConfig.read("s3k", 0, meta).variant(), "sk", "new game claims the place");
+        // copy into a place across cartridges: AirSlotFile record + score block
+        seed(air, "s3", 1, 2, 4, 9);
+        byte[] d = AirSlotFile.read(AirSlotFile.file(air, "s3"), 1);
+        AirSlotFile.write(AirSlotFile.file(air, "s3"), 6, d);
+        ok(Arrays.equals(AirSlotFile.read(AirSlotFile.file(air, "s3"), 6), d), "record + score block copy");
+        AirSlotFile.clear(AirSlotFile.file(air, "s3"), 6);
+        ok(!AirSlotFile.used(AirSlotFile.file(air, "s3"), 6), "clear");
+    }
+}

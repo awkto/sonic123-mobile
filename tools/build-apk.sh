@@ -52,13 +52,21 @@ fetch https://downloads.xiph.org/releases/theora/libtheora-1.1.1.tar.gz libtheor
 # already has the change)
 TF="$ROOT/engines/timeflash"
 [ -f "$TF/engine/CMakeLists.txt" ] || git -C "$ROOT" submodule update --init engines/timeflash
+# the applied patches are listed in a stamp file in the checkout, so later patches may change what earlier ones added
+STAMP="$TF/.s123-patches"
+touch "$STAMP"
 for p in "$ROOT"/engines/timeflash-patches/*.patch; do
   [ -f "$p" ] || continue
-  if git -C "$TF" apply --reverse --check "$p" 2>/dev/null; then
-    echo "timeflash: $(basename "$p") already applied"
+  n="$(basename "$p")"
+  if grep -qx "$n" "$STAMP"; then
+    echo "timeflash: $n already applied"
+  elif git -C "$TF" apply --reverse --check "$p" 2>/dev/null; then # applied by an earlier build (no stamp yet)
+    echo "$n" >> "$STAMP"
+    echo "timeflash: $n already applied"
   else
     git -C "$TF" apply "$p"
-    echo "timeflash: applied $(basename "$p")"
+    echo "$n" >> "$STAMP"
+    echo "timeflash: applied $n"
   fi
 done
 # Sonic Mania's engine and game: the Mania Mobile submodule at its pinned commit (its embedding options are upstream)
@@ -152,6 +160,11 @@ if [ "$PERSONAL" = 1 ]; then
   done
   mkdir -p "$PD/bundled/s1" "$PD/bundled/s2" "$PD/bundled/s3" "$PD/bundled/cd"
   cp "$S123_DATA_S1" "$PD/bundled/s1/Data.rsdk"
+  # the personal build's launcher icon: the Sonic logo of that Sonic 1 data with CLASSICS under it (never in the public build or the repo)
+  ICON_OUT="$(mktemp -d)"
+  javac -d "$ICON_OUT" "$ROOT/android/common/src/dev/awkto/sonic123/menu/RsdkPack.java" "$ROOT/tools/personal-icon/MakeIcon.java"
+  java -cp "$ICON_OUT" MakeIcon "$S123_DATA_S1" "$APP/src/personal/res"
+  rm -rf "$ICON_OUT"
   cp "$S123_DATA_S2" "$PD/bundled/s2/Data.rsdk"
   cp "$S123_DATA_ROM" "$PD/bundled/s3/Sonic_Knuckles_wSonic3.bin"
   cp "$S123_DATA_CD" "$PD/bundled/cd/Data.rsdk"

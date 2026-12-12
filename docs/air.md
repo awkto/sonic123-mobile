@@ -227,7 +227,9 @@ Counting stays correct: the remaining bonus is added at once but in chunks of at
 inside the special stage, not in the results, so the skip cannot lose them. The signpost fall itself is not
 skipped (hitting it for items is part of the game).
 
-### Zoom (#7, #23, #22): none in S3&K
+### Zoom (#7, #23, #22): none in S3&K until Z4 (#82)
+
+**Z4 (#82):** S3&K has a zoom again: Out 1 = 1.25x (levels render 400 x 280, the scripts keep 224 lines, see the margin view in `sonic123/Zoom.*`). The app's shared Zoom setting and the pad's zoom button drive it live (`Sonic123Native.setZoom(percent)`, `-s123zoom=`); Out 2 stays Sonic 1 / 2 only for now (dimmed, "coming later"). The 400 x 280 picture has the shape of the portrait band (10:7), so the layout is unchanged. The text below is the history of why it was removed.
 
 S3&K has no zoom out. Levels render 400 x 224 (wide: desktop, web, Android landscape) or 320 x 224 (Android portrait),
 and every other screen renders 400 x 224. The Android pad shows no zoom button for S3&K (`GamePadView` shows it only when the
@@ -669,3 +671,8 @@ must be offered under GPL-3.0 terms as a whole for that part:
 - No extra restrictions on recipients (no DRM / anti-modification clauses in the A.I.R. part).
 - Game data (ROM) is never distributed; users supply their own.
 - We use our own app id and label so the build is not mistaken for the official Sonic 3 A.I.R. app.
+
+## Per-slot options and volumes (wave 2: #48, #49, #60)
+
+Jump volume, music / sound volume and the option list (`-s123opt=noflightassist`) are described in [engine-options.md](engine-options.md);
+`tests/air-modes-test.mjs` scenarios `noflightassist` and `jumpvol` cover them in the web build.

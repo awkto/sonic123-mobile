@@ -79,6 +79,19 @@ Builds are attached to [GitHub Releases](../../releases): the Android APK (arm64
 the two web builds. Install the APK, start it, and import your game files. For the web builds, serve the
 unzipped folder from any static web server (`.wasm` as `application/wasm`).
 
+## Standalone apps
+
+Besides Sonic Classics, the repository builds two standalone apps that run Sonic 3 A.I.R. with their own menus:
+a Sonic 3 app (`dev.awkto.sonic3`, `android/s3app`, `tools/build-s3app.sh`; data select, level select, options, extras)
+and a Sonic & Knuckles app (`dev.awkto.sonicknuckles`, `android/skapp`, `tools/build-skapp.sh`; saves, new game, level
+select, options, extras). Each has an in-game pause screen and installs next to Sonic Classics. Neither contains game
+data: on first start you pick your own `Sonic_Knuckles_wSonic3.bin`, and the menu pictures are extracted from it on the
+device. Both APKs are attached to releases next to the Sonic Classics one.
+
+Stand-ins in these betas: Blue Spheres, the Sound test and the A.I.R. option rows open A.I.R.'s own menus (the engine
+has no hook for a stage or track number). In the Sonic 3 app the Level map in Extras shows A.I.R.'s act previews; in the
+Sonic & Knuckles app END OF ACT and CUTSCENES share one setting.
+
 ## Building
 
 A Linux host with a C/C++ toolchain, CMake and Python 3, plus:
@@ -111,7 +124,7 @@ APK). Engine notes: [docs/rsdkv4.md](docs/rsdkv4.md), [docs/air.md](docs/air.md)
 ## Repository layout
 
 ```
-android/          the Sonic Classics app (menu, data import, the four engines)
+android/          the Sonic Classics app (menu, data import, the four engines); android/s3app and android/skapp, the standalone Sonic 3 and Sonic & Knuckles apps
 engines/rsdkv4/   vendored RSDKv4 decompilation (our changes marked "sonic123")
 engines/air/      vendored Sonic 3 A.I.R. source (our changes marked "sonic123")
 engines/timeflash/          TimeFlash (Sonic CD, RSDKv3), a git submodule at a pinned release

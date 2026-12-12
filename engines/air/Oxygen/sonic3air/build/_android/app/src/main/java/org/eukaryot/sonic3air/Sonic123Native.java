@@ -21,11 +21,29 @@ public final class Sonic123Native
 	/** Picture shape (#23): 0 = wide (A.I.R.'s 400 x 224, landscape), 1 = portrait (320 x 224, never narrower: #26). No zoom out (#22). */
 	public static native void setScreenShape(int shape);
 
+	/** Zoom out in levels (Z4): 100 = off, 125 = 1.25x (400 x 280 picture); the scripts still run at 224 lines */
+	public static native void setZoom(int percent);
+
 	/** #30: leave A.I.R.'s "Tap to continue" pause (after our settings panel paused the native thread). */
 	public static native void resumeFromFocusLoss();
 
 	/** On-screen Skip button (#24): skips the running end-of-level wait, as a button press does (mode "on press"). */
 	public static native void requestSkip();
+
+	/** #66: live emeralds: bits 0-6 Chaos Emeralds, bits 8-14 Super Emeralds. */
+	public static native int getEmeralds();
+
+	/** #67: "no flight assist" on or off, live (also with -s123opt=noflightassist at launch); the CPU Tails' fly-in stays. */
+	public static native void setNoFlightAssist(boolean on);
+
+	/** #60: music volume 0..100 (A.I.R.'s Music volume option, saved in settings.json). */
+	public static native void setMusicVolume(int percent);
+
+	/** #60: sound effect volume 0..100 (A.I.R.'s Sound volume option, saved; the jump volume scales on top). */
+	public static native void setSoundVolume(int percent);
+
+	/** #48: volume of the jump sound only, 0..100 percent of the sound effect volume (saved in settings.json, applies to the next jump). */
+	public static native void setJumpVolume(int percent);
 
 	/** Skip end-of-level waiting: 0 = off, 1 = on button press, 2 = automatic. */
 	public static native void setSkipWaiting(int mode);
