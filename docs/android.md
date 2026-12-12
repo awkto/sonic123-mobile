@@ -261,7 +261,7 @@ A third engine: [TimeFlash](https://github.com/awkto/sonic-cd-timeflash)'s RSDKv
 modes, level map, zoom, fast-forward), run by `dev.awkto.sonic123.cd.CdActivity` in its own process `:cd` (`libRetroEngineV3.so`).
 Sonic CD's fixes and features belong in TimeFlash; this app pins a TimeFlash release and adds only the menu around it.
 
-- **Engine source**: the git submodule `engines/timeflash`, pinned to a TimeFlash release tag (now `v0.9.12`). To update it:
+- **Engine source**: the git submodule `engines/timeflash`, pinned to a TimeFlash release tag (now `v0.9.14`). To update it:
   `git -C engines/timeflash fetch --tags && git -C engines/timeflash checkout <tag>`, then commit the new submodule commit.
   CI checks out submodules; `tools/build-apk.sh` runs `git submodule update --init engines/timeflash` if it is missing.
 - **Patches until TimeFlash has them**: `engines/timeflash-patches/*.patch` are applied to the submodule's working tree by
@@ -309,15 +309,16 @@ Sonic CD's fixes and features belong in TimeFlash; this app pins a TimeFlash rel
   under START (clear of START's touch margin); with Skip end of act = Automatic the act end is skipped without the pill.
   The pill lives in TimeFlash's library `TouchControlsView` (`android/menus`) and shows only for an embedder: the patch adds
   `skipKind()` / `skip()` defaults to `TouchControlsView.Embed`, which CdActivity implements (so the CD launcher has it too).
-  The engine part is TimeFlash PR #58.
+  The engine part is upstream (TimeFlash 0.9.14, PR #58); the patch is the pill in TouchControlsView only.
   Not skippable: the time travel (TimeFlash's instant swap and transition, or the original warp, where the player still steers),
   the Stardust Speedway 3 Amy / Metal Sonic scene and the game's ending scenes (scripted).
-- **Zoom out in the vertical wraps** (`engines/timeflash-patches/0004-zoom-vertical-wrap.patch`): Tidal Tempest 2 and 3 have
-  shafts that loop. Their scripts move Sonic and the camera up 2048 lines once the top of the view is past 2047, but a zoomed
-  (taller) view stopped at the stage's bottom boundary before that, so Sonic fell through and died. While zoomed in such a section
-  the engine lets the camera go as low as at the default size and draws the foreground past the layout's end from the loop's
-  start, so the wrap fires where it always did and is seamless; the scripts and the death boundary are untouched. TimeFlash
-  `tests/check_zoom_wrap.sh` drops Sonic into both shafts at every zoom level.
+- **Zoom out in the vertical wraps** (Tidal Tempest 2 and 3): upstream since TimeFlash 0.9.14 (PR #59); no patch here.
+- **The launcher's pause** (TimeFlash 0.9.14, `android/menus` PauseOverlay): the CD launcher's game shows TimeFlash's three pages
+  (Pause / Options / Sound) over the game's own pause logic (`AppMenu` off, `nativeSetPausePanel(0)` hides the game's list;
+  `dev.awkto.timeflash.LibraryPause` is a public handle on the package-private overlay). `FrontHost.usesLibraryPause()` is true
+  there (`CdActivity.libraryPause`, set when the run has the launcher's scope) and false on the Classics CD card, which keeps
+  Classics' pause sheet. Its Options and Sound pages write the launcher's `menu.cd`, applied live by CdActivity (as TimeFlash's
+  GameActivity does); the card's settings are Classics' own. Exit returns to the launcher's menu.
 - **Menu**: the Sonic CD card after Sonic 2 (logo, Sonic & Amy), 4 or 8 slots as Settings > Save slots per game says
   (TimeFlash's 8: SData.bin + TimeFlashSaves.ini in `files/cd/`, `CdSlots`; with 4, slots 5-8 keep their saves, hidden), each with its zone, a Past / Future badge, mode, time stones, Good Futures, play time and a tick once
   finished; New game: Sonic, Tails (once a game was finished in any slot), Metal Sonic (locked), drawn with their in-game
