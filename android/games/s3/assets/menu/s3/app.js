@@ -63,7 +63,8 @@
   }
   function zone(id) { for (var i = 0; i < G.zones.length; i++) if (G.zones[i].id === id) return G.zones[i]; return G.zones[0]; }
   function zoneNo(id) { for (var i = 0; i < G.zones.length; i++) if (G.zones[i].id === id) return i + 1; return 1; }
-  function chr(id) { for (var i = 0; i < G.chars.length; i++) if (G.chars[i].id === id) return G.chars[i]; return G.chars[0]; }
+  var KN = { id: 'knuckles', name: 'Knuckles', ds: 'ds-knuckles', lead: 'knuckles', run: null, buddy: false }; // only the pause of an S3&K game (Sonic 3 alone has no Knuckles)
+  function chr(id) { if (id === 'knuckles') return KN; for (var i = 0; i < G.chars.length; i++) if (G.chars[i].id === id) return G.chars[i]; return G.chars[0]; }
   function popcount(b) { var n = 0; while (b) { n += b & 1; b >>= 1; } return n; }
   /** the title card name of a zone (Hidden Palace has none of its own: the menu font) */
   function tcName(z, s) { return SZ['tc-' + z] ? im('tc-' + z, s || 1, '', zone(z).name) : bm(zone(z).name, 'b', 2); }

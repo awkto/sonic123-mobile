@@ -81,6 +81,12 @@ public final class PauseSkin implements GameMenuHost.PauseSkin {
 
     private Bridge.Host current;
 
+    /** an S3&K game played as Knuckles (the engine's lead 3 / 4, or the run's who) */
+    private static boolean knuckles(GameMenuHost.Control ctl, int ch) {
+        String w = ctl.who();
+        return ch == 3 || ch == 4 || (w != null && w.startsWith("Knuckles"));
+    }
+
     private JSONObject command(Activity act, GameMenuHost.Control ctl, String cmd, JSONObject a) throws Exception {
         GameMenuHost.Engine eng = ctl.engine();
         switch (cmd) {
@@ -94,7 +100,7 @@ public final class PauseSkin implements GameMenuHost.PauseSkin {
                     lives = Sonic123Menu.nativeInfo(2);
                 } catch (Throwable ignored) {
                 }
-                return new JSONObject().put("zone", Model.ZONES[z]).put("act", key >= 0 ? (key & 0xFF) + 1 : 1).put("ch", Model.charId(ch))
+                return new JSONObject().put("zone", Model.ZONES[z]).put("act", key >= 0 ? (key & 0xFF) + 1 : 1).put("ch", knuckles(ctl, ch) ? "knuckles" : Model.charId(ch))
                         .put("lives", Math.max(0, lives)).put("em", Math.max(0, eng.emeralds()) & 0x7F).put("slot", MenuEnv.get().menuSlot(ctl.slot()))
                         .put("tails", PlayModes.hasTailsSidekick("s3k", "s3", ch, -1)).put("assist", sc.on(PlayModes.FLIGHT_ASSIST))
                         .put("map", eng.hasMap()).put("restart", eng.canRestart());
