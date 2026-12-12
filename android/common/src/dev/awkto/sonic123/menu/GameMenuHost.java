@@ -32,6 +32,41 @@ import org.json.JSONObject;
 public final class GameMenuHost {
     private static final String TAG = "sonic123";
     public static final String EXTRA_GAME = "s123game", EXTRA_SLOT = "s123slot", EXTRA_ARGS = "s123menuArgs", EXTRA_WHO = "s123who";
+    /** a standalone app: the class name of the activity that is the app's menu (where a game goes back to), default Sonic Classics' */
+    public static final String EXTRA_HOME = "s123home";
+
+    /**
+     * A standalone app's own pause screen in place of the sheet (set once in the game process, e.g. from the Application). When it is
+     * null, or show() returns null, the sheet is used as before.
+     */
+    public interface PauseSkin {
+        /** the pause screen over the game; the handle is closed when the game resumes or ends */
+        Handle show(Activity act, Control ctl);
+    }
+
+    public interface Handle {
+        void close();
+        /** Back / Start while the screen is up: true = handled by the screen (e.g. one page back), false = resume the game */
+        boolean back();
+    }
+
+    /** what a pause skin can do */
+    public interface Control {
+        void resume();
+        void restart();
+        void openMap();
+        /** back to the app's menu (the slot is saved) */
+        void quit();
+        Engine engine();
+        /** the slot of this run (-1 No save) */
+        int slot();
+        /** the act being played (A.I.R. zone/act), -1 unknown */
+        int zoneKey();
+        /** the run's slot setup, with the lead filled in */
+        SlotConfig config();
+    }
+
+    public static volatile PauseSkin skin;
     public static final int STATE_PAUSED = 1, STATE_ENDED = 2, STATE_STAGE = 4, STATE_COMPLETE = 8;
 
     /** the activity the pause sheet's "quit" returns to (the standalone apps name their own); the default is Sonic Classics' menu */
@@ -93,6 +128,7 @@ public final class GameMenuHost {
     private final MenuUi ui;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Sheet sheet;
+    private Handle custom;
     private boolean leaving, resumed = true, settingsOpen, intro, menusOnly;
     private int page; // in the pause sheet: 0 the pause page, 1 Options, 2 Settings (changed in place, the sheet stays)
     private long playStart = -1, playedMs;
@@ -131,6 +167,9 @@ public final class GameMenuHost {
         if (slot >= 0) Slots.setLast(a, g.id, slot);
     }
 
+    /** the engine takes a moment to act on a resume / restart / map request: until then it still reports paused, which must not reopen the pause screen */
+    private long quietUntil;
+
     private final Runnable poll = new Runnable() {
         @Override
         public void run() {
@@ -150,7 +189,7 @@ public final class GameMenuHost {
                 String w = engine.where();
                 if (w != null) lastAct = w;
             }
-            if (paused && sheet == null && !settingsOpen && !customUp) {
+            if (paused && sheet == null && custom == null && !customUp && !settingsOpen && SystemClock.uptimeMillis() >= quietUntil) {
                 stopClock();
                 showPause();
             } else if (!paused && resumed && !settingsOpen && playStart < 0) {
@@ -182,6 +221,10 @@ public final class GameMenuHost {
             backToMenu();
             return true;
         }
+        if (custom != null) {
+            if (!custom.back()) resume();
+            return true;
+        }
         if (customUp) {
             if (!customPause.back()) customResume();
             return true;
@@ -205,6 +248,10 @@ public final class GameMenuHost {
      */
     public boolean onStart() {
         if (intro) return false;
+        if (custom != null) {
+            if (!custom.back()) resume();
+            return true;
+        }
         if (customUp) {
             customResume();
             return true;
@@ -224,7 +271,7 @@ public final class GameMenuHost {
 
     /** the pause sheet (or its settings) is up */
     public boolean sheetOpen() {
-        return sheet != null || settingsOpen || customUp;
+        return sheet != null || custom != null || settingsOpen || customUp;
     }
 
     // ---------------------------------------------------------------- an app's own pause screen (CustomPause)
@@ -253,12 +300,14 @@ public final class GameMenuHost {
 
     /** Restart the act */
     public void customRestart() {
+        quietUntil = SystemClock.uptimeMillis() + 1500;
         customClose();
         engine.request(2);
     }
 
     /** the level map: the game resumes, the map takes over */
     public void customMap() {
+        quietUntil = SystemClock.uptimeMillis() + 1500;
         customClose();
         engine.openMap();
     }
@@ -341,6 +390,25 @@ public final class GameMenuHost {
     private void showPause() {
         capture();
         saveMeta();
+        PauseSkin sk = skin;
+        if (sk != null) {
+            try {
+                custom = sk.show(act, new Control() {
+                    @Override public void resume() { GameMenuHost.this.resume(); }
+                    @Override public void restart() { quietUntil = SystemClock.uptimeMillis() + 1500; closeCustom(); engine.request(2); }
+                    @Override public void openMap() { quietUntil = SystemClock.uptimeMillis() + 1500; closeCustom(); engine.openMap(); }
+                    @Override public void quit() { GameMenuHost.this.quit(); }
+                    @Override public Engine engine() { return engine; }
+                    @Override public int slot() { return slot; }
+                    @Override public int zoneKey() { return engine.zoneKey(); }
+                    @Override public SlotConfig config() { return currentConfig(); }
+                });
+            } catch (RuntimeException e) {
+                Log.w(TAG, "pause skin", e);
+                custom = null;
+            }
+            if (custom != null) return;
+        }
         if (customPause != null && !customUp) {
             try {
                 customUp = customPause.show(act, this);
@@ -392,10 +460,12 @@ public final class GameMenuHost {
         addButton("Resume", null, true, true, v -> resume());
         // the same four tiles in every game: Restart act, Map, Options, and a quick toggle
         View tRestart = tile(fam + "/starpost", "Restart act", null, engine.canRestart(), v -> {
+            quietUntil = SystemClock.uptimeMillis() + 1500;
             close();
             engine.request(2);
         });
         View tMap = tile(fam + "/sign", "Map", null, engine.hasMap(), v -> {
+            quietUntil = SystemClock.uptimeMillis() + 1500;
             close();
             engine.openMap();
         });
@@ -797,6 +867,13 @@ public final class GameMenuHost {
         if (sheet != null) sheet.close();
         sheet = null;
         customClose();
+        closeCustom();
+    }
+
+    private void closeCustom() {
+        Handle h = custom;
+        custom = null;
+        if (h != null) h.close();
     }
 
     private void resume() {
@@ -809,6 +886,7 @@ public final class GameMenuHost {
 
     private void resumeEngine() {
         sheet = null;
+        quietUntil = SystemClock.uptimeMillis() + 1000;
         engine.request(1);
     }
 
@@ -860,7 +938,8 @@ public final class GameMenuHost {
         }
         // back to the slots, or to Extras after an intro or a game's own menus (Sonic Mania menus)
         boolean toTab = intro || menusOnly;
-        Intent i = new Intent().setComponent(new ComponentName(act.getPackageName(), launcherClass))
+        String home = act.getIntent() != null ? act.getIntent().getStringExtra(EXTRA_HOME) : null;
+        Intent i = new Intent().setComponent(new ComponentName(act.getPackageName(), home != null ? home : launcherClass))
                 .putExtra(toTab ? "openTab" : "openSlots", toTab ? "extras" : game.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         try {
             act.startActivity(i);

@@ -201,6 +201,73 @@ jobs:
           compression-level: 0
 
   # ---------------------------------------------------------------- web builds
+  # ---------------------------------------------------------------- standalone Sonic 3 app (A.I.R. + its own menu)
+  s3app:
+    needs: air-data
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/android-sdk
+        with:
+          ndk: 29.0.14206865
+          packages: platforms;android-36 build-tools;36.0.0 cmake;3.22.1
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-
+      - uses: hendrikmuhs/ccache-action@v1.2.26
+        with:
+          key: s3app
+          max-size: 500M
+      - uses: actions/download-artifact@v8
+        with:
+          name: air-data
+          path: ${{ runner.temp }}/air-data
+      - name: Build APK
+        id: build
+        env:
+          KS_B64: ${{ secrets.S123_KEYSTORE_B64 }}
+          S123_KEYSTORE_PASS: ${{ secrets.S123_KEYSTORE_PASS }}
+          S123_KEY_ALIAS: ${{ vars.S123_KEY_ALIAS }}
+          S123_KEY_PASS: ${{ secrets.S123_KEY_PASS }}
+        run: |
+          set -eu
+          if [ -n "$KS_B64" ]; then
+            export S123_KEYSTORE="$RUNNER_TEMP/release.jks"
+            printf '%s' "$KS_B64" | base64 -d > "$S123_KEYSTORE"
+            trap 'rm -f "$S123_KEYSTORE"' EXIT
+            echo "signed=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::no signing secrets: signed with the debug key"
+            echo "signed=0" >> "$GITHUB_OUTPUT"
+          fi
+          AIR_PACKED="$RUNNER_TEMP/air-data" ABIS=arm64-v8a tools/build-s3app.sh
+      - name: Name, verify, guard
+        env:
+          S123_SIGNED: ${{ steps.build.outputs.signed }}
+        run: |
+          set -eu
+          ver=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" android/s3app/build.gradle)
+          sfx=; [ "$GITHUB_REF_TYPE" = tag ] || sfx=-${GITHUB_SHA::8}
+          [ "$S123_SIGNED" = 1 ] || sfx=$sfx-debugsigned
+          mkdir -p out
+          apk=out/sonic3-$ver$sfx.apk
+          mv "dist/sonic3-$ver.apk" "$apk"
+          tools/ci/check-apk.sh "$apk"
+          tools/ci/guard-no-game-data.sh "$apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: s3app-apk
+          path: out/*.apk
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  # ---------------------------------------------------------------- web builds
   rsdkv4-web:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -313,7 +380,7 @@ jobs:
 
   # ---------------------------------------------------------------- GitHub Release (tags only)
   release:
-    needs: [apk, skapp, rsdkv4-web, air-web]
+    needs: [apk, skapp, s3app, rsdkv4-web, air-web]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     permissions:
@@ -330,6 +397,10 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: out
+          name: s3app-apk
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
           pattern: '*-web'
           merge-multiple: true
       - name: Release
@@ -343,6 +414,7 @@ jobs:
           **Android**: `sonic-classics-*.apk`, the Sonic Classics app (`dev.awkto.sonic123`) with Sonic 1, Sonic 2, Sonic 3 & Knuckles, Sonic CD (on TimeFlash, with instant time travel) and Sonic Mania (on Mania Mobile; Plus content off unless you turn it on for a Plus `Data.rsdk`). Import your own game data in Settings > Game data: the `Data.rsdk` of Sonic 1 / Sonic 2, the `Sonic_Knuckles_wSonic3.bin` ROM, the `Data.rsdk` of Sonic CD (2011) and the `Data.rsdk` of Sonic Mania. The APK is for 64-bit ARM phones (arm64-v8a); Sonic 3 A.I.R.'s remastered soundtrack is not inside it: Extras > Remastered soundtrack downloads it, else the original music plays.
 
           **Android, Sonic & Knuckles only**: `sonicknuckles-*.apk`, a separate app (`dev.awkto.sonicknuckles`) that runs Sonic 3 A.I.R. with its own menu for Sonic & Knuckles; it installs next to Sonic Classics and asks for your `Sonic_Knuckles_wSonic3.bin` on first start.
+          **Android, Sonic 3 only**: `sonic3-*.apk`, a separate app (`dev.awkto.sonic3`) that runs Sonic 3 A.I.R. with its own menu; it installs next to Sonic Classics and asks for your `Sonic_Knuckles_wSonic3.bin` on first start.
 
           **Web** (`*-web-*.zip`): Sonic 1 / 2 and Sonic 3 & Knuckles as static files; serve them from any web server (`.wasm` as `application/wasm`). The pages ask for your game data. The remastered soundtrack is not included (A.I.R.'s options offer its own download).
 

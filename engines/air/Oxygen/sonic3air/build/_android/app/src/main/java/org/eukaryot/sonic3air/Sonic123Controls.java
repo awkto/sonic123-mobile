@@ -222,14 +222,18 @@ final class Sonic123Controls implements GamePadView.Host
 		MenuPrefs.set(activity, MenuPrefs.ZOOM, z);
 		Sonic123Menu.applyZoom(activity);
 	}
+	// Y: Super transform in mid-air / cancel. A standalone app hides it for a character that has no Super form
+	// (intent extra "s123noSuper", Sonic 3 app), or only shows it once all 7 Chaos Emeralds are in (S&K app flags)
 	@Override public boolean hasSuper()
 	{
+		if (activity.getIntent() != null && activity.getIntent().getBooleanExtra("s123noSuper", false))
+			return false;
 		if (!dev.awkto.sonic123.menu.GameMenuHost.noSuperButton)
 			return true;
 		if (!dev.awkto.sonic123.menu.GameMenuHost.superWithEmeralds)
 			return false;
 		try { return (Sonic123Native.getEmeralds() & 0x7f) == 0x7f; } catch (UnsatisfiedLinkError e) { return false; }	// all 7 Chaos Emeralds: the player can transform
-	}	// Y: Super transform in mid-air / cancel
+	}
 
 	@Override
 	public int state()
