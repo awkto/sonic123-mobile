@@ -37,6 +37,7 @@ public final class HostTest {
         migration();
         overflow();
         adoptAndCopy();
+        cdBossActs();
         System.out.println(checks + " checks, " + fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
     }
@@ -316,5 +317,22 @@ public final class HostTest {
         ok(Arrays.equals(AirSlotFile.read(AirSlotFile.file(air, "s3"), 6), d), "record + score block copy");
         AirSlotFile.clear(AirSlotFile.file(air, "s3"), 6);
         ok(!AirSlotFile.used(AirSlotFile.file(air, "s3"), 6), "clear");
+    }
+
+    /** #103 Sonic CD "Boss acts (act 3)": a switch where on = act 3 is played; it keeps the old stored no-boss value ("o.noBoss",
+     *  "1" = skip), so records and remembered defaults written by 1.2.0-rc1 and earlier read the same way */
+    static void cdBossActs() throws Exception {
+        PlayModes.Rule r = PlayModes.rule(PlayModes.NO_BOSS);
+        ok(r.label.startsWith("Boss acts"), "cd boss acts: the label names what the switch turns on (" + r.label + ")");
+        eq(r.ids[r.onIndex], "0", "cd boss acts: switch on stores the old no-boss value 0 (act 3 played)");
+        eq(r.ids[1 - r.onIndex], "1", "cd boss acts: switch off stores the old no-boss value 1 (act 3 skipped)");
+        File d = tmp();
+        Files.write(new File(d, "defaults-cd.json").toPath(), "{\"v\":1,\"mode\":\"classic\",\"o.noBoss\":\"1\"}".getBytes("UTF-8"));
+        SlotConfig old = SlotConfig.defaults("cd", d, 0);
+        ok(r.indexOf(old.get(PlayModes.NO_BOSS)) != r.onIndex, "cd boss acts: an old remembered no boss = 1 shows the switch off");
+        eq(EngineStart.newGame(old, 0, -1, null).cdSettings.get("NoBoss"), "true", "cd boss acts off: the new game asks TimeFlash for NoBoss");
+        SlotConfig fresh = SlotConfig.defaults("cd", tmp(), 0);
+        ok(r.indexOf(fresh.get(PlayModes.NO_BOSS)) == r.onIndex, "cd boss acts: on by default");
+        eq(EngineStart.newGame(fresh, 0, -1, null).cdSettings.get("NoBoss"), "false", "cd boss acts on: NoBoss false");
     }
 }

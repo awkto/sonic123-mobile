@@ -94,8 +94,9 @@ public final class PlayModes {
                 new String[] { "1", "0" }, new String[] { "On", "Off" }), 0),
         new Rule(SOUNDTRACK, "Soundtrack", "Sonic CD's Japanese / European or US music", 0, new String[] { "cd" },
                 new String[] { "jp", "us" }, new String[] { "JP / EU", "US" }),
-        sw(new Rule(NO_BOSS, "Bosses", "Off skips each zone's last act", 0, new String[] { "cd" },
-                new String[] { "0", "1" }, new String[] { "Play them", "No bosses" }), 0),
+        // stored as the old no-boss flag ("o.noBoss", TimeFlash's sidecar NoBoss=1): "0" = switch on = act 3 is played
+        sw(new Rule(NO_BOSS, "Boss acts (act 3)", "Off: act 2 leads straight to the next zone, act 3 and its boss are skipped", 0, new String[] { "cd" },
+                new String[] { "0", "1" }, new String[] { "Play them", "Skip them" }), 0),
         new Rule(SWAP, "Swap style", "Who you can switch to while playing", 0, new String[] { "mania" },
                 new String[] { "none", "free", "encore" }, new String[] { "None", "Free swap", "Encore swap" }),
     };
