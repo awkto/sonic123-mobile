@@ -206,7 +206,7 @@ index 2b429aa..1be24cd 100644
      RETRO_USING_OPENGL=$<BOOL:${RETRO_USE_HW_RENDER}>
      RETRO_USE_SDL${RETRO_SDL_VERSION}=1
 diff --git a/engine/RSDKv3/Drawing.cpp b/engine/RSDKv3/Drawing.cpp
-index 020edc5..39b7d86 100644
+index a4f46bf..d81b3de 100644
 --- a/engine/RSDKv3/Drawing.cpp
 +++ b/engine/RSDKv3/Drawing.cpp
 @@ -1251,7 +1251,8 @@ void SetFullScreen(bool fs)
@@ -238,7 +238,7 @@ index 020edc5..39b7d86 100644
      SDL_RenderSetLogicalSize(Engine.renderer, SCREEN_XSIZE, SCREEN_YSIZE);
      Engine.screenBuffer = SDL_CreateTexture(Engine.renderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING, SCREEN_XSIZE, SCREEN_YSIZE);
 diff --git a/engine/RSDKv3/RetroEngine.cpp b/engine/RSDKv3/RetroEngine.cpp
-index 11230a5..6af5f56 100644
+index 01103f2..a506d17 100644
 --- a/engine/RSDKv3/RetroEngine.cpp
 +++ b/engine/RSDKv3/RetroEngine.cpp
 @@ -465,6 +465,7 @@ void RetroEngine::Run()
@@ -259,7 +259,7 @@ index 11230a5..6af5f56 100644
  #if RETRO_PLATFORM == RETRO_ANDROID && !RETRO_USE_ORIGINAL_CODE
          TF_AndroidPoll(); // mode / transition picked on the Android settings page
  #endif
-@@ -1528,6 +1532,8 @@ void RetroEngine::Callback(int callbackID)
+@@ -1533,6 +1537,8 @@ void RetroEngine::Callback(int callbackID)
          case CALLBACK_PAUSE_REQUESTED: // PC/Mobile = Pause Requested (Mobile uses in-game menu, PC does as well if devMenu is active)
              if (TF_SkipOwnsStart()) // #48: this Start skips the act end
                  break;
@@ -269,7 +269,7 @@ index 11230a5..6af5f56 100644
              stageMode = STAGEMODE_PAUSED;
              PauseSound();
 diff --git a/engine/RSDKv3/Scene.cpp b/engine/RSDKv3/Scene.cpp
-index 05bc8ca..e60d198 100644
+index 6d76a10..94769fa 100644
 --- a/engine/RSDKv3/Scene.cpp
 +++ b/engine/RSDKv3/Scene.cpp
 @@ -280,7 +280,7 @@ void ProcessStage(void)
@@ -282,7 +282,7 @@ index 05bc8ca..e60d198 100644
                  PauseSound();
              }
 diff --git a/engine/RSDKv3/TFAndroid.cpp b/engine/RSDKv3/TFAndroid.cpp
-index 6bd0ebb..dcde0d0 100644
+index b46c35c..fdb4bb5 100644
 --- a/engine/RSDKv3/TFAndroid.cpp
 +++ b/engine/RSDKv3/TFAndroid.cpp
 @@ -205,57 +205,57 @@ void TF_AndroidPoll()
@@ -375,10 +375,10 @@ index 6bd0ebb..dcde0d0 100644
  #endif
  
 diff --git a/engine/RSDKv3/TFFast.cpp b/engine/RSDKv3/TFFast.cpp
-index 7532042..da47179 100644
+index d9dfd03..685ba50 100644
 --- a/engine/RSDKv3/TFFast.cpp
 +++ b/engine/RSDKv3/TFFast.cpp
-@@ -150,9 +150,9 @@ void TF_FastPoll()
+@@ -245,12 +245,12 @@ void TF_FastPoll()
  #if RETRO_PLATFORM == RETRO_ANDROID
  extern "C" {
  // #33: 2 / 3 / 4 / 6 (the >> button itself is TF_TOUCH_FF in the touch mask)
@@ -387,6 +387,11 @@ index 7532042..da47179 100644
  // #32: 1 on, 0 off
 -JNIEXPORT void JNICALL Java_dev_awkto_timeflash_GameActivity_nativeSetSkipActEnd(JNIEnv *, jclass, jint on) { tfReqSkip.store(on ? 1 : 0); }
 +JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetSkipActEnd)(JNIEnv *, jclass, jint on) { tfReqSkip.store(on ? 1 : 0); }
+ // on-screen skip: TF_SKIP_* now (polled by the controls), and the skip itself
+-JNIEXPORT jint JNICALL Java_dev_awkto_timeflash_GameActivity_nativeSkipKind(JNIEnv *, jclass) { return TF_SkipKind(); }
+-JNIEXPORT void JNICALL Java_dev_awkto_timeflash_GameActivity_nativeSkip(JNIEnv *, jclass) { TF_SkipRequest(); }
++JNIEXPORT jint JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSkipKind)(JNIEnv *, jclass) { return TF_SkipKind(); }
++JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSkip)(JNIEnv *, jclass) { TF_SkipRequest(); }
  }
  #endif
  
@@ -497,10 +502,10 @@ index 13239b5..1040c01 100644
  MAPJNI(jboolean, nativeInStage)(JNIEnv *, jclass) { return tf_map_in_stage() ? JNI_TRUE : JNI_FALSE; } // #51
  MAPJNI(jstring, nativeOpen)(JNIEnv *env, jclass) { return env->NewStringUTF(tf_map_open()); }
 diff --git a/engine/RSDKv3/TimeFlash.hpp b/engine/RSDKv3/TimeFlash.hpp
-index b273928..fbd32a1 100644
+index c801bae..60c046d 100644
 --- a/engine/RSDKv3/TimeFlash.hpp
 +++ b/engine/RSDKv3/TimeFlash.hpp
-@@ -374,6 +374,32 @@ void TF_FrontOnSaveWrite();      // WriteSaveRAMData succeeded: the sidecar fiel
+@@ -388,6 +388,32 @@ void TF_FrontOnSaveWrite();      // WriteSaveRAMData succeeded: the sidecar fiel
  bool TF_FrontSlotActive();       // a game started from a save slot is running (its mode is locked)
  void TF_FrontBackKey(bool mayQuit); // the Android Back key: the menus' back, quit on the title, settings elsewhere
  bool TF_AtomicReplace(const char *tmp, const char *path); // rename over (atomic save writes)

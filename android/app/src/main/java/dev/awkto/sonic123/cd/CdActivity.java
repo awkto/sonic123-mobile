@@ -24,6 +24,8 @@ import org.libsdl.app.SDLActivity;
 
 import dev.awkto.sonic123.LauncherActivity;
 import dev.awkto.sonic123.Prefs;
+import dev.awkto.sonic123.games.CdMenuActivity;
+import dev.awkto.sonic123.games.ClassicsCdHost;
 import dev.awkto.sonic123.menu.Art;
 import dev.awkto.sonic123.menu.GameDef;
 import dev.awkto.sonic123.menu.GameMenuHost;
@@ -69,6 +71,10 @@ public class CdActivity extends SDLActivity {
     public static native void nativeSkip();    // skip it: the game's own Start skip (never a pause), or run through the title card
     public static native void nativeSetZoom(int level);
     public static native void nativeBackKey(boolean mayQuit);
+    // the game's own pause menu, for the launcher's three-page pause (TFPause.cpp)
+    public static native void nativePauseInfo(int[] out);
+    public static native void nativePauseSelect(int button); // 0 continue, 1 restart, 2 exit
+    public static native void nativeSetPausePanel(int on);   // 0: the app draws the pause screen, the game's list is hidden
     public static native void nativeQuit();
     // the app's menu (S123Cd.cpp)
     public static native int nativeMenuState();
@@ -83,6 +89,19 @@ public class CdActivity extends SDLActivity {
     static final int PORTRAIT_GAME_WIDTH = 320;
     private TouchControlsView padPortrait, padLandscape;
     private GameMenuHost menuHost;
+    /**
+     * True in the Sonic CD launcher (not the Classics CD card): the pause is TimeFlash's three-page one (library PauseOverlay,
+     * its Options and Sound pages write the launcher's own prefs, menu.cd) over the game's own pause logic; the card keeps
+     * Classics' pause sheet. Per process (":cd"), read by ClassicsCdHost.usesLibraryPause().
+     */
+    public static volatile boolean libraryPause;
+    private boolean libPause, returning, panelOff;
+    private dev.awkto.timeflash.LibraryPause lib;
+    private View pauseView;
+    private final int[] pauseInfo = new int[9];
+    private String lMode, lTrans, lSpeed, lOst, lSpin, lCam, lJs;
+    private int lJv, lMv, lSv, lFF, lZoom;
+    private boolean lSkip;
     private MapOverlayView mapOverlay;
     private GameRoot root;
     private boolean portraitLayout, layoutKnown, restored, settingsOpen;
@@ -121,7 +140,10 @@ public class CdActivity extends SDLActivity {
         if (start == null) start = "";
         boolean classic = in.getBooleanExtra(EXTRA_CLASSIC, false);
         if (restored) start = continueForm(start); // recreated by the system: the same game again, not started over
-        boolean appMenu = !classic && in.getStringExtra(GameMenuHost.EXTRA_GAME) != null;
+        libPause = !classic && ClassicsCdHost.SCOPE.equals(in.getStringExtra(GameMenuHost.EXTRA_SCOPE));
+        libraryPause = libPause;
+        // the launcher: the game's own pause menu runs (AppMenu off) and the library pause screen is drawn over it
+        boolean appMenu = !classic && !libPause && in.getStringExtra(GameMenuHost.EXTRA_GAME) != null;
         int o = Prefs.orientation(this);
         boolean portraitStart = o == 1 || (o == 0 && getResources().getConfiguration().orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE);
         CdFiles.prepare(this, start, in.getIntExtra(EXTRA_PLAYER, 0), appMenu, classic, portraitStart ? PORTRAIT_GAME_WIDTH : 424,
@@ -158,6 +180,10 @@ public class CdActivity extends SDLActivity {
     }
 
     private void rememberApplied() {
+        if (libPause) {
+            rememberLib();
+            return;
+        }
         appliedZoom = MenuPrefs.get(this, MenuPrefs.ZOOM);
         appliedFF = MenuPrefs.ffSpeed(this);
         appliedSkip = MenuPrefs.get(this, MenuPrefs.SKIP);
@@ -172,6 +198,10 @@ public class CdActivity extends SDLActivity {
 
     /** the settings changed in a settings sheet (or in the menu while the game was in the background), applied live */
     private void applyFeaturePrefs() {
+        if (libPause) {
+            applyLibPrefs();
+            return;
+        }
         try {
             int z = MenuPrefs.get(this, MenuPrefs.ZOOM);
             if (z != appliedZoom) nativeSetZoom(z);
@@ -201,6 +231,54 @@ public class CdActivity extends SDLActivity {
         applyPadStyle();
     }
 
+    // ---- the launcher's own settings (the library's Prefs, file menu.cd): what its Options and Sound pages change
+    private void rememberLib() {
+        lMode = dev.awkto.timeflash.Prefs.mode(this);
+        lTrans = dev.awkto.timeflash.Prefs.transition(this);
+        lSpeed = dev.awkto.timeflash.Prefs.transitionSpeed(this);
+        lOst = dev.awkto.timeflash.Prefs.soundtrack(this);
+        lSpin = dev.awkto.timeflash.Prefs.spindash(this);
+        lCam = dev.awkto.timeflash.Prefs.camera(this);
+        lJs = dev.awkto.timeflash.Prefs.jumpSound(this);
+        lJv = dev.awkto.timeflash.Prefs.jumpVolume(this);
+        lMv = dev.awkto.timeflash.Prefs.musicVolume(this);
+        lSv = dev.awkto.timeflash.Prefs.sfxVolume(this);
+        lFF = dev.awkto.timeflash.Prefs.ffSpeed(this);
+        lZoom = dev.awkto.timeflash.Prefs.zoom(this);
+        lSkip = dev.awkto.timeflash.Prefs.skipActEnd(this);
+    }
+
+    /** as TimeFlash's GameActivity.applyPrefs: only what changed, live */
+    private void applyLibPrefs() {
+        try {
+            String m = dev.awkto.timeflash.Prefs.mode(this), t = dev.awkto.timeflash.Prefs.transition(this);
+            String sp = dev.awkto.timeflash.Prefs.transitionSpeed(this), st = dev.awkto.timeflash.Prefs.soundtrack(this);
+            String sd = dev.awkto.timeflash.Prefs.spindash(this), cam = dev.awkto.timeflash.Prefs.camera(this);
+            String js = dev.awkto.timeflash.Prefs.jumpSound(this);
+            if (!m.equals(lMode)) nativeSetGameMode(dev.awkto.timeflash.Prefs.modeEngineId(m));
+            if (!t.equals(lTrans)) nativeSetTransitionPool(dev.awkto.timeflash.Prefs.transitionMask(t));
+            if (!sp.equals(lSpeed)) nativeSetTransitionSpeed(dev.awkto.timeflash.Prefs.speedEngineId(sp));
+            if (!st.equals(lOst)) nativeSetSoundtrack("us".equals(st) ? 1 : 0);
+            if (!sd.equals(lSpin)) nativeSetSpindash("classic".equals(sd) ? 1 : 0);
+            if (!cam.equals(lCam)) nativeSetCameraStyle("mania".equals(cam) ? 1 : 0);
+            if (!js.equals(lJs)) nativeSetJumpSound(dev.awkto.timeflash.Prefs.jumpSoundEngineId(js));
+            int jv = dev.awkto.timeflash.Prefs.jumpVolume(this), mv = dev.awkto.timeflash.Prefs.musicVolume(this);
+            int sv = dev.awkto.timeflash.Prefs.sfxVolume(this), ff = dev.awkto.timeflash.Prefs.ffSpeed(this);
+            int z = dev.awkto.timeflash.Prefs.zoom(this);
+            boolean skip = dev.awkto.timeflash.Prefs.skipActEnd(this);
+            if (jv != lJv) nativeSetJumpVolume(jv);
+            if (mv != lMv) nativeSetMusicVolume(mv);
+            if (sv != lSv) nativeSetSfxVolume(sv);
+            if (ff != lFF) nativeSetFastForwardSpeed(ff);
+            if (z != lZoom) nativeSetZoom(z);
+            if (skip != lSkip) nativeSetSkipActEnd(skip ? 1 : 0);
+        } catch (UnsatisfiedLinkError e) {
+            Log.e(TAG, "cd: engine bridge missing", e);
+        }
+        rememberLib();
+        applyPadStyle();
+    }
+
     /** the sliders of all games (music / SFX volume, percent): only once the player has moved them */
     private void applyVolumes() {
         try {
@@ -214,7 +292,7 @@ public class CdActivity extends SDLActivity {
     private void applyPadStyle() {
         if (padPortrait != null) padPortrait.reloadPrefs();
         if (padLandscape != null) padLandscape.reloadPrefs();
-        int z = MenuPrefs.get(this, MenuPrefs.ZOOM);
+        int z = libPause ? dev.awkto.timeflash.Prefs.zoom(this) : MenuPrefs.get(this, MenuPrefs.ZOOM);
         if (padPortrait != null) padPortrait.setZoom(z, this::cycleZoom);
         if (padLandscape != null) padLandscape.setZoom(z, this::cycleZoom);
     }
@@ -252,7 +330,7 @@ public class CdActivity extends SDLActivity {
                 if (dc != null) cutoutTop = dc.getSafeInsetTop();
             }
             requestLayout();
-            for (int i = 3; i < getChildCount(); i++) getChildAt(i).dispatchApplyWindowInsets(in);
+            for (int i = extraFrom(); i < getChildCount(); i++) getChildAt(i).dispatchApplyWindowInsets(in);
             return in;
         }
 
@@ -287,7 +365,11 @@ public class CdActivity extends SDLActivity {
                 gw = iw;
                 gh = ih;
             }
-            for (int i = 3; i < getChildCount(); i++) getChildAt(i).measure(full, fullH);
+            if (pauseView != null) { // the launcher's pause: the controls' place under the game, the left half in landscape
+                if (portrait) pauseView.measure(inner, MeasureSpec.makeMeasureSpec(ih - gh, MeasureSpec.EXACTLY));
+                else pauseView.measure(MeasureSpec.makeMeasureSpec(iw * 52 / 100, MeasureSpec.EXACTLY), innerH);
+            }
+            for (int i = extraFrom(); i < getChildCount(); i++) getChildAt(i).measure(full, fullH);
             if (portrait != portraitLayout || !layoutKnown) setPortrait(portrait);
             screenWidthFor(portrait, gw, gh);
         }
@@ -306,8 +388,18 @@ public class CdActivity extends SDLActivity {
                 pad.layout(0, 0, 0, 0);
                 over.layout(x, y, x + over.getMeasuredWidth(), y + over.getMeasuredHeight());
             }
-            for (int i = 3; i < getChildCount(); i++) getChildAt(i).layout(0, 0, r - l, b - t);
+            if (pauseView != null) {
+                if (portraitLayout) {
+                    int py = y + game.getMeasuredHeight();
+                    pauseView.layout(x, py, x + pauseView.getMeasuredWidth(), py + pauseView.getMeasuredHeight());
+                } else {
+                    pauseView.layout(x, y, x + pauseView.getMeasuredWidth(), y + pauseView.getMeasuredHeight());
+                }
+            }
+            for (int i = extraFrom(); i < getChildCount(); i++) getChildAt(i).layout(0, 0, r - l, b - t);
         }
+
+        private int extraFrom() { return pauseView != null ? 4 : 3; }
     }
 
     /** the engine's screen width for the game surface's shape: 320 (4:3) in portrait, up to 424 (TimeFlash's wide) in landscape */
@@ -341,15 +433,94 @@ public class CdActivity extends SDLActivity {
         setContentView(root);
         root.addView(sdl);
         TouchControlsView.setEmbed(padHost);
-        padPortrait = new TouchControlsView(this, false, () -> openSettings(null));
+        padPortrait = new TouchControlsView(this, false, this::gear);
         root.addView(padPortrait);
-        padLandscape = new TouchControlsView(this, true, () -> openSettings(null));
+        padLandscape = new TouchControlsView(this, true, this::gear);
         root.addView(padLandscape);
         padPortrait.setOpenMap(this::openMap);
         padLandscape.setOpenMap(this::openMap);
         applyPadStyle();
         if (mSurface != null) mSurface.requestFocus();
-        menuHost = GameMenuHost.attach(this, mSurface, new MenuEngine());
+        if (libPause) {
+            lib = new dev.awkto.timeflash.LibraryPause(this, libActions());
+            pauseView = lib.view();
+            root.addView(pauseView); // placed by GameRoot: under the game in portrait, the left half in landscape
+        } else {
+            menuHost = GameMenuHost.attach(this, mSurface, new MenuEngine());
+        }
+    }
+
+    /** the gear: the launcher opens the pause (its Options page is the settings), the card the settings sheet */
+    private void gear() {
+        if (libPause) pressStart();
+        else openSettings(null);
+    }
+
+    /** a tap on the game's own Start: opens its pause menu, which the library pause screen then shows */
+    private void pressStart() {
+        try {
+            nativeSetTouchPad(TF_START);
+            handler.postDelayed(() -> {
+                try {
+                    nativeSetTouchPad(0);
+                } catch (UnsatisfiedLinkError ignored) {
+                }
+            }, 120);
+        } catch (UnsatisfiedLinkError ignored) {
+        }
+    }
+
+    private dev.awkto.timeflash.LibraryPause.Actions libActions() {
+        return new dev.awkto.timeflash.LibraryPause.Actions() {
+            @Override public void pick(int b) {
+                try {
+                    nativePauseSelect(b);
+                } catch (UnsatisfiedLinkError e) {
+                    Log.e(TAG, "cd: pause bridge missing", e);
+                }
+            }
+            @Override public boolean hasMap() {
+                try { return MapNative.nativeInStage(); } catch (UnsatisfiedLinkError e) { return false; }
+            }
+            @Override public void map() { openMap(); }
+            @Override public void apply() { applyLibPrefs(); }
+        };
+    }
+
+    /** polled on the UI thread while the activity is resumed: the game's pause menu -> the library pause screen */
+    private final Runnable pausePoller = new Runnable() {
+        @Override public void run() {
+            try {
+                if (!panelOff) {
+                    nativeSetPausePanel(0);
+                    panelOff = true;
+                }
+                nativePauseInfo(pauseInfo);
+                if (lib != null && mapOverlay == null) {
+                    boolean was = lib.visible();
+                    lib.update(pauseInfo);
+                    if (was && !lib.visible() && mSurface != null) mSurface.requestFocus(); // closed: keys go to the game again
+                }
+            } catch (UnsatisfiedLinkError e) {
+                return;
+            }
+            handler.postDelayed(this, 100);
+        }
+    };
+
+    /** the launcher's game ends (Exit in the pause, the game's own quit): back to the launcher's menu, as the card's sheet does */
+    @Override
+    public void finish() {
+        if (libPause && !returning && !SDLActivity.mBrokenLibraries) {
+            returning = true;
+            try {
+                startActivity(new Intent().setComponent(new android.content.ComponentName(getPackageName(), CdMenuActivity.class.getName()))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+            } catch (Exception e) {
+                Log.w(TAG, "cd: menu", e);
+            }
+        }
+        super.finish();
     }
 
     // ---------------------------------------------------------------- the controls
@@ -357,7 +528,7 @@ public class CdActivity extends SDLActivity {
     private final TouchControlsView.Embed padHost = new TouchControlsView.Embed() {
         @Override public int opacity(Context c) { return Math.round(Prefs.OPACITIES[Prefs.controlOpacity(c)] * 100); }
         @Override public boolean haptics(Context c) { return Prefs.haptics(c); }
-        @Override public int ffSpeed(Context c) { return MenuPrefs.ffSpeed(c); }
+        @Override public int ffSpeed(Context c) { return libPause ? dev.awkto.timeflash.Prefs.ffSpeed(c) : MenuPrefs.ffSpeed(c); }
         @Override public boolean onStart() { return menuHost != null && menuHost.onStart(); }
         /** the SKIP pill (polled ~4 Hz by the controls): hidden while the app's pause sheet has the parked loop */
         @Override public int skipKind() {
@@ -374,13 +545,15 @@ public class CdActivity extends SDLActivity {
 
     /** the zoom button on the controls: the next of the three levels, at once and for the next start */
     private void cycleZoom() {
-        int z = (MenuPrefs.get(this, MenuPrefs.ZOOM) + 1) % 3;
-        MenuPrefs.set(this, MenuPrefs.ZOOM, z);
+        int z = ((libPause ? dev.awkto.timeflash.Prefs.zoom(this) : MenuPrefs.get(this, MenuPrefs.ZOOM)) + 1) % 3;
+        if (libPause) dev.awkto.timeflash.Prefs.set(this, "zoom", String.valueOf(z));
+        else MenuPrefs.set(this, MenuPrefs.ZOOM, z);
         try {
             nativeSetZoom(z);
         } catch (UnsatisfiedLinkError ignored) {
         }
         appliedZoom = z;
+        lZoom = z;
         applyPadStyle();
     }
 
@@ -515,6 +688,13 @@ public class CdActivity extends SDLActivity {
             return true;
         }
         if (settingsOpen && k == KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(e);
+        if (libPause && (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_BUTTON_START) && lib != null) {
+            // the library pause: Back is one page back (Pause: resume); with it closed Back opens it, Start is the game's own
+            if (k == KeyEvent.KEYCODE_BACK) {
+                if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled() && !lib.back()) pressStart();
+                return true;
+            }
+        }
         if (menuHost != null && menuHost.dispatchKey(e)) return true; // Back opens / closes the pause sheet
         if (menuHost == null && k == KeyEvent.KEYCODE_BACK) { // the classic menus: back in the menus, quit on the title
             if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) {
@@ -541,6 +721,7 @@ public class CdActivity extends SDLActivity {
 
     @Override
     protected void onPause() {
+        handler.removeCallbacks(pausePoller);
         releasePads();
         if (menuHost != null && !isFinishing()) {
             try {
@@ -566,6 +747,11 @@ public class CdActivity extends SDLActivity {
             else resumeNativeThread();
         }
         if (menuHost != null) menuHost.onResume();
+        if (libPause) {
+            handler.removeCallbacks(pausePoller);
+            handler.postDelayed(pausePoller, 100);
+            if (lib != null) lib.refresh();
+        }
     }
 
     @Override
