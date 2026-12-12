@@ -38,8 +38,23 @@ public final class HostTest {
         overflow();
         adoptAndCopy();
         launchPick();
+        skPlaces();
         System.out.println(checks + " checks, " + fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
+    }
+
+    static void skPlaces() throws Exception {
+        File air = tmp(), meta = tmp();
+        eq(Arrays.toString(S3kSlots.placesFor(air, meta, "sk")), "[0, 1, 2, 3, 4, 5, 6, 7]", "fresh: all places free for sk");
+        S3kSlots.setOwner(meta, 1, "s3k");
+        S3kSlots.setOwner(meta, 2, "sk");
+        S3kSlots.setOwner(meta, 5, "s3");
+        eq(Arrays.toString(S3kSlots.placesFor(air, meta, "sk")), "[0, 2, 3, 4, 6, 7]", "owned by another cartridge are skipped");
+        AirSlotFile.write(AirSlotFile.file(air, "s3"), 4, rec(0, 0, 0, 3));
+        eq(Arrays.toString(S3kSlots.placesFor(air, meta, "sk")), "[0, 2, 3, 6, 7]", "a free place with another cartridge's save is skipped");
+        eq(Arrays.toString(S3kSlots.placesFor(air, meta, "s3k")), "[0, 1, 3, 6, 7]", "s3k: own and free places");
+        S3kSlots.setOwner(meta, 3, "sk");
+        eq(Arrays.toString(S3kSlots.placesFor(air, meta, "sk")), "[0, 2, 3, 6, 7]", "claiming a free place keeps the list");
     }
 
     static void launchPick() {

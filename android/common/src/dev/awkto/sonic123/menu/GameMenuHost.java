@@ -66,6 +66,8 @@ public final class GameMenuHost {
         Engine engine();
         /** the slot of this run (-1 No save) */
         int slot();
+        /** who plays ("Sonic", "Knuckles"), null unknown */
+        default String who() { return null; }
         /** the act being played (A.I.R. zone/act), -1 unknown */
         int zoneKey();
         /** the run's slot setup, with the lead filled in */
@@ -444,6 +446,7 @@ public final class GameMenuHost {
                     @Override public void quit() { GameMenuHost.this.quit(); }
                     @Override public Engine engine() { return engine; }
                     @Override public int slot() { return slot; }
+                    @Override public String who() { return GameMenuHost.this.who(); }
                     @Override public int zoneKey() { return engine.zoneKey(); }
                     @Override public SlotConfig config() { return currentConfig(); }
                 });

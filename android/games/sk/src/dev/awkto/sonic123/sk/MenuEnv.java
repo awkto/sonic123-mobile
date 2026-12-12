@@ -15,12 +15,24 @@ import java.io.File;
  * The shared code has no R references and no package or action strings of its own.
  */
 public interface MenuEnv {
-    /** Maps a menu slot to the engine's slot (the save file layout). The identity for the standalone app. */
+    /**
+     * Maps the menu's eight slots onto the places of the engine's slot file; -1 = the slot has no place (it shows empty and cannot be
+     * started). The identity for the standalone app; Sonic Classics shares the places with its Sonic 3 &amp; Knuckles card.
+     */
     interface SlotAdapter {
-        int engineSlot(int menuSlot);
+        int engineSlot(Context c, int menuSlot);
+
+        /** the menu slot that shows a place, -1 = none */
+        int menuSlot(Context c, int place);
+
+        /** a new game starts in this place: take it over (Classics: the slot map owner) */
+        default void claim(Context c, int place) {}
     }
 
-    SlotAdapter IDENTITY = s -> s;
+    SlotAdapter IDENTITY = new SlotAdapter() {
+        @Override public int engineSlot(Context c, int s) { return s; }
+        @Override public int menuSlot(Context c, int p) { return p; }
+    };
 
     /** the Sonic &amp; Knuckles ROM file (A.I.R. looks for it in the app's external files dir) */
     File rom(Context c);
@@ -35,6 +47,9 @@ public interface MenuEnv {
     ComponentName launcher(Context c);
 
     SlotAdapter slotAdapter();
+
+    /** the id of the pause skin registered in the game process (GameMenuHost.registerSkin), or null when the host sets the statics */
+    default String skinId() { return null; }
 
     /** the app's name as the menu shows it (licence text) */
     String appLabel();

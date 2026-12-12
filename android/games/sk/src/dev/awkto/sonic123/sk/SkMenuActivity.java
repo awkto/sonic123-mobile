@@ -101,7 +101,8 @@ public abstract class SkMenuActivity extends Activity {
         if (a == null || !SkPaths.artReady(this)) return;
         if (env().actionContinue(this).equals(a)) {
             int s = SkState.last(this);
-            if (s >= 0) play(SkState.continueLaunch(this, s), s, who(s));
+            int pl = SkState.place(this, s);
+            if (s >= 0 && pl >= 0) play(SkState.continueLaunch(this, pl), pl, who(s));
         } else js("window.__go&&window.__go('saves')");
     }
 
@@ -201,13 +202,17 @@ public abstract class SkMenuActivity extends Activity {
     }
 
     // ---------------------------------------------------------------- starting the game
+    /** slot: the engine place (-1 No save) */
     private void play(EngineStart.Launch l, int slot, String who) {
         SkState.volumes(this, l);
         killGame();
         Intent i = new Intent(this, GameActivity.class)
-                .putExtra(GameMenuHost.EXTRA_GAME, SkPaths.GAME).putExtra(GameMenuHost.EXTRA_SLOT, slot >= 0 ? env().slotAdapter().engineSlot(slot) : slot)
+                .putExtra(GameMenuHost.EXTRA_GAME, SkPaths.GAME).putExtra(GameMenuHost.EXTRA_SLOT, slot)
                 .putExtra(GameMenuHost.EXTRA_ARGS, l.argv()).putExtra(GameMenuHost.EXTRA_WHO, who)
+                .putExtra(GameMenuHost.EXTRA_RETURN, env().launcher(this).getClassName())
+                .putExtra(GameMenuHost.EXTRA_NO_SUPER_BUTTON, true).putExtra(GameMenuHost.EXTRA_SUPER_EMERALDS, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        if (env().skinId() != null) i.putExtra(GameMenuHost.EXTRA_SKIN, env().skinId());
         if (slot >= 0) Slots.setLast(this, SkPaths.GAME, slot);
         startActivity(i);
     }
@@ -256,12 +261,13 @@ public abstract class SkMenuActivity extends Activity {
             case "import": ui.post(this::pickRom); return null;
             case "exit": ui.post(this::finish); return null;
             case "continue": {
-                int s = a.getInt("slot");
-                ui.post(() -> play(SkState.continueLaunch(this, s), s, who(s)));
+                int s = a.getInt("slot"), pl = SkState.place(this, s);
+                if (pl >= 0) ui.post(() -> play(SkState.continueLaunch(this, pl), pl, who(s)));
                 return null;
             }
             case "newgame": {
-                int s = a.getInt("slot"), ch = engineChar(a.optString("ch"));
+                int s = SkState.place(this, a.getInt("slot")), ch = engineChar(a.optString("ch"));
+                if (s < 0) return null; // no place for this menu slot: never start it as No save
                 ui.post(() -> play(SkState.newLaunch(this, s, ch), s, ch == 3 ? "Knuckles" : "Sonic"));
                 return null;
             }
@@ -278,11 +284,11 @@ public abstract class SkMenuActivity extends Activity {
                 return null;
             }
             case "delete": {
-                int s = a.getInt("slot");
-                Slots.delete(this, SkState.game(), s);
+                int s = SkState.place(this, a.getInt("slot"));
+                if (s >= 0) Slots.delete(this, SkState.game(), s);
                 return null;
             }
-            case "opt": SkState.setOption(this, a.getString("k"), a.get("v").toString(), a.optInt("slot", -2)); return null;
+            case "opt": SkState.setOption(this, a.getString("k"), a.get("v").toString(), SkState.place(this, a.optInt("slot", -2))); return null;
             case "optslot": return null;
             case "shortcut": ui.post(() -> { if (!env().pinShortcut(this)) js("window.toast&&0"); }); return null;
             case "soundtrack": {

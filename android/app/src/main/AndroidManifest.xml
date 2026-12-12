@@ -56,6 +56,16 @@
             </intent-filter>
         </activity>
 
+        <!-- a game's menu hosted in Classics (games/<id>): its own task and label, main process; a debug build exports it for adb -->
+        <activity
+            android:name=".games.SkMenuActivity"
+            android:label="Sonic &amp; Knuckles"
+            android:taskAffinity="${applicationId}.g.sk"
+            android:exported="${gameMenusExported}"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode" />
+
         <activity
             android:name=".RsdkActivity"
             android:process=":rsdk"
