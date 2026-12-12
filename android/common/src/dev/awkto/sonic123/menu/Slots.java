@@ -244,10 +244,11 @@ public final class Slots {
     }
 
     /** Sonic 3 & Knuckles card: build the slot map on the first start after the update (nothing is deleted) and show 8 places when
-     *  a save needs one beyond the fourth */
+     *  a save needs one beyond the fourth. Only at that migration: afterwards the player's choice of 4 stays (the saves in places
+     *  5-8 are kept, just not listed) */
     public static S3kSlots.Result migrate(Context c) {
         S3kSlots.Result r = S3kSlots.ensure(airDir(c), metaDir(c), thumbDir(c));
-        if (r.needs8 && MenuPrefs.get(c, MenuPrefs.SLOTS) != 1) MenuPrefs.set(c, MenuPrefs.SLOTS, 1);
+        if (r.migrated && r.needs8 && MenuPrefs.get(c, MenuPrefs.SLOTS) != 1) MenuPrefs.set(c, MenuPrefs.SLOTS, 1);
         return r;
     }
 
