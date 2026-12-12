@@ -66,6 +66,21 @@
             android:screenOrientation="portrait"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode" />
 
+        <!-- the drawer entry of a hosted game (Launchers.sync turns it on once the game's data is imported and not hidden);
+             it opens the game's menu in its own task. Disabled by default; the label differs from the standalone app's. -->
+        <activity-alias
+            android:name=".g.SkLauncher"
+            android:targetActivity=".games.SkMenuActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/launcher_sk"
+            android:icon="@drawable/ic_g_sk">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <activity
             android:name=".RsdkActivity"
             android:process=":rsdk"
