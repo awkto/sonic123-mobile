@@ -312,6 +312,12 @@ Sonic CD's fixes and features belong in TimeFlash; this app pins a TimeFlash rel
   The engine part is TimeFlash PR #58.
   Not skippable: the time travel (TimeFlash's instant swap and transition, or the original warp, where the player still steers),
   the Stardust Speedway 3 Amy / Metal Sonic scene and the game's ending scenes (scripted).
+- **Zoom out in the vertical wraps** (`engines/timeflash-patches/0004-zoom-vertical-wrap.patch`): Tidal Tempest 2 and 3 have
+  shafts that loop. Their scripts move Sonic and the camera up 2048 lines once the top of the view is past 2047, but a zoomed
+  (taller) view stopped at the stage's bottom boundary before that, so Sonic fell through and died. While zoomed in such a section
+  the engine lets the camera go as low as at the default size and draws the foreground past the layout's end from the loop's
+  start, so the wrap fires where it always did and is seamless; the scripts and the death boundary are untouched. TimeFlash
+  `tests/check_zoom_wrap.sh` drops Sonic into both shafts at every zoom level.
 - **Menu**: the Sonic CD card after Sonic 2 (logo, Sonic & Amy), 4 or 8 slots as Settings > Save slots per game says
   (TimeFlash's 8: SData.bin + TimeFlashSaves.ini in `files/cd/`, `CdSlots`; with 4, slots 5-8 keep their saves, hidden), each with its zone, a Past / Future badge, mode, time stones, Good Futures, play time and a tick once
   finished; New game: Sonic, Tails (once a game was finished in any slot), Metal Sonic (locked), drawn with their in-game
