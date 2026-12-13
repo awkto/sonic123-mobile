@@ -70,6 +70,8 @@ public class CdActivity extends SDLActivity {
     public static native int nativeSkipKind(); // what the SKIP pill would skip now (TimeFlash TF_SKIP_*: 1 act end, 2 title card, 3 video, 4 credits)
     public static native void nativeSkip();    // skip it: the game's own Start skip (never a pause), or run through the title card
     public static native void nativeSetZoom(int level);
+    public static native void nativeSetBossZoom(int allow); // #116: 1 zoom stays in boss fights, 0 (the app's default) the view is held at the default level for the fight
+    public static native int nativeBossZoomHeld();          // #116: 1 while a boss fight holds the view (the zoom button hides)
     public static native void nativeBackKey(boolean mayQuit);
     // the game's own pause menu, for the launcher's three-page pause (TFPause.cpp)
     public static native void nativePauseInfo(int[] out);
@@ -196,8 +198,34 @@ public class CdActivity extends SDLActivity {
         appliedJumpVol = MenuPrefs.get(this, MenuPrefs.CD_JUMP_VOLUME);
     }
 
+    /** #116: "Allow zoom out in boss fights" to the engine */
+    private void applyBossZoom() {
+        try {
+            nativeSetBossZoom(MenuPrefs.bossZoomAllowed(this) ? 1 : 0);
+        } catch (UnsatisfiedLinkError ignored) {
+        }
+    }
+
+    private boolean bossHeld; // a boss fight holds the zoom: the zoom button is hidden
+    /** #116: the zoom button follows the boss fight (the engine holds the view at the default level for it) */
+    private final Runnable bossPoller = new Runnable() {
+        @Override public void run() {
+            try {
+                boolean held = nativeBossZoomHeld() != 0;
+                if (held != bossHeld) {
+                    bossHeld = held;
+                    applyPadStyle();
+                }
+            } catch (UnsatisfiedLinkError e) {
+                return;
+            }
+            handler.postDelayed(this, 200);
+        }
+    };
+
     /** the settings changed in a settings sheet (or in the menu while the game was in the background), applied live */
     private void applyFeaturePrefs() {
+        applyBossZoom();
         if (libPause) {
             applyLibPrefs();
             return;
@@ -293,8 +321,9 @@ public class CdActivity extends SDLActivity {
         if (padPortrait != null) padPortrait.reloadPrefs();
         if (padLandscape != null) padLandscape.reloadPrefs();
         int z = libPause ? dev.awkto.timeflash.Prefs.zoom(this) : MenuPrefs.get(this, MenuPrefs.ZOOM);
-        if (padPortrait != null) padPortrait.setZoom(z, this::cycleZoom);
-        if (padLandscape != null) padLandscape.setZoom(z, this::cycleZoom);
+        Runnable cycle = bossHeld ? null : this::cycleZoom; // #116: no button while a boss fight holds the zoom
+        if (padPortrait != null) padPortrait.setZoom(z, cycle);
+        if (padLandscape != null) padLandscape.setZoom(z, cycle);
     }
 
     private void applyOrientation() {
@@ -722,6 +751,7 @@ public class CdActivity extends SDLActivity {
     @Override
     protected void onPause() {
         handler.removeCallbacks(pausePoller);
+        handler.removeCallbacks(bossPoller);
         releasePads();
         if (menuHost != null && !isFinishing()) {
             try {
@@ -747,6 +777,8 @@ public class CdActivity extends SDLActivity {
             else resumeNativeThread();
         }
         if (menuHost != null) menuHost.onResume();
+        handler.removeCallbacks(bossPoller);
+        handler.postDelayed(bossPoller, 200); // #116
         if (libPause) {
             handler.removeCallbacks(pausePoller);
             handler.postDelayed(pausePoller, 100);

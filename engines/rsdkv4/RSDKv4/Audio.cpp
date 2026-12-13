@@ -575,6 +575,7 @@ bool PlayMusic(int track, int musStartPos)
                 return false;
             }
             musicStartPos     = musStartPos;
+            S123_MusicStarted(musicTracks[track].fileName); // sonic123 #116: a boss fight is told from the music
             currentMusicTrack = track;
             musicStatus       = MUSIC_LOADING;
             LoadMusic(NULL);

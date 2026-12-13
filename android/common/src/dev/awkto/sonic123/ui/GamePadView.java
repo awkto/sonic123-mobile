@@ -47,6 +47,8 @@ public class GamePadView extends View {
     /** host state bits: fast-forward running / toggled on, a skippable act end runs; zoom level in bits 8..11, fast-forward
      *  speed in bits 12..15 */
     public static final int STATE_FF_ACTIVE = 1, STATE_FF_TOGGLED = 2, STATE_SKIPPABLE = 4;
+    /** host state bit (bit 20): a boss fight holds the zoom at 1x, so the zoom button is hidden (BossZoom) */
+    public static final int STATE_ZOOM_LOCKED = 1 << 20;
 
     // utility buttons (never sent as game buttons)
     private static final int GEAR = 1 << 30, MAP = 1 << 29, ZOOM = 1 << 28, FF = 1 << 27, SWAP = 1 << 26, SKIP = 1 << 25;
@@ -84,6 +86,8 @@ public class GamePadView extends View {
         if (zoomLevels < 0) zoomLevels = host.zoomLevels();
         return zoomLevels > 1;
     }
+    /** the zoom button is shown and works: not while a boss fight holds the zoom at 1x */
+    private boolean zoomUsable() { return hasZoom() && (state & STATE_ZOOM_LOCKED) == 0; }
     private final boolean overlay;
     private Runnable openMap, swap;
     private float scale = 1f, overlayOpacity = 0.6f;
@@ -395,7 +399,7 @@ public class GamePadView extends View {
 
     private int[] capture(float x, float y) {
         float tr = tbR * 1.25f;
-        if (hasZoom() && near(x, y, zoomX, tbY, tr)) return new int[] { CTRL_NONE, ZOOM };
+        if (zoomUsable() && near(x, y, zoomX, tbY, tr)) return new int[] { CTRL_NONE, ZOOM };
         if (swap != null && near(x, y, swapX, swapY, swapR * 1.3f)) return new int[] { CTRL_NONE, SWAP };
         if (near(x, y, ffX, tbY, tr)) return new int[] { CTRL_NONE, FF };
         if (inRect(startRect, x, y, startRect.height() * 0.4f)) return new int[] { CTRL_NONE, START };
@@ -448,7 +452,7 @@ public class GamePadView extends View {
                 int[] p = pointers.get(e.getPointerId(idx));
                 pointers.remove(e.getPointerId(idx));
                 if (p != null) {
-                    if (p[1] == ZOOM && hasZoom()) host.cycleZoom();
+                    if (p[1] == ZOOM && zoomUsable()) host.cycleZoom();
                     else if (p[1] == SWAP && swap != null) swap.run();
                     else if (p[1] == SKIP) host.requestSkip();
                     else if (p[1] == FF && !anyHeld(FF)) host.setFastForwardHeld(false);
@@ -512,7 +516,7 @@ public class GamePadView extends View {
         // the utility row stays findable at a low overlay opacity
         float op = opacity;
         opacity = Math.max(opacity, 0.6f);
-        if (hasZoom()) drawZoom(c, (mask & ZOOM) != 0);
+        if (zoomUsable()) drawZoom(c, (mask & ZOOM) != 0);
         if (swap != null) drawSwap(c, (mask & SWAP) != 0);
         drawStart(c, (mask & START) != 0);
         drawFF(c, (mask & FF) != 0);

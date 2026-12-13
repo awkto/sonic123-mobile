@@ -1,0 +1,158 @@
+diff --git a/engine/RSDKv3/TFAndroid.cpp b/engine/RSDKv3/TFAndroid.cpp
+index fdb4bb5..1c17e36 100644
+--- a/engine/RSDKv3/TFAndroid.cpp
++++ b/engine/RSDKv3/TFAndroid.cpp
+@@ -234,6 +234,8 @@ JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetFullscreen)(JNIEnv *, j
+ JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetCameraStyle)(JNIEnv *, jclass, jint cam) { tfReqCamera.store(cam); }
+ // #52: 0 default view, 1 zoom 1 (1.25x), 2 zoom 2 (1.5x)
+ JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetZoom)(JNIEnv *, jclass, jint level) { tfReqZoom.store(level); }
++JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetBossZoom)(JNIEnv *, jclass, jint allow) { TF_SetBossZoomAllowed(allow != 0); } // #116
++JNIEXPORT jint JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeBossZoomHeld)(JNIEnv *, jclass) { return TF_BossZoomHeld() ? 1 : 0; } // #116: the zoom button hides
+ // #60: jump sound 0 Sonic CD, 1 Sonic 3 style (classic), 2 hybrid
+ JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetJumpSound)(JNIEnv *, jclass, jint js) { tfReqJump.store(js); }
+ // #69: jump volume, percent (any 1-100; the pick list is 100, 50, 20)
+diff --git a/engine/RSDKv3/TFZoom.cpp b/engine/RSDKv3/TFZoom.cpp
+index 5e1064c..f0578f6 100644
+--- a/engine/RSDKv3/TFZoom.cpp
++++ b/engine/RSDKv3/TFZoom.cpp
+@@ -36,6 +36,7 @@
+ // edges), like a wider ScreenWidth does.
+ 
+ #include "RetroEngine.hpp"
++#include <atomic>
+ #ifdef __EMSCRIPTEN__
+ #include <emscripten.h>
+ #endif
+@@ -67,6 +68,8 @@ void TF_ZoomInitSettings()
+         z = atoi(e);
+     tfZoomLevel = z < 0 ? 0 : z >= TF_ZOOM_COUNT ? TF_ZOOM_COUNT - 1 : z;
+     tfZoomCfg   = tfZoomLevel;
++    if (const char *b = getenv("RSDK_TF_BOSSZOOM"))
++        TF_SetBossZoomAllowed(atoi(b) != 0); // #116: 0 = the view is held at the default level in boss fights
+     printf("TF: zoom level %d (%d lines in zones)\n", tfZoomLevel, tfZoomH[tfZoomLevel]);
+ }
+ 
+@@ -74,12 +77,90 @@ bool TF_ZoomApplied() { return tfZoomApplied != 0; }
+ int TF_ZoomBaseWidth() { return tfZoomApplied ? tfZoomBaseW : SCREEN_XSIZE; }
+ int TF_ZoomHeight(int level) { return level >= 0 && level < TF_ZOOM_COUNT ? tfZoomH[level] : SCREEN_YSIZE_BASE; }
+ 
++// ---- boss fights (#116): "Allow zoom out in boss fights" ----
++// A zoomed-out view can break a boss arena or its camera lock, so while a boss fight runs the view is held at the default level and
++// the level the player picked (tfZoomLevel) comes back afterwards. The embedding app turns this on by default
++// (TF_SetBossZoomAllowed(false)); the engine's own default is "allowed" (env RSDK_TF_BOSSZOOM=0 turns the hold on). A fight is
++// in an act 3 (zone stage) while an object of a boss type (the script type name has "boss", "eggman" or "metal sonic") is near the camera,
++// measured on the default screen so that the zoom itself cannot change the answer. It ends when no such object is within a
++// screen and a half of the camera, when the results (ActFinish) are up, and at every stage load.
++static std::atomic<bool> tfBossZoomAllowed(true);
++static std::atomic<bool> tfBossFight(false);
++static signed char tfBossType[OBJECT_COUNT]; // 1 = a boss type, 0 = not, -1 = not looked up yet (cleared with the anchor cache)
++static int tfTypeActFinish = -1;
++
++void TF_SetBossZoomAllowed(bool allowed) { tfBossZoomAllowed.store(allowed); }
++bool TF_BossFight() { return tfBossFight.load(); }
++bool TF_BossZoomHeld() { return tfBossFight.load() && !tfBossZoomAllowed.load(); }
++
++static bool BossStageNow()
++{
++    return Engine.gameMode == ENGINE_MAINGAME && activeStageList == STAGELIST_REGULAR && !TF_FrontActive() && actID == 3;
++}
++
++static bool BossTypeName(const char *n)
++{
++    char l[0x40];
++    int i = 0;
++    for (; n[i] && i < 0x3F; ++i)
++        l[i] = (n[i] >= 'A' && n[i] <= 'Z') ? n[i] + 32 : n[i];
++    l[i] = 0;
++    return strstr(l, "boss") || strstr(l, "eggman") || strstr(l, "metal sonic");
++}
++
++// the fight as of this engine step
++static void BossFightStep()
++{
++    if (!BossStageNow()) {
++        tfBossFight.store(false);
++        return;
++    }
++    if (stageMode != STAGEMODE_NORMAL)
++        return; // paused / loading: keep what it was
++    if (tfTypeActFinish < 0) {
++        for (int t = 1; t < OBJECT_COUNT; ++t)
++            if (!strcmp(typeNames[t], "ActFinish")) {
++                tfTypeActFinish = t;
++                break;
++            }
++        memset(tfBossType, -1, sizeof(tfBossType));
++    }
++    bool fight = tfBossFight.load();
++    // the default screen's half size + 256 px to start, + 224 more to end (a hysteresis, so that a fight is not lost at the edge)
++    int inX = TF_ZoomBaseWidth() / 2 + 256, inY = SCREEN_YSIZE_BASE / 2 + 256, slack = fight ? 224 : 0;
++    int cx = xScrollOffset + SCREEN_CENTERX, cy = yScrollOffset + SCREEN_CENTERY;
++    bool near = false, results = false;
++    for (int e = 0; e < ENTITY_COUNT; ++e) {
++        const Entity &en = objectEntityList[e];
++        int t            = en.type;
++        if (t <= 0 || t >= OBJECT_COUNT)
++            continue;
++        if (t == tfTypeActFinish) {
++            results = true;
++            break;
++        }
++        if (tfBossType[t] < 0)
++            tfBossType[t] = BossTypeName(typeNames[t]) ? 1 : 0;
++        if (!tfBossType[t])
++            continue;
++        if (abs((en.XPos >> 16) - cx) < inX + slack && abs((en.YPos >> 16) - cy) < inY + slack) {
++            near = true;
++            break;
++        }
++    }
++    bool now = near && !results;
++    if (now != fight) {
++        tfBossFight.store(now);
++        printf("TF: boss fight %s (zoom %s)\n", now ? "starts" : "over", now && !tfBossZoomAllowed.load() ? "held at the default view" : "unchanged");
++    }
++}
++
+ // the level the current game state should have
+ static int ZoomWanted()
+ {
+     if (renderType != RENDER_SW || Engine.gameMode != ENGINE_MAINGAME || TF_FrontActive() || activeStageList != STAGELIST_REGULAR)
+         return 0;
+-    return tfZoomLevel;
++    return TF_BossZoomHeld() ? 0 : tfZoomLevel;
+ }
+ 
+ // screen size for `level`, `keepCentre` = a live change: the camera keeps the centre of the picture
+@@ -123,6 +204,7 @@ void TF_ZoomBaseChanged(int width)
+ // every engine step, before the input / stage update: live changes and leaving a zone
+ void TF_ZoomStep()
+ {
++    BossFightStep(); // #116
+     int want = ZoomWanted();
+     if (want == tfZoomApplied)
+         return;
+@@ -141,6 +223,8 @@ void TF_ZoomStep()
+ // start of every stage load (activeStageList / stageListPosition are the new stage's)
+ void TF_ZoomStageLoad()
+ {
++    tfBossFight.store(false); // #116
++    tfTypeActFinish = -1;
+     tfAnchorCacheValid = false;
+     tfWrapRan          = false;
+     tfZoomWrapRows     = 0;
+diff --git a/engine/RSDKv3/TimeFlash.hpp b/engine/RSDKv3/TimeFlash.hpp
+index 60c046d..5136a35 100644
+--- a/engine/RSDKv3/TimeFlash.hpp
++++ b/engine/RSDKv3/TimeFlash.hpp
+@@ -298,6 +298,10 @@ int TF_ZoomBaseWidth();                  // the unzoomed screen width
+ int TF_ZoomHeight(int level);
+ void TF_ZoomBaseChanged(int width);      // #34 width change while zoomed
+ void TF_ZoomStep();                      // every engine step: live changes, leaving a zone
++// #116 "Allow zoom out in boss fights" (see TFZoom.cpp): off, the view is held at the default level for the fight, the picked level returns after it
++void TF_SetBossZoomAllowed(bool allowed); // any thread; the engine's default is allowed
++bool TF_BossFight();                      // any thread: an act 3 boss fight runs
++bool TF_BossZoomHeld();                   // any thread: a fight runs and the zoom is held for it (an app hides its zoom button)
+ void TF_ZoomStageLoad();                 // start of a stage load
+ void TF_ZoomDrawObject(int type);        // DrawObjectList: the anchor of this object's screen-space draws
+ int TF_ZoomScreenY(int y);               // screen-space y of a 240-line layout for the object being drawn

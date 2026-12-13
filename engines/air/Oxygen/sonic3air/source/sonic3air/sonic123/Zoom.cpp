@@ -32,7 +32,8 @@ namespace sonic123
 		if (parameter.compare(0, 10, "-s123zoom=") == 0)
 		{
 			const float factor = (float)atof(parameter.c_str() + 10);
-			mFactor = (factor >= 1.0f && factor <= 1.6f) ? factor : 1.0f;
+			mWantedFactor = (factor >= 1.0f && factor <= 1.6f) ? factor : 1.0f;
+			applyEffectiveFactor();
 			mLog = true;		// also with -s123zoom=1.0: diagnostics for the baseline run
 			return true;
 		}
@@ -41,7 +42,26 @@ namespace sonic123
 
 	void Zoom::setFactor(float factor)
 	{
-		mFactor = (factor >= 1.0f && factor <= 1.6f) ? factor : 1.0f;
+		mWantedFactor = (factor >= 1.0f && factor <= 1.6f) ? factor : 1.0f;
+		applyEffectiveFactor();
+	}
+
+	void Zoom::setBossZoomAllowed(bool allowed)
+	{
+		mBossZoomAllowed = allowed;
+		applyEffectiveFactor();
+	}
+
+	void Zoom::setBossActive(bool active)
+	{
+		mBossActive = active;
+		applyEffectiveFactor();
+	}
+
+	void Zoom::applyEffectiveFactor()
+	{
+		// #116: a zoomed-out view can break a boss arena or its camera lock: the default view for the fight, the player's factor after it
+		mFactor = (mBossActive && !mBossZoomAllowed) ? 1.0f : mWantedFactor;
 	}
 
 	int Zoom::getScreenHeightInLevels() const

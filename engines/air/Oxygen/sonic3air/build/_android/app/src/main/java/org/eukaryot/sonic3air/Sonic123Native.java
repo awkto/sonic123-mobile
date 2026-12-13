@@ -23,6 +23,8 @@ public final class Sonic123Native
 
 	/** Zoom out in levels (Z4): 100 = off, 125 = 1.25x (400 x 280 picture); the scripts still run at 224 lines */
 	public static native void setZoom(int percent);
+	/** #116 "Allow zoom out in boss fights": 1 = the zoom stays in boss fights, 0 (the app's default) = the view snaps to 1x for the fight and the zoom returns after it */
+	public static native void setBossZoom(int allowed);
 
 	/** #30: leave A.I.R.'s "Tap to continue" pause (after our settings panel paused the native thread). */
 	public static native void resumeFromFocusLoss();

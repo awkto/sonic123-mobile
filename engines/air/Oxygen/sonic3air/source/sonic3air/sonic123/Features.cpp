@@ -139,6 +139,13 @@ namespace sonic123
 			for (int toggles = mToggleRequests.exchange(0); toggles > 0; --toggles)
 				mFastForwardToggled = !mFastForwardToggled;
 
+			const int bossZoomRequest = mRequestedBossZoom.exchange(-1);
+			if (bossZoomRequest >= 0)
+			{
+				Zoom::instance().setBossZoomAllowed(bossZoomRequest != 0);
+				applyScreenSize();
+			}
+
 			const int zoomRequest = mRequestedZoom.exchange(-1);
 			if (zoomRequest >= 0)
 			{
@@ -188,6 +195,21 @@ namespace sonic123
 
 		if (mLevelSettleFrames > 0 && --mLevelSettleFrames == 0)
 			applyScreenSize();
+		{
+			// #116: the scripts' level.boss_encounter (0xfffff7aa, set by StartBossFight and the boss scripts, cleared when the boss is
+			// beaten): the boss fight that holds the zoom at 1x
+			const bool boss = mLevelContext && Map::isLevelReady() && EmulatorInterface::hasInstance() && EmulatorInterface::instance().readMemory8(0xfffff7aa) != 0;
+			if (boss != Zoom::instance().isBossActive())
+			{
+				Zoom::instance().setBossActive(boss);
+				applyScreenSize();
+			#if defined(PLATFORM_ANDROID)
+				__android_log_print(ANDROID_LOG_INFO, "sonic123", "sonic123: boss fight %s (zone/act %04x, camera %d,%d), zoom factor now %d%%", boss ? "starts" : "over",
+									EmulatorInterface::instance().readMemory16(0xfffffe10), EmulatorInterface::instance().readMemory16(0xffffee78),
+									EmulatorInterface::instance().readMemory16(0xffffee7c), (int)(Zoom::instance().getFactor() * 100.0f + 0.5f));
+			#endif
+			}
+		}
 		Zoom::instance().update();
 
 		if (!Map::instance().isOpen())		// Keys pressed while the map is open belong to the map
@@ -390,6 +412,7 @@ namespace sonic123
 			mSkippableFrames = std::max(mSkippableFrames, 1);
 		const int state = (mFastForwardActive ? 0x01 : 0) | (mFastForwardToggled ? 0x02 : 0) | (mFastForwardSpeed << 16) | (mSkipWaiting << 24)
 						| ((mLevelContext && Map::isLevelReady()) ? 0x04 : 0) | (Map::instance().isOpen() ? 0x08 : 0)		// Bit 2: in a normal level (map available), bit 3: map open
+						| (Zoom::instance().isBossActive() ? 0x20 : 0) | (Zoom::instance().isHeldForBoss() ? 0x40 : 0)		// Bit 5: a boss fight runs, bit 6: the zoom is held at 1x for it (#116)
 						| (mSkippableFrames > 0 ? 0x10 : 0);		// Bit 4: a skippable wait runs (on-screen Skip, #24)
 		mPublishedState.store(state);
 	}
@@ -459,6 +482,7 @@ extern "C"
 	SONIC123_EXPORT void sonic123_requestSkip()					{ sonic123::Features::instance().mSkipRequest.store(1); }
 	SONIC123_EXPORT void sonic123_setScreenShape(int shape)		{ sonic123::Features::instance().mRequestedShape.store(shape); }
 	SONIC123_EXPORT void sonic123_setZoom(int percent)			{ sonic123::Features::instance().mRequestedZoom.store(percent); }
+	SONIC123_EXPORT void sonic123_setBossZoom(int allowed)		{ sonic123::Features::instance().mRequestedBossZoom.store(allowed != 0 ? 1 : 0); }
 	SONIC123_EXPORT int  sonic123_getZoom()						{ return (int)(sonic123::Zoom::instance().getFactor() * 100.0f + 0.5f); }
 	SONIC123_EXPORT void sonic123_resumeFromFocusLoss()			{ Application::instance().requestResumeFromFocusLoss(); }	// #30
 	SONIC123_EXPORT int  sonic123_getState()					{ return sonic123::Features::instance().mPublishedState.load(); }
@@ -600,6 +624,7 @@ extern "C"
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_requestSkip(JNIEnv*, jclass)						{ sonic123_requestSkip(); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setScreenShape(JNIEnv*, jclass, jint shape)		{ sonic123_setScreenShape(shape); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setZoom(JNIEnv*, jclass, jint percent)			{ sonic123_setZoom(percent); }
+		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setBossZoom(JNIEnv*, jclass, jint allowed)		{ sonic123_setBossZoom(allowed); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_resumeFromFocusLoss(JNIEnv*, jclass)				{ sonic123_resumeFromFocusLoss(); }
 	}
 #endif

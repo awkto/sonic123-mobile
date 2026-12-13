@@ -31,6 +31,8 @@ enum S123StateBits {
     S123_STATE_SWAP_READY     = 1 << 6, // a swap would happen now (else the press is ignored: title card, act end, tubes, ...)
     S123_STATE_SWAPPED        = 1 << 7, // the player controls Tails (Sonic is the sidekick)
     S123_STATE_SIDEKICK_STILL = 1 << 16, // the setting: Sonic stands still (else he follows with the AI)
+    S123_STATE_BOSS           = 1 << 17, // a boss fight runs (the boss music plays, or an invincibility / super / drowning jingle over it)
+    S123_STATE_ZOOM_LOCKED    = 1 << 18, // the zoom is held at the default view for the fight (S123_STATE_BOSS and zoom in boss fights off)
 };
 
 // ---- public API ----
@@ -48,6 +50,8 @@ void S123_SetSfxVolume(int percent);     // 0..100: engine sound effect volume (
 int S123_GetEmeralds();                  // #66: the live emerald bitmask (bit i = emerald i): the script global specialStage.emeralds
 void S123_SetSpindash(int on);           // #67: Sonic 1: the game's own spin dash option (save RAM value 35), 0 off / 1 on; any thread, kept for the run, saved
 void S123_CycleZoom(int dir);             // 0 -> 1 -> 2 -> 0 (dir -1 goes back)
+void S123_SetBossZoom(int allow);         // #116: 1 = zoom stays in boss fights (the engine's default), 0 = the view snaps to the default for the fight and the level comes back after
+void S123_MusicStarted(const char *file); // PlayMusic: the boss fight is told from the music file (a name with "boss")
 int S123_GetState();                      // S123StateBits | zoom level << 8 | fast-forward speed << 12 (bits 12..15)
 
 // ---- settings.ini [sonic123] ----

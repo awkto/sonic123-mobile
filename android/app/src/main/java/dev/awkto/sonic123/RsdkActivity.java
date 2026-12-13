@@ -56,6 +56,7 @@ public class RsdkActivity extends SDLActivity {
     public static native void nativeRequestSkip(); // as Start during an act end
     public static native void nativeSetZoom(int level); // 0..2
     public static native void nativeCycleZoom(int dir);
+    public static native void nativeSetBossZoom(int allow); // #116: 1 zoom stays in boss fights, 0 (the app's default) the view snaps to the default for the fight
     public static native int nativeGetState(); // S123StateBits | zoom << 8 | speed << 12
     // the app's menu (#9, engines/rsdkv4/RSDKv4/S123Menu.cpp)
     public static native int nativeMenuState(); // S123MenuStateBits
@@ -116,7 +117,8 @@ public class RsdkActivity extends SDLActivity {
                 if (savedZoom >= 0) Prefs.set(RsdkActivity.this, "zoom", zoom);
                 savedZoom = zoom;
             }
-            return (s & 3) | ((s & 8) != 0 ? GamePadView.STATE_SKIPPABLE : 0) | (s & 0xFF00); // S123_STATE_SKIPPABLE = 8
+            return (s & 3) | ((s & 8) != 0 ? GamePadView.STATE_SKIPPABLE : 0) | (s & 0xFF00) // S123_STATE_SKIPPABLE = 8
+                    | ((s & (1 << 18)) != 0 ? GamePadView.STATE_ZOOM_LOCKED : 0); // S123_STATE_ZOOM_LOCKED: a boss fight holds the view at 1x (#116)
         }
     };
 
@@ -342,6 +344,7 @@ public class RsdkActivity extends SDLActivity {
             nativeSetFastForwardSpeed(Prefs.FF_SPEEDS[Prefs.ffSpeed(this)]);
             nativeSetSkipMode(Prefs.skipActEnd(this));
             nativeSetZoom(Prefs.zoom(this));
+            nativeSetBossZoom(MenuPrefs.bossZoomAllowed(this) ? 1 : 0); // #116
             nativeSetSidekickMode(Prefs.sidekickMode(this)); // #12
             if (dev.awkto.sonic123.menu.MenuPrefs.volumeSet(this, MenuPrefs.MUSIC_VOLUME)) nativeSetMusicVolume(MenuPrefs.volume(this, MenuPrefs.MUSIC_VOLUME));
             if (dev.awkto.sonic123.menu.MenuPrefs.volumeSet(this, MenuPrefs.SFX_VOLUME)) nativeSetSfxVolume(MenuPrefs.volume(this, MenuPrefs.SFX_VOLUME));

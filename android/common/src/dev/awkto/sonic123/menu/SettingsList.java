@@ -49,6 +49,7 @@ public final class SettingsList {
                     new boolean[] { true, true, false }, 1, onChange);
         else segRow(ui, screen, MenuPrefs.ZOOM, "Zoom", game == null ? "Out 2 is not in Sonic 3 & Knuckles yet" : "Zoom the picture out",
                 new String[] { "Normal", "Out 1", "Out 2" }, onChange);
+        switchRow(ui, screen, MenuPrefs.BOSS_ZOOM, "Allow zoom out in boss fights", "Zooming out during boss fights can break arenas or camera locks", onChange);
         LinearLayout ctl = group(ui, list, "Controls");
         segRow(ui, ctl, MenuPrefs.SIZE, "Button size", "Touch buttons on screen", new String[] { "Small", "Normal", "Large" }, onChange);
         segRow(ui, ctl, MenuPrefs.OPACITY, "Opacity", "Landscape only", new String[] { "Faint", "Normal", "Solid" }, onChange);
