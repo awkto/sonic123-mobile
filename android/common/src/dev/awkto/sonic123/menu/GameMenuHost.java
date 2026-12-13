@@ -157,6 +157,8 @@ public final class GameMenuHost {
         default void applyRule(String key, String id) {}
         /** music / SFX volume of all games changed (percent); TODO(engines): RSDKv4, A.I.R., TimeFlash and Mania live setters */
         default void applyVolume(String key, int pct) {}
+        /** the engine can zoom the running scene (false: the Settings page has no Zoom row, e.g. Sonic Mania's Angel Island intro) */
+        default boolean zoomHere() { return true; }
         /** the game's mode (A.I.R.: 0xfffff600, IntroStart.MODE_TITLE on the title screen), -1 unknown */
         default int gameMode() { return -1; }
         /** #113, the intro's title: 1 finished (waits for a button), 0 still animating, -1 the engine cannot say */
@@ -609,7 +611,7 @@ public final class GameMenuHost {
         MenuUi.pressable(st, v -> {
             settingsOpen = true;
             page = 2;
-            sheet.swap(() -> fillSettings(sheet, ui, game, this::toPause));
+            sheet.swap(() -> fillSettings(sheet, ui, game, engine.zoomHere(), this::toPause));
         });
         android.widget.TextView qt = ui.text(menusOnly ? "Quit to Sonic Classics" : slot >= 0 ? "Save and quit to slots" : "Quit to slots", 15, MenuUi.MUTE, true);
         qt.setGravity(android.view.Gravity.CENTER);
@@ -1111,19 +1113,24 @@ public final class GameMenuHost {
 
     /** the settings that matter in a game, as a sheet over it (Engine.openSettings of both engines) */
     public static void settingsSheet(Activity a, GameDef game, Runnable onClosed) {
+        settingsSheet(a, game, true, onClosed);
+    }
+
+    /** zoom: false = no Zoom row (the engine cannot zoom the running scene) */
+    public static void settingsSheet(Activity a, GameDef game, boolean zoom, Runnable onClosed) {
         MenuUi ui = new MenuUi(a, new Art(a));
         Sheet s = new Sheet(ui, (ViewGroup) a.getWindow().getDecorView(), true).onDismiss(onClosed);
-        fillSettings(s, ui, game, s::dismiss);
+        fillSettings(s, ui, game, zoom, s::dismiss);
         s.show();
     }
 
     /** the Settings page into a sheet (alone over a game, or in place of the pause page); back: the Back button's action */
-    static void fillSettings(Sheet s, MenuUi ui, GameDef game, Runnable back) {
+    static void fillSettings(Sheet s, MenuUi ui, GameDef game, boolean zoom, Runnable back) {
         s.body.addView(ui.bm("Settings", "label", 30));
         android.widget.TextView t = ui.text("Shared by all games. Tap a row to change it.", 13, MenuUi.MUTE, false);
         t.setPadding(0, ui.dp(4), 0, ui.dp(6));
         s.body.addView(t);
-        s.body.addView(SettingsList.build(ui, true, game, null)); // no zoom row in S3&K (#22)
+        s.body.addView(SettingsList.build(ui, true, game, zoom, null)); // no zoom row in S3&K (#22)
         LinearLayout b = ui.row();
         b.setGravity(android.view.Gravity.CENTER);
         b.setMinimumHeight(ui.dp(50));

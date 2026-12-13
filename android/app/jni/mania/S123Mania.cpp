@@ -43,13 +43,16 @@ JNIEXPORT jstring JNICALL Java_dev_awkto_sonic123_mania_ManiaActivity_nativeScen
 
 extern "C" {
 
-// a second player (the buddy) is in the act: slot 1 holds the same object as player 1 (Mania's SLOT_PLAYER2); the app shows its
-// swap button then (the game swaps on Y, Mania Mobile's play setup)
+// a second player (the buddy) is in the stage and the game would take a swap: slot 1 holds the same object as player 1 (Mania's
+// SLOT_PLAYER2) and is shown, and the stage clock runs (the game's swap refuses while it is stopped: title card, results, story
+// cutscenes). The app shows its swap button then (the game swaps on Y, Mania Mobile's play setup). Polled live: in the Angel Island
+// intros (the Cutscenes category, not a Mania / Encore Mode act) the buddy is hidden or not there at the start and joins later.
 JNIEXPORT jboolean JNICALL Java_dev_awkto_sonic123_mania_ManiaActivity_nativeBuddy(JNIEnv *, jclass)
 {
-    if (!smInLevel)
+    if (!SM_InPlay() || !sceneInfo.timeEnabled)
         return JNI_FALSE;
-    return objectEntityList[0].classID != 0 && objectEntityList[1].classID == objectEntityList[0].classID ? JNI_TRUE : JNI_FALSE;
+    auto *lead = &objectEntityList[0], *buddy = &objectEntityList[1];
+    return lead->classID != 0 && buddy->classID == lead->classID && buddy->visible ? JNI_TRUE : JNI_FALSE;
 }
 
 } // extern "C"
