@@ -145,16 +145,42 @@ namespace sonic123
 		}
 		const int chunksX = layoutWidth / 128, chunksY = layoutHeight / 128;
 
-		// The foreground margin does not show anything below the camera's bottom limit (boss arenas, act ends), where the level has no
-		// wrap; the scripts' death line is moved down by the margin to match (#81)
+		// Block word of the layout at a world position (without the collision bits), 0 = empty
+		const auto getBlockWord = [&](int chunkX, int chunkY, int blockX, int blockY) -> uint32
+		{
+			const uint32 rowOffset = ram16(RAM_LAYOUT_ROWS + chunkY * 4 + (layer ? 2 : 0));
+			const uint32 chunk = ram8(rowOffset + chunkX);
+			return ram16(chunk * 0x80 + (blockY & 7) * 16 + (blockX & 7) * 2) & 0x0fff;
+		};
+
+		// The foreground margin does not show the level below the camera's bottom limit (boss arenas, act ends), where the level has
+		// no wrap; the scripts' death line is moved down by the margin to match (#81).
+		// But the terrain at the bottom of the game window goes on into the margin: per 16-pixel column, the layout is shown below the
+		// limit as long as its blocks are not empty from the limit down. Otherwise the margin stays see-through where the level
+		// continues, e.g. at the start of Angel Island 1, whose bottom limit keeps the camera at the lowest position (#112).
 		int bottomLimit = 0x7fff;
+		const int baseX = cameraX - 8;
+		int columnBottom[33] = { 0 };		// Per 16-pixel column from baseX & ~15: world Y where the shown foreground ends
 		if (layer == 0 && ram16(0xee18) != 0xff00)
+		{
 			bottomLimit = (int)ram16(0xee1a) + zoom::WINDOW_HEIGHT;
+			for (int i = 0; i < 33; ++i)
+			{
+				const int worldX = (baseX & ~15) + i * 16;
+				int y = bottomLimit & ~15;
+				if (worldX >= 0 && worldX < layoutWidth)
+				{
+					const int blockX = worldX >> 4;
+					while (y < bottomLimit + 128 && y < layoutHeight && (getBlockWord(blockX >> 3, y >> 7, blockX, y >> 4) & 0x03ff) != 0)
+						y += 16;
+				}
+				columnBottom[i] = std::max(y, bottomLimit);
+			}
+		}
 
 		// The margin plane is 512 x 512 pixels, wrapping like the shader does: plane coordinate p stands for the world coordinate
 		// near the camera that is equal to p modulo 512 (this relies on the scroll value of the plane being the camera position
 		// modulo 512, which holds in the zones tested)
-		const int baseX = cameraX - 8;
 		const int baseY = cameraY - 64;
 		for (int row = 0; row < 64; ++row)
 		{
@@ -172,7 +198,12 @@ namespace sonic123
 				bool valid;
 				if (layer == 0)
 				{
-					valid = (worldX >= 0 && worldY >= 0 && worldX < layoutWidth && worldY < layoutHeight && worldY < bottomLimit + 0);
+					valid = (worldX >= 0 && worldY >= 0 && worldX < layoutWidth && worldY < layoutHeight);
+					if (valid && worldY >= bottomLimit)
+					{
+						const int column = (worldX - (baseX & ~15)) >> 4;
+						valid = (column >= 0 && column < 33 && worldY < columnBottom[column]);
+					}
 				}
 				else
 				{
@@ -185,9 +216,7 @@ namespace sonic123
 				uint16 name = 0;
 				if (valid)
 				{
-					const uint32 rowOffset = ram16(RAM_LAYOUT_ROWS + chunkY * 4 + (layer ? 2 : 0));
-					const uint32 chunk = ram8(rowOffset + chunkX);
-					const uint32 blockWord = ram16(chunk * 0x80 + (blockY & 7) * 16 + (blockX & 7) * 2) & 0x0fff;		// Without the collision bits
+					const uint32 blockWord = getBlockWord(chunkX, chunkY, blockX, blockY);
 
 					// Same as fillPlane_DefaultUncropped in level_display.lemon: 2x2 patterns from the block table, block flip bits
 					const uint32 base = RAM_BLOCKS + (blockWord & 0x03ff) * 8;
