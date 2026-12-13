@@ -261,7 +261,7 @@ A third engine: [TimeFlash](https://github.com/awkto/sonic-cd-timeflash)'s RSDKv
 modes, level map, zoom, fast-forward), run by `dev.awkto.sonic123.cd.CdActivity` in its own process `:cd` (`libRetroEngineV3.so`).
 Sonic CD's fixes and features belong in TimeFlash; this app pins a TimeFlash release and adds only the menu around it.
 
-- **Engine source**: the git submodule `engines/timeflash`, pinned to a TimeFlash release tag (now `v0.9.14`). To update it:
+- **Engine source**: the git submodule `engines/timeflash`, pinned to a TimeFlash release tag (now `v0.9.15`). To update it:
   `git -C engines/timeflash fetch --tags && git -C engines/timeflash checkout <tag>`, then commit the new submodule commit.
   CI checks out submodules; `tools/build-apk.sh` runs `git submodule update --init engines/timeflash` if it is missing.
 - **Patches until TimeFlash has them**: `engines/timeflash-patches/*.patch` are applied to the submodule's working tree by
@@ -313,6 +313,9 @@ Sonic CD's fixes and features belong in TimeFlash; this app pins a TimeFlash rel
   Not skippable: the time travel (TimeFlash's instant swap and transition, or the original warp, where the player still steers),
   the Stardust Speedway 3 Amy / Metal Sonic scene and the game's ending scenes (scripted).
 - **Zoom out in the vertical wraps** (Tidal Tempest 2 and 3): upstream since TimeFlash 0.9.14 (PR #59); no patch here.
+- **The launcher's menus on Android 15+** (TimeFlash 0.9.15): Classics targets SDK 35, so its windows are edge to edge; TimeFlash's
+  menus (CdMenuActivity) now pad their pages by the system bar insets, so New game's Start game is no longer under the navigation bar.
+  The New game / slot switch reads "Boss acts" (on = act 3 played; the stored NoBoss is unchanged), as in Classics' own CD menus.
 - **The launcher's pause** (TimeFlash 0.9.14, `android/menus` PauseOverlay): the CD launcher's game shows TimeFlash's three pages
   (Pause / Options / Sound) over the game's own pause logic (`AppMenu` off, `nativeSetPausePanel(0)` hides the game's list;
   `dev.awkto.timeflash.LibraryPause` is a public handle on the package-private overlay). `FrontHost.usesLibraryPause()` is true
