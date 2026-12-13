@@ -183,7 +183,7 @@ public final class EngineStart {
 
     /** the slot's Flight cancel switch is on (Down + Jump drops Tails out of flight; A.I.R. and Mania) */
     public static boolean flightCancel(SlotConfig c) {
-        return c.isSet(PlayModes.FLIGHT_CANCEL) && c.get(PlayModes.FLIGHT_CANCEL).equals("1");
+        return c.on(PlayModes.FLIGHT_CANCEL); // unset: on for A.I.R., off for Mania (SlotConfig.get)
     }
 
     // ---------------------------------------------------------------- Mania

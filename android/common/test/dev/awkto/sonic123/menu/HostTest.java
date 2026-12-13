@@ -234,15 +234,15 @@ public final class HostTest {
         eq(Arrays.asList(EngineStart.continueSlot(plain("s1", 2, "normal", 0), 2).argv()), Arrays.asList("s123slot=2"), "s1 continue");
         eq(Arrays.asList(EngineStart.newGame(plain("s2", 1, "normal", 3), 1, -1, null).argv()), Arrays.asList("s123slot=1", "s123new=3"), "s2 new");
         eq(Arrays.asList(EngineStart.newGame(plain("s2", -1, "normal", 1), -1, -1, null).argv()), Arrays.asList("s123nosave=1"), "s2 nosave");
-        eq(Arrays.asList(EngineStart.continueSlot(plain("s3k", 4, "sk", 3), 4).argv()), Arrays.asList("-s123game=sk", "-s123slot=4"), "sk continue");
+        eq(Arrays.asList(EngineStart.continueSlot(plain("s3k", 4, "sk", 3), 4).argv()), Arrays.asList("-s123game=sk", "-s123slot=4", "-s123opt=flightcancel"), "sk continue");
         eq(Arrays.asList(EngineStart.newGame(plain("s3k", 0, "s3k", 2), 0, -1, null).argv()),
-                Arrays.asList("-s123game=s3k", "-s123slot=0", "-s123chars=2"), "s3k new");
+                Arrays.asList("-s123game=s3k", "-s123slot=0", "-s123chars=2", "-s123opt=flightcancel"), "s3k new");
         eq(Arrays.asList(EngineStart.newGame(plain("s3k", 5, "sk", 3), 5, 6, null).argv()),
-                Arrays.asList("-s123game=sk", "-s123slot=5", "-s123chars=3", "-s123zone=6"), "sk new with start zone");
+                Arrays.asList("-s123game=sk", "-s123slot=5", "-s123chars=3", "-s123zone=6", "-s123opt=flightcancel"), "sk new with start zone");
         eq(Arrays.asList(EngineStart.airZone(plain("s3k", 1, "s3", 0), 1, 4).argv()),
-                Arrays.asList("-s123game=s3", "-s123slot=1", "-s123zone=4"), "air zone pick");
+                Arrays.asList("-s123game=s3", "-s123slot=1", "-s123zone=4", "-s123opt=flightcancel"), "air zone pick");
         eq(Arrays.asList(EngineStart.quick(plain("s3k", -1, "s3", 1), "aiz1", 0, "sonic").argv()),
-                Arrays.asList("-s123game=s3", "-s123slot=-1", "-stage=aiz1", "-char=sonic"), "air quick");
+                Arrays.asList("-s123game=s3", "-s123slot=-1", "-stage=aiz1", "-char=sonic", "-s123opt=flightcancel"), "air quick");
         eq(Arrays.asList(EngineStart.quick(plain("s1", -1, "normal", 1), "0", 0, null).argv()), Arrays.asList("s123menu=1"), "rsdk quick");
         eq(EngineStart.continueSlot(plain("cd", 3, "rings", 0), 3).nativeStart, "continue 4", "cd continue");
         eq(EngineStart.newGame(plain("cd", 2, "free", 0), 2, -1, null).nativeStart, "new 3 free", "cd new");
@@ -261,12 +261,12 @@ public final class HostTest {
         a.set(PlayModes.JUMP_VOL, "50");
         a.set(PlayModes.FLIGHT_ASSIST, "0");
         eq(Arrays.asList(EngineStart.continueSlot(a, 0).argv()),
-                Arrays.asList("-s123game=s3k", "-s123slot=0", "-s123jumpvol=50", "-s123opt=noflightassist"), "air rules");
+                Arrays.asList("-s123game=s3k", "-s123slot=0", "-s123jumpvol=50", "-s123opt=noflightassist:flightcancel"), "air rules");
         // flight cancel: off by default (no argument), on joins the option list
         SlotConfig fc = plain("s3k", 0, "s3k", 2);
-        eq(Arrays.asList(EngineStart.continueSlot(fc, 0).argv()), Arrays.asList("-s123game=s3k", "-s123slot=0"), "flight cancel unset adds nothing");
+        eq(Arrays.asList(EngineStart.continueSlot(fc, 0).argv()), Arrays.asList("-s123game=s3k", "-s123slot=0", "-s123opt=flightcancel"), "A.I.R. flight cancel unset = on (existing slots)");
         fc.set(PlayModes.FLIGHT_CANCEL, "0");
-        eq(Arrays.asList(EngineStart.continueSlot(fc, 0).argv()), Arrays.asList("-s123game=s3k", "-s123slot=0"), "flight cancel off adds nothing");
+        eq(Arrays.asList(EngineStart.continueSlot(fc, 0).argv()), Arrays.asList("-s123game=s3k", "-s123slot=0"), "A.I.R. flight cancel off adds nothing");
         fc.set(PlayModes.FLIGHT_CANCEL, "1");
         eq(Arrays.asList(EngineStart.continueSlot(fc, 0).argv()), Arrays.asList("-s123game=s3k", "-s123slot=0", "-s123opt=flightcancel"), "air flight cancel");
         fc.character = 0;
@@ -274,15 +274,16 @@ public final class HostTest {
         eq(Arrays.asList(EngineStart.continueSlot(fc, 0).argv()), Arrays.asList("-s123game=s3k", "-s123slot=0", "-s123opt=noflightassist:flightcancel"), "air options joined");
         ok(hasRule("s3k", PlayModes.FLIGHT_CANCEL) && hasRule("mania", PlayModes.FLIGHT_CANCEL)
                 && !hasRule("s1", PlayModes.FLIGHT_CANCEL) && !hasRule("s2", PlayModes.FLIGHT_CANCEL) && !hasRule("cd", PlayModes.FLIGHT_CANCEL), "flight cancel row only in A.I.R. and Mania");
+        ok(plain("s3k", 0, "s3k", 0).on(PlayModes.FLIGHT_CANCEL) && !plain("mania", 0, "mania", 0).on(PlayModes.FLIGHT_CANCEL), "flight cancel default: on for A.I.R., off for Mania");
         SlotConfig mf = plain("mania", 0, "mania", 2);
-        eq(EngineStart.maniaSetup(mf), 0, "mania: no rule set = no setup word");
+        eq(EngineStart.maniaSetup(mf), 0, "mania: no rule set = off, no setup word");
         mf.set(PlayModes.FLIGHT_CANCEL, "0");
         eq(EngineStart.maniaSetup(mf), 0, "mania: flight cancel off = no setup word");
         mf.set(PlayModes.FLIGHT_CANCEL, "1");
         eq(EngineStart.maniaSetup(mf), 0x5E000000 | 2 | 1 << 22, "mania: flight cancel option bit 22");
         SlotConfig k = plain("s3k", 0, "sk", 3);
         k.set(PlayModes.FLIGHT_ASSIST, "0");
-        eq(Arrays.asList(EngineStart.continueSlot(k, 0).argv()), Arrays.asList("-s123game=sk", "-s123slot=0"), "Knuckles alone has no Tails sidekick");
+        eq(Arrays.asList(EngineStart.continueSlot(k, 0).argv()), Arrays.asList("-s123game=sk", "-s123slot=0", "-s123opt=flightcancel"), "Knuckles alone has no Tails sidekick");
         ok(PlayModes.hasTailsSidekick("s3k", "sk", 0, -1) && PlayModes.hasTailsSidekick("s3k", "sk", 4, -1) && !PlayModes.hasTailsSidekick("s3k", "sk", 2, -1), "Tails sidekick in Sonic & Knuckles (Sonic & Tails, Knuckles & Tails)");
         ok(PlayModes.mode("s3k", "sk").allows(0) && PlayModes.mode("s3k", "sk").allows(4), "Sonic & Knuckles allows every character");
         eq(PlayModes.cdFolder(0, 1, 0), "R11A", "Palmtree Panic 1: A is the Present");
@@ -319,7 +320,7 @@ public final class HostTest {
         eq(Arrays.asList(vl.argv()), Arrays.asList("s123slot=0", "s123musicvol=70"), "rsdk music volume");
         EngineStart.Launch va = EngineStart.continueSlot(plain("s3k", 0, "s3k", 0), 0);
         EngineStart.volumes(va, "s3k", 100, 50);
-        eq(Arrays.asList(va.argv()), Arrays.asList("-s123game=s3k", "-s123slot=0", "-s123musicvol=80", "-s123sfxvol=40"), "air volumes normalised");
+        eq(Arrays.asList(va.argv()), Arrays.asList("-s123game=s3k", "-s123slot=0", "-s123opt=flightcancel", "-s123musicvol=80", "-s123sfxvol=40"), "air volumes normalised");
         EngineStart.Launch vn = EngineStart.continueSlot(plain("s1", 0, "normal", 0), 0);
         EngineStart.volumes(vn, "s1", null, null);
         eq(Arrays.asList(vn.argv()), Arrays.asList("s123slot=0"), "no slider moved, no argument");

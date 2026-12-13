@@ -55,6 +55,7 @@ public final class SlotConfig {
     public String get(String key) {
         String v = rules.get(key);
         PlayModes.Rule r = PlayModes.rule(key);
+        if (v == null && key.equals(PlayModes.FLIGHT_CANCEL)) return card.equals("s3k") ? "1" : "0"; // A.I.R. already cancels by default; Mania off
         if (v == null) return r != null ? r.defId() : "";
         return r != null ? r.ids[r.indexOf(v)] : v;
     }
