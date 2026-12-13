@@ -133,6 +133,11 @@ public final class HostTest {
         eq(IntroStart.prefKey("sk"), "introOnStart.sk", "intro pref key");
         eq(String.join(" ", IntroStart.airArgs("s3", null, null)), "-s123game=s3 -s123intro=2", "intro args, default volumes");
         eq(String.join(" ", IntroStart.airArgs("sk", 50, 100)), "-s123game=sk -s123intro=2 -s123musicvol=40 -s123sfxvol=80", "intro args with volumes");
+        eq(String.join(" ", IntroStart.rsdkArgs("s1", null, null)), "s123intro=2", "rsdk intro args, default volumes");
+        eq(String.join(" ", IntroStart.rsdkArgs("s2", 50, 100)), "s123intro=2 s123musicvol=" + EngineStart.engineVolume("s2", 50) + " s123sfxvol=" + EngineStart.engineVolume("s2", 100), "rsdk intro args with volumes");
+        eq(IntroStart.CD_START, "intro 2", "cd intro start (the engine's S123Cd.cpp matches it)");
+        ok(IntroStart.isTapArg("s123intro=2") && IntroStart.isTapArg("-s123intro=2"), "intro: both engines' tap arguments");
+        ok(!IntroStart.isTapArg("s123intro=1") && !IntroStart.isTapArg("-s123intro=1") && !IntroStart.isTapArg(null), "intro: the Extras intro is not tap mode");
         ok(!IntroStart.titleOver(false, 0x08), "intro: demo before the title was seen is not the end");
         ok(!IntroStart.titleOver(true, 0x04), "intro: still on the title");
         ok(!IntroStart.titleOver(true, 0x84), "intro: title (loading bit)");

@@ -29,6 +29,7 @@ import dev.awkto.sonic123.games.ClassicsCdHost;
 import dev.awkto.sonic123.menu.Art;
 import dev.awkto.sonic123.menu.GameDef;
 import dev.awkto.sonic123.menu.GameMenuHost;
+import dev.awkto.sonic123.menu.IntroStart;
 import dev.awkto.sonic123.menu.MenuPrefs;
 import dev.awkto.sonic123.menu.Scope;
 import dev.awkto.sonic123.ui.FullScreen;
@@ -142,7 +143,9 @@ public class CdActivity extends SDLActivity {
         if (start == null) start = "";
         boolean classic = in.getBooleanExtra(EXTRA_CLASSIC, false);
         if (restored) start = continueForm(start); // recreated by the system: the same game again, not started over
-        libPause = !classic && ClassicsCdHost.SCOPE.equals(in.getStringExtra(GameMenuHost.EXTRA_SCOPE));
+        boolean introTap = false; // the launcher's intro: the app's overlay takes the taps, no library pause (S123Cd.cpp)
+        for (String a : GameMenuHost.arguments(this)) introTap |= IntroStart.isTapArg(a);
+        libPause = !classic && !introTap && ClassicsCdHost.SCOPE.equals(in.getStringExtra(GameMenuHost.EXTRA_SCOPE));
         libraryPause = libPause;
         // the launcher: the game's own pause menu runs (AppMenu off) and the library pause screen is drawn over it
         boolean appMenu = !classic && !libPause && in.getStringExtra(GameMenuHost.EXTRA_GAME) != null;
@@ -447,11 +450,11 @@ public class CdActivity extends SDLActivity {
         layoutKnown = true;
         if (padPortrait != null) {
             padPortrait.release();
-            padPortrait.setVisibility(portrait ? View.VISIBLE : View.GONE);
+            padPortrait.setVisibility(portrait && !GameMenuHost.introTap ? View.VISIBLE : View.GONE); // no pad in the launcher intro
         }
         if (padLandscape != null) {
             padLandscape.release();
-            padLandscape.setVisibility(portrait ? View.GONE : View.VISIBLE);
+            padLandscape.setVisibility(portrait || GameMenuHost.introTap ? View.GONE : View.VISIBLE);
         }
     }
 
@@ -476,6 +479,10 @@ public class CdActivity extends SDLActivity {
             root.addView(pauseView); // placed by GameRoot: under the game in portrait, the left half in landscape
         } else {
             menuHost = GameMenuHost.attach(this, mSurface, new MenuEngine());
+            if (GameMenuHost.introTap) { // the launcher's intro: no pad (setPortrait keeps it hidden)
+                padPortrait.setVisibility(View.GONE);
+                padLandscape.setVisibility(View.GONE);
+            }
         }
     }
 
@@ -621,6 +628,9 @@ public class CdActivity extends SDLActivity {
             applyFullScreen();
         }
         @Override public int info(int what) { return nativeMenuInfo(what); }
+        /** the launcher intro (NativeStart "intro 2"): 1 the title waits for a button, 0 the logos or the title's animation run */
+        @Override public int introIdle() { return nativeMenuInfo(20); }
+        @Override public void introSkip() { nativeMenuRequest(6); }
         @Override public void leaving() { nativeMenuRequest(5); }
         @Override public int emeralds() { int m = nativeMenuInfo(15); return m < 0 ? -1 : m; } // the time stones, bit 0 = stone 1
         @Override public boolean liveRule(String key) {

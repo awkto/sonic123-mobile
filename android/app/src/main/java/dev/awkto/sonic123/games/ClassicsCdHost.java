@@ -15,6 +15,7 @@ import dev.awkto.sonic123.BuildConfig;
 import dev.awkto.sonic123.Launchers;
 import dev.awkto.sonic123.cd.CdActivity;
 import dev.awkto.sonic123.menu.GameMenuHost;
+import dev.awkto.sonic123.menu.IntroStart;
 import dev.awkto.sonic123.menu.Scope;
 import dev.awkto.sonic123.menu.Slots;
 import dev.awkto.timeflash.FrontHost;
@@ -63,6 +64,21 @@ public final class ClassicsCdHost implements FrontHost {
                 .putExtra(GameMenuHost.EXTRA_ARGS, new String[0]).putExtra(GameMenuHost.EXTRA_WHO, tails ? "Tails" : "Sonic")
                 .putExtra(GameMenuHost.EXTRA_RETURN, CdMenuActivity.class.getName())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+    }
+
+    /**
+     * The game's own Sega logo and title over this launcher's menu (same task, the menu stays under it): NativeStart "intro 2" and the
+     * tap argument tell the engine (S123Cd.cpp) and GameMenuHost; the game hands back with EXTRA_INTRO_DONE.
+     */
+    static Intent introIntent(Context c) {
+        c.getSharedPreferences("launcher", Context.MODE_PRIVATE).edit().putString("running", "").commit();
+        String[] args = { IntroStart.RSDK_ARG };
+        return new Intent(c, CdActivity.class)
+                .putExtra(CdActivity.EXTRA_START, IntroStart.CD_START).putExtra(CdActivity.EXTRA_PLAYER, 0).putExtra(CdActivity.EXTRA_OPEN_MAP, false)
+                .putExtra(GameMenuHost.EXTRA_GAME, "cd").putExtra(GameMenuHost.EXTRA_SCOPE, SCOPE).putExtra(GameMenuHost.EXTRA_SLOT, -1)
+                .putExtra(GameMenuHost.EXTRA_ARGS, args).putExtra(GameMenuHost.EXTRA_WHO, "Sonic")
+                .putExtra(GameMenuHost.EXTRA_RETURN, CdMenuActivity.class.getName())
+                .addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
     }
 
     @Override public Intent settings(Context c, boolean inGame) {

@@ -6,6 +6,8 @@
 static bool s123SkipArmed = false;
 bool S123_IntroSkip()
 {
+    if (S123_MenuIntroTap()) // the app's overlay takes the taps (s123intro=2, S123Menu.hpp)
+        return false;
     InputData down, press;
     CheckKeyDown(&down);
     CheckKeyPress(&press);
@@ -194,6 +196,28 @@ void TitleScreen_Main(void *objPtr)
     }
 #endif
 
+#if !RETRO_USE_ORIGINAL_CODE
+    if (S123_MenuIntroTap()) { // sonic123: the app's launcher intro; the first tap jumps to the finished title, which stays up
+        if (S123_IntroWantsTitle() && self->state < TITLESCREEN_STATE_EXITTITLE) {
+            if (self->state == TITLESCREEN_STATE_SETUP)
+                PlayMusic(0, 0);
+            if (self->state != TITLESCREEN_STATE_TITLE) {
+                self->state             = TITLESCREEN_STATE_TITLE;
+                self->meshScale         = 1.0;
+                self->rectY             = -48.0;
+                self->fadeRectAlpha     = 256;
+                self->selectionDisabled = 1;
+            }
+            self->x         = -97.0;
+            self->logoAlpha = 256;
+            NativeEntity_TextLabel *label = self->labelPtr;
+            label->alpha = 256;
+            label->state = TEXTLABEL_STATE_BLINK;
+        }
+        S123_IntroTitleState(self->state == TITLESCREEN_STATE_TITLE && self->x <= -96.0 && self->logoAlpha > 255, Engine.deltaTime);
+    }
+#endif
+
     switch (self->state) {
         case TITLESCREEN_STATE_SETUP: {
             PlayMusic(0, 0);
@@ -332,7 +356,7 @@ void TitleScreen_Main(void *objPtr)
                 if (self->logoAlpha > 255) {
                     CheckKeyDown(&keyDown);
                     CheckKeyPress(&keyPress);
-                    if (keyPress.start || touches > 0 || keyPress.A) {
+                    if (keyPress.start || (touches > 0 && !S123_MenuIntroTap()) || keyPress.A) {
                         if (!self->selectionDisabled) {
                             PlaySfxByName("Menu Select", false);
                             StopMusic(true);

@@ -16,6 +16,10 @@
 
 #if !RETRO_USE_ORIGINAL_CODE
 #include <atomic>
+#include <chrono>
+#include <cctype>
+#include <cstring>
+#include <strings.h>
 
 enum S123CdStateBits { S123CD_PAUSED = 1, S123CD_ENDED = 2, S123CD_STAGE = 4 };
 
@@ -25,6 +29,14 @@ extern bool tfMapPaused;
 static std::atomic<int> cdState(0);
 static std::atomic<int> cdRequest(0);
 static std::atomic<int> cdWidth(0);
+
+// The launcher's intro (NativeStart "intro 2", the app's tap overlay takes the taps): the original Sega logo, CW logo and title.
+// Request 6 (the first tap) jumps to the finished title, whose "touch start" prompt then waits; info 20 says which it is.
+static std::atomic<int> cdIntroIdle(-1); // 1 the title waits for a button, 0 the logos / the title's animation run, -1 not an app intro
+static std::atomic<int> cdIntroSkip(0);
+static bool cdIntroTap  = false;
+static bool cdIntroSeen = false;
+static std::chrono::steady_clock::time_point cdIntroSince;
 
 // zone 0-6 and act 1-3 of a zone stage folder (R11A .. R83D) and its period (A Present, B Past, C Good Future, D Bad Future)
 static bool CdStage(int *zone, int *act, int *period)
@@ -89,6 +101,116 @@ static void CdHandle(int req)
         tf_map_pause(0);
 }
 
+// type id of an object by its script name, ignoring case and spaces ("Touch Start" = "TouchStart"); -1 if the stage has none
+static int CdTypeId(const char *name)
+{
+    auto norm = [](const char *in, char *out) {
+        int n = 0;
+        for (; *in && n < 0x3f; ++in)
+            if (*in != ' ')
+                out[n++] = (char)tolower((unsigned char)*in);
+        out[n] = 0;
+    };
+    char want[0x40], have[0x40];
+    norm(name, want);
+    for (int t = 1; t < OBJECT_COUNT; ++t) {
+        norm(typeNames[t], have);
+        if (have[0] && !strcmp(have, want))
+            return t;
+    }
+    return -1;
+}
+
+static void CdPlace(int index, int type, int drawOrder)
+{
+    Entity &e      = objectEntityList[index];
+    e.type         = (byte)type;
+    e.propertyValue = 0;
+    e.direction    = FLIP_NONE;
+    e.frame        = 0;
+    e.priority     = PRIORITY_BOUNDS;
+    e.rotation     = 0;
+    e.state        = 0;
+    e.drawOrder    = (byte)drawOrder;
+    e.scale        = 0x200;
+    e.inkEffect    = INK_NONE;
+    e.alpha        = 0xFF;
+    for (int k = 0; k < 8; ++k)
+        e.values[k] = 0;
+}
+
+// Title/Sega.txt -> CWLogo -> Sonic -> Logo (puts the "touch start" object next to it when its animation ends). The first tap
+// does what the rest of that sequence would do: the music, the background and clouds, the finished logo and the start prompt.
+static void CdIntroInit();
+static void CdIntroFrame()
+{
+    int idle = 0;
+    if (activeStageList != STAGELIST_PRESENTATION || stageListPosition != 0 || Engine.gameMode != ENGINE_MAINGAME) {
+        cdIntroIdle.store(0);
+        return;
+    }
+    int sega = CdTypeId("Sega"), cw = CdTypeId("CWLogo"), sonic = CdTypeId("Sonic"), logo = CdTypeId("Logo");
+    int start = CdTypeId("TouchStart");
+    if (start < 0)
+        start = CdTypeId("Start");
+    int chain = -1, startAt = -1;
+    for (int i = 0; i < ENTITY_COUNT; ++i) {
+        int t = objectEntityList[i].type;
+        if (t <= 0)
+            continue;
+        if (chain < 0 && (t == sega || t == cw || t == sonic || t == logo))
+            chain = i;
+        if (t == start)
+            startAt = i;
+    }
+    if (chain < 0 && startAt < 0) { // the stage is still loading
+        cdIntroIdle.store(0);
+        return;
+    }
+    if (cdIntroSkip.load() && startAt < 0 && chain >= 0 && logo > 0 && start > 0) {
+        Entity &c = objectEntityList[chain];
+        printf("sonic123: intro: first tap, from %s state %d\n", typeNames[c.type], c.state);
+        bool musicOn = c.type == logo || (c.type == sonic && c.state > 0);
+        if (c.type != logo && chain >= 2) { // the title's background and clouds (Sonic.txt, at its turning end)
+            CdPlace(chain - 2, CdTypeId("Background"), 0);
+            CdPlace(chain - 1, CdTypeId("Clouds"), 3);
+            activeTileLayers[2] = 9;
+        }
+        if (!musicOn) { // Sonic.txt's setup end: the player and the title music
+            SetGlobalVariableByName("LampPost.Check", 0);
+            playerListPos = 0;
+            PlayMusic(GetGlobalVariableByName("Options.Soundtrack"));
+        }
+        int x = c.XPos, y = c.YPos;
+        CdPlace(chain, logo, 3);
+        objectEntityList[chain].XPos  = x;
+        objectEntityList[chain].YPos  = y;
+        objectEntityList[chain].state = 2; // LOGO_SONIC_RESET: the finished logo
+        if (chain + 1 < ENTITY_COUNT) { // Logo.txt puts the prompt at the next entity
+            CdPlace(chain + 1, start, 3);
+            objectEntityList[chain + 1].XPos = SCREEN_CENTERX << 16;
+            objectEntityList[chain + 1].YPos = 200 << 16;
+            startAt = chain + 1;
+        }
+        SetFade(255, 255, 255, 0);
+    }
+    if (startAt >= 0)
+        idle = 1;
+    if (idle) {
+        cdIntroSkip.store(0);
+        auto now = std::chrono::steady_clock::now();
+        if (!cdIntroSeen) {
+            cdIntroSeen  = true;
+            cdIntroSince = now;
+            printf("sonic123: intro: the title waits\n");
+        }
+        // left alone, the intro hands over to the menu (the title's own demo would take about 26 s)
+        else if (std::chrono::duration_cast<std::chrono::seconds>(now - cdIntroSince).count() >= 9 && !(cdState.load() & S123CD_ENDED))
+            TF_EmbedEnd("the intro waited on its title");
+    }
+    cdIntroIdle.store(idle);
+}
+
 // every running frame
 void TF_EmbedFrame()
 {
@@ -97,6 +219,13 @@ void TF_EmbedFrame()
         TF_ResizeScreen(w);
     if (!tfAppMenuCfg)
         return;
+    static bool introInit = false;
+    if (!introInit) {
+        introInit = true;
+        CdIntroInit();
+    }
+    if (cdIntroTap)
+        CdIntroFrame();
     int st = cdState.load() & ~S123CD_STAGE;
     if (Engine.gameMode == ENGINE_MAINGAME && activeStageList == STAGELIST_REGULAR && stageMode != STAGEMODE_LOAD && !TF_FrontActive())
         st |= S123CD_STAGE;
@@ -130,7 +259,20 @@ void TF_EmbedParkedFrame()
 }
 
 int S123_CdState() { return cdState.load(); }
-void S123_CdRequest(int r) { cdRequest.store(r); }
+void S123_CdRequest(int r)
+{
+    if (r == 6) // the intro's first tap
+        cdIntroSkip.store(1);
+    else
+        cdRequest.store(r);
+}
+// the app's tap intro is on: NativeStart "intro 2"
+static void CdIntroInit()
+{
+    cdIntroTap = tfAppMenuCfg && !strncasecmp(tfNativeStartCfg, "intro 2", 7);
+    if (cdIntroTap)
+        cdIntroIdle.store(0);
+}
 void S123_CdSetWidth(int w) { cdWidth.store(w); }
 
 int S123_CdInfo(int what)
@@ -150,6 +292,7 @@ int S123_CdInfo(int what)
         case 16: return tfGameMode;
         case 17: return playerListPos;
         case 18: return GetGlobalVariableByName("Options.GameMode");
+        case 20: return cdIntroIdle.load(); // the intro: 1 the title waits for a button, 0 it animates, -1 no app intro
         default: return -1;
     }
 }

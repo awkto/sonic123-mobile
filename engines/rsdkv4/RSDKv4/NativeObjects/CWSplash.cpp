@@ -12,6 +12,10 @@ void CWSplash_Main(void *objPtr)
     RSDK_THIS(CWSplash);
 
 #if !RETRO_USE_ORIGINAL_CODE
+    if (S123_IntroWantsTitle()) { // sonic123: the app's launcher intro, first tap: on to the title
+        ResetNativeObject(self, TitleScreen_Create, TitleScreen_Main);
+        return;
+    }
     if (S123_IntroSkip()) { // sonic123 (#19): straight to the main menu (the fonts were loaded by SegaSplash_Create)
         ResetNativeObject(self, MenuControl_Create, MenuControl_Main);
         return;

@@ -116,6 +116,12 @@ The approved game-styled mockup, built natively (`LauncherActivity` + `android/c
   game's own pause menu: Resume, Restart act, Map (the level map of #10), Settings, Save and quit to slots.
 - **Extras**: the intro of each game on demand (the original logos and title screen; it ends where the main menu would open,
   or with Back), Start at any act (game, act, character; no save), placeholders for Speedrun mode, Ghost races and Act maps.
+- **Launcher intro** (Sonic 1, Sonic 2, Sonic CD, and S3 / S&K through A.I.R.): a fresh start from the app drawer plays the game's
+  own logo and title with its music over the launcher's menu (`IntroStart.shouldPlay`; "Play intro on start", on by default,
+  in the game's Options / Settings). The first tap jumps to the finished title, which stays up; the second tap (or the title
+  waiting about 9 s) fades out and opens the menu past its own title. Sonic 1 / 2: RSDKv4 `s123intro=2`; Sonic CD: TimeFlash
+  `NativeStart intro 2` with the first tap done in `jni/cd/S123Cd.cpp` (patch 0006 adds the option and lets the menu open
+  its main screen).
 - **Settings**, shared by all games: home screen, orientation, full screen, zoom (Sonic 1 / 2 only: S3&K has no zoom, #22; the
   row is labelled so and left out of an A.I.R. game's settings), button size and opacity, fast-forward speed, skip end of
   act, "Original title and menus" (On starts the games the old way, with their own menus), and Game data.

@@ -11,6 +11,10 @@ static int menuSlot   = -1; // s123slot=
 static int menuNew    = -1; // s123new=
 static int menuNoSave = -1; // s123nosave=
 static bool menuIntro = false;
+static bool menuIntroTap = false;                 // s123intro=2: the app's tap overlay drives the intro (see S123Menu.hpp)
+static std::atomic<int> introIdle(-1);            // 1 the title waits for a button, 0 the logos / animation run, -1 not an app intro
+static std::atomic<int> introSkipReq(0);          // the app's first tap: jump to the finished title
+static float introHold = 0;                       // seconds the finished title has been up
 static bool menuActive = false;
 static bool menuStartPending = false;
 static std::atomic<int> menuState(0);
@@ -25,7 +29,12 @@ bool S123_MenuParseArgument(const char *a)
     else if (!strncmp(a, "s123nosave=", 11))
         menuNoSave = Clamp(atoi(a + 11), 0, 3);
     else if (!strncmp(a, "s123intro=", 10))
-        menuIntro = atoi(a + 10) != 0;
+    {
+        menuIntro    = atoi(a + 10) != 0;
+        menuIntroTap = atoi(a + 10) == 2;
+        if (menuIntroTap)
+            introIdle.store(0);
+    }
     else if (!strncmp(a, "s123menu=", 9)) {
         // the app's pause sheet only (quick start into an act from the app's extras, s123stage=)
     }
@@ -37,6 +46,25 @@ bool S123_MenuParseArgument(const char *a)
 }
 
 bool S123_MenuActive() { return menuActive; }
+bool S123_MenuIntroTap() { return menuActive && menuIntroTap; }
+bool S123_IntroWantsTitle() { return S123_MenuIntroTap() && introSkipReq.load() != 0; }
+
+// the title screen reports itself every frame while the intro runs: finished = it waits for a button. Left alone for
+// S123_INTRO_HOLD seconds the intro ends by itself (the app opens its menu), as the other games' title demos do.
+void S123_IntroTitleState(bool finished, float dt)
+{
+    if (!S123_MenuIntroTap())
+        return;
+    if (!finished) {
+        introIdle.store(0);
+        return;
+    }
+    introIdle.store(1);
+    introSkipReq.store(0);
+    introHold += dt;
+    if (introHold > 9.0f)
+        menuState.fetch_or(S123_MENU_ENDED);
+}
 bool S123_MenuStartPending() { return menuStartPending; }
 
 // As the save select / player select start a game (SaveSelect.cpp SAVESELECT_STATE_LOADSAVE, PlayerSelectScreen.cpp), without
@@ -176,7 +204,13 @@ void S123_MenuMainMenu()
 }
 
 int S123_MenuState() { return menuState.load(); }
-void S123_MenuRequest(int request) { menuRequest.store(request); }
+void S123_MenuRequest(int request)
+{
+    if (request == 5) // the intro's first tap
+        introSkipReq.store(1);
+    else
+        menuRequest.store(request);
+}
 
 int S123_MenuInfo(int what)
 {
@@ -188,6 +222,7 @@ int S123_MenuInfo(int what)
         case 4: return GetGlobalVariableByName("player.score");
         case 5: return activeStageList;
         case 6: return GetGlobalVariableByName("options.gameMode") == 1 ? GetGlobalVariableByName("options.saveSlot") : -1;
+        case 7: return introIdle.load();
         default: return -1;
     }
 }
