@@ -178,9 +178,13 @@ namespace sonic123
 		// But the terrain at the bottom of the game window goes on into the margin: per 16-pixel column, the layout is shown below the
 		// limit as long as its blocks are not empty from the limit down. Otherwise the margin stays see-through where the level
 		// continues, e.g. at the start of Angel Island 1, whose bottom limit keeps the camera at the lowest position (#112).
+		// A column that has terrain at the limit but ends inside the margin (the lower left corner of the Angel Island 1 start, at
+		// camera x = 0) repeats its last block row down to the end of the margin: the see-through spot would show the scaled
+		// background there, which is stale pattern data in that act, as a block of garbage.
 		int bottomLimit = 0x7fff;
 		const int baseX = cameraX - 8;
 		int columnBottom[33] = { 0 };		// Per 16-pixel column from baseX & ~15: world Y where the shown foreground ends
+		bool columnRepeats[33] = { false };	// Terrain at the limit that ends inside the margin: its last block row is repeated
 		if (layer == 0 && ram16(0xee18) != 0xff00)
 		{
 			bottomLimit = (int)ram16(0xee1a) + zoom::WINDOW_HEIGHT;
@@ -195,6 +199,7 @@ namespace sonic123
 						y += 16;
 				}
 				columnBottom[i] = std::max(y, bottomLimit);
+				columnRepeats[i] = (columnBottom[i] > bottomLimit && columnBottom[i] < (bottomLimit & ~15) + 128);
 			}
 		}
 
@@ -205,8 +210,6 @@ namespace sonic123
 		for (int row = 0; row < 64; ++row)
 		{
 			const int worldY = baseY + ((row * 8 - baseY) & 511);
-			const int blockY = worldY >> 4;
-			const int qy = (worldY >> 3) & 1;
 			uint16* dst = &buffer[row * 64];
 			for (int col = 0; col < 64; ++col)
 			{
@@ -214,7 +217,8 @@ namespace sonic123
 				const int blockX = worldX >> 4;
 				const int qx = (worldX >> 3) & 1;
 
-				int chunkX = blockX >> 3, chunkY = blockY >> 3;
+				int sampleY = worldY;
+				int chunkX = blockX >> 3;
 				bool valid;
 				if (layer == 0)
 				{
@@ -222,16 +226,23 @@ namespace sonic123
 					if (valid && worldY >= bottomLimit)
 					{
 						const int column = (worldX - (baseX & ~15)) >> 4;
-						valid = (column >= 0 && column < 33 && worldY < columnBottom[column]);
+						if (column >= 0 && column < 33 && columnRepeats[column] && worldY >= columnBottom[column])
+							sampleY = columnBottom[column] - 16 + (worldY & 15);
+						else
+							valid = (column >= 0 && column < 33 && worldY < columnBottom[column]);
 					}
 				}
 				else
 				{
 					// The background layout repeats
 					chunkX = ((chunkX % chunksX) + chunksX) % chunksX;
-					chunkY = ((chunkY % chunksY) + chunksY) % chunksY;
 					valid = true;
 				}
+				const int blockY = sampleY >> 4;
+				const int qy = (sampleY >> 3) & 1;
+				int chunkY = blockY >> 3;
+				if (layer != 0)
+					chunkY = ((chunkY % chunksY) + chunksY) % chunksY;
 
 				uint16 name = 0;
 				if (valid)
