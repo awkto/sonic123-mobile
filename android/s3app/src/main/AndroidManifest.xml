@@ -51,6 +51,14 @@
             </intent-filter>
         </activity>
 
+        <!-- the menu while the "& Knuckles" add-on is on (Options > ADD-ON): the shared Sonic 3 & Knuckles menu. MenuActivity hands over to it and back. -->
+        <activity
+            android:name=".AddonActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode" />
+
         <activity
             android:name="org.eukaryot.sonic3air.GameActivity"
             android:process=":air"

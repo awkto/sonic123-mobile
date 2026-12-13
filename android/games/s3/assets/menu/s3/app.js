@@ -98,7 +98,7 @@
   function sync() {
     var st = nat('state', { slot: S.ctx });
     if (!st.slots) return;
-    S.slots = st.slots; S.last = st.last; S.rom = st.rom; S.art = st.art; S.o = st.o; S.st = st.st; S.canShortcut = st.shortcut; S.ver = st.ver;
+    S.slots = st.slots; S.last = st.last; S.rom = st.rom; S.art = st.art; S.o = st.o; S.st = st.st; S.canShortcut = st.shortcut; S.ver = st.ver; S.addon = st.addon || null;
     S.nosaveCh = G.chars[st.nosave || 0].id;
     if (S.sel >= 0 && S.sel < 8 && S.sel > 7) S.sel = 0;
     if (!PAUSE) nat('shortcuts', { save: S.last >= 0 });
@@ -195,8 +195,12 @@
   // ------------------------------------------------------------------ 3. save select (the Data Select)
   function tv(s, i) {
     var sel = S.sel === i, o;
-    o = '<button class="tvw' + (sel ? ' sel' : '') + '" data-a="slot" data-i="' + i + '" aria-pressed="' + sel + '" aria-label="Slot ' + (i + 1) + (s ? ', ' + zone(s.zone).name + ' act ' + s.act : ', new game') + '">' + im('tv', 2, 'tvimg');
-    if (s) {
+    o = '<button class="tvw' + (s && s.locked ? ' locked' : '') + (sel ? ' sel' : '') + '" data-a="slot" data-i="' + i + '" aria-pressed="' + sel + '" aria-label="Slot ' + (i + 1) + (s && s.locked ? ', ' + lockName(s.locked) + ' save, locked' : s ? ', ' + zone(s.zone).name + ' act ' + s.act : ', new game') + '">' + im('tv', 2, 'tvimg');
+    if (s && s.locked) { // a save of the "& Knuckles" add-on while it is off: shown, not playable here
+      o += '<span class="scr">' + im('tv-new', 2, '', '') + '</span><span class="lockpic">' + addonLogo(150) + '</span>' +
+        '<span class="lbl" style="top:144px">' + bm(s.locked === 'sk' ? 'S AND K' : 'S3 AND K', 'ds1', 2) + '</span>' +
+        '<span class="lbl" style="top:322px">' + bm('LOCKED', 'b', 2) + '</span>';
+    } else if (s) {
       var pic = s.clear ? im(s.clear, 2, '', 'Game complete') : im('zp-' + s.zone, 2, '', zone(s.zone).name);
       o += '<span class="scr">' + pic + '</span>';
       o += '<span class="lbl" style="top:144px">' + bm(s.clear ? 'CLEAR' : 'ZONE ' + zoneNo(s.zone), 'ds1', 2) + '</span>';
@@ -210,6 +214,7 @@
     o += '<span class="num">' + bm(String(i + 1), 'b', 2) + '</span>';
     return o + '</button>';
   }
+  function lockName(m) { return m === 'sk' ? 'Sonic and Knuckles' : 'Sonic 3 and Knuckles'; }
   /** a sprite centred on x 0 with its bottom on y 0 (for the boxes, whose pictures are not drawn around a pivot) */
   function ctr(n, s, cls, alt) { var z = SZ[n]; return im(n, s, cls, alt, 'left:' + (-z[0] * s / 2) + 'px;top:' + (-z[1] * s) + 'px'); }
   function nosave() {
@@ -229,16 +234,17 @@
     var s = S.sel >= 0 && S.sel < 8 ? S.slots[S.sel] : null, info;
     if (S.sel === -1) info = '<span class="l1">' + bm('NO SAVE', 'by', 2) + '</span><span class="hint">Play as ' + chr(S.nosaveCh).name + ' from ' + zone(G.zones[0].id).name + ', nothing is saved. Arrows change the character.</span>';
     else if (S.sel === 8) info = '<span class="l1">' + bm('DELETE', 'by', 2) + '</span><span class="hint">Pick this, then the slot to clear, the way the game does it.</span>';
+    else if (s && s.locked) info = '<span class="l1">' + bm(s.locked === 'sk' ? 'S AND K SAVE' : 'S3 AND K SAVE', 'by', 2) + '</span><span class="hint">' + lockName(s.locked) + '. Turn on the & Knuckles add-on in Options to play it. It is kept, and cannot be replaced or deleted from here.</span>';
     else if (s) info = '<span class="l1">' + tcName(s.zone) + (SZ['tc-' + s.zone] ? im('tc-zone', 1) : '') + im('tc-act' + s.act, 1) + '</span>' +
       '<span class="hint">' + chr(s.ch).name + (s.buddy ? ' with Tails' : '') + ' · ' + s.lives + ' lives · ' + popcount(s.em) + ' of 7 ' + G.emeralds + (s.clear ? ' · game complete' : '') + '</span>';
     else info = '<span class="l1">' + bm('SLOT ' + (S.sel + 1) + ' NEW', 'by', 2) + '</span><span class="hint">Arrows pick the character, tap the TV again to start.</span>';
     var dots = '<div class="dots" aria-hidden="true">'; for (var k = -1; k <= 8; k++) dots += '<i class="' + (k === S.sel ? 'on' : '') + '"></i>'; dots += '</div>';
-    var used = !!s;
+    var used = !!s && !s.locked;
     return '<section class="screen saves" data-s="saves" aria-label="Save select">' + head('DATA SELECT') +
       '<div class="body"><span class="dsbg" aria-hidden="true"></span><div class="tvs" id="tvs">' + nosave() + S.slots.map(tv).join('') + delbox() + '</div>' + dots +
       '<div class="card dsinfo">' + info + '</div></div>' +
       '<div class="foot" style="flex-direction:column;align-items:stretch;gap:6px"><div class="slotbar">' +
-      '<button data-a="play" aria-label="' + (used ? 'Play' : 'New game') + '">' + bm(used || S.sel === -1 ? 'PLAY' : 'NEW', 'by', 2) + '</button>' +
+      '<button data-a="play" aria-label="' + (used ? 'Play' : 'New game') + '">' + bm(s && s.locked ? 'LOCKED' : used || S.sel === -1 ? 'PLAY' : 'NEW', 'by', 2) + '</button>' +
       '<button data-a="slotlv" ' + (used ? '' : 'disabled') + ' aria-label="Level select">' + bm('LEVEL', 'b', 2) + '</button>' +
       '<button data-a="del" ' + (used ? '' : 'disabled') + ' aria-label="Delete">' + im('ds-del', 1, '', 'Delete') + '</button></div>' +
       '<div class="row" style="justify-content:space-between">' + back('main') + '<span class="grow">' + bm(S.sel === -1 ? 'NO SAVE' : S.sel === 8 ? 'DELETE' : 'SLOT ' + (S.sel + 1), 'b', 1) + '</span></div></div></section>';
@@ -316,6 +322,7 @@
       return '<button class="card airopt" data-a="airmenus" data-i="' + i + '">' + im(a[2], 1, 'pic', a[0]) + '<span class="tx"><b>' + a[0] + '</b><span class="hint">' + a[1] + '</span></span>' + bm('SET', 'b', 1) + '</button>';
     }).join('');
     var groups = [['VIEW', 'o-view'], ['SKIP', 'o-skip'], ['SOUND', 'o-sound'], ['TAILS', 'o-buddy'], ['AIR', 'o-air']];
+    if (S.addon) groups.push(['ADD-ON', 'o-addon']);
     var jump = '<nav class="ojump" aria-label="Sections">' + groups.map(function (g) { return '<button data-a="ojump" data-t="' + g[1] + '">' + bm(g[0], 'b', 1) + '</button>'; }).join('') + '</nav>';
     return '<section class="screen" data-s="options" aria-label="Options">' + head('OPTIONS') + jump +
       '<div class="body" id="optbody">' +
@@ -328,7 +335,7 @@
       '<span id="o-buddy"></span>' + sect('TAILS') +
       '<button class="card toggle" data-a="optb" data-k="assist" aria-pressed="' + o.assist + '"><span class="row">' + im('life-tails', 1) + '<span>' + bm('TAILS ASSIST', 'b', 2) + '<span class="hint" style="display:block">Tails flies in and carries you over pits</span></span></span>' + onoff(o.assist) + '</button>' +
       '<div class="card opt">' + bm('SONIC WHEN YOU PLAY TAILS', 'b', 1) + '<div style="margin-top:8px">' + seg('side', [[0, 'FOLLOWS YOU'], [1, 'STANDS STILL']]) + '</div><p class="hint">Sonic and Tails: after the swap button, the CPU Sonic follows or waits.</p></div>' +
-      '<span id="o-air"></span>' + sect('AIR') + '<p class="hint" style="margin:-2px 0 8px">Sonic 3 A.I.R.\'s own options and tweaks. Tap one to open A.I.R.\'s own Options.</p>' + airl +
+      '<span id="o-air"></span>' + sect('AIR') + '<p class="hint" style="margin:-2px 0 8px">Sonic 3 A.I.R.\'s own options and tweaks. Tap one to open A.I.R.\'s own Options.</p>' + airl + addonCard() +
       '</div>' + foot(S.optFrom || 'main', bm('OPTIONS', 'b', 1)) + '</section>';
   }
 
@@ -468,12 +475,65 @@
   window.__resume = function () { if (S.screen !== 'welcome') render(true); };
   window.__showPause = function () { S.screen = 'pause'; HIST = []; S.p.sel = 0; render(false); };
   window.__ev = function (name, d) {
+    if (name === 'addon') { // the add-on switch: working, a problem (nothing changed), or done (this page is left)
+      if (d.busy) addonBusy(d.busy); else if (d.error) addonError(d.error);
+      return;
+    }
     if (name === 'import') {
       if (d.busy) S.busy = d.busy; else S.busy = '';
       if (d.error) S.err = d.error; else if (!d.busy) S.err = '';
       S.screen = 'welcome'; render(false);
     }
   };
+  // ------------------------------------------------------------------ the "& Knuckles" add-on (the standalone Sonic 3 app, mockup 10)
+  /** the "& Knuckles" title logo at a width (the title banner plus the ROM's "& Knuckles" object) */
+  function addonLogo(w) {
+    var z = SZ['logo-s3k'];
+    return z ? '<img class="lg" src="' + A + 'logo-s3k.png" width="' + w + '" height="' + Math.round(z[1] * w / z[0]) + '" alt="Sonic 3 and Knuckles" decoding="async">' : '';
+  }
+  /** Options > ADD-ON: one switch; only in an app that has the add-on (the state says so) */
+  function addonCard() {
+    if (!S.addon) return '';
+    var on = !!S.addon.on;
+    return '<span id="o-addon"></span>' + sect('ADD-ON') +
+      '<button class="card toggle" data-a="addon" aria-pressed="' + on + '"><span class="row">' + addonLogo(72) + '<span>' + bm('SONIC & KNUCKLES', 'b', 1) +
+      '<span class="hint" style="display:block">' + (on ? 'On: the title swipes between Sonic 3, Sonic & Knuckles and Sonic 3 & Knuckles, and every save slot plays one of them.' :
+        'Off: this app is Sonic 3 alone. Turn on to add Sonic & Knuckles and Sonic 3 & Knuckles, from the ROM you imported.') + '</span></span></span>' + onoff(on) + '</button>';
+  }
+  function addonDialog(body, btns, label) {
+    var m = document.getElementById('modal');
+    m.innerHTML = '<div class="card dlg" role="dialog" aria-label="' + label + '">' + addonLogo(160) + body + (btns || '') + '</div>';
+    m.hidden = false;
+    return m;
+  }
+  function addonAsk() {
+    var on = !!S.addon.on;
+    var m = addonDialog(bm(on ? 'TURN OFF ADD-ON?' : 'TURN ON ADD-ON?', 'by', 1) + '<p class="hint" style="text-align:center;max-width:280px">' + (on ?
+      'Back to Sonic 3 alone. Your Sonic & Knuckles and Sonic 3 & Knuckles saves stay on the phone: Sonic 3 shows them locked, and they play again when you turn this back on.' :
+      'Sonic & Knuckles and Sonic 3 & Knuckles join Sonic 3: a title screen you swipe, and a game for every save slot. Your Sonic 3 saves stay as they are. The extra pictures are made once from your ROM, about a minute.') + '</p>',
+      '<div class="btns"><button data-m="yes" aria-label="' + (on ? 'Turn off' : 'Turn on') + '">' + bm(on ? 'TURN OFF' : 'TURN ON', 'by', 2) + '</button><button data-m="no" aria-label="Not now">' + bm('NOT NOW', 'b', 2) + '</button></div>',
+      on ? 'Turn off Sonic and Knuckles' : 'Add Sonic and Knuckles');
+    m.onclick = function (e) {
+      var b = e.target.closest('[data-m]'); if (!b && e.target !== m) return;
+      if (b && b.dataset.m === 'yes') { if (!on) addonBusy('Making the Sonic and Knuckles pictures'); nat('addon', { on: !on }); return; }
+      closeModal();
+    };
+  }
+  function addonBusy(msg) {
+    var m = addonDialog('<p class="wbusy">' + esc(msg) + '...</p>', '', 'Working');
+    m.onclick = null;
+  }
+  /** the add-on cannot be on: say what is missing and how to fix it (nothing was changed) */
+  function addonError(msg) {
+    var m = addonDialog(bm('NOT THIS TIME', 'by', 2) + '<p class="hint" style="text-align:center;max-width:280px">' + esc(msg) + '</p>',
+      '<div class="btns"><button data-m="rom" aria-label="Choose ROM">' + bm('CHOOSE ROM', 'by', 2) + '</button><button data-m="no" aria-label="Close">' + bm('CLOSE', 'b', 2) + '</button></div>', 'Add-on problem');
+    m.onclick = function (e) {
+      var b = e.target.closest('[data-m]'); if (!b && e.target !== m) return;
+      closeModal();
+      if (b && b.dataset.m === 'rom') { S.err = ''; nat('import'); }
+    };
+  }
+
   function offerShortcut() {
     if (!S.canShortcut) return;
     var m = document.getElementById('modal');
@@ -530,6 +590,7 @@
       case 'opt': setOpt(d.k, d.v); break;
       case 'optb': setOpt(d.k, o[d.k] ? 0 : 1); break;
       case 'vol': setOpt(d.k, Math.max(0, Math.min(10, o[d.k] + (+d.d)))); break;
+      case 'addon': if (S.addon) addonAsk(); break;
       case 'airmenus': case 'classic': toast('Opens A.I.R.\'s own menus'); nat('airmenus'); break;
       case 'pi':
         var n = +d.i; S.p.sel = n; var ps = S.ps;
@@ -551,6 +612,7 @@
     if (S.sel === -1) { return nat('newgame', { slot: -1, ch: G.chars.findIndex(function (c) { return c.id === S.nosaveCh; }) }); }
     if (S.sel === 8) { toast('Pick the slot to delete'); return; }
     var s = S.slots[S.sel];
+    if (s && s.locked) { toast(lockName(s.locked) + ': turn on the & Knuckles add-on in Options'); return; }
     if (s && s.clear) { toast('Game complete: pick a zone'); S.lv.zone = s.zone; return go('levels'); }
     if (s) return nat('continue', { slot: S.sel });
     S.ng.slot = S.sel; var c = chr(S.newCh || G.chars[0].id);

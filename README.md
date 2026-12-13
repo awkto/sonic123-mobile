@@ -82,7 +82,7 @@ unzipped folder from any static web server (`.wasm` as `application/wasm`).
 ## Standalone apps
 
 Besides Sonic Classics, the repository builds two standalone apps that run Sonic 3 A.I.R. with their own menus:
-a Sonic 3 app (`dev.awkto.sonic3`, `android/s3app`, `tools/build-s3app.sh`; data select, level select, options, extras)
+a Sonic 3 app (`dev.awkto.sonic3`, `android/s3app`, `tools/build-s3app.sh`; data select, level select, options, extras; Options > ADD-ON turns on & Knuckles: a title you swipe over Sonic 3, Sonic & Knuckles and Sonic 3 & Knuckles, a game per save slot, off by default)
 and a Sonic & Knuckles app (`dev.awkto.sonicknuckles`, `android/skapp`, `tools/build-skapp.sh`; saves, new game, level
 select, options, extras). Each has an in-game pause screen and installs next to Sonic Classics. Neither contains game
 data: on first start you pick your own `Sonic_Knuckles_wSonic3.bin`, and the menu pictures are extracted from it on the

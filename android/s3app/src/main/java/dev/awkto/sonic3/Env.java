@@ -4,10 +4,12 @@ package dev.awkto.sonic3;
 import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 
 import org.json.JSONObject;
 
 import java.io.File;
+import java.util.function.Consumer;
 
 import dev.awkto.sonic123.games.s3.MenuEnv;
 
@@ -26,7 +28,7 @@ final class Env implements MenuEnv {
     public String prefsName() { return "s3"; }
 
     @Override
-    public ComponentName menu(Context c) { return new ComponentName(c, MenuActivity.class); }
+    public ComponentName menu(Context c) { return Addon.menu(c); }
 
     @Override
     public String appLabel(Context c) { return "Sonic 3"; }
@@ -60,4 +62,16 @@ final class Env implements MenuEnv {
         if (delete) Soundtrack.delete(c);
         else Soundtrack.start(c);
     }
+
+    @Override
+    public boolean addonSupported(Context c) { return true; }
+
+    @Override
+    public boolean addonOn(Context c) { return Addon.on(c); }
+
+    @Override
+    public void addonSet(Activity a, boolean on, Consumer<String> event) { Addon.set(a, on, event); }
+
+    @Override
+    public Intent redirect(Activity a) { return Addon.redirect(a); }
 }

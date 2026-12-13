@@ -381,3 +381,9 @@ html, body { overscroll-behavior: none; -webkit-user-select: none; user-select: 
   .tracks { gap: 3px; }
   .track { min-height: 44px; padding-top: 0; padding-bottom: 0; }
 }
+
+/* the "& Knuckles" add-on (standalone Sonic 3 app): logos, and the saves of its games shown locked while it is off */
+img.lg { display: block; max-width: none; image-rendering: auto; }
+.tvw.locked > img.tvimg { filter: grayscale(.6) brightness(.7); }
+.tvw.locked .scr { opacity: .55; }
+.tvw .lockpic { position: absolute; left: 16px; top: 52px; width: 160px; display: flex; justify-content: center; opacity: .9; }

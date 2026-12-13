@@ -23,6 +23,7 @@ import dev.awkto.sonic123.menu.GameDef;
 import dev.awkto.sonic123.menu.GameMenuHost;
 import dev.awkto.sonic123.menu.MenuPrefs;
 import dev.awkto.sonic123.menu.PlayModes;
+import dev.awkto.sonic123.menu.S3Addon;
 import dev.awkto.sonic123.menu.S3kModes;
 import dev.awkto.sonic123.menu.Scope;
 import dev.awkto.sonic123.menu.SlotConfig;
@@ -61,6 +62,8 @@ public final class Model {
 
     /** all eight slots of the launcher (whatever slot count Classics' cards use) */
     static Slots.Slot[] readSlots(Context c) {
+        // the standalone Sonic 3 app: its own Sonic 3 saves (made before the slot map, or by the plain menu) are S3 slots here
+        if (MenuEnv.get().addonSupported(c)) S3Addon.adoptS3(Slots.airDir(c), Slots.metaDir(c));
         int was = MenuPrefs.get(c, MenuPrefs.SLOTS);
         MenuPrefs.set(c, MenuPrefs.SLOTS, 1);
         try {
@@ -123,6 +126,7 @@ public final class Model {
             o.put("o", op);
             o.put("nosave", Math.max(0, Math.min(3, prefs(c).getInt("noSaveChar", 0))));
             o.put("st", env.soundtrack(c));
+            if (env.addonSupported(c)) o.put("addon", new JSONObject().put("on", env.addonOn(c)));
             o.put("shortcut", env.shortcutSupported(c));
             o.put("pinned", env.shortcutAsked(c));
         } catch (Exception e) {
