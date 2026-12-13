@@ -34,6 +34,15 @@ public final class Launchers {
             this.id = id; this.title = title; this.alias = alias; this.dataName = dataName; this.menu = menu; this.logo = logo;
         }
 
+        /** the drawer and shortcut label: short enough for a drawer cell (the manifest aliases carry the same names) */
+        public String shortLabel() {
+            switch (id) {
+                case "sk": return "Sonic & K";
+                case "s3k": return "Sonic 3&K";
+                default: return title;
+            }
+        }
+
         public String shortcutId() { return "game-" + id; }
 
         public String hiddenKey() { return "launcherHidden." + id; }
@@ -107,7 +116,7 @@ public final class Launchers {
     }
 
     private static ShortcutInfo info(Context c, Game g, Bitmap icon) {
-        return new ShortcutInfo.Builder(c, g.shortcutId()).setShortLabel(g.title).setLongLabel(g.title)
+        return new ShortcutInfo.Builder(c, g.shortcutId()).setShortLabel(g.shortLabel()).setLongLabel(g.title)
                 .setIcon(Icon.createWithAdaptiveBitmap(icon))
                 .setIntent(new Intent(Intent.ACTION_MAIN).setClassName(c, Launchers.class.getPackage().getName() + g.menu)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)).build();
