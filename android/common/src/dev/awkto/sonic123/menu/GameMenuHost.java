@@ -38,7 +38,8 @@ public final class GameMenuHost {
     public static final String EXTRA_SKIN = "s123skin";
     /** per launch: the component class name the pause's quit returns to (beats EXTRA_HOME and launcherClass) */
     public static final String EXTRA_RETURN = "s123return";
-    /** per launch, boolean: the game was opened straight from a drawer entry or shortcut, so its quit closes the task instead of opening the app's home */
+    /** per launch, boolean: the game was opened straight from a drawer entry or shortcut, so its quit closes the task instead of opening the
+     *  app's home; with EXTRA_RETURN as well, quit starts that component instead (the Mania launcher: back to Mania's own title, #114) */
     public static final String EXTRA_CLOSE = "s123close";
     /** #108: set on the menu's intent when the game's own intro (IntroStart) hands over: the menu opens past its own title */
     public static final String EXTRA_INTRO_DONE = "s123introDone";
@@ -607,10 +608,11 @@ public final class GameMenuHost {
             page = 2;
             sheet.swap(() -> fillSettings(sheet, ui, game, this::toPause));
         });
-        android.widget.TextView qt = ui.text(menusOnly ? "Quit to Sonic Classics" : slot >= 0 ? "Save and quit to slots" : "Quit to slots", 15, MenuUi.MUTE, true);
+        String quitLabel = menusOnly ? (launcherMode() ? "Quit to title" : "Quit to Sonic Classics") : slot >= 0 ? "Save and quit to slots" : "Quit to slots";
+        android.widget.TextView qt = ui.text(quitLabel, 15, MenuUi.MUTE, true);
         qt.setGravity(android.view.Gravity.CENTER);
         qt.setMinHeight(ui.dp(48));
-        qt.setContentDescription(menusOnly ? "Quit to Sonic Classics" : slot >= 0 ? "Save and quit to slots" : "Quit to slots");
+        qt.setContentDescription(quitLabel);
         MenuUi.pressable(qt, v -> quit());
         quiet.addView(st, new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1f));
         quiet.addView(qt, new LinearLayout.LayoutParams(0, MenuUi.WRAP, 1.4f));
@@ -1063,6 +1065,17 @@ public final class GameMenuHost {
         }
     }
 
+    /** the game was opened from a launcher's drawer entry or shortcut (not from a Sonic Classics card) */
+    private boolean launcherMode() {
+        Intent i = act.getIntent();
+        return i != null && i.getBooleanExtra(EXTRA_CLOSE, false);
+    }
+
+    /** the pause sheet has sent the player back to a menu (its own start of the menu is done; the activity is finishing) */
+    public boolean hasLeft() {
+        return leaving;
+    }
+
     private void backToMenu() {
         if (leaving) return;
         leaving = true;
@@ -1076,11 +1089,21 @@ public final class GameMenuHost {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         if (introTapMode) i.putExtra(EXTRA_INTRO_DONE, true); // the game's intro before a game menu: on to its main screen
         else i.putExtra(toTab ? "openTab" : "openSlots", toTab ? "extras" : game.id);
-        if (!act.getIntent().getBooleanExtra(EXTRA_CLOSE, false)) {
+        // a launcher's own game (EXTRA_CLOSE): its EXTRA_RETURN if it has one (the Mania launcher restarts the game's title), else the
+        // task just closes. Everything else: always an explicit start of the menu, never a finish() that relies on what is below (#114)
+        if (!launcherMode() || act.getIntent().getStringExtra(EXTRA_RETURN) != null) {
             try {
                 act.startActivity(i);
             } catch (Exception e) {
                 Log.w(TAG, "menu", e);
+                Intent home = act.getPackageManager().getLaunchIntentForPackage(act.getPackageName());
+                if (home != null && !launcherMode()) {
+                    try {
+                        act.startActivity(home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    } catch (Exception e2) {
+                        Log.w(TAG, "home", e2);
+                    }
+                }
             }
         }
         act.finish();
