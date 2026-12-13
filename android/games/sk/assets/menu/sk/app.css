@@ -345,4 +345,9 @@ body.app .note, body.app .picker { display: none; }
 @media (max-height: 800px) {
   .slot { min-height: 92px; }
   .slot .pic, .slot .pic > img.z { height: 72px; }
+  .zcell { padding-top: 3px; padding-bottom: 3px; gap: 2px; min-height: 0; }
+  .zcell img { width: 72px; height: 50px; }
+  .pan { height: 60px; }
+  .tracks { gap: 3px; }
+  .track { min-height: 44px; padding-top: 0; padding-bottom: 0; }
 }
