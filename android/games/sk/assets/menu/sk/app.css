@@ -288,3 +288,59 @@ body.app { margin: 0; overflow: hidden; -webkit-user-select: none; user-select: 
 body.app .stage { display: block; padding: 0; }
 body.app .phone { max-width: 520px; width: 100%; height: 100vh; height: 100dvh; margin: 0 auto; border: 0; border-radius: 0; box-shadow: none; }
 body.app .note, body.app .picker { display: none; }
+
+/* ---------------- short screens (menu-fit): a page that only just does not fit gets a little height back, so it needs no scrolling */
+@media (max-height: 860px) {
+  .head { padding-top: 6px; padding-bottom: 6px; }
+  .head .htitle { height: 42px; }
+  .head .sub { margin-bottom: 4px; }
+  .g-s3 .head, .g-sk .head { min-height: 72px; }
+  .body { padding-top: 10px; padding-bottom: 12px; }
+  .foot { min-height: 60px; padding-top: 8px; }
+  .sect { margin: 12px 0 6px; }
+  .slots { gap: 8px; }
+  .slot { min-height: 100px; }
+  .slot .pic, .slot .pic > img.z { height: 80px; }
+  .char { min-height: 140px; }
+  .bud { min-height: 80px; }
+  .opt { padding-top: 8px; padding-bottom: 8px; margin-bottom: 6px; }
+  .acts.six .actc { height: 68px; }
+  .xrow { min-height: 62px; margin-bottom: 6px; }
+  .xrow .xpic { height: 52px; }
+  .char .portrait { height: 96px; }
+  .char .sp { height: 36px; }
+  .pan { height: 76px; margin-top: -10px; }
+  .actc { height: 88px; }
+  .zgrid { margin-top: 8px; gap: 6px; }
+  .zgh { margin-top: 8px; }
+  .pan ~ .acts { margin: 8px 0 2px; }
+  .acts button { min-height: 52px; }
+  .zcell { min-height: 60px; }
+  .ptop { height: clamp(160px, 30vh, 240px); }
+}
+@media (max-height: 640px) {
+  .head { min-height: 64px; }
+  .g-s3 .head, .g-sk .head { min-height: 64px; }
+  .head .htitle { height: 36px; }
+  .body { padding-top: 8px; padding-bottom: 8px; }
+  .foot { min-height: 56px; }
+  .bsfield { height: 170px; }
+  .zcell { min-height: 64px; }
+  .pan { height: 88px; margin-top: -8px; }
+  .sect { margin: 8px 0 4px; }
+  .actc { height: 72px; }
+  .zone { height: 64px; }
+  .credits { gap: 8px; padding-top: 4px; }
+  .xrow { min-height: 60px; padding: 6px; gap: 10px; }
+  .xrow .xpic { width: 88px; height: 52px; }
+  .pchip, .join { min-height: 96px; }
+  .duohint { min-height: 44px; padding-top: 4px; }
+  .modehint { min-height: 24px; }
+  .char { min-height: 140px; }
+  .bud { min-height: 76px; }
+  .acts.six .actc { height: 60px; }
+}
+@media (max-height: 800px) {
+  .slot { min-height: 92px; }
+  .slot .pic, .slot .pic > img.z { height: 72px; }
+}

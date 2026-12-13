@@ -1,0 +1,99 @@
+diff --git a/android/menus/src/main/java/dev/awkto/timeflash/FrontActivity.java b/android/menus/src/main/java/dev/awkto/timeflash/FrontActivity.java
+index d96c7b3..1f70cd7 100644
+--- a/android/menus/src/main/java/dev/awkto/timeflash/FrontActivity.java
++++ b/android/menus/src/main/java/dev/awkto/timeflash/FrontActivity.java
+@@ -522,7 +522,7 @@ public class FrontActivity extends Activity {
+         if (!ngEdit) {
+             b.addView(m.spr("l-playersel", 1), Menu.lp(Menu.WRAP, Menu.WRAP));
+             LinearLayout chars = m.row();
+-            chars.setPadding(0, m.dp(8), 0, 0);
++            chars.setPadding(0, m.dp(m.compact() ? 4 : 8), 0, 0);
+             chars.addView(charCard("sonic", true), new LinearLayout.LayoutParams(0, Menu.WRAP, 1f));
+             LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, Menu.WRAP, 1f);
+             tp.leftMargin = m.dp(10);
+@@ -559,7 +559,7 @@ public class FrontActivity extends Activity {
+             showMode.run();
+         });
+         b.addView(seg[0].view, Menu.lp(Menu.MATCH, Menu.WRAP));
+-        b.addView(m.txt("ONE PERIOD ONLY", "sb", 1), Menu.lpm(Menu.WRAP, Menu.WRAP, m.dp(10)));
++        b.addView(m.txt("ONE PERIOD ONLY", "sb", 1), Menu.lpm(Menu.WRAP, Menu.WRAP, m.dp(m.compact() ? 4 : 6)));
+         LinearLayout chips = m.row();
+         chips.setPadding(0, m.dp(6), 0, 0);
+         for (int i = 0; i < 4; i++) {
+@@ -567,7 +567,7 @@ public class FrontActivity extends Activity {
+             LinearLayout c = m.col();
+             c.setGravity(Gravity.CENTER_HORIZONTAL);
+             c.setPadding(m.dp(3), m.dp(3), m.dp(3), m.dp(5));
+-            c.addView(picture(0, 1, PERIOD_OF[i], 80, 44), Menu.lp(Menu.MATCH, m.dp(44)));
++            c.addView(picture(0, 1, PERIOD_OF[i], 80, 44), Menu.lp(Menu.MATCH, m.dp(m.compact() ? 32 : 38)));
+             c.addView(m.txt(i == 0 ? "GOOD" : i == 3 ? "BAD" : Prefs.MODE_TITLES[Prefs.modeIndex(id)], "menu", 1), Menu.lpm(Menu.WRAP, Menu.WRAP, m.dp(4)));
+             c.setOnClickListener(v -> {
+                 ngMode = id;
+@@ -580,7 +580,7 @@ public class FrontActivity extends Activity {
+         }
+         b.addView(chips, Menu.lp(Menu.MATCH, Menu.WRAP));
+         LinearLayout desc = m.row();
+-        desc.setPadding(0, m.dp(10), 0, 0);
++        desc.setPadding(0, m.dp(m.compact() ? 4 : 6), 0, 0);
+         desc.addView(sw, Menu.lp(m.dp(4), m.dp(20)));
+         d.setPadding(m.dp(8), 0, 0, 0);
+         desc.addView(d, new LinearLayout.LayoutParams(0, m.dp(20), 1f));
+@@ -615,7 +615,7 @@ public class FrontActivity extends Activity {
+     private View charCard(String id, boolean unlocked) {
+         LinearLayout c = m.col();
+         c.setGravity(Gravity.CENTER_HORIZONTAL);
+-        c.setPadding(m.dp(6), m.dp(12), m.dp(6), m.dp(10));
++        c.setPadding(m.dp(6), m.dp(8), m.dp(6), m.dp(m.compact() ? 4 : 6));
+         FrameLayout portrait = new FrameLayout(this);
+         portrait.addView(m.spr("ps-border", 2), new FrameLayout.LayoutParams(Menu.WRAP, Menu.WRAP, Gravity.CENTER));
+         View still = m.spr(id.equals("sonic") ? "ps-sonic" : unlocked ? "ps-tails" : "ps-tails-lock", 2);
+@@ -624,11 +624,11 @@ public class FrontActivity extends Activity {
+         if (moving != null) portrait.addView(moving, new FrameLayout.LayoutParams(Menu.WRAP, Menu.WRAP, Gravity.CENTER));
+         c.addView(portrait, Menu.lp(m.dp(100), m.dp(100)));
+         Px.Spr name = m.spr(id.equals("sonic") ? "n-sonic" : unlocked ? "n-tails" : "n-tails-lock", 2);
+-        c.addView(name, Menu.lpm(Menu.WRAP, Menu.WRAP, m.dp(8)));
++        c.addView(name, Menu.lpm(Menu.WRAP, Menu.WRAP, m.dp(4)));
+         TextView h = m.hint(!unlocked ? "Finish the game to unlock" : id.equals("tails") ? "Flies and carries" : "Spin dash and Super Peel Out");
+         h.setGravity(Gravity.CENTER);
+-        h.setMinLines(2);
+-        c.addView(h, Menu.lpm(Menu.MATCH, Menu.WRAP, m.dp(6)));
++        h.setMinLines(m.compact() ? 1 : 2);
++        c.addView(h, Menu.lpm(Menu.MATCH, Menu.WRAP, m.dp(m.compact() ? 3 : 6)));
+         Pickable look = on -> {
+             c.setBackground(Px.card(this, on));
+             if (moving != null) {
+diff --git a/android/menus/src/main/java/dev/awkto/timeflash/Menu.java b/android/menus/src/main/java/dev/awkto/timeflash/Menu.java
+index 4dbfff2..18bac64 100644
+--- a/android/menus/src/main/java/dev/awkto/timeflash/Menu.java
++++ b/android/menus/src/main/java/dev/awkto/timeflash/Menu.java
+@@ -29,6 +29,12 @@ final class Menu {
+ 
+     int dp(float v) { return Math.round(v * a.getResources().getDisplayMetrics().density); }
+ 
++    /** a phone shorter than about 880 dp (a 2340 px tall one at 440 dpi, a small one): the spacing gives some height back so a page that only just does not fit needs no scrolling */
++    boolean compact() {
++        android.util.DisplayMetrics dm = a.getResources().getDisplayMetrics();
++        return dm.heightPixels / dm.density < 880;
++    }
++
+     LinearLayout col() {
+         LinearLayout l = new LinearLayout(a);
+         l.setOrientation(LinearLayout.VERTICAL);
+@@ -138,7 +144,7 @@ final class Menu {
+         s.scroll = new ScrollView(a);
+         s.scroll.setFillViewport(true);
+         s.body = col();
+-        s.body.setPadding(dp(16), dp(12), dp(16), dp(18));
++        s.body.setPadding(dp(16), dp(compact() ? 8 : 12), dp(16), dp(compact() ? 10 : 18));
+         s.scroll.addView(s.body, new FrameLayout.LayoutParams(MATCH, WRAP));
+         s.root.addView(s.scroll, new LinearLayout.LayoutParams(MATCH, 0, 1f));
+         LinearLayout foot = row();
+@@ -165,7 +171,7 @@ final class Menu {
+     /** a section heading: the menu font and a line */
+     View sect(String title) {
+         LinearLayout r = row();
+-        r.setPadding(0, dp(16), 0, dp(8));
++        r.setPadding(0, dp(compact() ? 10 : 16), 0, dp(compact() ? 5 : 8));
+         r.addView(txt(title, "menu", 1.5f), lp(WRAP, WRAP));
+         View line = new View(a);
+         line.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
