@@ -22,6 +22,11 @@ public final class SettingsList {
      * No-save mode (they keep their stored values), and the per-slot rows (spin dash, soundtrack, jump sound and volume).
      */
     public static LinearLayout build(MenuUi ui, boolean inGame, GameDef game, java.util.function.Consumer<String> onChange) {
+        return build(ui, inGame, game, true, onChange);
+    }
+
+    /** zoom: false = no Zoom row (in game, where the engine cannot zoom this scene: Sonic Mania's Angel Island intro) */
+    public static LinearLayout build(MenuUi ui, boolean inGame, GameDef game, boolean zoom, java.util.function.Consumer<String> onChange) {
         LinearLayout list = ui.column();
         list.addView(OptionsPage.soundGroup(ui, new OptionsPage.Listener() {
             @Override
@@ -37,7 +42,9 @@ public final class SettingsList {
         if (!inGame) switchRow(ui, screen, MenuPrefs.CONTINUE_CARD, "Continue card", "Quick resume of the last slot you played, on the home screen", onChange);
         segRow(ui, screen, MenuPrefs.ORIENTATION, "Orientation", "Games turn with the phone", new String[] { "Auto", "Portrait", "Landscape" }, onChange);
         switchRow(ui, screen, MenuPrefs.FULLSCREEN, "Full screen", "Hide the system bars", onChange);
-        if (game != null && game.isAir()) // S3&K: 1.25x (Out 1); Out 2 comes later
+        if (!zoom) {
+            // no Zoom row here
+        } else if (game != null && game.isAir()) // S3&K: 1.25x (Out 1); Out 2 comes later
             segRow(ui, screen, MenuPrefs.ZOOM, "Zoom", "Out 1 shows 1.25x of the level. Out 2: coming later", new String[] { "Normal", "Out 1", "Out 2" },
                     new boolean[] { true, true, false }, 1, onChange);
         else segRow(ui, screen, MenuPrefs.ZOOM, "Zoom", game == null ? "Out 2 is not in Sonic 3 & Knuckles yet" : "Zoom the picture out",

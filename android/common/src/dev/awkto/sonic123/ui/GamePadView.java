@@ -79,7 +79,11 @@ public class GamePadView extends View {
 
     private final Host host;
 
-    private boolean hasZoom() { return host.zoomLevels() > 1; }
+    private int zoomLevels = -1; // host.zoomLevels() as laid out (polled: it can change with the scene); -1 = not read yet
+    private boolean hasZoom() {
+        if (zoomLevels < 0) zoomLevels = host.zoomLevels();
+        return zoomLevels > 1;
+    }
     private final boolean overlay;
     private Runnable openMap, swap;
     private float scale = 1f, overlayOpacity = 0.6f;
@@ -142,6 +146,16 @@ public class GamePadView extends View {
             }
             if (hs != hasSuper) {
                 hasSuper = hs;
+                relayout();
+            }
+            int zl;
+            try {
+                zl = host.zoomLevels();
+            } catch (UnsatisfiedLinkError e) {
+                zl = zoomLevels;
+            }
+            if (zl != zoomLevels) { // the zoom button comes and goes with the scene (Sonic Mania: acts only)
+                zoomLevels = zl;
                 relayout();
             }
             if (s != state) {

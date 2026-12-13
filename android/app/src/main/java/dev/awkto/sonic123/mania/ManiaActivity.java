@@ -84,6 +84,8 @@ public class ManiaActivity extends GameActivity {
     public static native boolean nativeInLevel();
     public static native boolean nativeInPlay(); // an act, a special stage or a bonus stage is on (Mania Mobile #8)
     public static native void nativeSetHostPause(boolean on); // Start never opens the game's own PauseMenu in a stage (Mania Mobile #8)
+    public static native int nativeSkipKind(); // what Start would skip now: 0 nothing, 1 a cutscene, 2 the act results, 3 the credits
+    public static native void nativeSkip();    // skip it: one Start press for the game, never our pause
 
     /** a stage is on: acts, and special / bonus stages with an engine that says so */
     private static boolean inPlay() {
@@ -134,6 +136,7 @@ public class ManiaActivity extends GameActivity {
     private volatile boolean menuPaused;
     /** started from a save slot or No save (not the game's own menus): the run ends when the game is back at its menus */
     private boolean slotRun, seenLevel, mapsRun, mapsOpened, swapShown;
+    private volatile boolean zoomHere = true; // the engine zooms this scene (an act): the zoom button and the Settings row
     private int padMask, screenState = SCREEN_GAME, lastMenuW = -1, lastMenuH = -1;
     private boolean ffHeld, videoPlaying;
     private long menuStartUntil;
@@ -427,7 +430,7 @@ public class ManiaActivity extends GameActivity {
         settingsOpen = true;
         releasePads();
         if (onClosed == null) pauseEngine(true); // the gear: the game waits while the sheet is up
-        GameMenuHost.settingsSheet(this, GameDef.byId("mania"), () -> {
+        GameMenuHost.settingsSheet(this, GameDef.byId("mania"), zoomHere, () -> {
             settingsOpen = false;
             applyFeaturePrefs();
             applyOrientation();
@@ -466,13 +469,26 @@ public class ManiaActivity extends GameActivity {
             MenuPrefs.set(ManiaActivity.this, MenuPrefs.ZOOM, z);
             applyFeaturePrefs();
         }
-        @Override public int zoomLevels() { return 3; }
+        /** no zoom outside the Mania / Encore Mode acts (the Angel Island intros, special and bonus stages): the engine zooms acts only */
+        @Override public int zoomLevels() { return zoomHere ? 3 : 1; }
         @Override public void openSettings() { ManiaActivity.this.openSettings(null); }
-        @Override public void requestSkip() {}
+        @Override public void requestSkip() {
+            try {
+                nativeSkip();
+            } catch (UnsatisfiedLinkError ignored) {
+            }
+        }
         @Override public boolean onStart() { return menuHost != null && menuHost.onStart(); } // our pause sheet, as Back
         @Override public boolean hasSuper() { return false; }
+        /** polled by the controls (~6 Hz): the SKIP pill while the game would take a Start skip, not while our pause sheet is up */
         @Override public int state() {
-            return (ffHeld ? GamePadView.STATE_FF_ACTIVE : 0) | (MenuPrefs.get(ManiaActivity.this, MenuPrefs.ZOOM) << 8)
+            int skip = 0;
+            try {
+                zoomHere = nativeInLevel();
+                if (!menuPaused && nativeSkipKind() != 0) skip = GamePadView.STATE_SKIPPABLE;
+            } catch (UnsatisfiedLinkError ignored) {
+            }
+            return skip | (ffHeld ? GamePadView.STATE_FF_ACTIVE : 0) | (MenuPrefs.get(ManiaActivity.this, MenuPrefs.ZOOM) << 8)
                     | (MenuPrefs.ffSpeed(ManiaActivity.this) << 12);
         }
     };
@@ -572,6 +588,7 @@ public class ManiaActivity extends GameActivity {
             }
         }
         @Override public int zoneKey() { return -1; }
+        @Override public boolean zoomHere() { return zoomHere; }
         @Override public boolean liveRule(String key) { return key.equals("jumpVol") || key.equals("flightAssist"); }
         @Override public int emeralds() { return dev.awkto.sonic123.menu.Native.getInt("dev.awkto.sonic123.mania.ManiaActivity", "nativeGetEmeralds"); }
         @Override public void applyRule(String key, String id) {
