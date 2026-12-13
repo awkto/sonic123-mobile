@@ -25,7 +25,7 @@ import dev.awkto.sonic123.games.s3.art.S3Art;
  */
 public final class ArtStore {
     private static final String TAG = "sonic3";
-    private static final int VERSION = 1;
+    private static final int VERSION = 2; // 2: tv-new (the original NEW slot screen)
 
     private ArtStore() {}
 

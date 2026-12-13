@@ -10,7 +10,7 @@ public final class SkPaths {
     /** the host app's environment, installed by its Application in every process */
     private static MenuEnv env;
 
-    static final int ART_VERSION = 1;
+    static final int ART_VERSION = 2; // 2: tv-new (the original NEW slot screen)
     static final String GAME = "sk";
 
     private SkPaths() {}
