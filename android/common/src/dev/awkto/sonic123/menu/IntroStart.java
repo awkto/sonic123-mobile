@@ -42,6 +42,17 @@ public final class IntroStart {
     /** the title screen's game mode (A.I.R. / the S3K ROM, 0xfffff600 & 0x7f) */
     public static final int MODE_TITLE = 0x04;
 
+    public enum Tap { SKIP_ANIMATION, OPEN_MENU }
+
+    /**
+     * What a tap (or key) does in the intro (#113), as in the original games: while the SEGA logo and the title's animation run,
+     * it jumps to the finished title (music keeps playing); once the title waits for a button it opens the menu.
+     * titleIdle: 1 finished, 0 animating, -1 the engine cannot say (still loading): open the menu.
+     */
+    public static Tap tap(int titleIdle) {
+        return titleIdle == 0 ? Tap.SKIP_ANIMATION : Tap.OPEN_MENU;
+    }
+
     /** the intro is over once the title has been on screen and the game moves on from it (the attract demo, a level) */
     public static boolean titleOver(boolean titleSeen, int gameMode) {
         return titleSeen && gameMode >= 0 && (gameMode & 0x7f) != MODE_TITLE;

@@ -19,7 +19,9 @@ public final class Sonic123Menu implements GameMenuHost.Engine
 	public static native int nativeState();
 	/** 1 resume, 2 restart the act, 3 pause (Back) */
 	public static native void nativeRequest(int request);
-	/** 0 zone/act (as on title cards), 1 characters, 2 lives, 3 emeralds, 4 score, 5 game mode */
+	/** #113: the intro's first tap: the title jumps to its finished state */
+	public static native void nativeIntroSkip();
+	/** 0 zone/act (as on title cards), 1 characters, 2 lives, 3 emeralds, 4 score, 5 game mode, 6 the intro's title is finished */
 	public static native int nativeInfo(int what);
 
 	private final GameActivity mActivity;
@@ -46,6 +48,8 @@ public final class Sonic123Menu implements GameMenuHost.Engine
 	@Override public int zoneKey()					{ return nativeInfo(0); }
 	@Override public boolean canRestart()			{ return true; }
 	@Override public int gameMode()					{ return nativeInfo(5); }	// sonic123 (#108): the intro ends after the title
+	@Override public int introIdle()				{ return nativeInfo(6); }
+	@Override public void introSkip()				{ nativeIntroSkip(); }
 	@Override public boolean hasMap()				{ return Sonic123MapView.isAvailable(); }
 
 	@Override public void request(int r)			{ nativeRequest(r); }

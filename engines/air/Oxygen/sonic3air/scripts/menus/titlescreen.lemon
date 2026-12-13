@@ -250,7 +250,12 @@ function void TitleScreen()
 		waitForNextFrame()
 	@EntryPoint_003fd2:
 
+	#if GAMEAPP
+		// sonic123 (#113): the app's first tap in the intro acts as Start
+		if ((control.pad1.pressed & CONTROL_START) || Sonic123Menu.introSkip())
+	#else
 		if (control.pad1.pressed & CONTROL_START)
+	#endif
 			break
 
 	#if STANDALONE
@@ -331,7 +336,11 @@ function void TitleScreen()
 		RenderSprites()
 		LoadRequiredSpritePatterns()
 
+	#if GAMEAPP
+		if ((control.pad1.pressed & CONTROL_START) || Sonic123Menu.introSkip())
+	#else
 		if (control.pad1.pressed & CONTROL_START)
+	#endif
 			break
 
 		if (titleintro.animstep >= 12)
@@ -427,6 +436,10 @@ function void TitleScreen()
 	#else
 		if (u32[0xffffb094] == 0)
 			continue
+	#endif
+
+	#if GAMEAPP
+		Sonic123Menu.setTitleIdle(1)		// sonic123 (#113): the title is finished, the next tap opens the menu
 	#endif
 
 		if (global.demo_countdown == 0)

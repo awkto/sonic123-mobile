@@ -112,6 +112,9 @@ public final class HostTest {
         ok(!IntroStart.titleOver(false, 0x08), "intro: demo before the title was seen is not the end");
         ok(!IntroStart.titleOver(true, 0x04), "intro: still on the title");
         ok(!IntroStart.titleOver(true, 0x84), "intro: title (loading bit)");
+        ok(IntroStart.tap(0) == IntroStart.Tap.SKIP_ANIMATION, "intro: first tap while the title animates jumps to the finished title");
+        ok(IntroStart.tap(1) == IntroStart.Tap.OPEN_MENU, "intro: a tap on the finished title opens the menu");
+        ok(IntroStart.tap(-1) == IntroStart.Tap.OPEN_MENU, "intro: engine not loaded yet, a tap opens the menu");
         ok(IntroStart.titleOver(true, 0x08), "intro: the demo after the title ends it");
         ok(!IntroStart.titleOver(true, -1), "intro: unknown mode");
     }
