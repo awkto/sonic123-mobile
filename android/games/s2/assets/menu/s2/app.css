@@ -257,12 +257,14 @@ html, body { overscroll-behavior: none; -webkit-user-select: none; user-select: 
   .xrow .xpic { height: 52px; }
   .char .portrait { height: 96px; }
   .char .sp { height: 36px; }
-  .pan { height: 76px; margin-top: -10px; }
+  .pan { height: 72px; margin-top: -10px; }
   .actc { height: 88px; }
-  .zgrid { margin-top: 8px; gap: 6px; }
-  .zgh { margin-top: 8px; }
+  .zgrid { margin-top: 6px; gap: 4px; }
+  .zgh { margin-top: 6px; }
+  .tracks { gap: 4px; }
+  .track { padding-top: 2px; padding-bottom: 2px; }
   .pan ~ .acts { margin: 8px 0 2px; }
-  .acts button { min-height: 52px; }
+  .acts button { min-height: 48px; }
   .zcell { min-height: 60px; }
   .ptop { height: clamp(160px, 30vh, 240px); }
 }

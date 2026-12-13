@@ -1,5 +1,5 @@
 diff --git a/android/menus/src/main/java/dev/awkto/timeflash/FrontActivity.java b/android/menus/src/main/java/dev/awkto/timeflash/FrontActivity.java
-index d96c7b3..1f70cd7 100644
+index d96c7b3..7399429 100644
 --- a/android/menus/src/main/java/dev/awkto/timeflash/FrontActivity.java
 +++ b/android/menus/src/main/java/dev/awkto/timeflash/FrontActivity.java
 @@ -522,7 +522,7 @@ public class FrontActivity extends Activity {
@@ -62,6 +62,15 @@ index d96c7b3..1f70cd7 100644
          Pickable look = on -> {
              c.setBackground(Px.card(this, on));
              if (moving != null) {
+@@ -838,7 +838,7 @@ public class FrontActivity extends Activity {
+             LinearLayout c = m.col();
+             c.setGravity(Gravity.CENTER_HORIZONTAL);
+             c.setBackground(Px.card(this, false));
+-            c.setPadding(m.dp(4), m.dp(10), m.dp(4), m.dp(10));
++            c.setPadding(m.dp(4), m.dp(m.compact() ? 6 : 10), m.dp(4), m.dp(m.compact() ? 6 : 10));
+             c.addView(m.spr("v-" + v[i][0], 2));
+             c.addView(m.spr(v[i][1], 1), Menu.lpm(Menu.WRAP, Menu.WRAP, m.dp(8)));
+             c.setAlpha(have ? 1f : 0.4f);
 diff --git a/android/menus/src/main/java/dev/awkto/timeflash/Menu.java b/android/menus/src/main/java/dev/awkto/timeflash/Menu.java
 index 4dbfff2..18bac64 100644
 --- a/android/menus/src/main/java/dev/awkto/timeflash/Menu.java
