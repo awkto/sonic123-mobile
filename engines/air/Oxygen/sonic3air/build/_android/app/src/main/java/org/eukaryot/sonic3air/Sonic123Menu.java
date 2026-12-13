@@ -121,6 +121,7 @@ public final class Sonic123Menu implements GameMenuHost.Engine
 		try
 		{
 			Sonic123Native.setZoom(MenuPrefs.get(c, MenuPrefs.ZOOM) >= 1 ? 125 : 100);
+			Sonic123Native.setBossZoom(MenuPrefs.bossZoomAllowed(c) ? 1 : 0);	// #116
 		}
 		catch (UnsatisfiedLinkError ignored)
 		{

@@ -244,7 +244,8 @@ final class Sonic123Controls implements GamePadView.Host
 		// Sonic123Native.getState: bit 0 active, bit 1 toggled, speed in 16..23 (zoom level << 8 from the shared setting)
 		final int s = Sonic123Native.getState();
 		showSwap(Sonic123Native.isSwapAvailable());	// #12
-		return (s & 3) | ((s & 0x10) != 0 ? GamePadView.STATE_SKIPPABLE : 0) | ((MenuPrefs.get(activity, MenuPrefs.ZOOM) >= 1 ? 1 : 0) << 8) | (((s >> 16) & 15) << 12);	// bit 4: a skippable wait runs
+		return (s & 3) | ((s & 0x10) != 0 ? GamePadView.STATE_SKIPPABLE : 0) | ((MenuPrefs.get(activity, MenuPrefs.ZOOM) >= 1 ? 1 : 0) << 8) | (((s >> 16) & 15) << 12)	// bit 4: a skippable wait runs
+				| ((s & 0x40) != 0 ? GamePadView.STATE_ZOOM_LOCKED : 0);	// bit 6: a boss fight holds the zoom at 1x (#116)
 	}
 
 	// ---- in-game settings

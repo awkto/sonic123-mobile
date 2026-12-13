@@ -34,6 +34,8 @@ public final class MenuPrefs {
      *  Off by default (#34); stored only once the player changes it, so installs that never did get the new default. */
     public static final Row FULLSCREEN = new Row("fullscreen", "Full screen", 0, true, "Off", "On");
     public static final Row ZOOM = new Row("zoom", "Zoom", 0, true, "Normal", "Out 1", "Out 2");
+    /** global: zoom out stays available in boss fights. Off (default): zoom snaps to 1x for the fight (BossZoom) */
+    public static final Row BOSS_ZOOM = new Row("bossZoom", "Allow zoom out in boss fights", 0, true, "Off", "On");
     public static final Row SIZE = new Row("controlSize", "Button size", 1, true, "Small", "Normal", "Large");
     public static final Row OPACITY = new Row("controlOpacity", "Opacity (landscape)", 1, true, "Faint", "Normal", "Solid");
     public static final Row HAPTICS = new Row("haptics", "Vibration", 1, true, "Off", "On");
@@ -200,6 +202,9 @@ public final class MenuPrefs {
     public static void setVolume(Context c, String key, int pct) { sp(c).edit().putInt(key, Math.max(0, Math.min(100, pct))).commit(); }
 
     public static boolean volumeSet(Context c, String key) { return sp(c).contains(key); }
+
+    /** "Allow zoom out in boss fights" is on */
+    public static boolean bossZoomAllowed(Context c) { return get(c, BOSS_ZOOM) == 1; }
 
     public static int ffSpeed(Context c) { return 2 + get(c, FF); }
 }

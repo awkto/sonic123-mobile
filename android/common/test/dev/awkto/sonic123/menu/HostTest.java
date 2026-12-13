@@ -45,8 +45,27 @@ public final class HostTest {
         cdBossActs();
         s3kModes();
         s3kModeSlots();
+        bossZoom();
         System.out.println(checks + " checks, " + fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
+    }
+
+    /** #116: zoom is held at 1x in a boss fight unless the setting allows it; the player's level is never touched */
+    static void bossZoom() {
+        for (int wanted = 0; wanted <= 2; wanted++) {
+            eq(BossZoom.level(wanted, false, false), wanted, "no boss: the player's zoom " + wanted + " stays");
+            eq(BossZoom.level(wanted, false, true), 0, "boss, not allowed: 1x for zoom " + wanted);
+            eq(BossZoom.level(wanted, true, true), wanted, "boss, allowed: zoom " + wanted + " stays");
+            eq(BossZoom.level(wanted, true, false), wanted, "allowed, no boss: zoom " + wanted + " stays");
+        }
+        ok(BossZoom.locked(false, true), "locked: boss, not allowed");
+        ok(!BossZoom.locked(true, true) && !BossZoom.locked(false, false) && !BossZoom.locked(true, false), "not locked in the other three cases");
+        ok(!BossZoom.buttonVisible(false, true), "the zoom button hides in a boss fight");
+        ok(BossZoom.buttonVisible(false, false) && BossZoom.buttonVisible(true, true), "the zoom button is back after the fight / when allowed");
+        // a fight in a row: the level picked before the fight is what comes back
+        int picked = 2;
+        eq(BossZoom.level(picked, false, true), 0, "during the fight");
+        eq(BossZoom.level(picked, false, false), 2, "after the fight the picked level returns");
     }
 
     /** the launchers' own save folders (ScopePaths): the layout under files/launchers/<scope>, the Data.rsdk link */

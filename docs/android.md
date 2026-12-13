@@ -119,6 +119,20 @@ The approved game-styled mockup, built natively (`LauncherActivity` + `android/c
 - **Settings**, shared by all games: home screen, orientation, full screen, zoom (Sonic 1 / 2 only: S3&K has no zoom, #22; the
   row is labelled so and left out of an A.I.R. game's settings), button size and opacity, fast-forward speed, skip end of
   act, "Original title and menus" (On starts the games the old way, with their own menus), and Game data.
+- **Allow zoom out in boss fights** (Settings > Screen, global, off by default; #116): a zoomed-out picture can break a boss arena
+  or its camera lock, so while a boss fight runs the view is held at the default 1x and the zoom button is hidden, and the level
+  the player picked comes back after the fight. On: zoom stays as it is. `BossZoom` (common) has the rule, `GamePadView`
+  hides the button on the state bit `STATE_ZOOM_LOCKED`, and each engine tells its own fight and holds its own view:
+  - Sonic 1 / 2 (RSDKv4, `S123Features.cpp`): the stage music is a boss track (the file name has "boss"); an invincibility,
+    speed shoes, super, drowning or 1up jingle over it keeps the fight, any other music or a stage load ends it.
+  - Sonic 3 & Knuckles (A.I.R., `Zoom.cpp`): the scripts' `level.boss_encounter` (RAM 0xfffff7aa, set by `StartBossFight` and
+    the boss scripts, cleared when the boss is beaten); it is also set in a few boss-like scenes (the burning AIZ transition).
+  - Sonic CD (TimeFlash, patch `0004-boss-zoom.patch`): act 3 of a zone while an object whose script type name has "boss",
+    "eggman" or "metal sonic" is within a screen and a half of the camera (measured on the default screen, with hysteresis),
+    until the results are up.
+  - Sonic Mania (Mania Mobile): the game tells the engine from its music code (`Music_ReportBoss`): a boss, Heavy or Eggman track
+    starts the fight (the final fight too), any other track or a fade out ends it. The Eggman tracks are also used by a few
+    cutscenes, which then count as a fight.
 - **Settings > About > Licences & source** (#15): which licence covers which part (RSDKv4 decompilation licence,
   GPL-3.0 for Sonic 3 A.I.R., MIT for our code), where the complete source is (`Licences.SOURCE_URL` =
   `BuildConfig.SOURCE_URL`, from `S123_SOURCE_URL` at build time; default the public repository; CI passes the repository

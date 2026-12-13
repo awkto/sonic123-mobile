@@ -74,6 +74,8 @@ public class ManiaActivity extends GameActivity {
     public static native void nativeSetTouchPad(int mask);
     public static native void nativeSetGameSpeed(int speed);
     public static native void nativeSetZoom(int lines);
+    public static native void nativeSetBossZoom(int allow); // #116: 1 zoom stays in boss fights, 0 (the app's default) the level is held at 240 lines for the fight
+    public static native int nativeBossZoomHeld();          // #116: 1 while a boss fight holds the view (the zoom button hides)
     public static native void nativeSetLooseCamera(int on);
     // Mania Mobile wave2-mania (PR 5): live volumes, percent 0-100, 100 = full; an older engine lacks them (UnsatisfiedLinkError is caught)
     public static native void nativeSetMusicVolume(int percent);
@@ -413,6 +415,7 @@ public class ManiaActivity extends GameActivity {
         int loose = MenuPrefs.get(this, MenuPrefs.MANIA_LOOSE);
         try {
             if (z != appliedZoom) nativeSetZoom(MenuPrefs.MANIA_ZOOM_LINES[z]);
+            nativeSetBossZoom(MenuPrefs.bossZoomAllowed(this) ? 1 : 0); // #116
             if (loose != appliedLoose) nativeSetLooseCamera(loose);
             appliedZoom = z;
             appliedLoose = loose;
@@ -489,9 +492,18 @@ public class ManiaActivity extends GameActivity {
             } catch (UnsatisfiedLinkError ignored) {
             }
             return skip | (ffHeld ? GamePadView.STATE_FF_ACTIVE : 0) | (MenuPrefs.get(ManiaActivity.this, MenuPrefs.ZOOM) << 8)
-                    | (MenuPrefs.ffSpeed(ManiaActivity.this) << 12);
+                    | (MenuPrefs.ffSpeed(ManiaActivity.this) << 12) | (bossHeld() ? GamePadView.STATE_ZOOM_LOCKED : 0);
         }
     };
+
+    /** #116: a boss fight holds the zoom at 1x: the zoom button is hidden */
+    private static boolean bossHeld() {
+        try {
+            return nativeBossZoomHeld() != 0;
+        } catch (UnsatisfiedLinkError e) {
+            return false;
+        }
+    }
 
     private void sendPad() {
         int m = padMask, t = 0;

@@ -128,6 +128,7 @@ static std::atomic<int> reqSkipMode(-1);
 static std::atomic<int> reqSkip(0);
 static std::atomic<int> reqZoom(-1);
 static std::atomic<int> reqZoomCycle(0);
+static std::atomic<int> bossZoomAllowed(1); // #116: the engine's own default is "allowed"; the app sets 0 (Allow zoom out in boss fights: off)
 static std::atomic<int> reqMusicVol(-1), reqSfxVol(-1); // #60
 static std::atomic<int> wantSpindash(-1); // #67: s123spindash= / live, -1 = leave the game's option
 static int argMusicVol = -1, argSfxVol = -1;             // #60: s123musicvol= / s123sfxvol=, applied after settings.ini
@@ -154,6 +155,7 @@ void S123_SetMusicVolume(int percent) { reqMusicVol.store(Clamp(percent, 0, 100)
 void S123_SetSfxVolume(int percent) { reqSfxVol.store(Clamp(percent, 0, 100)); }
 int S123_GetEmeralds() { return GetGlobalVariableByName("specialStage.emeralds"); }
 void S123_SetSpindash(int on) { wantSpindash.store(on ? 1 : 0); }
+void S123_SetBossZoom(int allow) { bossZoomAllowed.store(allow ? 1 : 0); }
 void S123_CycleZoom(int dir) { reqZoomCycle.fetch_add(dir < 0 ? -1 : 1); }
 int S123_GetState() { return stateBits.load(); }
 
@@ -180,6 +182,8 @@ bool S123_ParseArgument(const char *a)
         argSkip = Clamp(atoi(a + 9), S123_SKIP_OFF, S123_SKIP_AUTO);
     else if (!strncmp(a, "s123zoom=", 9))
         argZoom = Clamp(atoi(a + 9), 0, S123_ZOOM_COUNT - 1);
+    else if (!strncmp(a, "s123bosszoom=", 13)) // #116: 0 = the view snaps to the default in boss fights, 1 = stays zoomed (this run)
+        bossZoomAllowed.store(atoi(a + 13) ? 1 : 0);
     else if (!strncmp(a, "s123jumpvol=", 12)) // #46: this run only, overrides settings.ini
         jumpVol.store(Clamp(atoi(a + 12), 0, 100));
     else if (!strncmp(a, "s123musicvol=", 13)) // #60: this run's music volume, 0..100
@@ -220,6 +224,7 @@ static int zoomLevel    = 0; // wanted level (setting / keys)
 static int zoomApplied  = 0; // level of the current screen size
 static int zoomBaseW    = 0; // unzoomed width while zoomed
 static bool zoomSuspend = false;
+static bool bossFight   = false; // #116: the boss music (or a jingle over it) is the music of the stage now
 static byte sfxPlayed[SFX_COUNT];
 static long long stepCount = 0, shownCount = 0;
 
@@ -245,10 +250,45 @@ static bool PadHeld(int button)
 #endif
 }
 
+// #116: in a boss fight the view is held at the default (zoom level 0); the level the player picked (zoomLevel) is untouched and
+// shows again as soon as the fight is over. Only zone stages count (ZoomWanted).
+static bool BossZoomHeld()
+{
+    return bossFight && !bossZoomAllowed.load() && activeStageList == STAGELIST_REGULAR;
+}
+
+// the boss fight is told from the music: the boss track starts it; a jingle that plays over it (invincibility, super, drowning,
+// speed shoes, extra life) leaves it; any other music (the zone's own, the act clear, ...) ends it. A stage load ends it too.
+void S123_MusicStarted(const char *file)
+{
+    static const char *jingles[] = { "invinc", "super", "drown", "speed", "sneaker", "shoes", "1up", "extra", "life" };
+    const char *base = file;
+    for (const char *c = file; *c; ++c)
+        if (*c == '/' || *c == '\\')
+            base = c + 1;
+    char l[0x40];
+    int i = 0;
+    for (; base[i] && i < 0x3F; ++i) // lower case
+        l[i] = (base[i] >= 'A' && base[i] <= 'Z') ? base[i] + 32 : base[i];
+    l[i] = 0;
+    if (strstr(l, "boss")) {
+        bossFight = true;
+        printf("sonic123: boss fight starts (music %s)\n", file);
+        return;
+    }
+    for (const char *j : jingles)
+        if (strstr(l, j))
+            return;
+    if (bossFight)
+        printf("sonic123: boss fight over (music %s)\n", file);
+    bossFight = false;
+}
+
 static void PublishState()
 {
     int s = (ffActive ? S123_STATE_FF_ACTIVE : 0) | (ffToggle ? S123_STATE_FF_TOGGLED : 0) | (skipping ? S123_STATE_SKIPPING : 0) | (skippable ? S123_STATE_SKIPPABLE : 0)
-            | (zoomApplied ? S123_STATE_ZOOMED : 0) | (zoomLevel << 8) | (ffSpeed << 12)
+            | (zoomApplied ? S123_STATE_ZOOMED : 0) | (zoomLevel << 8) | (ffSpeed << 12) | (bossFight ? S123_STATE_BOSS : 0)
+            | (BossZoomHeld() ? S123_STATE_ZOOM_LOCKED : 0)
             | (S123_SidekickAvailable() ? S123_STATE_SWAP_AVAILABLE : 0) | (S123_SidekickReady() ? S123_STATE_SWAP_READY : 0)
             | (S123_SidekickSwapped() ? S123_STATE_SWAPPED : 0) | (S123_SidekickInfo(9) ? S123_STATE_SIDEKICK_STILL : 0);
     stateBits.store(s);
@@ -272,7 +312,7 @@ static int ZoomWanted()
 {
     bool inZone = activeStageList == STAGELIST_REGULAR
                   && (Engine.gameMode == ENGINE_MAINGAME || Engine.gameMode == ENGINE_INITPAUSE || Engine.gameMode == ENGINE_EXITPAUSE);
-    return inZone ? zoomLevel : 0;
+    return inZone && !BossZoomHeld() ? zoomLevel : 0;
 }
 
 static void ZoomResize(int level)
@@ -755,6 +795,7 @@ bool S123_SfxAllowed(int sfx)
 void S123_StageLoad()
 {
     S123_SidekickStageLoad(); // #12
+    bossFight        = false; // #116
     typesValid       = false;
     anchorCacheValid = false;
     if (skipping) {
@@ -861,6 +902,7 @@ JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetFastForward
 JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetSkipMode(JNIEnv *, jclass, jint mode) { S123_SetSkipMode(mode); }
 JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeRequestSkip(JNIEnv *, jclass) { S123_RequestSkip(); }
 JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetZoom(JNIEnv *, jclass, jint level) { S123_SetZoom(level); }
+JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetBossZoom(JNIEnv *, jclass, jint allow) { S123_SetBossZoom(allow); }
 JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeCycleZoom(JNIEnv *, jclass, jint dir) { S123_CycleZoom(dir); }
 JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetMusicVolume(JNIEnv *, jclass, jint percent) { S123_SetMusicVolume(percent); }
 JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetSfxVolume(JNIEnv *, jclass, jint percent) { S123_SetSfxVolume(percent); }
