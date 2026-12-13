@@ -37,8 +37,8 @@ namespace sonic123
 		const uint32_t EXT_SIZE = 0x100;		// 8 slots x 0x20 bytes (score at +0)
 		const uint32_t ADDRESS_GAME_MODE = 0xfffff600;
 
-		const char* const OPTION_NAMES[] = { "noflightassist" };		// Ids of Sonic123Menu.getOption (scripts/sonic123/menu.lemon)
-		const int OPTION_COUNT = 1;
+		const char* const OPTION_NAMES[] = { "noflightassist", "flightcancel" };		// Ids of Sonic123Menu.getOption (scripts/sonic123/menu.lemon)
+		const int OPTION_COUNT = 2;
 
 		bool startsWith(const std::string& text, const char* prefix)	{ return text.rfind(prefix, 0) == 0; }
 	}
@@ -458,6 +458,15 @@ extern "C"
 			sonic123::MenuBridge::instance().mOptions &= ~1u;
 	}
 
+	// option 1 of OPTION_NAMES (flightcancel)
+	SONIC123_EXPORT void sonic123_setFlightCancel(int on)
+	{
+		if (on)
+			sonic123::MenuBridge::instance().mOptions |= 2u;
+		else
+			sonic123::MenuBridge::instance().mOptions &= ~2u;
+	}
+
 	SONIC123_EXPORT int sonic123_menuInfo(int what)
 	{
 		if (!EmulatorInterface::hasInstance())
@@ -495,6 +504,7 @@ extern "C"
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Menu_nativeRequest(JNIEnv*, jclass, jint request)	{ sonic123_menuRequest(request); }
 		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_getEmeralds(JNIEnv*, jclass)					{ return sonic123_getEmeralds(); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setNoFlightAssist(JNIEnv*, jclass, jboolean on)	{ sonic123_setNoFlightAssist(on ? 1 : 0); }
+		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setFlightCancel(JNIEnv*, jclass, jboolean on)	{ sonic123_setFlightCancel(on ? 1 : 0); }
 		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Menu_nativeInfo(JNIEnv*, jclass, jint what)		{ return sonic123_menuInfo(what); }
 	}
 #endif

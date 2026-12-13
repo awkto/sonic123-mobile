@@ -832,7 +832,7 @@ function bool UpdateTailsFlight_innerA()
 	}
 
 	// Cancel flight ("Tails Drop"): Stop flying and roll into a ball again
-	else if (Game.getSetting(SETTING_CANCEL_FLIGHT) && (control.tails.state & CONTROL_DOWN) && (control.tails.state & CONTROL_ABC))
+	else if (Sonic123Menu.flightCancelOn() && (control.tails.state & CONTROL_DOWN) && (control.tails.state & CONTROL_ABC))
 	{
 		char.double_jump_state = 0
 		char.state = char.state.ROLLING
@@ -3152,7 +3152,7 @@ function void TailsPressedJumpInMidAir()
 		return
 #else
 	// Don't start to fly if that would be aborted right away (this could be solved differently, of course)
-	if (Game.getSetting(SETTING_CANCEL_FLIGHT) && (control.tails.state & CONTROL_DOWN))
+	if (Sonic123Menu.flightCancelOn() && (control.tails.state & CONTROL_DOWN))
 		return
 #endif
 

@@ -14,6 +14,8 @@ so a run without them behaves as before.
 | A.I.R. (S3 / S&K / S3&K) | sound effect volume (#60) | `-s123sfxvol=N` | 0-100 | A.I.R.'s option (80) | `Sonic123Native.setSoundVolume(int)`; web `_sonic123_setSoundVolume(n)` / `_sonic123_getSoundVolume()` | `settings.json` `Audio.SoundVolume` |
 | A.I.R. (S3 / S&K / S3&K) | jump volume (#48) | `-s123jumpvol=N` | 0-100 | 100 | `Sonic123Native.setJumpVolume(int)` (next jump); web `_sonic123_setJumpVolume(n)` / `_sonic123_getJumpVolume()` | `settings.json` `Sonic123.JumpVolume` (live calls saved, the argument this run only) |
 | A.I.R. (S3 / S&K / S3&K) | no flight assist (#49) | `-s123opt=noflightassist` (a list: `-s123opt=a:b`, names joined by `:`; unknown names are ignored) | the name | not set | restart the run | no |
+| A.I.R. (S3 / S&K / S3&K) | flight cancel (#87) | `-s123opt=flightcancel` (joined with other names by `:`) | the name | not set = off | `Sonic123Native.setFlightCancel(boolean)`, live; web `_sonic123_setFlightCancel(n)` | no (per slot, the app sends it) |
+| Sonic Mania | flight cancel (#87) | setup word bit 22 (`SAVEGAME_OPT_FLIGHTCANCEL`), sent by the app's direct start | 0 / 1 | 0 | `ManiaActivity.nativeSetFlightCancel(boolean)`, live (`GetVideoSetting(0x5C07)`); web `_web_set_flight_cancel(n)` | no (per slot, the app sends it) |
 
 ## Emeralds and live switches for the redesigned menus (#66, #67)
 
@@ -63,3 +65,13 @@ sidekick's fly-in / flight bits on every change.
 (`Sonic123Menu.optionOn(SONIC123_OPTION_NOFLIGHTASSIST)` in `scripts/sonic123/menu.lemon`). New names are added at the end of that table
 and as a constant in the lemon file. `noflightassist`: `onCharacterPressedJumpInMidAir` (`character.lemon`) does not offer the Tails Assist flight, so the CPU Tails does not fly or carry in play.
 His respawn fly-in (`tails_ai.lemon`) and Tails as the lead are not touched.
+
+## Flight cancel (#87)
+
+Down + Jump while a Tails you control flies drops him out of flight into the normal jump fall; he cannot start another flight until he
+lands (A.I.R.: `char.jumping = 0`; Mania: `jumpAbilityState` stays 0). Down + Jump in the air does not start a flight while the option is on.
+Per slot, Options > Flight cancel, off by default, A.I.R. (S3 / S&K / S3&K) and Mania only for now (S1, S2 and CD later).
+- A.I.R. has its own "Tails Flight Cancel" setting (Down + Jump, script `UpdateTailsFlight_innerA`), and its default is ON (a setting's default is the
+  low byte of its id). In the app the slot's option decides (`Sonic123Menu.flightCancelOn`), so off really is off. The A.I.R. setting row is
+  not consulted in the app (web / desktop builds without the app flag still use it).
+- Mania: `Player_State_TailsFlight` in the engine, only for a Tails that is not the AI sidekick.

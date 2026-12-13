@@ -133,5 +133,6 @@ extern "C"
 	void sonic123_menuRequest(int request);			// 1 resume, 2 restart act, 3 pause (as the pause button)
 	int  sonic123_menuInfo(int what);
 	int  sonic123_getEmeralds();					// #66: live, bits 0-6 Chaos Emeralds, bits 8-14 Super Emeralds
+	void sonic123_setFlightCancel(int on);		// option flightcancel, live (Down + jump drops Tails out of flight)
 	void sonic123_setNoFlightAssist(int on);		// #67: the option noflightassist, live (read by the scripts every time; the fly-in stays)				// 0 zone/act, 1 characters, 2 lives, 3 emeralds (bits), 4 score, 5 game mode
 }

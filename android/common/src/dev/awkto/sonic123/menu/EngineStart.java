@@ -170,7 +170,8 @@ public final class EngineStart {
             case "s3k":
                 if (!AIR_RULES) break;
                 if (vol) l.args.add("-s123jumpvol=" + c.get(PlayModes.JUMP_VOL));
-                if (noAssist) l.args.add("-s123opt=noflightassist"); // more names would be joined by ":"
+                String opts = (noAssist ? "noflightassist" : "") + (flightCancel(c) ? (noAssist ? ":" : "") + "flightcancel" : "");
+                if (!opts.isEmpty()) l.args.add("-s123opt=" + opts); // names are joined by ":"
                 break;
             default:
                 if (!RSDK_RULES) break;
@@ -178,6 +179,11 @@ public final class EngineStart {
                 if (vol) l.args.add("s123jumpvol=" + c.get(PlayModes.JUMP_VOL));
                 if (noAssist) l.args.add("s123noflightassist=1");
         }
+    }
+
+    /** the slot's Flight cancel switch is on (Down + Jump drops Tails out of flight; A.I.R. and Mania) */
+    public static boolean flightCancel(SlotConfig c) {
+        return c.isSet(PlayModes.FLIGHT_CANCEL) && c.get(PlayModes.FLIGHT_CANCEL).equals("1");
     }
 
     // ---------------------------------------------------------------- Mania
@@ -193,13 +199,14 @@ public final class EngineStart {
 
     /** SAVEGAME_SETUP_PACK(lead, buddy, swap, encoreLevels) | SAVEGAME_OPT_NOFLIGHT; 0 = the slot has no setup (a v1 start) */
     public static int maniaSetup(SlotConfig c) {
-        if (!c.isSet(PlayModes.SWAP) && !c.isSet(PlayModes.FLIGHT_ASSIST) && c.buddy < 0 && !c.mode.equals("encore")) return 0;
+        if (!c.isSet(PlayModes.SWAP) && !c.isSet(PlayModes.FLIGHT_ASSIST) && !flightCancel(c) && c.buddy < 0 && !c.mode.equals("encore")) return 0;
         int ch = Math.max(0, c.character);
         int lead = maniaFlag(ch);
         int buddy = ch == 0 ? 2 : c.buddy >= 0 ? maniaFlag(c.buddy) : 0;
         int swap = c.get(PlayModes.SWAP).equals("free") ? 1 : c.get(PlayModes.SWAP).equals("encore") ? 2 : 0;
         int word = 0x5E000000 | lead | buddy << 8 | (swap & 0xF) << 16 | (c.mode.equals("encore") ? 1 : 0) << 20;
         if (noAssist(c)) word |= 1 << 21; // SAVEGAME_OPT_NOFLIGHT, now the sidekick flight assist
+        if (flightCancel(c)) word |= 1 << 22; // SAVEGAME_OPT_FLIGHTCANCEL
         return word;
     }
 }

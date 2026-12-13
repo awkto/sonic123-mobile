@@ -47,6 +47,20 @@ function bool Sonic123Menu.isSonic3Alone()
 // sonic123 (#49): the app's per-slot options (engine argument -s123opt=<name>[:<name>...], MenuBridge.h). Ids as in
 // MenuBridge::OPTIONS: 0 = noflightassist (Tails Assist is off: the CPU Tails does not fly or carry in play; his respawn fly-in and scripted flights stay)
 constant u8 SONIC123_OPTION_NOFLIGHTASSIST = 0
+// 1 = flightcancel (Down + jump while Tails flies drops him out of flight; in the app the slot's option decides, see flightCancelOn)
+constant u8 SONIC123_OPTION_FLIGHTCANCEL = 1
+
+// Flight cancel (Down + jump while Tails flies). A.I.R.'s own "Tails Flight Cancel" setting is ON by default (its default value is the
+// low byte of the setting id, 1). In the app the slot's option decides instead, so off really is off: the slot says so, whatever
+// the A.I.R. setting holds. Outside the app (web / desktop test builds) A.I.R.'s own setting is used.
+function bool Sonic123Menu.flightCancelOn()
+{
+#if GAMEAPP
+	return Sonic123Menu.optionOn(SONIC123_OPTION_FLIGHTCANCEL)
+#else
+	return Game.getSetting(SETTING_CANCEL_FLIGHT) != 0
+#endif
+}
 
 function bool Sonic123Menu.optionOn(u8 option)
 {

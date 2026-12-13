@@ -14,6 +14,11 @@ import java.util.Map;
 public final class HostTest {
     static int checks, fails;
 
+    static boolean hasRule(String card, String key) {
+        for (PlayModes.Rule r : PlayModes.rules(card, "x", 0, -1)) if (r.key.equals(key)) return true;
+        return false;
+    }
+
     static void ok(boolean cond, String what) {
         checks++;
         if (!cond) {
@@ -257,6 +262,24 @@ public final class HostTest {
         a.set(PlayModes.FLIGHT_ASSIST, "0");
         eq(Arrays.asList(EngineStart.continueSlot(a, 0).argv()),
                 Arrays.asList("-s123game=s3k", "-s123slot=0", "-s123jumpvol=50", "-s123opt=noflightassist"), "air rules");
+        // flight cancel: off by default (no argument), on joins the option list
+        SlotConfig fc = plain("s3k", 0, "s3k", 2);
+        eq(Arrays.asList(EngineStart.continueSlot(fc, 0).argv()), Arrays.asList("-s123game=s3k", "-s123slot=0"), "flight cancel unset adds nothing");
+        fc.set(PlayModes.FLIGHT_CANCEL, "0");
+        eq(Arrays.asList(EngineStart.continueSlot(fc, 0).argv()), Arrays.asList("-s123game=s3k", "-s123slot=0"), "flight cancel off adds nothing");
+        fc.set(PlayModes.FLIGHT_CANCEL, "1");
+        eq(Arrays.asList(EngineStart.continueSlot(fc, 0).argv()), Arrays.asList("-s123game=s3k", "-s123slot=0", "-s123opt=flightcancel"), "air flight cancel");
+        fc.character = 0;
+        fc.set(PlayModes.FLIGHT_ASSIST, "0");
+        eq(Arrays.asList(EngineStart.continueSlot(fc, 0).argv()), Arrays.asList("-s123game=s3k", "-s123slot=0", "-s123opt=noflightassist:flightcancel"), "air options joined");
+        ok(hasRule("s3k", PlayModes.FLIGHT_CANCEL) && hasRule("mania", PlayModes.FLIGHT_CANCEL)
+                && !hasRule("s1", PlayModes.FLIGHT_CANCEL) && !hasRule("s2", PlayModes.FLIGHT_CANCEL) && !hasRule("cd", PlayModes.FLIGHT_CANCEL), "flight cancel row only in A.I.R. and Mania");
+        SlotConfig mf = plain("mania", 0, "mania", 2);
+        eq(EngineStart.maniaSetup(mf), 0, "mania: no rule set = no setup word");
+        mf.set(PlayModes.FLIGHT_CANCEL, "0");
+        eq(EngineStart.maniaSetup(mf), 0, "mania: flight cancel off = no setup word");
+        mf.set(PlayModes.FLIGHT_CANCEL, "1");
+        eq(EngineStart.maniaSetup(mf), 0x5E000000 | 2 | 1 << 22, "mania: flight cancel option bit 22");
         SlotConfig k = plain("s3k", 0, "sk", 3);
         k.set(PlayModes.FLIGHT_ASSIST, "0");
         eq(Arrays.asList(EngineStart.continueSlot(k, 0).argv()), Arrays.asList("-s123game=sk", "-s123slot=0"), "Knuckles alone has no Tails sidekick");
