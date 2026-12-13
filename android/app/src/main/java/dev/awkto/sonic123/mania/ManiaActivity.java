@@ -57,7 +57,7 @@ import dev.awkto.sonic123.ui.GamePadView;
  * rotation unless the setting locks it.
  *
  * Back: in an act or on the title, the app's pause sheet (the engine's loop parks as for the level map, the sound pauses):
- * Resume, Map, Settings, Quit to Sonic Classics. In Mania's menus Back is the game's back button. Start opens Mania's own pause
+ * Resume, Map, Settings, Quit to Sonic Classics (Quit to title from the Mania launcher). In Mania's menus Back is the game's back button. Start opens Mania's own pause
  * menu (Restart, Exit to its menu).
  */
 public class ManiaActivity extends GameActivity {
@@ -771,11 +771,15 @@ public class ManiaActivity extends GameActivity {
         // the engine keeps static state, so the ":mania" process ends with the game; the next start is a fresh one. The
         // engine's own Exit finishes the activity (RETRO_ANDROID_FINISH_ON_EXIT): back to the games list then.
         boolean end = isFinishing();
-        if (end && !getIntent().getBooleanExtra(GameMenuHost.EXTRA_CLOSE, false)) { // opened from the Mania drawer entry: the task just closes
-            try {
-                startActivity(new Intent(this, LauncherActivity.class).putExtra("openTab", "home")
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
-            } catch (Exception ignored) {
+        // the Mania drawer entry: the engine's own Exit closes the task. The pause sheet's quit has already started its menu (a second
+        // start here, from a window no longer shown, would replace the slots with the home tab or be blocked)
+        if (end && !getIntent().getBooleanExtra(GameMenuHost.EXTRA_CLOSE, false)) {
+            if (menuHost == null || !menuHost.hasLeft()) {
+                try {
+                    startActivity(new Intent(this, LauncherActivity.class).putExtra("openTab", "home")
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+                } catch (Exception ignored) {
+                }
             }
             Thread killer = new Thread(() -> {
                 try { Thread.sleep(400); } catch (InterruptedException ignored) {}
