@@ -249,6 +249,11 @@ namespace sonic123
 			b.mSKEnding = true;
 	}
 
+	// sonic123 (#113): intro mode, the title script asks for the app's first tap (as a press of Start during the animation) and
+	// reports when the title is finished, so the second tap opens the menu
+	uint8_t MenuBridge::scriptIntroSkip()				{ return (instance().mIntro && instance().mIntroSkip.load()) ? 1 : 0; }
+	void MenuBridge::scriptSetTitleIdle(uint8_t idle)	{ instance().mTitleIdle.store(idle != 0); }
+
 	void MenuBridge::registerScriptBindings(lemon::Module& module)
 	{
 		lemon::ModuleBindingsBuilder builder(module);
@@ -268,6 +273,9 @@ namespace sonic123
 		builder.addNativeFunction("Sonic123Menu.setPaused", lemon::wrap(&scriptSetPaused), defaultFlags)
 			.setParameters("paused");
 		builder.addNativeFunction("Sonic123Menu.takeRequest", lemon::wrap(&scriptTakeRequest), defaultFlags);
+		builder.addNativeFunction("Sonic123Menu.introSkip", lemon::wrap(&scriptIntroSkip), defaultFlags);
+		builder.addNativeFunction("Sonic123Menu.setTitleIdle", lemon::wrap(&scriptSetTitleIdle), defaultFlags)
+			.setParameters("idle");
 		builder.addNativeFunction("Sonic123Menu.onEnding", lemon::wrap(&scriptOnEnding), defaultFlags);
 	}
 
@@ -417,6 +425,7 @@ namespace sonic123
 extern "C"
 {
 	SONIC123_EXPORT int sonic123_menuGetState()				{ return sonic123::MenuBridge::instance().mState.load() & 0x0f; }
+	SONIC123_EXPORT void sonic123_introSkip()	{ sonic123::MenuBridge::instance().mIntroSkip.store(true); }
 	SONIC123_EXPORT void sonic123_menuRequest(int request)	{ sonic123::MenuBridge::instance().mRequest.store(request); }
 
 	// #66, #69: the game's own emerald table (0xffffffb2 + emerald): 0 none, 1 Chaos Emerald, 2 traded at Hidden Palace
@@ -468,6 +477,7 @@ extern "C"
 			}
 			case 4:  return (int)emu.readMemory32(0xfffffe26);	// Score
 			case 5:  return emu.readMemory8(0xfffff600);		// Game mode
+			case 6:  return sonic123::MenuBridge::instance().mTitleIdle.load() ? 1 : 0;		// #113: the intro's title is finished
 			default: return -1;
 		}
 	}
@@ -481,6 +491,7 @@ extern "C"
 	extern "C"
 	{
 		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Menu_nativeState(JNIEnv*, jclass)				{ return sonic123_menuGetState(); }
+		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Menu_nativeIntroSkip(JNIEnv*, jclass)			{ sonic123_introSkip(); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Menu_nativeRequest(JNIEnv*, jclass, jint request)	{ sonic123_menuRequest(request); }
 		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_getEmeralds(JNIEnv*, jclass)					{ return sonic123_getEmeralds(); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setNoFlightAssist(JNIEnv*, jclass, jboolean on)	{ sonic123_setNoFlightAssist(on ? 1 : 0); }

@@ -159,6 +159,10 @@ public final class GameMenuHost {
         default void applyVolume(String key, int pct) {}
         /** the game's mode (A.I.R.: 0xfffff600, IntroStart.MODE_TITLE on the title screen), -1 unknown */
         default int gameMode() { return -1; }
+        /** #113, the intro's title: 1 finished (waits for a button), 0 still animating, -1 the engine cannot say */
+        default int introIdle() { return -1; }
+        /** #113: the intro's first tap: the engine jumps to the finished title (as a press of Start does) */
+        default void introSkip() {}
     }
 
     private final Activity act;
@@ -421,7 +425,7 @@ public final class GameMenuHost {
     public boolean dispatchKey(KeyEvent e) {
         int kc = e.getKeyCode();
         if (introTapMode && kc != KeyEvent.KEYCODE_VOLUME_UP && kc != KeyEvent.KEYCODE_VOLUME_DOWN && kc != KeyEvent.KEYCODE_VOLUME_MUTE) {
-            if (e.getAction() == KeyEvent.ACTION_DOWN) finishIntro(); // any button skips the intro
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) introTapped(); // any button, as a tap
             return true;
         }
         if (e.getKeyCode() == KeyEvent.KEYCODE_BACK) {
@@ -1035,11 +1039,28 @@ public final class GameMenuHost {
         v.setBackgroundColor(0xFF000000);
         v.setAlpha(0f);
         v.setOnTouchListener((x, ev) -> {
-            if (ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) finishIntro();
+            if (ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) introTapped();
             return true;
         });
         ((ViewGroup) act.getWindow().getDecorView()).addView(v, new FrameLayout.LayoutParams(MenuUi.MATCH, MenuUi.MATCH));
         fadeView = v;
+    }
+
+    /** #113: a tap in the intro: the first one jumps to the finished title, the next one (or a tap on the finished title) opens the menu */
+    private void introTapped() {
+        int idle = -1;
+        try {
+            idle = engine.introIdle();
+        } catch (Throwable ignored) { // the engine library is not loaded yet
+        }
+        if (IntroStart.tap(idle) == IntroStart.Tap.SKIP_ANIMATION) {
+            try {
+                engine.introSkip();
+                return;
+            } catch (Throwable ignored) {
+            }
+        }
+        finishIntro();
     }
 
     /** #108: fade the music, the sound and the picture out (about 0.4 s), then the menu */

@@ -103,10 +103,16 @@ namespace sonic123
 		static void scriptSetPaused(uint8_t paused);
 		static uint8_t scriptTakeRequest();
 		static void scriptOnEnding();
+		static uint8_t scriptIntroSkip();
+		static void scriptSetTitleIdle(uint8_t idle);
 
 	private:
 		bool mActive = false;
 		bool mIntro = false;
+	public:
+		std::atomic<bool> mIntroSkip{false};	// the app's first tap in the intro: the title script jumps to the finished title
+		std::atomic<bool> mTitleIdle{false};	// the title is finished and waits for a button (intro mode)
+	private:
 		bool mStartPending = false;
 		std::wstring mSlotsDir;			// -s123slots=: the folder of the slot file, with a trailing slash; empty = <app data>/sonic123
 		bool mPaused = false;
