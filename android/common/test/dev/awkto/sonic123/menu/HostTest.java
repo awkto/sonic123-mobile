@@ -273,7 +273,20 @@ public final class HostTest {
         fc.set(PlayModes.FLIGHT_ASSIST, "0");
         eq(Arrays.asList(EngineStart.continueSlot(fc, 0).argv()), Arrays.asList("-s123game=s3k", "-s123slot=0", "-s123opt=noflightassist:flightcancel"), "air options joined");
         ok(hasRule("s3k", PlayModes.FLIGHT_CANCEL) && hasRule("mania", PlayModes.FLIGHT_CANCEL)
-                && !hasRule("s1", PlayModes.FLIGHT_CANCEL) && !hasRule("s2", PlayModes.FLIGHT_CANCEL) && !hasRule("cd", PlayModes.FLIGHT_CANCEL), "flight cancel row only in A.I.R. and Mania");
+                && hasRule("s1", PlayModes.FLIGHT_CANCEL) && hasRule("s2", PlayModes.FLIGHT_CANCEL) && hasRule("cd", PlayModes.FLIGHT_CANCEL), "flight cancel row in every game with a flying Tails");
+        for (String g : new String[] { "s1", "s2" }) {
+            SlotConfig rs = plain(g, 0, g, 1);
+            ok(!rs.on(PlayModes.FLIGHT_CANCEL), g + " flight cancel default off");
+            ok(!EngineStart.continueSlot(rs, 0).argv().toString().contains("flightcancel"), g + " off sends no argument");
+            rs.set(PlayModes.FLIGHT_CANCEL, "1");
+            ok(Arrays.asList(EngineStart.continueSlot(rs, 0).argv()).contains("s123flightcancel=1"), g + " on sends s123flightcancel=1");
+            rs.set(PlayModes.FLIGHT_CANCEL, "0");
+            ok(!Arrays.asList(EngineStart.continueSlot(rs, 0).argv()).contains("s123flightcancel=1"), g + " set to off sends nothing");
+        }
+        SlotConfig cdf = plain("cd", 0, "cd", 1);
+        eq(EngineStart.continueSlot(cdf, 0).cdSettings.get("FlightCancel"), "false", "cd flight cancel default off");
+        cdf.set(PlayModes.FLIGHT_CANCEL, "1");
+        eq(EngineStart.continueSlot(cdf, 0).cdSettings.get("FlightCancel"), "true", "cd flight cancel on");
         ok(plain("s3k", 0, "s3k", 0).on(PlayModes.FLIGHT_CANCEL) && !plain("mania", 0, "mania", 0).on(PlayModes.FLIGHT_CANCEL), "flight cancel default: on for A.I.R., off for Mania");
         SlotConfig mf = plain("mania", 0, "mania", 2);
         eq(EngineStart.maniaSetup(mf), 0, "mania: no rule set = off, no setup word");

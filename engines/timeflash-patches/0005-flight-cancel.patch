@@ -1,0 +1,311 @@
+diff --git a/engine/RSDKv3/TFAndroid.cpp b/engine/RSDKv3/TFAndroid.cpp
+index 1c17e36..53d90bc 100644
+--- a/engine/RSDKv3/TFAndroid.cpp
++++ b/engine/RSDKv3/TFAndroid.cpp
+@@ -22,6 +22,7 @@ static std::atomic<int> tfReqStyle(-1);
+ static std::atomic<int> tfReqPool(-1); // #44: style bits (1 = that style, 2+ = random from them)
+ static std::atomic<int> tfReqSpeed(-1);
+ static std::atomic<int> tfReqSoundtrack(-1);
++static std::atomic<int> tfReqFlightCancel(-1); // Classics #87
+ static std::atomic<int> tfReqSpindash(-1);
+ static std::atomic<int> tfReqFullscreen(-1);
+ static std::atomic<int> tfReqCamera(-1);
+@@ -137,6 +138,9 @@ void TF_AndroidPoll()
+     int st = tfReqSoundtrack.exchange(-1);
+     if (st >= 0 && st != tfSoundtrack)
+         TF_SetSoundtrack(st);
++    int fcr = tfReqFlightCancel.exchange(-1);
++    if (fcr >= 0)
++        TF_SetFlightCancel(fcr != 0);
+     int sd = tfReqSpindash.exchange(-1);
+     if (sd >= 0 && sd != controlMode)
+         TF_SetSpindash(sd);
+@@ -225,6 +229,7 @@ JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetTransitionPool)(JNIEnv
+ // #28: 0 normal, 1 slow, 2 slower
+ JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetTransitionSpeed)(JNIEnv *, jclass, jint speed) { tfReqSpeed.store(speed); }
+ // #28: 0 JP/EU, 1 US
++JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetFlightCancel)(JNIEnv *, jclass, jint on) { tfReqFlightCancel.store(on ? 1 : 0); }
+ JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetSoundtrack)(JNIEnv *, jclass, jint st) { tfReqSoundtrack.store(st); }
+ // #28: 0 Sonic 2 style (modern), 1 Sega CD style (classic)
+ JNIEXPORT void JNICALL TF_JNI_NAME(TF_JNI_GAME, nativeSetSpindash)(JNIEnv *, jclass, jint cd) { tfReqSpindash.store(cd); }
+diff --git a/engine/RSDKv3/TimeFlash.cpp b/engine/RSDKv3/TimeFlash.cpp
+index 71768eb..cda444a 100644
+--- a/engine/RSDKv3/TimeFlash.cpp
++++ b/engine/RSDKv3/TimeFlash.cpp
+@@ -46,6 +46,7 @@ static int FindGlobal(const char *name)
+ 
+ // Play mode names, in TFGameMode order. Rename here (and in the ini comments / web page) if the names change.
+ static const char *tfGameModeNames[TF_GM_COUNT] = { "original", "classic", "modern", "free", "rings", "future", "past", "present", "badfuture" };
++bool tfFlightCancel = false, tfFlightCancelCfg = false;
+ bool tfNoBoss = false, tfNoFlightAssist = false, tfNoBossCfg = false, tfNoFlightAssistCfg = false, tfNoBossNew = false, tfNoFlightAssistNew = false;
+ int tfGameMode             = TF_GM_ORIGINAL;
+ char tfGameModeCfg[0x20]   = "";
+@@ -142,6 +143,14 @@ void TF_InitSettings()
+         tfNoBoss = atoi(nb) != 0 || !strcasecmp(nb, "true");
+     if (const char *nf = getenv("RSDK_TF_NOFLIGHTASSIST"))
+         tfNoFlightAssist = atoi(nf) != 0 || !strcasecmp(nf, "true");
++    {
++        bool fc = false;
++        if (const char *s = getenv("RSDK_TF_FLIGHTCANCEL"))
++            fc = atoi(s) != 0 || !strcasecmp(s, "true");
++        else if (tfFlightCancelCfg)
++            fc = true;
++        tfFlightCancel = fc;
++    }
+     tfNoBossNew   = tfNoBoss;
+     tfNoFlightAssistNew = tfNoFlightAssist;
+     if (tfNoBoss || tfNoFlightAssist)
+@@ -238,6 +247,7 @@ void TF_PushGlobals()
+         { "TimeFlash.RingsFuture", tfRingsFuture },
+         { "TimeFlash.WarpTrans", tfWarpTrans },
+         { "TimeFlash.NoBoss", tfNoBoss }, // #73
++        { "TimeFlash.FlightCancel", tfFlightCancel }, // Classics #87
+         { "TimeFlash.Period", TF_ModePeriod(tfGameMode) }, // #79: -1, or the one period played (0 Present, 1 Past, 2 Good, 3 Bad Future)
+         { "TimeFlash.NoFlightAssist", tfNoFlightAssist },
+         { "TimeFlash.Travel", tfGameMode >= TF_GM_MODERN && tfGameMode <= TF_GM_RINGS }, // the modes with the time travel HUD (not Future)
+@@ -405,6 +415,12 @@ void TF_SetGameMode(int mode, bool notify)
+ }
+ 
+ // ---- rules (#73) ----
++void TF_SetFlightCancel(bool on)
++{
++    tfFlightCancel = on;
++    TF_SetGlobal("TimeFlash.FlightCancel", on ? 1 : 0);
++}
++
+ void TF_SetRules(bool noBoss, bool noFlightAssist, bool notify)
+ {
+     // a save slot keeps the rules it was started with, like its mode (Load game > Rules changes them)
+diff --git a/engine/RSDKv3/TimeFlash.hpp b/engine/RSDKv3/TimeFlash.hpp
+index 5136a35..c66a812 100644
+--- a/engine/RSDKv3/TimeFlash.hpp
++++ b/engine/RSDKv3/TimeFlash.hpp
+@@ -39,6 +39,10 @@ inline int TF_ModePeriod(int m) { return m == TF_GM_FUTURE ? 2 : m == TF_GM_PAST
+ // #76: an AI sidekick Tails does not fly or carry; none in Sonic CD).
+ extern bool tfNoBoss, tfNoFlightAssist, tfNoBossCfg, tfNoFlightAssistCfg;
+ extern bool tfNoBossNew, tfNoFlightAssistNew; // what a new save slot starts with: the ini value, the env override, or the last live change
++// Flight cancel (Classics #87): 1 = Down + Jump drops the Tails you play out of flight into a normal fall (script global TimeFlash.FlightCancel).
++// Off (the default) is the 2011 game. settings.ini [TimeFlash] FlightCancel, env RSDK_TF_FLIGHTCANCEL; live from any thread (applied at the next frame).
++extern bool tfFlightCancel, tfFlightCancelCfg;
++void TF_SetFlightCancel(bool on);
+ void TF_SetRules(bool noBoss, bool noFlightAssist, bool notify); // live; a running save slot keeps its own (like the mode)
+ int TF_PeriodStage(int pos, int period);                // #79: a regular stage position -> the same act in that period (act 3: Good / Bad Future only)
+ int TF_FutureStage(int pos);                              // #74: a regular stage list position -> the Good Future of its act (zone * 10 + 2 / 6 / 8)
+diff --git a/engine/RSDKv3/Userdata.cpp b/engine/RSDKv3/Userdata.cpp
+index b55aca8..c6f2ff8 100644
+--- a/engine/RSDKv3/Userdata.cpp
++++ b/engine/RSDKv3/Userdata.cpp
+@@ -334,6 +334,8 @@ static void TF_WriteModeSettings(IniParser &ini)
+     ini.SetComment("TimeFlash", "TFRulesComment", "Rules (#73) for quick play and for new games (a save slot keeps its own, TimeFlashSaves.ini): NoBoss = skip act 3 and its boss in every zone, the ending follows Metallic Madness 2 | NoFlightAssist = Tails cannot fly");
+     ini.SetBool("TimeFlash", "NoBoss", tfNoBossCfg);
+     ini.SetBool("TimeFlash", "NoFlightAssist", tfNoFlightAssistCfg);
++    ini.SetComment("TimeFlash", "TFFlightCancelComment", "Flight cancel: true = Down + Jump while Tails flies drops him into a normal fall (no new flight until he lands); false (default) = the 2011 game");
++    ini.SetBool("TimeFlash", "FlightCancel", tfFlightCancelCfg);
+ }
+ #endif
+ 
+@@ -639,6 +641,8 @@ void InitUserdata()
+             tfNoBossCfg = false; // #73
+         if (!ini.GetBool("TimeFlash", "NoFlightAssist", &tfNoFlightAssistCfg))
+             tfNoFlightAssistCfg = false;
++        if (!ini.GetBool("TimeFlash", "FlightCancel", &tfFlightCancelCfg))
++            tfFlightCancelCfg = false; // Classics #87
+         if (!ini.GetBool("Dev", "EngineDebugMode", &engineDebugMode))
+             engineDebugMode = false;
+         if (!ini.GetBool("Dev", "TxtScripts", &forceUseScripts))
+diff --git a/mod/TimeFlash/Data/Game/Game.xml b/mod/TimeFlash/Data/Game/Game.xml
+index 961c539..4546fcf 100644
+--- a/mod/TimeFlash/Data/Game/Game.xml
++++ b/mod/TimeFlash/Data/Game/Game.xml
+@@ -75,6 +75,9 @@
+          skipped in every zone (#75), 1 = sidekick flight assist off (#76). TimeFlash.Travel: 1 in the modes with time travel buttons (Modern, Free, Rings), 0 otherwise -->
+     <variable name="TimeFlash.NoBoss" value="0" />
+     <variable name="TimeFlash.NoFlightAssist" value="0" />
++    <!-- Classics #87 flight cancel: FlightCancel 1 = Down + Jump drops the Tails you play out of flight (engine: settings.ini [TimeFlash] FlightCancel); FlightCancelled 1 = he did and has not landed yet (no new flight) -->
++    <variable name="TimeFlash.FlightCancel" value="0" />
++    <variable name="TimeFlash.FlightCancelled" value="0" />
+     <variable name="TimeFlash.Travel" value="0" />
+     <!-- #79: -1, or the one period a single-period mode plays (0 Present, 1 Past, 2 Good Future, 3 Bad Future); GameMode 5 future (Good Future), 6 past, 7 present, 8 badfuture -->
+     <variable name="TimeFlash.Period" value="-1" />
+diff --git a/mod/TimeFlash/Data/Scripts/Players/PlayerObject.txt b/mod/TimeFlash/Data/Scripts/Players/PlayerObject.txt
+index 7ed4900..c281101 100644
+--- a/mod/TimeFlash/Data/Scripts/Players/PlayerObject.txt
++++ b/mod/TimeFlash/Data/Scripts/Players/PlayerObject.txt
+@@ -1327,6 +1327,16 @@ function Player_Action_DblJumpTails
+ 	else
+ 		// TimeFlash #76: TimeFlash.NoFlightAssist (sidekick flight assist off) does not touch this: the Tails the player controls keeps his
+ 		// flight. Sonic CD has no AI sidekick, so the rule has nothing to switch off here yet.
++		// Classics #87: with flight cancel on, Down + Jump never starts a flight, and neither does a jump after a cancel, until he lands
++		if TimeFlash.FlightCancel == 1
++			if Player.Down == true
++				Player.JumpPress = false
++			end if
++			if TimeFlash.FlightCancelled == 1
++				Player.JumpPress = false
++			end if
++		end if
++
+ 		if Player.JumpPress == true
+ 			Player.Timer = 0
+ 			Player.State = Player_State_Fly
+@@ -1351,6 +1361,10 @@ function Player_Action_DblJumpTails
+ end function
+ 
+ function Player_State_Ground
++	if TimeFlash.FlightCancelled == 1	// Classics #87: landed, he may fly again
++		TimeFlash.FlightCancelled = 0
++	end if
++
+ 	if Player.Animation != ANI_SKIDDING	// This handles that the skid only plays sfx once
+ 		TempValue7 = true
+ 	else
+@@ -2286,77 +2300,98 @@ end function
+ 
+ // Tails flight
+ function Player_State_Fly
+-	CallFunction(Player_HandleAirFriction)
+-	if Player.Gravity == GRAVITY_AIR
+-		Player.XVelocity = Player.Speed
+-		// Check if you have enough speed while flying to keep the warp
+-		if Warp.Destination > WARPDEST_NONE
+-			TempValue0 = Player.XVelocity
+-			if TempValue0 < 0
+-				FlipSign(TempValue0)
++	// Classics #87: Down + Jump while flying (flight cancel on) drops him into a normal fall; he cannot fly again until he lands
++	TempValue7 = false
++	if TimeFlash.FlightCancel == 1
++		if Player.Down == true
++			if Player.JumpPress == true
++				TempValue7 = true
+ 			end if
++		end if
++	end if
+ 
+-			TempValue1 = Player.YVelocity
+-			if TempValue1 < 0
+-				FlipSign(TempValue1)
++	if TempValue7 == true
++		TimeFlash.FlightCancelled = 1
++		StopSfx(SFX_G_FLYING)
++		StopSfx(SFX_G_TIRED)
++		Player.FlightVelocity = 0
++		Player.Timer = 0
++		Player.AbilityTimer = 0
++		Player.Animation = ANI_JUMPING
++		Player.State = Player_State_Air
++	else
++		CallFunction(Player_HandleAirFriction)
++		if Player.Gravity == GRAVITY_AIR
++			Player.XVelocity = Player.Speed
++			// Check if you have enough speed while flying to keep the warp
++			if Warp.Destination > WARPDEST_NONE
++				TempValue0 = Player.XVelocity
++				if TempValue0 < 0
++					FlipSign(TempValue0)
++				end if
++
++				TempValue1 = Player.YVelocity
++				if TempValue1 < 0
++					FlipSign(TempValue1)
++				end if
++
++				TempValue0 += TempValue1
++				if TempValue0 < 0x40000
++					if Warp.Timer > TimeFlash.MinFrames
++						if Warp.Timer < TimeFlash.LateFrames
++							Warp.Destination = WARPDEST_NONE
++						end if
++					end if
++					Warp.Timer = 0
++				end if
+ 			end if
+ 
+-			TempValue0 += TempValue1
+-			if TempValue0 < 0x40000
+-				if Warp.Timer > TimeFlash.MinFrames
+-					if Warp.Timer < TimeFlash.LateFrames
+-						Warp.Destination = WARPDEST_NONE
++			if Player.YVelocity < -0x10000
++				Player.FlightVelocity = 0x800
++			else
++				if Player.YVelocity < 1
++					if Player.AbilityTimer < 60
++						Player.AbilityTimer++
++					else
++						Player.FlightVelocity = 0x800
+ 					end if
+ 				end if
+-				Warp.Timer = 0
+ 			end if
+-		end if
+ 
+-		if Player.YVelocity < -0x10000
+-			Player.FlightVelocity = 0x800
+-		else
+-			if Player.YVelocity < 1
+-				if Player.AbilityTimer < 60
+-					Player.AbilityTimer++
++			Player.YVelocity += Player.FlightVelocity
++			if Player.Timer < 480
++				if Player.GravityStrength == 0x3800
++					Player.Animation = ANI_FLYING
+ 				else
+-					Player.FlightVelocity = 0x800
++					Player.Animation = ANI_SWIMMING
+ 				end if
+-			end if
+-		end if
+ 
+-		Player.YVelocity += Player.FlightVelocity
+-		if Player.Timer < 480
+-			if Player.GravityStrength == 0x3800
+-				Player.Animation = ANI_FLYING
++				Player.Timer++
++				if Player.Timer == 480
++					if Player.GravityStrength == 0x3800
++						Player.Animation = ANI_FLYINGTIRED
++						StopSfx(SFX_G_FLYING)
++						PlaySfx(SFX_G_TIRED, true)
++					else
++						Player.Animation = ANI_SWIMMINGTIRED
++					end if
++				else
++					if Player.JumpPress == true
++						Player.FlightVelocity	= -0x2000
++						Player.AbilityTimer		= 0
++					end if
++				end if
+ 			else
+-				Player.Animation = ANI_SWIMMING
+-			end if
+-
+-			Player.Timer++
+-			if Player.Timer == 480
+ 				if Player.GravityStrength == 0x3800
+ 					Player.Animation = ANI_FLYINGTIRED
+-					StopSfx(SFX_G_FLYING)
+-					PlaySfx(SFX_G_TIRED, true)
+ 				else
+ 					Player.Animation = ANI_SWIMMINGTIRED
+ 				end if
+-			else
+-				if Player.JumpPress == true
+-					Player.FlightVelocity	= -0x2000
+-					Player.AbilityTimer		= 0
+-				end if
+ 			end if
+ 		else
+-			if Player.GravityStrength == 0x3800
+-				Player.Animation = ANI_FLYINGTIRED
+-			else
+-				Player.Animation = ANI_SWIMMINGTIRED
+-			end if
++			Player.State = Player_State_Ground
++			CallFunction(Player_HandleOnGround)
+ 		end if
+-	else
+-		Player.State = Player_State_Ground
+-		CallFunction(Player_HandleOnGround)
+ 	end if
+ 
+ 	// If the level has a roof barrier, you're not getting too far
