@@ -37,6 +37,7 @@ public final class Sonic123Native
 
 	/** #67: "no flight assist" on or off, live (also with -s123opt=noflightassist at launch); the CPU Tails' fly-in stays. */
 	public static native void setNoFlightAssist(boolean on);
+	public static native void setFlightCancel(boolean on);
 
 	/** #60: music volume 0..100 (A.I.R.'s Music volume option, saved in settings.json). */
 	public static native void setMusicVolume(int percent);

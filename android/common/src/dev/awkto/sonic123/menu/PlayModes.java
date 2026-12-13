@@ -74,7 +74,7 @@ public final class PlayModes {
         }
     }
 
-    public static final String JUMP_VOL = "jumpVol", JUMP_SOUND = "jumpSound", FLIGHT_ASSIST = "flightAssist", NO_BOSS = "noBoss", SWAP = "swap", SOUNDTRACK = "soundtrack", SPIN_DASH = "spinDash", SPIN_STYLE = "spinStyle";
+    public static final String JUMP_VOL = "jumpVol", JUMP_SOUND = "jumpSound", FLIGHT_ASSIST = "flightAssist", NO_BOSS = "noBoss", SWAP = "swap", SOUNDTRACK = "soundtrack", SPIN_DASH = "spinDash", SPIN_STYLE = "spinStyle", FLIGHT_CANCEL = "flightCancel";
 
     private static Rule sw(Rule r, int on) { r.onIndex = on; return r; }
 
@@ -92,6 +92,9 @@ public final class PlayModes {
         // only the sidekick: off = the Tails who follows you does not help you fly (a Tails you play flies as always)
         sw(new Rule(FLIGHT_ASSIST, "Sidekick flight assist", "Tails lifts you when he follows", 0, new String[] { "s2", "s3k", "mania" },
                 new String[] { "1", "0" }, new String[] { "On", "Off" }), 0),
+        // default: ON on the A.I.R. card (the engine always had it), OFF in Mania (SlotConfig.get). The Tails you play (lead or after a swap): Down + Jump while flying drops him into a normal fall; off = the game as it was
+        sw(new Rule(FLIGHT_CANCEL, "Flight cancel", "Down + Jump while Tails flies drops him out of flight", 0, new String[] { "s3k", "mania" },
+                new String[] { "0", "1" }, new String[] { "Off", "On" }), 1),
         new Rule(SOUNDTRACK, "Soundtrack", "Sonic CD's Japanese / European or US music", 0, new String[] { "cd" },
                 new String[] { "jp", "us" }, new String[] { "JP / EU", "US" }),
         // stored as the old no-boss flag ("o.noBoss", TimeFlash's sidecar NoBoss=1): "0" = switch on = act 3 is played

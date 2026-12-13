@@ -1598,6 +1598,8 @@ public class LauncherActivity extends Activity {
         boolean tailsBuddy = n.card.isMania() ? sc.buddy == 2 : n.tails && ngCanBuddy(n, n.face);
         if (tailsBuddy && sc.isSet(PlayModes.FLIGHT_ASSIST) && sc.get(PlayModes.FLIGHT_ASSIST).equals("0")) p.add("Assist off");
         if (n.card.isMania() && sc.buddy >= 0 && !sc.get(PlayModes.SWAP).equals("none")) p.add("Swap: " + (sc.get(PlayModes.SWAP).equals("free") ? "Free" : "Encore"));
+        if (n.card.isMania() && sc.on(PlayModes.FLIGHT_CANCEL)) p.add("Flight cancel");
+        if (n.card.id.equals("s3k") && !sc.on(PlayModes.FLIGHT_CANCEL)) p.add("No flight cancel");
         if (p.isEmpty()) p.add("Defaults");
         return p;
     }
