@@ -19,8 +19,8 @@ android {
         applicationId 'dev.awkto.sonicknuckles'
         minSdk 26
         targetSdk 35
-        versionCode 6
-        versionName '1.0.0-beta6'
+        versionCode 7
+        versionName '1.0.0-beta7'
         buildConfigField 'String', 'SOURCE_URL', '"' + ((prop('S123_SOURCE_URL') ?: 'https://github.com/awkto/sonic123-mobile').trim().replace('"', '')) + '"'
         buildConfigField 'String', 'SOUNDTRACK_MIRRORS', '"' + ((prop('S123_SOUNDTRACK_MIRRORS') ?: '').trim().replace('"', '')) + '"'
         externalNativeBuild {
