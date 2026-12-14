@@ -69,6 +69,23 @@ public interface MenuEnv {
     /** starts (or, with delete, removes) the soundtrack download */
     default void soundtrackAction(Context c, boolean delete) {}
 
+    // ---- the "& Knuckles" add-on (the standalone Sonic 3 app only): nothing by default
+
+    /** does this app have the add-on (a switch in Options between this menu and the Sonic 3 &amp; Knuckles one) */
+    default boolean addonSupported(Context c) { return false; }
+
+    /** is the add-on on */
+    default boolean addonOn(Context c) { return false; }
+
+    /**
+     * Turns the add-on on or off (the page asked). Turning on may take a while (the S&amp;K pictures are cut from the ROM): the page hears
+     * about it through {@code event} as JSON, {"busy":"..."}, {"error":"..."} (it stays off) or {"done":true} (this activity is left).
+     */
+    default void addonSet(Activity a, boolean on, java.util.function.Consumer<String> event) {}
+
+    /** the activity that shows the menu instead of this one (the add-on was switched while a game ran, a shortcut or the game's return named the other one), null: stay */
+    default android.content.Intent redirect(Activity a) { return null; }
+
     // ---- the installed one
 
     final class Holder {

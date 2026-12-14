@@ -80,6 +80,12 @@ android {
             // the Sonic 3 menu (WebView host, state, art extraction, pause page) and its page, shared with Sonic Classics: see MenuEnv
             java.srcDirs += '../games/s3/src'
             assets.srcDirs += '../games/s3/assets'
+            // the "& Knuckles" add-on (Options > ADD-ON): the Sonic 3 & Knuckles menu (games/s3k) and the Sonic & Knuckles pause page and
+            // picture extractor it uses (games/sk), from the same shared folders Sonic Classics builds
+            java.srcDirs += '../games/s3k/src'
+            assets.srcDirs += '../games/s3k/assets'
+            java.srcDirs += '../games/sk/src'
+            assets.srcDirs += '../games/sk/assets'
             // the packed A.I.R. data (tools/build-s3app.sh) and the licence texts
             assets.srcDirs += "$buildDir/generated/s3assets"
             assets.srcDirs += 'air-assets'

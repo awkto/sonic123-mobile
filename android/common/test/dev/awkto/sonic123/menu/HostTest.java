@@ -50,6 +50,7 @@ public final class HostTest {
         cdBossActs();
         s3kModes();
         s3kModeSlots();
+        s3Addon();
         bossZoom();
         System.out.println(checks + " checks, " + fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
@@ -546,6 +547,60 @@ public final class HostTest {
         ok(AirSlotFile.used(AirSlotFile.file(air, "sk"), 1), "slot 1 untouched");
         S3kModes.delete(air, meta, th, 2);
         ok(S3kModes.slotMode(meta, 2) == null && !AirSlotFile.used(AirSlotFile.file(air, "s3k"), 2), "delete clears record and mode");
+    }
+
+
+    /** the standalone Sonic 3 app's "& Knuckles" add-on: what it needs, old S3 saves, and the saves of the add-on's games while it is off */
+    static void s3Addon() throws Exception {
+        // what turning it on needs: the ROM first, then the menu pictures, then the S&K pause pictures
+        eq(S3Addon.check(false, false, false), S3Addon.Need.ROM, "add-on: no ROM");
+        eq(S3Addon.check(true, false, true), S3Addon.Need.ART, "add-on: menu pictures missing");
+        eq(S3Addon.check(true, true, false), S3Addon.Need.PAUSE_ART, "add-on: pause pictures missing");
+        eq(S3Addon.check(true, true, true), S3Addon.Need.NONE, "add-on: all there");
+        ok(S3Addon.message(S3Addon.Need.NONE) == null, "add-on: no message when nothing is missing");
+        ok(S3Addon.message(S3Addon.Need.ROM).contains("ROM") && S3Addon.message(S3Addon.Need.ART).contains("Sonic_Knuckles_wSonic3.bin"), "add-on: messages name the file");
+        ok(S3Addon.isAddonMode("sk") && S3Addon.isAddonMode("s3k") && !S3Addon.isAddonMode("s3") && !S3Addon.isAddonMode(null), "add-on modes");
+
+        // Sonic 3 saves from before the slot map: no owner, one record each in slots-s3.bin
+        File air = tmp(), meta = tmp(), th = tmp();
+        seed(air, "s3", 0, 0, 2, 3);
+        seed(air, "s3", 2, 3, 1, 3);
+        eq(S3kModes.slotMode(meta, 0), null, "old S3 save has no owner yet");
+        eq(S3Addon.adoptS3(air, meta), 2, "two old S3 saves adopted");
+        eq(S3kModes.slotMode(meta, 0), "s3", "old S3 slot 0 shows as S3");
+        eq(S3kModes.slotMode(meta, 2), "s3", "old S3 slot 2 shows as S3");
+        eq(S3kModes.slotMode(meta, 1), null, "free slot stays free");
+        eq(S3Addon.adoptS3(air, meta), 0, "adopting twice changes nothing");
+
+        // the add-on plays: S&K in slot 1, S3&K in slot 3; an S3 game in slot 4 made by the S3K menu
+        S3kModes.claim(air, meta, th, 1, "sk"); seed(air, "sk", 1, 6, 7, 3);
+        S3kModes.claim(air, meta, th, 3, "s3k"); seed(air, "s3k", 3, 1, 9, 3);
+        S3kModes.claim(air, meta, th, 4, "s3"); seed(air, "s3", 4, 1, 3, 3);
+        eq(S3kModes.slotMode(meta, 0), "s3", "old S3 slot still S3 beside the new games");
+        byte[] s3before = Files.readAllBytes(AirSlotFile.file(air, "s3").toPath());
+
+        // add-on off: the plain S3 menu sees the add-on's saves as locked, never as free
+        eq(S3Addon.lockedMode(air, meta, 1), "sk", "S&K save locked while off");
+        eq(S3Addon.lockedMode(air, meta, 3), "s3k", "S3&K save locked while off");
+        eq(S3Addon.lockedMode(air, meta, 0), null, "S3 save not locked");
+        eq(S3Addon.lockedMode(air, meta, 4), null, "S3 save made by the add-on menu not locked");
+        eq(S3Addon.lockedMode(air, meta, 5), null, "free place not locked");
+        // an owner whose record is gone (the engine cleared it) protects nothing
+        S3kSlots.setOwner(meta, 6, "sk");
+        eq(S3Addon.lockedMode(air, meta, 6), null, "stale owner without a record is free");
+        // switching changes no file: the S&K and S3&K records are still there for when the add-on is back on
+        ok(AirSlotFile.used(AirSlotFile.file(air, "sk"), 1) && AirSlotFile.used(AirSlotFile.file(air, "s3k"), 3), "add-on records kept");
+        ok(Arrays.equals(s3before, Files.readAllBytes(AirSlotFile.file(air, "s3").toPath())), "the S3 file is not touched by the add-on's saves");
+        // the S3 menu starts a new game in a place the S3 file shows free but the add-on owns? It must be refused: lockedMode says so
+        ok(S3Addon.lockedMode(air, meta, 1) != null, "a new S3 game in slot 1 would be refused");
+        // turning back on: adopt does not touch owners that exist
+        eq(S3Addon.adoptS3(air, meta), 0, "back on: nothing re-claimed");
+        eq(S3kModes.slotMode(meta, 1), "sk", "back on: slot 1 plays S&K");
+        eq(S3kModes.slotMode(meta, 3), "s3k", "back on: slot 3 plays S3&K");
+        // the S3 menu deleting its own save leaves the add-on's alone
+        S3kSlots.clearPlace(air, meta, th, "s3", 0);
+        S3kSlots.clearOwnerIf(meta, 0, "s3");
+        ok(AirSlotFile.used(AirSlotFile.file(air, "sk"), 1) && S3kModes.slotMode(meta, 1).equals("sk"), "deleting S3 slot 0 leaves S&K slot 1");
     }
 
 }

@@ -23,6 +23,7 @@ import dev.awkto.sonic123.menu.GameDef;
 import dev.awkto.sonic123.menu.GameMenuHost;
 import dev.awkto.sonic123.menu.MenuPrefs;
 import dev.awkto.sonic123.menu.PlayModes;
+import dev.awkto.sonic123.menu.S3Addon;
 import dev.awkto.sonic123.menu.S3kSlots;
 import dev.awkto.sonic123.menu.Scope;
 import dev.awkto.sonic123.menu.SlotConfig;
@@ -45,6 +46,14 @@ public final class Model {
     private Model() {}
 
     public static GameDef game() { return GameDef.byId(GAME); }
+
+    /**
+     * The "& Knuckles" add-on's cartridge (sk, s3k) that holds a save in a place of this app's list, null when the place is free for Sonic 3.
+     * The add-on is off whenever this menu shows: its saves stay where they are, are shown locked, and cannot be played, replaced or deleted here.
+     */
+    static String locked(Context c, int place) {
+        return place >= 0 && MenuEnv.get().addonSupported(c) ? S3Addon.lockedMode(Slots.airDir(c), Slots.metaDir(c), place) : null;
+    }
 
     public static String charId(int engineId) { return CHAR_IDS[Math.max(0, Math.min(2, engineId))]; }
 
@@ -87,7 +96,8 @@ public final class Model {
             JSONArray sl = new JSONArray();
             for (int i = 0; i < 8; i++) {
                 int pl = env.slot(i);
-                sl.put(pl >= 0 && pl < all.length ? slotJson(c, all[pl]) : null);
+                String lk = locked(c, pl);
+                sl.put(lk != null ? new JSONObject().put("locked", lk) : pl >= 0 && pl < all.length ? slotJson(c, all[pl]) : null);
             }
             o.put("slots", sl);
             o.put("last", lastSlot(c, all));
@@ -105,6 +115,7 @@ public final class Model {
             o.put("o", op);
             o.put("nosave", MenuPrefs.getInt(c, "s3NoSaveChar", 0));
             o.put("st", env.soundtrack(c));
+            if (env.addonSupported(c)) o.put("addon", new JSONObject().put("on", env.addonOn(c)));
             o.put("shortcut", env.shortcutSupported(c));
             o.put("pinned", env.shortcutAsked(c));
         } catch (Exception e) {
@@ -157,7 +168,7 @@ public final class Model {
             case "intro": MenuPrefs.putInt(c, IntroStart.prefKey(GAME), v != 0 ? 1 : 0); return true;
             case "jump":
             case "assist": {
-                if (slot >= 0 && (slot = MenuEnv.get().slot(slot)) < 0) return false; // a menu slot with no place
+                if (slot >= 0 && ((slot = MenuEnv.get().slot(slot)) < 0 || locked(c, slot) != null)) return false; // a menu slot with no place, or a locked save
                 SlotConfig sc = config(c, slot);
                 sc.set(key.equals("jump") ? PlayModes.JUMP_VOL : PlayModes.FLIGHT_ASSIST, key.equals("jump") ? Integer.toString(v) : (v != 0 ? "1" : "0"));
                 if (slot >= 0) sc.write(Slots.metaDir(c));
@@ -174,6 +185,7 @@ public final class Model {
     /** a new game in a slot (-1: No save) with a character (0 Sonic and Tails, 1 Sonic, 2 Tails) */
     public static void startNew(Activity a, int slot, int ch) {
         if (slot >= 0 && (slot = MenuEnv.get().slot(slot)) < 0) return; // a menu slot with no place: ignored, never started as No save
+        if (locked(a, slot) != null) return; // an S&K / S3&K save of the add-on: never overwritten from here
         SlotConfig sc = SlotConfig.defaults("s3k", Slots.metaDir(a), slot);
         sc.mode = GAME;
         sc.character = ch;
@@ -277,7 +289,7 @@ public final class Model {
     public static void delete(Context c, int slot) {
         if (slot < 0 || slot >= 8) return;
         slot = MenuEnv.get().slot(slot);
-        if (slot < 0) return;
+        if (slot < 0 || locked(c, slot) != null) return;
         S3kSlots.clearPlace(Slots.airDir(c), Slots.metaDir(c), Slots.thumbDir(c), GAME, slot);
         S3kSlots.clearOwnerIf(Slots.metaDir(c), slot, GAME);
         String[] l = Slots.last(c);

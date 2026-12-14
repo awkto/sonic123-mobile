@@ -38,6 +38,7 @@ public abstract class MenuHostActivity extends Activity implements Bridge.Host {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (redirected()) return;
         dev.awkto.sonic123.ui.FullScreen.apply(this);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
         FrameLayout root = new FrameLayout(this);
@@ -64,8 +65,19 @@ public abstract class MenuHostActivity extends Activity implements Bridge.Host {
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         setIntent(i);
+        if (redirected()) return;
         handleIntent(i);
         if (loaded) openPending();
+    }
+
+    /** the add-on was switched (or a shortcut / the game's return named the other menu): hand over to the menu that is on now */
+    private boolean redirected() {
+        Intent r = MenuEnv.get().redirect(this);
+        if (r == null) return false;
+        startActivity(r);
+        finish();
+        overridePendingTransition(0, 0);
+        return true;
     }
 
     private void handleIntent(Intent i) {
@@ -138,6 +150,15 @@ public abstract class MenuHostActivity extends Activity implements Bridge.Host {
             case "import":
                 runOnUiThread(this::pickRom);
                 return new JSONObject();
+            case "addon": { // Options: the "& Knuckles" add-on on or off; progress and errors come back as events
+                final boolean on = a.optBoolean("on");
+                final MenuEnv env = MenuEnv.get();
+                if (!env.addonSupported(this)) return new JSONObject().put("error", "no add-on");
+                runOnUiThread(() -> env.addonSet(this, on, ev -> runOnUiThread(() -> {
+                    if (web != null && !isDestroyed()) PageView.js(web, "window.__ev&&window.__ev('addon'," + ev + ")");
+                })));
+                return new JSONObject();
+            }
             case "exit":
                 runOnUiThread(this::finish);
                 return new JSONObject();
