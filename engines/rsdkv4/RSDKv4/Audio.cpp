@@ -565,7 +565,7 @@ bool PlayMusic(int track, int musStartPos)
 {
 #if !RETRO_USE_ORIGINAL_CODE
     if (S123_MenuIntroTap() && track >= 0 && track < TRACK_COUNT) // the launcher intro: the log is the only trace of the music with no sound
-        printf("sonic123: intro: music start %s\n", musicTracks[track].fileName);
+        S123_IntroMusicLog(musicTracks[track].fileName);
 #endif
     if (!audioEnabled)
         return false;
