@@ -18,6 +18,8 @@ void S123_SwapCharacter();
 void S123_SetSidekickMode(int mode);
 void S123_SetNoFlightAssist(int on); // sonic123 (#47): the CPU Tails never flies: no flight, no carrying, and he returns without the fly-in; Tails as player 1 flies as usual
 int S123_NoFlightAssist();
+void S123_SetFlightCancel(int on); // sonic123 (#87): Down + Jump while the Tails you play flies drops him into a normal fall (no new flight until he lands); 0 = the game as it was
+int S123_FlightCancel();
 
 // state for S123_GetState (S123Features.cpp)
 bool S123_SidekickAvailable(); // playing Sonic & Tails in a zone: show the swap button
@@ -28,7 +30,7 @@ bool S123_SidekickSwapped();   // the player controls Tails
 class IniParser;
 void S123_SidekickReadSettings(IniParser *ini);
 void S123_SidekickWriteSettings(IniParser *ini);
-bool S123_SidekickParseArgument(const char *arg); // test aids: s123sidekick=0|1, s123swap=<steps after the title card>, s123rings=N, s123noflightassist=0|1
+bool S123_SidekickParseArgument(const char *arg); // test aids: s123sidekick=0|1, s123swap=<steps after the title card>, s123rings=N, s123noflightassist=0|1, s123flightcancel=0|1
 bool S123_SidekickKey(int scancode);              // S123_EventWatch: the swap key / pad button (true if it was one)
 bool S123_SidekickPad(int button);
 

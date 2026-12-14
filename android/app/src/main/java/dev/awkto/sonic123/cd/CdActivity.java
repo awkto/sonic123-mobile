@@ -63,6 +63,7 @@ public class CdActivity extends SDLActivity {
     public static native void nativeSetCameraStyle(int mania);
     public static native void nativeSetJumpVolume(int percent);
     public static native void nativeSetJumpSound(int sound);
+    public static native void nativeSetFlightCancel(int on); // #87: 1 = Down + Jump drops the Tails you play out of flight
     public static native void nativeSetMusicVolume(int percent); // 0-100, live (TimeFlash wave 2)
     public static native void nativeSetSfxVolume(int percent);
     public static native void nativeSetFastForwardSpeed(int speed);
@@ -624,12 +625,13 @@ public class CdActivity extends SDLActivity {
         @Override public void leaving() { nativeMenuRequest(5); }
         @Override public int emeralds() { int m = nativeMenuInfo(15); return m < 0 ? -1 : m; } // the time stones, bit 0 = stone 1
         @Override public boolean liveRule(String key) {
-            return key.equals("soundtrack") || key.equals("jumpVol") || key.equals("jumpSound") || key.equals("spinStyle");
+            return key.equals("soundtrack") || key.equals("jumpVol") || key.equals("jumpSound") || key.equals("spinStyle") || key.equals("flightCancel");
         }
         @Override public void applyRule(String key, String id) {
             try {
                 if (key.equals("soundtrack")) nativeSetSoundtrack("us".equals(id) ? 1 : 0);
                 else if (key.equals("spinStyle")) nativeSetSpindash("classic".equals(id) ? 1 : 0); // 1 = Classic (Sega CD), 0 = Modern
+                else if (key.equals("flightCancel")) nativeSetFlightCancel("1".equals(id) ? 1 : 0);
                 else if (key.equals("jumpVol")) nativeSetJumpVolume(Integer.parseInt(id));
                 else if (key.equals("jumpSound")) nativeSetJumpSound(java.util.Arrays.asList(MenuPrefs.CD_JUMP_IDS).indexOf(id));
             } catch (UnsatisfiedLinkError | NumberFormatException e) {

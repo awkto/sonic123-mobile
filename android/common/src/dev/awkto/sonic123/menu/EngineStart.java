@@ -163,6 +163,7 @@ public final class EngineStart {
                 // TODO(T0): [TimeFlash] NoBoss and the sidecar keys of the slot
                 l.cdSettings.put("NoBoss", c.on(PlayModes.NO_BOSS) ? "true" : "false"); // [TimeFlash] NoBoss: a new game starts with it
                 // no Tails sidekick in Sonic CD: no flight assist rule
+                l.cdSettings.put("FlightCancel", flightCancel(c) ? "true" : "false"); // Down + Jump while a played Tails flies (off = the 2011 game)
                 break;
             case "mania":
                 // Mania: jump volume goes through Settings.ini (TODO M2), the rest through the setup word
@@ -178,6 +179,7 @@ public final class EngineStart {
                 if (c.card.equals("s1") && c.isSet(PlayModes.SPIN_DASH)) l.args.add("s123spindash=" + c.get(PlayModes.SPIN_DASH)); // #67: on too (the game keeps the last value in its save RAM)
                 if (vol) l.args.add("s123jumpvol=" + c.get(PlayModes.JUMP_VOL));
                 if (noAssist) l.args.add("s123noflightassist=1");
+                if (flightCancel(c)) l.args.add("s123flightcancel=1");
         }
     }
 

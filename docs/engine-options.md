@@ -16,6 +16,8 @@ so a run without them behaves as before.
 | A.I.R. (S3 / S&K / S3&K) | no flight assist (#49) | `-s123opt=noflightassist` (a list: `-s123opt=a:b`, names joined by `:`; unknown names are ignored) | the name | not set | restart the run | no |
 | A.I.R. (S3 / S&K / S3&K) | flight cancel (#87) | `-s123opt=flightcancel` (joined with other names by `:`) | the name | the app sends it unless the slot turned it off (an unset slot = on, as A.I.R. always had it) | `Sonic123Native.setFlightCancel(boolean)`, live; web `_sonic123_setFlightCancel(n)` | no (per slot, the app sends it) |
 | Sonic Mania | flight cancel (#87) | setup word bit 22 (`SAVEGAME_OPT_FLIGHTCANCEL`), sent by the app's direct start | 0 / 1 | 0 | `ManiaActivity.nativeSetFlightCancel(boolean)`, live (`GetVideoSetting(0x5C07)`); web `_web_set_flight_cancel(n)` | no (per slot, the app sends it) |
+| RSDKv4 (Sonic 1 / 2) | flight cancel (#87) | `s123flightcancel=1` | 0 / 1 | 0 | `RsdkActivity.nativeSetFlightCancel(int)`, live; web `Module._s123_set_flight_cancel(n)` | no (per slot, the app sends it) |
+| Sonic CD (TimeFlash) | flight cancel (#87) | `cdset:FlightCancel=true\|false` (settings.ini `[TimeFlash] FlightCancel`, env `RSDK_TF_FLIGHTCANCEL`; patch 0005) | true / false | false | `CdActivity.nativeSetFlightCancel(int)`, live (script global `TimeFlash.FlightCancel`) | no (per slot, the app sends it) |
 
 ## Emeralds and live switches for the redesigned menus (#66, #67)
 
@@ -70,8 +72,19 @@ His respawn fly-in (`tails_ai.lemon`) and Tails as the lead are not touched.
 
 Down + Jump while a Tails you control flies drops him out of flight into the normal jump fall; he cannot start another flight until he
 lands (A.I.R.: `char.jumping = 0`; Mania: `jumpAbilityState` stays 0). Down + Jump in the air does not start a flight while the option is on.
-Per slot, Options > Flight cancel: ON by default on the A.I.R. cards and launchers (S3, S&K, S3&K, also the standalones; a slot with no stored value counts as on, so players keep what they had), OFF by default in Mania. A.I.R. (S3 / S&K / S3&K) and Mania only for now (S1, S2 and CD later).
+Per slot, Options > Flight cancel: ON by default on the A.I.R. cards and launchers (S3, S&K, S3&K, also the standalones; a slot with no stored value counts as on, so players keep what they had), OFF by default in Mania, Sonic 1, Sonic 2 and Sonic CD (the originals have no flight cancel, so off is the game as it was). All five games where Tails can fly have it.
 - A.I.R. has its own "Tails Flight Cancel" setting (Down + Jump, script `UpdateTailsFlight_innerA`), and its default is ON (a setting's default is the
   low byte of its id). In the app the slot's option decides (`Sonic123Menu.flightCancelOn`), so off really is off (and, being on by default, nothing changes for existing slots). The A.I.R. setting row is
   not consulted in the app (web / desktop builds without the app flag still use it).
 - Mania: `Player_State_TailsFlight` in the engine, only for a Tails that is not the AI sidekick.
+
+### RSDKv4 (Sonic 1 / 2) and Sonic CD
+
+Tails can fly in all three (Sonic 1: the 2013 remaster with Tails playable; Sonic 2; Sonic CD once Tails is unlocked).
+- RSDKv4 (`S123Sidekick.cpp`, `FlightCancelPre/Post`): the scripts are bytecode, so the hook is engine-side. After player 1's update, when he is Tails
+  (`TailsObject`) in the flight state with Down held and Jump pressed, his state becomes the air state with his own jump animation, and his jump
+  ability (entity value 32) becomes the do-nothing function until he is on the ground; Down held in the air also keeps the ability off before his update, so
+  Down + Jump does not start a flight. The ability is put back on landing and when the option is turned off. Test aid: `S123_TRACE_FLIGHT=1` prints "flight cancel".
+- Sonic CD: `engines/timeflash-patches/0005-flight-cancel.patch` (the pattern of 0003 / 0004): the global `TimeFlash.FlightCancel`, set from settings.ini, the env
+  var or `nativeSetFlightCancel`, is read by `Player_State_Fly` (Down + Jump: back to `Player_State_Air`, jumping animation, flight sound stopped) and
+  `Player_Action_DblJumpTails` (no flight with Down held, nor after a cancel: `TimeFlash.FlightCancelled`, cleared by `Player_State_Ground`).

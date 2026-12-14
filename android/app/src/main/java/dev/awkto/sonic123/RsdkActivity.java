@@ -72,6 +72,7 @@ public class RsdkActivity extends SDLActivity {
     public static native void nativeSetSpindash(boolean on); // #67: Sonic 1's spin dash option (the game's own, saved)
     public static native void nativeSetJumpVolume(int percent); // #46: volume of the jump sound only, 0..100 (applies to the next jump)
     public static native void nativeSetNoFlightAssist(int on); // #47: 1 = the CPU Tails does not fly / carry
+    public static native void nativeSetFlightCancel(int on);   // #87: 1 = Down + Jump drops the Tails you play out of flight
     /** nativeGetState() bits for a swap button: show it while STATE_SWAP_AVAILABLE, dim it without STATE_SWAP_READY */
     public static final int STATE_SWAP_AVAILABLE = 1 << 5; // playing Sonic & Tails in a zone
     public static final int STATE_SWAP_READY = 1 << 6;     // a swap would happen now (not: title card, act end, tubes, ...)
@@ -283,12 +284,13 @@ public class RsdkActivity extends SDLActivity {
             new android.os.Handler(getMainLooper()).postDelayed(RsdkActivity.this::openMap, 50);
         }
         @Override public void openSettings(Runnable onClosed) { RsdkActivity.this.openSettings(onClosed); }
-        @Override public boolean liveRule(String key) { return key.equals("jumpVol") || key.equals("flightAssist") || key.equals("spinDash"); }
+        @Override public boolean liveRule(String key) { return key.equals("jumpVol") || key.equals("flightAssist") || key.equals("spinDash") || key.equals("flightCancel"); }
         @Override public int emeralds() { return dev.awkto.sonic123.menu.Native.getInt("dev.awkto.sonic123.RsdkActivity", "nativeGetEmeralds"); }
         @Override public void applyRule(String key, String id) {
             try {
                 if (key.equals("jumpVol")) nativeSetJumpVolume(Integer.parseInt(id));
                 else if (key.equals("flightAssist")) nativeSetNoFlightAssist("0".equals(id) ? 1 : 0);
+                else if (key.equals("flightCancel")) nativeSetFlightCancel("1".equals(id) ? 1 : 0);
                 else if (key.equals("spinDash")) dev.awkto.sonic123.menu.Native.setFlag("dev.awkto.sonic123.RsdkActivity", "nativeSetSpindash", "1".equals(id)); // #67
             } catch (UnsatisfiedLinkError | NumberFormatException e) {
                 Log.w("sonic123", "rule " + key, e);

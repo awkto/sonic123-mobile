@@ -70,10 +70,15 @@ static int argMode = -1, argSwapAt = -1, argRings = -1;
 static std::atomic<int> reqSwap(0);
 static std::atomic<int> reqMode(-1);
 static std::atomic<int> noAssist(0); // #47
+static std::atomic<int> flightCancel(0); // #87
+static int argTraceFlight = 0;
+static bool TraceFlight() { return argTraceFlight || getenv("S123_TRACE_FLIGHT"); } // test aid: env S123_TRACE_FLIGHT, or the argument s123traceflight=1 (Android)
 
 void S123_SwapCharacter() { reqSwap.fetch_add(1); }
 void S123_SetNoFlightAssist(int on) { noAssist.store(on ? 1 : 0); }
 int S123_NoFlightAssist() { return noAssist.load(); }
+void S123_SetFlightCancel(int on) { flightCancel.store(on ? 1 : 0); }
+int S123_FlightCancel() { return flightCancel.load(); }
 void S123_SetSidekickMode(int mode) { reqMode.store(mode == S123_SIDEKICK_STILL ? S123_SIDEKICK_STILL : S123_SIDEKICK_AI); }
 
 void S123_SidekickReadSettings(IniParser *ini)
@@ -101,6 +106,10 @@ bool S123_SidekickParseArgument(const char *a)
         argSwapAt = atoi(a + 9);
     else if (!strncmp(a, "s123noflightassist=", 19))
         noAssist.store(atoi(a + 19) ? 1 : 0);
+    else if (!strncmp(a, "s123traceflight=", 16))
+        argTraceFlight = atoi(a + 16);
+    else if (!strncmp(a, "s123flightcancel=", 17))
+        flightCancel.store(atoi(a + 17) ? 1 : 0);
     else if (!strncmp(a, "s123rings=", 10))
         argRings = atoi(a + 10);
     else
@@ -148,6 +157,7 @@ struct SidekickIds {
     int aniWalk, aniJump, aniHang;                                       // Sonic's (sidekick) animations
     int aniFly, aniFlyTired, aniSwim, aniSwimTired;                      // Tails'
     int aniLiftUp, aniLiftDown, aniLiftTired, aniSwimLift;
+    int aniTailsJump;   // Tails' own "Jumping" (flight cancel, #87)
     bool carry;         // everything for #32 found
     // sonic123 (#38)
     int tHud, tActFinish;
@@ -365,6 +375,9 @@ static void FindIds()
     ids.aniLiftDown  = AnimByName(tailsAnims, "Fly Lift Down");
     ids.aniLiftTired = AnimByName(tailsAnims, "Fly Lift Tired");
     ids.aniSwimLift  = AnimByName(tailsAnims, "Swim Lift");
+    ids.aniTailsJump = AnimByName(tailsAnims, "Jumping");
+    if (ids.aniTailsJump < 0)
+        ids.aniTailsJump = ids.aniJump;
     ids.carry = ValidFn(ids.stFly) && ValidFn(ids.stAir) && ids.grabStateCount > 0 && ids.aniHang >= 0 && ids.aniJump >= 0 && ids.aniFly >= 0
                 && ids.aniLiftUp >= 0;
     ids.tHud       = TypeID("HUD");
@@ -686,7 +699,7 @@ void S123_SidekickStep()
         if (!ids.valid)
             replaced = false;
     }
-    if (ids.valid && getenv("S123_TRACE_FLIGHT")) { // test aid: player 1's flight / jump ability and the CPU sidekick's fly-in and flight, on every change
+    if (ids.valid && TraceFlight()) { // test aid: player 1's flight / jump ability and the CPU sidekick's fly-in and flight, on every change
         static int lastFly = -1, lastAbility = -2, lastFlyIn = -1, lastAbility2 = -2;
         int fly = TailsFlying(&objectEntityList[0]), ability = objectEntityList[0].values[32], flyIn = (objectEntityList[1].state == ids.stFlyIn) | (objectEntityList[1].state == ids.stFly) << 1;
         int ability2 = objectEntityList[1].values[32];
@@ -883,8 +896,55 @@ static int LiftAnim(const Entity *a)
     return -1;
 }
 
+// ---------------------------------------------------------------- sonic123 (#87): Tails flight cancel
+// The Tails the player controls (type TailsObject in slot 0) flies from his jump ability (entity value 32 = ids.fnDblJumpTails, called while he is
+// in the air and curled). With the option on, Down + Jump while he flies puts him back in the air state with his jump animation, and his ability is
+// the do-nothing function until he is on the ground again, so he falls with the normal jump physics and cannot start a new flight. Down held in the
+// air also keeps the ability off, so Down + Jump does not start a flight in the first place. The slot's own ability is put back on landing and when
+// the option is turned off. Off (the default) touches nothing.
+static bool fcOwned = false, fcLatched = false; // we replaced his ability / he cancelled and has not landed yet
+
+static void FlightCancelPre(Entity *a)
+{
+    if (!ids.valid)
+        return;
+    bool on  = flightCancel.load() != 0 && a->type == ids.tTails && Engine.gameMode == ENGINE_MAINGAME;
+    bool air = a->gravity == 1;
+    if (!air)
+        fcLatched = false;
+    bool block = on && air && (fcLatched || (a->down && a->state != ids.stFly));
+    if (block && !fcOwned && a->values[32] == ids.fnDblJumpTails) {
+        a->values[32] = ids.fnNone;
+        fcOwned       = true;
+    }
+    else if (!block && fcOwned) {
+        if (a->values[32] == ids.fnNone && a->type == ids.tTails)
+            a->values[32] = ids.fnDblJumpTails;
+        fcOwned = false;
+    }
+}
+
+static void FlightCancelPost(Entity *a)
+{
+    if (!ids.valid || !flightCancel.load() || !TailsFlying(a) || !a->down || !a->jumpPress)
+        return;
+    a->state = ids.stAir;
+    if (ids.aniTailsJump >= 0)
+        a->animation = ids.aniTailsJump;
+    a->frame = 0;
+    if (a->values[32] == ids.fnDblJumpTails) {
+        a->values[32] = ids.fnNone;
+        fcOwned       = true;
+    }
+    fcLatched = true;
+    if (TraceFlight())
+        printf("sonic123: flight cancel\n");
+}
+
 void S123_SidekickPreUpdate(int slot)
 {
+    if (slot == 0)
+        FlightCancelPre(&objectEntityList[0]);
     if (!swapped)
         return;
     Entity *a = &objectEntityList[0], *b = &objectEntityList[1];
@@ -911,6 +971,8 @@ void S123_SidekickPreUpdate(int slot)
 
 void S123_SidekickPostUpdate(int slot)
 {
+    if (slot == 0)
+        FlightCancelPost(&objectEntityList[0]);
     if (!swapped)
         return;
     Entity *a = &objectEntityList[0], *b = &objectEntityList[1];
@@ -1032,6 +1094,7 @@ extern "C" {
 EMSCRIPTEN_KEEPALIVE void s123_swap_character() { S123_SwapCharacter(); }
 EMSCRIPTEN_KEEPALIVE void s123_set_sidekick_mode(int mode) { S123_SetSidekickMode(mode); }
 EMSCRIPTEN_KEEPALIVE void s123_set_no_flight_assist(int on) { S123_SetNoFlightAssist(on); }
+EMSCRIPTEN_KEEPALIVE void s123_set_flight_cancel(int on) { S123_SetFlightCancel(on); }
 EMSCRIPTEN_KEEPALIVE int s123_sidekick_info(int what) { return S123_SidekickInfo(what); }
 }
 #endif
@@ -1041,6 +1104,7 @@ extern "C" {
 JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSwapCharacter(JNIEnv *, jclass) { S123_SwapCharacter(); }
 JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetSidekickMode(JNIEnv *, jclass, jint mode) { S123_SetSidekickMode(mode); }
 JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetNoFlightAssist(JNIEnv *, jclass, jint on) { S123_SetNoFlightAssist(on); }
+JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetFlightCancel(JNIEnv *, jclass, jint on) { S123_SetFlightCancel(on); }
 }
 #endif
 
