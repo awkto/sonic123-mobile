@@ -10,6 +10,8 @@ import android.widget.FrameLayout;
 
 import org.json.JSONObject;
 
+import dev.awkto.sonic123.menu.GameMenuHost;
+
 /**
  * The app's Sonic 1 menu: the page in assets/menu/s1 (title, main menu, save select, new game, stage select, options, extras) in a WebView.
  * The pictures are cut from the player's Data.rsdk on a worker thread the first time (the page shows a progress bar). A game runs in the
@@ -40,6 +42,7 @@ public abstract class MenuHostActivity extends Activity implements Bridge.Host {
         handleIntent(getIntent());
         if (ArtStore.data(this).isFile() && !ArtStore.ready(this)) extractThenLoad();
         else loadPage();
+        if (b == null && Model.introDue(this, getIntent(), true)) Model.playIntro(this); // the page loads underneath
     }
 
     @Override
@@ -55,6 +58,7 @@ public abstract class MenuHostActivity extends Activity implements Bridge.Host {
         if ("continue".equals(s)) pendingGo = "continue";
         else if ("new".equals(s)) pendingGo = "new";
         else if (slots != null) pendingGo = "saves"; // back from a game
+        else if (i.getBooleanExtra(GameMenuHost.EXTRA_INTRO_DONE, false)) pendingGo = "main"; // the game's title was the title
         else if (go != null && go.matches("[a-z]+")) pendingGo = go;
     }
 

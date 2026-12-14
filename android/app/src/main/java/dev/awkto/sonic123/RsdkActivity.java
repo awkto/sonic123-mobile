@@ -261,6 +261,10 @@ public class RsdkActivity extends SDLActivity {
         applyFeaturePrefs();
         if (mSurface != null) mSurface.requestFocus();
         menuHost = GameMenuHost.attach(this, mSurface, new MenuEngine());
+        if (GameMenuHost.introTap) { // the launcher intro: no pad (setPortrait keeps it hidden)
+            padPortrait.setVisibility(View.GONE);
+            padLandscape.setVisibility(View.GONE);
+        }
     }
 
     /** #9: the menu's pause sheet and slots on this engine */
@@ -274,6 +278,9 @@ public class RsdkActivity extends SDLActivity {
             if (list == 1 && pos >= 0 && pos < acts.length) return acts[pos];
             return list == 3 ? "Special Stage" : null;
         }
+        /** the launcher intro (s123intro=2): 1 the title waits for a button, 0 the logos or the title's animation run, -1 not loaded yet */
+        @Override public int introIdle() { return nativeMenuInfo(7); }
+        @Override public void introSkip() { nativeMenuRequest(5); }
         @Override public int zoneKey() { return nativeMenuInfo(5) == 1 ? nativeMenuInfo(0) : -1; }
         @Override public boolean canRestart() { return nativeMenuInfo(2) > 1 && nativeMenuInfo(5) == 1; }
         @Override public boolean hasMap() {
@@ -367,11 +374,11 @@ public class RsdkActivity extends SDLActivity {
         layoutKnown = true;
         if (padPortrait != null) {
             padPortrait.release();
-            padPortrait.setVisibility(portrait ? View.VISIBLE : View.GONE);
+            padPortrait.setVisibility(portrait && !GameMenuHost.introTap ? View.VISIBLE : View.GONE); // no pad in the launcher intro
         }
         if (padLandscape != null) {
             padLandscape.release();
-            padLandscape.setVisibility(portrait ? View.GONE : View.VISIBLE);
+            padLandscape.setVisibility(portrait || GameMenuHost.introTap ? View.GONE : View.VISIBLE);
         }
         try {
             // the app's pad is shown in both orientations: the engine hides its own and ignores touches on the picture

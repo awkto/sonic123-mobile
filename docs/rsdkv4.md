@@ -22,6 +22,10 @@ The run dir is `build/run-<name>/` (Data.rsdk symlink, settings.ini, saves). `KE
 
 - Any key, button or tap during the Sega / CW logos, the intro or the title goes straight to the main menu (it fires
   when the input is released, so the same press does not select in the menu).
+- `s123intro=1`: the logos and the title only, ending where the main menu would open (Extras). `s123intro=2` is the
+  launcher intro (Sonic 1 / Sonic 2 menus, Sonic CD): the app's overlay takes the taps, request 5 (first tap) jumps to the
+  finished title, which stays up, info 7 says whether it waits (1) or still animates (0), and the app opens its menu on the
+  next tap or when the title has waited about 9 s (`S123Menu.cpp`).
 - Quick start: engine arguments `s123stage=<index in the regular stage list>` and `s123player=<0 Sonic, 1 Tails,
   2 Knuckles, 3 Sonic & Tails>`. The main menu is set up first, so pause > Exit returns to it; the stage starts in
   no save mode with 3 lives, as from the player select. Web: the "Start at" selector or `?stage=GHZ1|<index>&player=tails`.

@@ -12,6 +12,17 @@ public final class IntroStart {
     /** the A.I.R. argument value: 2 = the intro and the title, ended before the attract demo (see MenuBridge.h) */
     public static final String AIR_ARG = "-s123intro=2";
 
+    /** the RSDKv4 argument (Sonic 1 / 2): the same, S123Menu.hpp. 1 is Classics' "Play intro" extra (no tap mode) */
+    public static final String RSDK_ARG = "s123intro=2";
+
+    /** Sonic CD (TimeFlash): the same argument tells GameMenuHost; the engine's NativeStart for it (S123Cd.cpp) */
+    public static final String CD_START = "intro 2";
+
+    /** is this engine argument a launcher intro (the host takes the taps)? */
+    public static boolean isTapArg(String arg) {
+        return AIR_ARG.equals(arg) || RSDK_ARG.equals(arg);
+    }
+
     /** the menu option "Play intro on start", one per game (hosts that show several game menus share one preference file) */
     public static String prefKey(String game) {
         return "introOnStart." + game;
@@ -36,6 +47,14 @@ public final class IntroStart {
         l.args.add("-s123game=" + game);
         l.args.add(AIR_ARG);
         EngineStart.volumes(l, "s3k", musicPct, sfxPct);
+        return l.argv();
+    }
+
+    /** RSDKv4's arguments (Sonic 1 / 2): the intro mode and the volume sliders (null = never moved, no argument) */
+    public static String[] rsdkArgs(String game, Integer musicPct, Integer sfxPct) {
+        EngineStart.Launch l = new EngineStart.Launch();
+        l.args.add(RSDK_ARG);
+        EngineStart.volumes(l, game, musicPct, sfxPct);
         return l.argv();
     }
 

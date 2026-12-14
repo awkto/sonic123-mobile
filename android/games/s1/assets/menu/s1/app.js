@@ -64,7 +64,7 @@
     screen: 'title', sel: 0, slots: [], last: -1, rom: false, art: false, ver: '', busy: false, err: '',
     ng: { ch: 'sonic', slot: 0 },
     lv: { zone: 'ghz', act: 1 },
-    o: { zoom: 0, ff: 3, skip: true, music: 10, sfx: 10, jump: 10, sd: true, box: 0 },
+    o: { zoom: 0, ff: 3, skip: true, music: 10, sfx: 10, jump: 10, sd: true, box: 0, intro: true },
     main: 0, mapFrom: 'extras'
   };
   var BOXES = ['us', 'jp', 'eu'];
@@ -248,6 +248,7 @@
       sect('DISPLAY') + '<div class="card opt">' + lbl('ZOOM OUT', .45) + '<div style="margin-top:8px">' + seg('zoom', [[0, '1X'], [1, '1.25X'], [2, '1.5X']]) + '</div><p class="hint">Shows more of the level around Sonic.</p></div>' +
       '<div class="card opt">' + lbl('FAST FORWARD', .45) + '<div style="margin-top:8px">' + seg('ff', [[2, '2X'], [3, '3X'], [4, '4X']]) + '</div><p class="hint">While the fast forward button is held.</p></div>' +
       '<button class="card toggle" data-a="optb" data-k="skip" aria-pressed="' + o.skip + '"><span>' + lbl('SKIP ACT END', .45) + '<span class="hint" style="display:block">Straight past the tally and the sign post</span></span>' + onoff(o.skip) + '</button>' +
+      '<button class="card toggle" data-a="optb" data-k="intro" aria-pressed="' + !!o.intro + '"><span>' + lbl('PLAY INTRO ON START', .45) + '<span class="hint" style="display:block">The SEGA logo and the title with its music when the app opens. One tap skips ahead.</span></span>' + onoff(!!o.intro) + '</button>' +
       sect('SOUND') + '<div class="card opt">' + vol('music', 'MUSIC') + vol('sfx', 'SOUND FX') + vol('jump', 'JUMP') + '<p class="hint">Jump sets the jump sound alone, under Sound FX.</p></div>' +
       sect('GAME') + '<div class="sd">' +
       '<p class="hint" style="margin:0 0 8px">For new games; a saved game keeps the setup it started with.</p><button class="card sdc' + (o.sd ? ' sel' : '') + '" data-a="opt" data-k="sd" data-v="1" aria-pressed="' + o.sd + '" aria-label="Spin dash on"><span class="anim">' + anim('sonic-spindash', 1, .4) + '</span>' + lbl('SPINDASH ON', .4) + '<span class="hint">Down + jump to rev</span></button>' +
@@ -342,7 +343,7 @@
 
   function setOpt(k, v) {
     nat('option', { k: k, v: String(v), slot: -1 });
-    S.o[k] = (k === 'sd' || k === 'skip') ? !!+v : +v; render(true);
+    S.o[k] = (k === 'sd' || k === 'skip' || k === 'intro') ? !!+v : +v; render(true);
   }
   function closeModal() { var m = document.getElementById('modal'); m.hidden = true; m.innerHTML = ''; }
   function play() {

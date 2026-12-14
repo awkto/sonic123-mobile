@@ -1,0 +1,42 @@
+diff --git a/android/menus/src/main/java/dev/awkto/timeflash/FrontActivity.java b/android/menus/src/main/java/dev/awkto/timeflash/FrontActivity.java
+index d96c7b3..65ed6d9 100644
+--- a/android/menus/src/main/java/dev/awkto/timeflash/FrontActivity.java
++++ b/android/menus/src/main/java/dev/awkto/timeflash/FrontActivity.java
+@@ -54,7 +54,8 @@ public class FrontActivity extends Activity {
+     private FrameLayout root, host;
+     private Menu m;
+     private final ArrayDeque<String> stack = new ArrayDeque<>();
+-    private String screen = "title";
++    /** the screen shown (a host may open another one after its own intro, see Sonic Classics' CdMenuActivity) */
++    protected String screen = "title";
+     private SaveSlots saves;
+     private int sel = 1; // the slot picked on the save select
+     // new game / change mode
+diff --git a/android/menus/src/main/java/dev/awkto/timeflash/Prefs.java b/android/menus/src/main/java/dev/awkto/timeflash/Prefs.java
+index eacc531..d3c6211 100644
+--- a/android/menus/src/main/java/dev/awkto/timeflash/Prefs.java
++++ b/android/menus/src/main/java/dev/awkto/timeflash/Prefs.java
+@@ -196,6 +196,8 @@ public final class Prefs {
+     }
+     /** #32: Start (#48) skips the sign post, capsule and results at the end of an act (default on) */
+     public static boolean skipActEnd(Context c) { return !"false".equals(get(c, "skipActEnd", "true")); }
++    /** the host plays the game's own Sega logo and title with its music before the menu, default on */
++    public static boolean introOnStart(Context c) { return !"false".equals(get(c, "introOnStart", "true")); }
+     /** immersive full screen (system bars hidden), default on */
+     public static boolean fullscreen(Context c) { return !"false".equals(get(c, "fullscreen", "true")); }
+ 
+diff --git a/android/menus/src/main/java/dev/awkto/timeflash/SettingsActivity.java b/android/menus/src/main/java/dev/awkto/timeflash/SettingsActivity.java
+index d0762cd..553171f 100644
+--- a/android/menus/src/main/java/dev/awkto/timeflash/SettingsActivity.java
++++ b/android/menus/src/main/java/dev/awkto/timeflash/SettingsActivity.java
+@@ -112,6 +112,10 @@ public class SettingsActivity extends Activity {
+         View t = m.toggleCard(null, "CLASSIC MENUS", "Extras can start the original 2011 Sega title and menus (slots 1-4)", Prefs.classicMenus(this),
+                 on -> put("classicMenus", on ? "true" : "false"));
+         b.addView(t, Menu.lp(Menu.MATCH, Menu.WRAP));
++        View intro = m.toggleCard(null, "PLAY INTRO ON START", "The Sega logo and the 2011 title with its music when the app opens. One tap skips ahead.",
++                Prefs.introOnStart(this), on -> put("introOnStart", on ? "true" : "false"));
++        intro.setLayoutParams(Menu.lpm(Menu.MATCH, Menu.WRAP, m.dp(8)));
++        b.addView(intro);
+         String[] titles = new String[Prefs.MODES.length];
+         for (int i = 0; i < titles.length; i++) titles[i] = Prefs.MODE_TITLES[i];
+         b.addView(titled("THEIR PLAY MODE", "The original menus' games use this; save slots keep their own",

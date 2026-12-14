@@ -257,6 +257,9 @@ static bool BossZoomHeld()
     return bossFight && !bossZoomAllowed.load() && activeStageList == STAGELIST_REGULAR;
 }
 
+// the launcher intro: the music start in logcat (this file's printf goes to logcat)
+void S123_IntroMusicLog(const char *file) { printf("sonic123: intro: music start %s\n", file); }
+
 // the boss fight is told from the music: the boss track starts it; a jingle that plays over it (invincibility, super, drowning,
 // speed shoes, extra life) leaves it; any other music (the zone's own, the act clear, ...) ends it. A stage load ends it too.
 void S123_MusicStarted(const char *file)

@@ -15,6 +15,7 @@ import java.io.File;
 import dev.awkto.sonic123.menu.EngineStart;
 import dev.awkto.sonic123.menu.GameDef;
 import dev.awkto.sonic123.menu.GameMenuHost;
+import dev.awkto.sonic123.menu.IntroStart;
 import dev.awkto.sonic123.menu.MenuPrefs;
 import dev.awkto.sonic123.menu.PlayModes;
 import dev.awkto.sonic123.menu.SlotConfig;
@@ -90,6 +91,7 @@ public final class Model {
             op.put("jump", Math.round(sc.getInt(PlayModes.JUMP_VOL) / 10f));
             op.put("sd", !"0".equals(sc.get(PlayModes.SPIN_DASH)));
             op.put("box", MenuPrefs.getInt(c, BOX_KEY, 0));
+            op.put("intro", introOn(c));
             o.put("o", op);
         } catch (Exception e) {
             android.util.Log.w("sonic1", "state", e);
@@ -136,6 +138,7 @@ public final class Model {
             case "music": MenuPrefs.setVolume(c, MenuPrefs.MUSIC_VOLUME, Math.max(0, Math.min(10, v)) * 10); return true;
             case "sfx": MenuPrefs.setVolume(c, MenuPrefs.SFX_VOLUME, Math.max(0, Math.min(10, v)) * 10); return true;
             case "box": MenuPrefs.putInt(c, BOX_KEY, Math.max(0, Math.min(2, v))); return true;
+            case "intro": MenuPrefs.putInt(c, IntroStart.prefKey(GAME), v != 0 ? 1 : 0); return true;
             case "jump":
             case "sd": {
                 if (slot >= Slots.read(c, game()).length) slot = -1;
@@ -218,6 +221,33 @@ public final class Model {
         Slots.delete(c, game(), slot);
         String[] l = Slots.last(c);
         if (l != null && l[0].equals(GAME) && l[1].equals(Integer.toString(slot))) new File(Slots.metaDir(c), "last.txt").delete();
+    }
+
+    // ---------------------------------------------------------------- the game's intro
+    static boolean introOn(Context c) {
+        String k = IntroStart.prefKey(GAME);
+        return IntroStart.optionOn(MenuPrefs.has(c, k) ? MenuPrefs.getInt(c, k, 1) : null);
+    }
+
+    /** a fresh start from the app drawer: the game's own intro first (IntroStart.shouldPlay) */
+    public static boolean introDue(Activity a, Intent i, boolean fresh) {
+        boolean drawer = i != null && Intent.ACTION_MAIN.equals(i.getAction()) && i.hasCategory(Intent.CATEGORY_LAUNCHER)
+                && i.getStringExtra(MenuHostActivity.EXTRA_SHORTCUT) == null && i.getStringExtra(MenuHostActivity.EXTRA_GO) == null;
+        return IntroStart.shouldPlay(drawer, fresh, introOn(a), ArtStore.data(a).isFile() && ArtStore.ready(a), processAlive(a, ":rsdk"));
+    }
+
+    /** the engine's SEGA logo and title with its music over this menu (the menu stays in its task); GameMenuHost hands back with EXTRA_INTRO_DONE */
+    public static void playIntro(Activity a) {
+        String[] args = IntroStart.rsdkArgs(GAME, MenuPrefs.volumeSet(a, MenuPrefs.MUSIC_VOLUME) ? MenuPrefs.volume(a, MenuPrefs.MUSIC_VOLUME) : null,
+                MenuPrefs.volumeSet(a, MenuPrefs.SFX_VOLUME) ? MenuPrefs.volume(a, MenuPrefs.SFX_VOLUME) : null);
+        setRunning(a, "");
+        Intent i = MenuEnv.get().gameIntent(a, -1, 0)
+                .putExtra(GameMenuHost.EXTRA_GAME, GAME).putExtra(GameMenuHost.EXTRA_SLOT, -1).putExtra(GameMenuHost.EXTRA_ARGS, args)
+                .putExtra(GameMenuHost.EXTRA_RETURN, MenuEnv.get().menu(a).getClassName())
+                .addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        if (MenuEnv.get().skinId() != null) i.putExtra(GameMenuHost.EXTRA_SKIN, MenuEnv.get().skinId());
+        a.startActivity(i);
+        a.overridePendingTransition(0, 0);
     }
 
     // ---------------------------------------------------------------- processes

@@ -51,6 +51,7 @@ int S123_GetEmeralds();                  // #66: the live emerald bitmask (bit i
 void S123_SetSpindash(int on);           // #67: Sonic 1: the game's own spin dash option (save RAM value 35), 0 off / 1 on; any thread, kept for the run, saved
 void S123_CycleZoom(int dir);             // 0 -> 1 -> 2 -> 0 (dir -1 goes back)
 void S123_SetBossZoom(int allow);         // #116: 1 = zoom stays in boss fights (the engine's default), 0 = the view snaps to the default for the fight and the level comes back after
+void S123_IntroMusicLog(const char *file); // the launcher intro: the music start in logcat (no sound on a test machine)
 void S123_MusicStarted(const char *file); // PlayMusic: the boss fight is told from the music file (a name with "boss")
 int S123_GetState();                      // S123StateBits | zoom level << 8 | fast-forward speed << 12 (bits 12..15)
 

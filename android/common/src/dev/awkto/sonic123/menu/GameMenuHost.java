@@ -196,7 +196,7 @@ public final class GameMenuHost {
         if (g == null) return null;
         GameMenuHost h = new GameMenuHost(a, g, i.getIntExtra(EXTRA_SLOT, -1), i.getStringExtra(EXTRA_WHO), surface, engine);
         for (String arg : arguments(a))
-            if (arg.equals(IntroStart.AIR_ARG)) h.intro = h.introTapMode = true;
+            if (IntroStart.isTapArg(arg)) h.intro = h.introTapMode = true;
             else if (arg.contains("intro=1")) h.intro = true;
             else if (arg.equals("menus=1")) h.menusOnly = true; // the game's own title and menus (Sonic Mania menus)
         introTap = h.introTapMode;
