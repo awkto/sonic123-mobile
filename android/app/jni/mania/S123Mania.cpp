@@ -56,3 +56,14 @@ JNIEXPORT jboolean JNICALL Java_dev_awkto_sonic123_mania_ManiaActivity_nativeBud
 }
 
 } // extern "C"
+
+extern "C" {
+
+// the swap style the game plays under (0 none, 1 free, 2 Encore). The game reports it (SetVideoSetting 0x5C08) each time it applies a
+// play setup, from the app's setup word or from its own menu; -1 until the first start. The app shows SWAP only for 1 and 2.
+JNIEXPORT jint JNICALL Java_dev_awkto_sonic123_mania_ManiaActivity_nativeSwapStyle(JNIEnv *, jclass)
+{
+    return smSwapStyle;
+}
+
+} // extern "C"

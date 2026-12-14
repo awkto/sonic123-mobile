@@ -116,6 +116,7 @@ public class ManiaActivity extends GameActivity {
     public static native String nativeSceneName();
     public static native String nativeSceneFolder();
     public static native boolean nativeBuddy(); // a second player (the buddy) is in the act
+    public static native int nativeSwapStyle(); // the swap style the game plays under (0 none, 1 free, 2 Encore); -1 before a setup is applied
 
     /** the engine's touch pad bits (TouchPadInputDevice.hpp TOUCHPAD_*) */
     private static final int TP_UP = 1, TP_DOWN = 2, TP_LEFT = 4, TP_RIGHT = 8, TP_A = 16, TP_B = 32, TP_Y = 128, TP_START = 256;
@@ -645,15 +646,23 @@ public class ManiaActivity extends GameActivity {
     private long swapReadAt;
     private boolean swapStyleOn = true;
 
-    /** the slot's Swap style is not None (read from the slot's record, so a change in the pause Options shows at once) */
+    /** a swap would work: the game's own swap style is not None (it reports it on every start: a slot, or its own menus in a
+     *  launcher). Only an engine that does not report it falls back to the slot's record, read live so a change in the pause
+     *  Options shows at once */
     private boolean swapAllowed() {
+        int engine = dev.awkto.sonic123.menu.ManiaSwap.UNKNOWN;
+        try {
+            engine = nativeSwapStyle();
+        } catch (UnsatisfiedLinkError ignored) {
+        }
+        if (engine >= 0) return dev.awkto.sonic123.menu.ManiaSwap.show(true, engine, null);
         long now = SystemClock.uptimeMillis();
         if (now - swapReadAt > 400) {
             swapReadAt = now;
             try {
                 int slot = getIntent().getIntExtra(GameMenuHost.EXTRA_SLOT, -1);
                 dev.awkto.sonic123.menu.SlotConfig sc = dev.awkto.sonic123.menu.Slots.config(this, GameDef.byId("mania"), slot);
-                swapStyleOn = !"none".equals(sc.get(dev.awkto.sonic123.menu.PlayModes.SWAP));
+                swapStyleOn = dev.awkto.sonic123.menu.ManiaSwap.show(true, dev.awkto.sonic123.menu.ManiaSwap.UNKNOWN, sc.get(dev.awkto.sonic123.menu.PlayModes.SWAP));
             } catch (RuntimeException ignored) {
             }
         }

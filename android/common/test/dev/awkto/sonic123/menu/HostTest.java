@@ -52,8 +52,32 @@ public final class HostTest {
         s3kModeSlots();
         s3Addon();
         bossZoom();
+        maniaSwap();
         System.out.println(checks + " checks, " + fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
+    }
+
+    /** Mania's SWAP button: a Classics slot start (setup word from the slot record) and a launcher / game-menu start (no record,
+     *  the game picks the style itself) give the same answer for the same swap style, and a missing record never hides it */
+    static void maniaSwap() {
+        String[] ids = { "none", "free", "encore" };
+        for (int style = 0; style <= 2; style++) {
+            SlotConfig slot = new SlotConfig("mania", 0);
+            slot.character = 0;
+            slot.set(PlayModes.SWAP, ids[style]);
+            int word = EngineStart.maniaSetup(slot);
+            eq(ManiaSwap.ofWord(word), style, "slot start: the setup word carries swap style " + ids[style]);
+            boolean fromSlot = ManiaSwap.show(true, ManiaSwap.ofWord(word), slot.get(PlayModes.SWAP));
+            // the launcher has no slot record (slot -1, defaults = None): only the game's own report knows the style
+            SlotConfig none = new SlotConfig("mania", -1);
+            eq(none.get(PlayModes.SWAP), "none", "no record: the default style is none");
+            boolean fromLauncher = ManiaSwap.show(true, style, none.get(PlayModes.SWAP));
+            eq(fromLauncher, fromSlot, "launcher and slot agree for swap style " + ids[style]);
+            eq(fromLauncher, style != 0, "SWAP shows for " + ids[style] + " only when a swap works");
+        }
+        ok(!ManiaSwap.show(false, 1, "free"), "no buddy in the act: no SWAP");
+        ok(ManiaSwap.show(true, ManiaSwap.UNKNOWN, "free") && !ManiaSwap.show(true, ManiaSwap.UNKNOWN, "none"), "engine without a report: the record decides");
+        eq(ManiaSwap.ofWord(0), 0, "no setup word: no swap");
     }
 
     /** #116: zoom is held at 1x in a boss fight unless the setting allows it; the player's level is never touched */
