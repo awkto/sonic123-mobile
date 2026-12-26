@@ -1,0 +1,609 @@
+diff --git a/android/menus/src/main/java/dev/awkto/timeflash/SettingsActivity.java b/android/menus/src/main/java/dev/awkto/timeflash/SettingsActivity.java
+index 553171f..795498d 100644
+--- a/android/menus/src/main/java/dev/awkto/timeflash/SettingsActivity.java
++++ b/android/menus/src/main/java/dev/awkto/timeflash/SettingsActivity.java
+@@ -147,7 +147,7 @@ public class SettingsActivity extends Activity {
+         b.addView(m.sect("CONTROLS"));
+         String c = Prefs.controls(this);
+         int ci = "on".equals(c) ? 1 : "off".equals(c) ? 2 : 0;
+-        String[] ch = { "Hidden while a gamepad is connected (default)", "Always shown", "Gamepad / keyboard only (the gear stays)" };
++        String[] ch = { "Hidden while a gamepad is connected (default)", "Always shown", "No buttons on screen: gamepad / keyboard only" };
+         final LinearLayout[] cc = new LinearLayout[1];
+         cc[0] = titled("ON SCREEN", ch[ci], m.seg(new String[] { "AUTO", "ON", "OFF" }, ci, 1.5f, i -> {
+             put("controls", i == 1 ? "on" : i == 2 ? "off" : "auto");
+diff --git a/engine/RSDKv3/Audio.cpp b/engine/RSDKv3/Audio.cpp
+index efef8be..5fcc8ce 100644
+--- a/engine/RSDKv3/Audio.cpp
++++ b/engine/RSDKv3/Audio.cpp
+@@ -1326,6 +1326,7 @@ bool PlayMusic(int track)
+ 
+     if (musicTracks[track].fileName[0]) {
+ #if !RETRO_USE_ORIGINAL_CODE
++        TF_ZoomMusicStarted(musicTracks[track].fileName); // #116
+         if (tfSwapLoading && tfMusicSync != TF_MUSIC_RESTART) {
+             tfPendingTrack = track; // decided in TF_MusicSwapCommit once the swap has succeeded
+             return true;
+diff --git a/engine/RSDKv3/Object.cpp b/engine/RSDKv3/Object.cpp
+index 8d8b9d0..47314ec 100644
+--- a/engine/RSDKv3/Object.cpp
++++ b/engine/RSDKv3/Object.cpp
+@@ -39,6 +39,9 @@ void ProcessStartupObjects()
+         scriptInfo->frameListOffset = scriptFrameCount;
+         scriptInfo->spriteSheetID   = 0;
+         entity->type                = i;
++#if !RETRO_USE_ORIGINAL_CODE
++        TF_ZoomStartupType(i); // #116: a boss act starts up with the default screen size
++#endif
+         if (scriptCode[scriptInfo->subStartup.scriptCodePtr] > 0)
+             ProcessScript(scriptInfo->subStartup.scriptCodePtr, scriptInfo->subStartup.jumpTablePtr, SUB_SETUP);
+         scriptInfo->frameCount = scriptFrameCount - scriptInfo->frameListOffset;
+@@ -92,6 +95,9 @@ void ProcessObjects()
+         if (active && entity->type > OBJ_TYPE_BLANKOBJECT) {
+             ObjectScript *scriptInfo = &objectScriptList[entity->type];
+             activePlayer             = 0;
++#if !RETRO_USE_ORIGINAL_CODE
++            TF_ZoomObjectRuns(objectLoop); // #116: the first boss update
++#endif
+             if (scriptCode[scriptInfo->subMain.scriptCodePtr] > 0)
+                 ProcessScript(scriptInfo->subMain.scriptCodePtr, scriptInfo->subMain.jumpTablePtr, SUB_MAIN);
+ #if !RETRO_USE_ORIGINAL_CODE
+diff --git a/engine/RSDKv3/Scene.cpp b/engine/RSDKv3/Scene.cpp
+index 94769fa..83ecd0f 100644
+--- a/engine/RSDKv3/Scene.cpp
++++ b/engine/RSDKv3/Scene.cpp
+@@ -718,10 +718,12 @@ void LoadStageFiles(void)
+     }
+     TF_StateHash("preStartup");
+     TF_WorldPlacement();
++    TF_ZoomLayoutLoaded(); // #116: the bosses' places; a boss act starts up with the default screen size
+ #endif
+     ProcessStartupObjects();
+     TF_ProfMark("startupobjs");
+ #if !RETRO_USE_ORIGINAL_CODE
++    TF_ZoomStageStarted(); // #116
+     TF_SnapEndStartup();
+     if (Engine.gameMode == ENGINE_SCRIPTERROR)
+         TF_SnapAbortCapture();
+diff --git a/engine/RSDKv3/TFZoom.cpp b/engine/RSDKv3/TFZoom.cpp
+index f0578f6..25b01f0 100644
+--- a/engine/RSDKv3/TFZoom.cpp
++++ b/engine/RSDKv3/TFZoom.cpp
+@@ -77,82 +77,199 @@ bool TF_ZoomApplied() { return tfZoomApplied != 0; }
+ int TF_ZoomBaseWidth() { return tfZoomApplied ? tfZoomBaseW : SCREEN_XSIZE; }
+ int TF_ZoomHeight(int level) { return level >= 0 && level < TF_ZOOM_COUNT ? tfZoomH[level] : SCREEN_YSIZE_BASE; }
+ 
+-// ---- boss fights (#116): "Allow zoom out in boss fights" ----
+-// A zoomed-out view can break a boss arena or its camera lock, so while a boss fight runs the view is held at the default level and
+-// the level the player picked (tfZoomLevel) comes back afterwards. The embedding app turns this on by default
+-// (TF_SetBossZoomAllowed(false)); the engine's own default is "allowed" (env RSDK_TF_BOSSZOOM=0 turns the hold on). A fight is
+-// in an act 3 (zone stage) while an object of a boss type (the script type name has "boss", "eggman" or "metal sonic") is near the camera,
+-// measured on the default screen so that the zoom itself cannot change the answer. It ends when no such object is within a
+-// screen and a half of the camera, when the results (ActFinish) are up, and at every stage load.
++static bool ZoomResize(int level, bool keepCentre);
++
++// ---- the boss latch (#116): "Allow zoom out in boss fights" off ----
++// A zoomed-out view can break a boss arena or its camera lock, so the view goes back to the default level before the player reaches
++// a boss and stays there until the level is gone: the latch is set once and only the next stage load clears it (not the boss'
++// defeat, the capsule, the results or walking back; a time travel within the act keeps it). The level the player picked
++// (tfZoomLevel) is untouched and shows again in the next stage. The embedding app turns this on by default
++// (TF_SetBossZoomAllowed(false)); the engine's own default is "allowed" (env RSDK_TF_BOSSZOOM=0 turns the hold on).
++//
++// Where the bosses are is known from the act layout: TF_ZoomLayoutLoaded records the placed objects of a boss type before the start-up
++// scripts, TF_ZoomStep tests the player's distance to them before every engine step.
++//
++// The start-up scripts place things by the screen width (every zone's Flower Pod, the capsule after the boss, and Tidal Tempest 3's
++// boss arena), which cannot be put right later, so a stage with a boss runs them with the default screen size. Only the title card
++// and the touch buttons, which are laid out over the view of the stage's start, get the size of that view.
+ static std::atomic<bool> tfBossZoomAllowed(true);
+-static std::atomic<bool> tfBossFight(false);
+-static signed char tfBossType[OBJECT_COUNT]; // 1 = a boss type, 0 = not, -1 = not looked up yet (cleared with the anchor cache)
+-static int tfTypeActFinish = -1;
++static std::atomic<bool> tfBossLatch(false);
++struct TFBossAnchor {
++    int slot, type, x, y, priority;
++};
++static TFBossAnchor tfBossAnchors[ENTITY_COUNT];
++static int tfBossAnchorCount = 0;
++static bool tfBossType[OBJECT_COUNT];
++static bool tfBossUpdated = false; // a boss object ran in this stage
++static int tfStageStep    = 0;     // engine steps since the stage load
++static int tfStartupW = 0, tfStartupH = 0; // the zoomed screen size while the start-up scripts see the default one
+ 
+ void TF_SetBossZoomAllowed(bool allowed) { tfBossZoomAllowed.store(allowed); }
+-bool TF_BossFight() { return tfBossFight.load(); }
+-bool TF_BossZoomHeld() { return tfBossFight.load() && !tfBossZoomAllowed.load(); }
++bool TF_BossLatched() { return tfBossLatch.load(); }
++bool TF_BossZoomHeld() { return tfBossLatch.load() && !tfBossZoomAllowed.load(); }
+ 
+-static bool BossStageNow()
+-{
+-    return Engine.gameMode == ENGINE_MAINGAME && activeStageList == STAGELIST_REGULAR && !TF_FrontActive() && actID == 3;
+-}
++// The boss types are only looked for in the act 3s, which all have a boss: the game's layouts (every act and period) place
++// such types elsewhere as scenery only, the Metal Sonic who takes Amy in Collision Chaos 1 and the Eggman statue of Wacky Workbench
++// 1's Bad Future.
++static bool BossStage() { return activeStageList == STAGELIST_REGULAR && actID == 3; }
+ 
+-static bool BossTypeName(const char *n)
++static bool HasBossWord(const char *n)
+ {
++    static const char *words[] = { "boss", "eggman", "eggmobile", "eggjetpack", "metalsonic" }; // type names have no spaces
+     char l[0x40];
+     int i = 0;
+     for (; n[i] && i < 0x3F; ++i)
+         l[i] = (n[i] >= 'A' && n[i] <= 'Z') ? n[i] + 32 : n[i];
+     l[i] = 0;
+-    return strstr(l, "boss") || strstr(l, "eggman") || strstr(l, "metal sonic");
++    for (const char *w : words)
++        if (strstr(l, w))
++            return true;
++    return false;
+ }
+ 
+-// the fight as of this engine step
+-static void BossFightStep()
++static void DumpEntities(const char *when)
+ {
+-    if (!BossStageNow()) {
+-        tfBossFight.store(false);
++    static const bool dump = getenv("RSDK_DUMP_ENTITIES") != NULL; // test aid: all objects after a stage load and at the first boss update
++    if (!dump)
+         return;
++    printf("TF: entities %s, bounds x %d %d y %d %d, scroll %d %d\n", when, newXBoundary1, newXBoundary2, newYBoundary1, newYBoundary2, xScrollOffset,
++           yScrollOffset);
++    for (int e = 0; e < ENTITY_COUNT; ++e) {
++        const Entity &o = objectEntityList[e];
++        if (o.type)
++            printf("TF: entity %s %s%s %d %s %d prio %d %d %d state %d values %d %d %d %d %d %d %d %d\n", when, currentStageFolder,
++                   stageList[activeStageList][stageListPosition].id, e, typeNames[o.type], o.propertyValue, o.priority, o.XPos >> 16, o.YPos >> 16, o.state,
++                   o.values[0], o.values[1], o.values[2], o.values[3], o.values[4], o.values[5], o.values[6], o.values[7]);
+     }
+-    if (stageMode != STAGEMODE_NORMAL)
+-        return; // paused / loading: keep what it was
+-    if (tfTypeActFinish < 0) {
+-        for (int t = 1; t < OBJECT_COUNT; ++t)
+-            if (!strcmp(typeNames[t], "ActFinish")) {
+-                tfTypeActFinish = t;
+-                break;
+-            }
+-        memset(tfBossType, -1, sizeof(tfBossType));
++}
++
++static void SetBossLatch(const char *why)
++{
++    if (tfBossLatch.load())
++        return;
++    tfBossLatch.store(true);
++    printf("TF: boss latch on (%s), %s step %d player (%d, %d)%s\n", why, currentStageFolder, tfStageStep, playerList[0].XPos >> 16, playerList[0].YPos >> 16,
++           tfBossZoomAllowed.load() ? ", zoom allowed: not held" : "");
++}
++
++// An object runs up to 0x80 (y: 0x100) outside the screen, and the player is at most one screen away from the far edge (camera at a
++// level bound): beyond a screen + border the boss cannot run. 64 px more cover the player's fastest step and the camera's lag. The numbers
++// are those of the largest zoom level, so the current one does not change the answer.
++static const int tfBossMargin = 64;
++
++static void CheckBossAnchors()
++{
++    if (tfBossLatch.load() || !tfBossAnchorCount || Engine.gameMode != ENGINE_MAINGAME || stageMode != STAGEMODE_NORMAL
++        || activeStageList != STAGELIST_REGULAR || TF_FrontActive())
++        return;
++    int maxH = tfZoomH[TF_ZOOM_COUNT - 1];
++    int maxW = TF_ZoomBaseWidth() * maxH / SCREEN_YSIZE_BASE;
++    if (maxW > TF_ZOOM_XSIZE_MAX)
++        maxW = TF_ZOOM_XSIZE_MAX;
++    const int rangeX = maxW + 0x80 + tfBossMargin, rangeY = maxH + 0x100 + tfBossMargin;
++    const int px = playerList[0].XPos >> 16, py = playerList[0].YPos >> 16;
++    const int cx = xScrollOffset + SCREEN_CENTERX, cy = yScrollOffset + SCREEN_CENTERY;
++    for (int i = 0; i < tfBossAnchorCount; ++i) {
++        const TFBossAnchor &a = tfBossAnchors[i];
++        if (a.priority == PRIORITY_INACTIVE)
++            continue;
++        bool always = a.priority == PRIORITY_ACTIVE || a.priority == PRIORITY_ALWAYS;
++        bool anyY   = a.priority == PRIORITY_XBOUNDS; // runs at any height
++        bool player = abs(a.x - px) < rangeX && (anyY || abs(a.y - py) < rangeY);
++        // a camera away from the player (cutscene); half a screen less, as the distance is from the middle of the view
++        bool camera = tfStageStep > 0 && abs(a.x - cx) < rangeX - maxW / 2 && (anyY || abs(a.y - cy) < rangeY - maxH / 2);
++        if (always || player || camera) {
++            char why[0xC0];
++            snprintf(why, sizeof(why), "%s %s at (%d, %d), distance %d %d, buffer %d %d", always ? "runs from the start:" : player ? "near" : "camera near",
++                     typeNames[a.type], a.x, a.y, abs(a.x - px), abs(a.y - py), rangeX, rangeY);
++            SetBossLatch(why);
++            return;
++        }
+     }
+-    bool fight = tfBossFight.load();
+-    // the default screen's half size + 256 px to start, + 224 more to end (a hysteresis, so that a fight is not lost at the edge)
+-    int inX = TF_ZoomBaseWidth() / 2 + 256, inY = SCREEN_YSIZE_BASE / 2 + 256, slack = fight ? 224 : 0;
+-    int cx = xScrollOffset + SCREEN_CENTERX, cy = yScrollOffset + SCREEN_CENTERY;
+-    bool near = false, results = false;
++}
++
++// ProcessObjects, before an object's main: the first boss update is logged (the view must be at the default by then). A boss that no anchor
++// announced (made by a script) sets the latch here; the view follows at the next step.
++void TF_ZoomObjectRuns(int slot)
++{
++    if (tfBossUpdated || !tfBossType[objectEntityList[slot].type] || !BossStage())
++        return;
++    tfBossUpdated = true;
++    printf("TF: first boss update: %s slot %d step %d, latch %s, screen %dx%d\n", typeNames[objectEntityList[slot].type], slot, tfStageStep,
++           tfBossLatch.load() ? "on" : "OFF", SCREEN_XSIZE, SCREEN_YSIZE);
++    DumpEntities("boss");
++    SetBossLatch("boss object runs");
++}
++
++// PlayMusic: boss music is a fallback for the anchors. It can only set the latch, no other music clears it.
++void TF_ZoomMusicStarted(const char *file)
++{
++    if (BossStage() && Engine.gameMode == ENGINE_MAINGAME && !TF_FrontActive() && HasBossWord(file))
++        SetBossLatch("boss music");
++}
++
++// LoadStageFiles, act layout loaded, before the start-up scripts
++void TF_ZoomLayoutLoaded()
++{
++    tfBossAnchorCount = 0;
++    for (int t = 0; t < OBJECT_COUNT; ++t) tfBossType[t] = t && HasBossWord(typeNames[t]);
++    if (!BossStage())
++        return;
+     for (int e = 0; e < ENTITY_COUNT; ++e) {
+         const Entity &en = objectEntityList[e];
+-        int t            = en.type;
+-        if (t <= 0 || t >= OBJECT_COUNT)
+-            continue;
+-        if (t == tfTypeActFinish) {
+-            results = true;
+-            break;
+-        }
+-        if (tfBossType[t] < 0)
+-            tfBossType[t] = BossTypeName(typeNames[t]) ? 1 : 0;
+-        if (!tfBossType[t])
+-            continue;
+-        if (abs((en.XPos >> 16) - cx) < inX + slack && abs((en.YPos >> 16) - cy) < inY + slack) {
+-            near = true;
+-            break;
+-        }
++        if (tfBossType[en.type])
++            tfBossAnchors[tfBossAnchorCount++] = { e, en.type, en.XPos >> 16, en.YPos >> 16, en.priority };
++    }
++    if (tfBossAnchorCount && tfZoomApplied && !tfBossZoomAllowed.load()) {
++        tfStartupW = SCREEN_XSIZE;
++        tfStartupH = SCREEN_YSIZE;
++    }
++}
++
++// what the start-up scripts read as the screen size. The buffers stay (a time travel's transition has some of this size)
++static void StartupSize(bool zoomed)
++{
++    SCREEN_XSIZE   = zoomed ? tfStartupW : tfZoomBaseW;
++    SCREEN_CENTERX = SCREEN_XSIZE / 2;
++    SCREEN_YSIZE   = zoomed ? tfStartupH : SCREEN_YSIZE_BASE;
++}
++
++// ProcessStartupObjects, before a type's start-up script
++void TF_ZoomStartupType(int type)
++{
++    if (!tfStartupW)
++        return;
++    const char *n = typeNames[type];
++    bool overlay  = !strcasecmp(n, "TitleCard") || !strcasecmp(n, "TouchControls");
++    if (overlay && !TF_SnapBuilding())
++        CheckBossAnchors(); // the player is placed by now (the first type): a stage that starts at its boss starts at the default view
++    StartupSize(overlay && !tfBossLatch.load());
++}
++
++// LoadStageFiles, after the start-up scripts
++void TF_ZoomStageStarted()
++{
++    if (tfStartupW) {
++        StartupSize(true);
++        tfStartupW = 0;
+     }
+-    bool now = near && !results;
+-    if (now != fight) {
+-        tfBossFight.store(now);
+-        printf("TF: boss fight %s (zoom %s)\n", now ? "starts" : "over", now && !tfBossZoomAllowed.load() ? "held at the default view" : "unchanged");
++    if (TF_SnapBuilding())
++        return; // another period, loaded in advance
++    tfBossUpdated = false;
++    DumpEntities("load");
++    if (BossStage())
++        printf("TF: boss anchors: %d in %s\n", tfBossAnchorCount, stageList[activeStageList][stageListPosition].folder);
++    for (int i = 0; i < tfBossAnchorCount; ++i) { // the start-up scripts may have moved them
++        TFBossAnchor &a  = tfBossAnchors[i];
++        const Entity &en = objectEntityList[a.slot];
++        a.x              = en.XPos >> 16;
++        a.y              = en.YPos >> 16;
++        a.priority       = en.priority;
++        printf("TF: boss anchor %s slot %d (%d, %d) priority %d\n", typeNames[a.type], a.slot, a.x, a.y, a.priority);
+     }
++    CheckBossAnchors();
++    if (TF_BossZoomHeld() && tfZoomApplied && !TF_TransActive())
++        ZoomResize(0, false);
+ }
+ 
+ // the level the current game state should have
+@@ -204,7 +321,15 @@ void TF_ZoomBaseChanged(int width)
+ // every engine step, before the input / stage update: live changes and leaving a zone
+ void TF_ZoomStep()
+ {
+-    BossFightStep(); // #116
++    // #116: before the objects of this step run (the extra steps of fast-forward too)
++    CheckBossAnchors();
++    if (Engine.gameMode == ENGINE_MAINGAME && stageMode == STAGEMODE_NORMAL)
++        ++tfStageStep;
++    static bool held = false;
++    if (held != TF_BossZoomHeld()) {
++        held = !held;
++        printf("TF: boss zoom hold %s\n", held ? "on" : "off");
++    }
+     int want = ZoomWanted();
+     if (want == tfZoomApplied)
+         return;
+@@ -223,8 +348,12 @@ void TF_ZoomStep()
+ // start of every stage load (activeStageList / stageListPosition are the new stage's)
+ void TF_ZoomStageLoad()
+ {
+-    tfBossFight.store(false); // #116
+-    tfTypeActFinish = -1;
++    if (!tfSwapLoading) { // #116: the only place that clears the latch; a time travel stays in the act
++        if (tfBossLatch.load())
++            printf("TF: boss latch off (stage load)\n");
++        tfBossLatch.store(false);
++        tfStageStep = 0;
++    }
+     tfAnchorCacheValid = false;
+     tfWrapRan          = false;
+     tfZoomWrapRows     = 0;
+diff --git a/engine/RSDKv3/TestHarness.cpp b/engine/RSDKv3/TestHarness.cpp
+index 0a3e799..8dfb4ea 100644
+--- a/engine/RSDKv3/TestHarness.cpp
++++ b/engine/RSDKv3/TestHarness.cpp
+@@ -34,7 +34,7 @@ struct THEvent {
+     bool isPValue; // `<frame> pvalue <index> <value>`: sets Player.ValueN of player 0 (0 = rings, 3 = speed shoes timer, 4 = invincibility timer)
+     bool isObjs;   // `<frame> objs <name> [x1 x2]`: lists the live entities whose type name contains <name> (x in x1..x2 px; * = all)
+     bool isGPrint; // `<frame> gprint <name>`: prints a script global
+-    bool isTfSet;  // `<frame> tfset soundtrack|spindash|tspeed|camera|tpool|tcycle|zoom|zoomcycle|jumpsound|jumpvolume|rules|noboss|noflightassist|gamemode <n>`: the live setting change the Android / web settings make (#28, #42, #44)
++    bool isTfSet;  // `<frame> tfset soundtrack|spindash|tspeed|camera|tpool|tcycle|zoom|zoomcycle|bosszoom|jumpsound|jumpvolume|rules|noboss|noflightassist|gamemode <n>`: the live setting change the Android / web settings make (#28, #42, #44)
+     bool isTInfo;  // `<frame> tinfo <x> <y>`: prints the 16x16 tile index (chunk definition) at pixel x,y of layer 0 (#40)
+     bool isMap;    // `<frame> map`: level map self test (#26): open, every period, capture, render, close; timings + state hash
+     bool isTile;   // `<frame> tile <cx> <cy> [chunk]`: prints (and with [chunk] first sets, like SetTileLayerEntry) a foreground layout entry
+@@ -310,10 +310,184 @@ bool TH_Pace()
+     return false;
+ }
+ 
++// RSDK_WALK=<TypeName>:<from>:<to>[:<dy>[:<speed>[:<fall>]]]: carries the player past the first object of that type, from x offset <from> to <to>
++//   (a straight line at the object's y + dy, speed pixels per frame, default 12), so a test approaches a boss at a known speed. The level's
++//   solids are ignored, the camera and all scripts run as usual. RSDK_WALKTHEN=back returns to <from>; RSDK_WALKTHEN=fight drops the
++//   player onto the object (or onto RSDK_WALKHIT=<TypeName>) in a jump until the boss is beaten (its script gives the 1000 points), then goes to
++//   the Flower Pod on foot (d-pad and jump) and opens it. A player who falls <fall> (160) pixels below the line is put back up.
++//   RSDK_WALKDROP=<height above it> (90). RSDK_WALKTHEN=race is for Stardust Speedway 3: ahead of the laser to the end door, then to Amy.
++// RSDK_WALKBEAT=<TypeName>:<state>:<frames>: after that many frames of the fight, puts the object into that state (the one the last hit gives)
++static void Press(int b, bool down) { thInjected[inputDevice[b].keyMappings] = down; }
++
++static int FindType(const char *name)
++{
++    for (int e = 0; e < ENTITY_COUNT; ++e)
++        if (objectEntityList[e].type && !strcmp(typeNames[objectEntityList[e].type], name))
++            return e;
++    return -1;
++}
++
++static void WalkCamera(int x, int y)
++{
++    xBoundary1 = newXBoundary1 = 0;
++    xBoundary2 = newXBoundary2 = stageLayouts[0].xsize << 7;
++    yBoundary1 = newYBoundary1 = 0;
++    yBoundary2 = newYBoundary2 = stageLayouts[0].ysize << 7;
++    xScrollOffset              = x - SCREEN_CENTERX;
++    yScrollOffset              = y - SCREEN_CENTERY;
++    xScrollA                   = xScrollOffset;
++    xScrollB                   = xScrollOffset + SCREEN_XSIZE;
++    yScrollA                   = yScrollOffset;
++    yScrollB                   = yScrollOffset + SCREEN_YSIZE;
++}
++
++static void Walk()
++{
++    static bool init = false;
++    static char type[0x40], hit[0x40], beat[0x40];
++    static int from = 0, to = 0, dy = 0, speed = 12, fall = 160, then = 0, beatState = 0, beatAt = -1;
++    static int phase = 0, pos = 0, ax = 0, ay = 0, tick = 0, stuck = 0, lastX = 0;
++    static int drop = 90;
++    static bool race = false, beaten = false, there = false, open = false;
++    if (!init) {
++        init = true;
++        if (const char *w = getenv("RSDK_WALK"))
++            if (sscanf(w, "%63[^:]:%d:%d:%d:%d:%d", type, &from, &to, &dy, &speed, &fall) < 3 || speed < 1)
++                type[0] = 0;
++        if (const char *w = getenv("RSDK_WALKTHEN"))
++            then = !strcmp(w, "back") ? 1 : !strcmp(w, "fight") ? 2 : !strcmp(w, "race") ? 2 : 0, race = !strcmp(w, "race");
++        if (const char *w = getenv("RSDK_WALKDROP"))
++            drop = atoi(w);
++        const char *h = getenv("RSDK_WALKHIT");
++        snprintf(hit, sizeof(hit), "%s", h ? h : type);
++        if (const char *w = getenv("RSDK_WALKBEAT"))
++            sscanf(w, "%63[^:]:%d:%d", beat, &beatState, &beatAt);
++    }
++    if (!type[0] || phase == 4 || Engine.gameMode != ENGINE_MAINGAME || stageMode != STAGEMODE_NORMAL)
++        return;
++    Player &p = playerList[0];
++    if (!phase) {
++        int slot = FindType(type);
++        if ((!timeEnabled && thFrame < 260) || slot < 0) // Metallic Madness 3 starts without the clock
++            return;
++        if (++tick < 10)
++            return;
++        ax    = objectEntityList[slot].XPos >> 16;
++        ay    = (objectEntityList[slot].YPos >> 16) + dy;
++        pos   = from;
++        phase = 1;
++        WalkCamera(ax + pos, ay);
++        printf("TH: walk: frame %d starts %d from %s (%d, %d), screen %dx%d\n", thFrame, pos, type, ax, ay, SCREEN_XSIZE, SCREEN_YSIZE);
++    }
++    if (phase <= 2) {
++        int goal = phase == 1 ? to : from, dif = goal - pos;
++        pos += abs(dif) <= speed ? dif : dif > 0 ? speed : -speed;
++        p.XPos      = (ax + pos) << 16;
++        p.YPos      = ay << 16;
++        p.XVelocity = p.YVelocity = p.speed = 0;
++        if (pos == goal) {
++            tick  = 0;
++            printf("TH: walk: frame %d at %d from %s, scroll %d %d, screen %dx%d\n", thFrame, pos, type, xScrollOffset, yScrollOffset, SCREEN_XSIZE, SCREEN_YSIZE);
++            phase = phase == 2 ? 4 : then == 1 ? 2 : then == 2 ? 3 : 4;
++        }
++        return;
++    }
++    // fight
++    ++tick;
++    p.boundEntity->values[0] = 50; // rings
++    int slot = FindType(hit), pod = FindType("FlowerPod");
++    if (pod < 0)
++        pod = FindType("Amy1"); // Stardust Speedway 3 ends at her
++    static int last = -1, sc = -1;
++    if (slot >= 0 && objectEntityList[slot].state != last) {
++        last = objectEntityList[slot].state;
++        printf("TH: walk: frame %d %s state %d\n", thFrame, hit, last);
++    }
++    if (sc < 0)
++        sc = TF_GetGlobal("Player.Score");
++    int now = TF_GetGlobal("Player.Score");
++    if (now >= sc + 1000)
++        beaten = true;
++    sc = now;
++    if (!beaten && beatAt >= 0 && tick == beatAt) {
++        int b = FindType(beat);
++        if (b >= 0) {
++            objectEntityList[b].state     = beatState;
++            objectEntityList[b].values[0] = 0;
++        }
++        printf("TH: walk: frame %d %s put into state %d\n", thFrame, beat, beatState);
++    }
++    if (!beaten && race) { // carried between the laser and the end door, then on foot
++        int metal = FindType("MetalSonic");
++        if (slot >= 0 && last >= 12 && last < 14 && (p.XPos >> 16) < 16040 && metal >= 0) {
++            p.XPos      = objectEntityList[slot].XPos + (300 << 16);
++            p.YPos      = objectEntityList[metal].YPos - (48 << 16);
++            p.XVelocity = p.YVelocity = p.speed = 0;
++            p.gravity   = 1;
++        }
++        else if (last >= 12) {
++            if (tick % 30 == 0) {
++                stuck = abs((p.XPos >> 16) - lastX) < 8;
++                lastX = p.XPos >> 16;
++            }
++            Press(INPUT_RIGHT, true);
++            Press(INPUT_BUTTONA, stuck && tick % 60 < 25);
++        }
++        return;
++    }
++    if (!beaten) {
++        if (slot < 0 || (beatAt >= 0 && tick >= beatAt - 60))
++            return; // the script finishes it
++        int top = objectEntityList[slot].YPos >> 16;
++        if (tick % 48 == 6 || (p.YPos >> 16) > ay + fall) {
++            p.XPos      = objectEntityList[slot].XPos;
++            p.YPos      = (top - drop) << 16;
++            p.XVelocity = p.speed = 0;
++            p.YVelocity = 4 << 16;
++            p.gravity   = 1;
++        }
++        if (p.gravity)
++            p.boundEntity->animation = 10; // the jump
++        return;
++    }
++    static bool told = false;
++    if (!told) {
++        told = true;
++        printf("TH: walk: frame %d boss beaten, player (%d, %d), pod (%d, %d), bounds x %d %d, screen %dx%d\n", thFrame, p.XPos >> 16, p.YPos >> 16,
++               pod < 0 ? 0 : objectEntityList[pod].XPos >> 16, pod < 0 ? 0 : objectEntityList[pod].YPos >> 16, xBoundary1, xBoundary2, SCREEN_XSIZE, SCREEN_YSIZE);
++    }
++    if (pod < 0)
++        return;
++    if (!open && objectEntityList[pod].state) {
++        open = true;
++        printf("TH: walk: frame %d pod opened, player (%d, %d), screen %dx%d\n", thFrame, p.XPos >> 16, p.YPos >> 16, SCREEN_XSIZE, SCREEN_YSIZE);
++        for (int b = 0; b < 8; ++b) Press(b, false);
++        phase = 4;
++        return;
++    }
++    // on foot to the pod: the d-pad, a jump when held up or beside it
++    int dx = (objectEntityList[pod].XPos - p.XPos) >> 16;
++    if (tick % 30 == 0) {
++        stuck = abs((p.XPos >> 16) - lastX) < 8;
++        lastX = p.XPos >> 16;
++    }
++    if (tick % 600 == 0)
++        printf("TH: walk: frame %d on the way, player (%d, %d), pod at %+d %+d, bounds x %d %d\n", thFrame, p.XPos >> 16, p.YPos >> 16, dx,
++               (objectEntityList[pod].YPos - p.YPos) >> 16, xBoundary1, xBoundary2);
++    if (abs(dx) < 110 && !there) {
++        there = true;
++        printf("TH: walk: frame %d at the pod on foot, player (%d, %d), screen %dx%d\n", thFrame, p.XPos >> 16, p.YPos >> 16, SCREEN_XSIZE, SCREEN_YSIZE);
++    }
++    Press(INPUT_LEFT, dx < -4);
++    Press(INPUT_RIGHT, dx > 4);
++    Press(INPUT_BUTTONA, (stuck || abs(dx) < 90) && tick % 60 < 25);
++}
++
+ void TH_BeginFrame()
+ {
+     if (!thActive)
+         return;
++    Walk();
+     while (thNextEvent < thEvents.size() && thEvents[thNextEvent].frame <= thFrame) {
+         const THEvent &e = thEvents[thNextEvent++];
+         if (e.isMap) {
+@@ -371,6 +545,8 @@ void TH_BeginFrame()
+                 TF_SetSkipActEnd(e.gval); // #32
+             else if (!strcmp(e.gname, "zoom"))
+                 TF_SetZoom(e.gval, true); // #52: 0 default, 1, 2
++            else if (!strcmp(e.gname, "bosszoom"))
++                TF_SetBossZoomAllowed(e.gval != 0); // "Allow zoom out in boss fights"
+             else if (!strcmp(e.gname, "zoomcycle"))
+                 TF_ZoomCycle(e.gval); // the zoom key (1 = next, -1 = back)
+             else if (!strcmp(e.gname, "jumpsound"))
+@@ -478,7 +654,7 @@ void TH_BeginFrame()
+ 
+ const byte *TH_KeyState(const byte *real, int length)
+ {
+-    if (!thActive || thEvents.empty())
++    if (!thActive || (thEvents.empty() && !getenv("RSDK_WALK")))
+         return real;
+     static byte merged[SDL_NUM_SCANCODES];
+     if (length > SDL_NUM_SCANCODES)
+diff --git a/engine/RSDKv3/TimeFlash.cpp b/engine/RSDKv3/TimeFlash.cpp
+index cda444a..ae62ca2 100644
+--- a/engine/RSDKv3/TimeFlash.cpp
++++ b/engine/RSDKv3/TimeFlash.cpp
+@@ -1173,6 +1173,7 @@ void TF_LogSwap(double ms)
+ 
+ bool tfSnapEnabled = true; // RSDK_SWAP_RELOAD=1 forces the old reload path
+ static bool tfBuildingAct = false; // TF_PrepareAct is loading the other periods (not a real stage load)
++bool TF_SnapBuilding() { return tfBuildingAct; }
+ 
+ extern bool loadGlobalScripts;
+ extern int globalObjCount;
+diff --git a/engine/RSDKv3/TimeFlash.hpp b/engine/RSDKv3/TimeFlash.hpp
+index c66a812..ae0381b 100644
+--- a/engine/RSDKv3/TimeFlash.hpp
++++ b/engine/RSDKv3/TimeFlash.hpp
+@@ -302,10 +302,16 @@ int TF_ZoomBaseWidth();                  // the unzoomed screen width
+ int TF_ZoomHeight(int level);
+ void TF_ZoomBaseChanged(int width);      // #34 width change while zoomed
+ void TF_ZoomStep();                      // every engine step: live changes, leaving a zone
+-// #116 "Allow zoom out in boss fights" (see TFZoom.cpp): off, the view is held at the default level for the fight, the picked level returns after it
++// #116 "Allow zoom out in boss fights" (see TFZoom.cpp): off, the view is held at the default level from the approach to a boss to the next stage load
+ void TF_SetBossZoomAllowed(bool allowed); // any thread; the engine's default is allowed
+-bool TF_BossFight();                      // any thread: an act 3 boss fight runs
+-bool TF_BossZoomHeld();                   // any thread: a fight runs and the zoom is held for it (an app hides its zoom button)
++bool TF_BossLatched();                    // any thread: the player came near a boss of this stage (stays on until the next stage load)
++bool TF_BossZoomHeld();                   // any thread: the zoom is held at the default level for it (an app hides its zoom button)
++void TF_ZoomLayoutLoaded();               // LoadStageFiles, before the start-up scripts: where the bosses are
++void TF_ZoomStartupType(int type);        // ProcessStartupObjects, before a type's start-up script
++void TF_ZoomStageStarted();               // LoadStageFiles, after them
++void TF_ZoomObjectRuns(int slot);         // ProcessObjects, before an object's main
++void TF_ZoomMusicStarted(const char *file); // PlayMusic
++bool TF_SnapBuilding();                   // the act's other periods are being loaded in advance (TF_PrepareAct)
+ void TF_ZoomStageLoad();                 // start of a stage load
+ void TF_ZoomDrawObject(int type);        // DrawObjectList: the anchor of this object's screen-space draws
+ int TF_ZoomScreenY(int y);               // screen-space y of a 240-line layout for the object being drawn
