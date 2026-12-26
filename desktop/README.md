@@ -68,3 +68,18 @@ Classic scripts, no framework, no build step. Same origin everywhere, so the she
 - No intro animations: a run starts in the level (or the game's own save-less title only if asked with `{original: true}`).
 - Defaults and wording as in the Android app (`docs/engine-options.md`, `MenuPrefs.java`).
 - The public web pages (`web/`, `sonic3air_web.html`, ...) keep working unchanged.
+
+## Building and testing the shell (lane 1)
+
+- Engine of Sonic 1 / 2: `desktop/build-rsdk4.sh` (emsdk 4.0.23) fills `app/engine/rsdk4/`, which `engine/s1` and `engine/s2` share. `app/games/s1.js` registers both games.
+- Menu art: `desktop/art/build.sh` (JDK 11+), then `java -jar desktop/art/build/art.jar <s1|s2|cd|mania> <Data.rsdk> desktop/app/art/<id>`; for `s3k` the ROM, the folder and A.I.R.'s `gamedata.bin` (or the web build's `sonic3air.data`, which contains it). In the app "Add game files" runs it, with the small Java runtime from `art/jre.sh` that the packages carry.
+- In a browser: `node desktop/test/serve.js 8700 <folder with s1/Data.rsdk, ...>`. Tests: `test/run-test.js`, `test/screens-test.js`, `test/package-test.js` (the packaged app under Xvfb).
+- Packages: `desktop/package.sh [linux] [win]` -> `dist/*.AppImage`, `dist/*-win.zip`. No game data, no art; the script checks that.
+- The player's files are in `<userData>/{data,saves,art}/<game>/`; `SONIC_CLASSICS_HOME=<folder>` moves all of it.
+
+### More of the contract
+
+- `Host.hasData(game, extra)` / `Host.dataUrl(game, extra)`: another `.bin` file in the game's data folder (`audioremaster.bin`). The player puts it there ("Open the data folder").
+- Optional adapter method `await browseMap(iframe, {zone, act, period}, {progress(p, text), closed()})` -> a run (`state().mapOpen`, `stop()`): the level map from Level select. Without it the Map button is hidden.
+- `soundTest.play(i, musicVolume)`; `emeralds` in saves and `state()` is a count.
+- `window.DesktopHost` (`main/preload.js`) is for `host.js` only.
