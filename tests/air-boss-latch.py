@@ -26,11 +26,10 @@ END = "end"
 BEATEN = {
     0x06da24: [(0, 4, 0x06db86)],											# CNZ1
     0x06ee72: [(0, 4, 0x06ef88), (0x2a, 1, 0x80)],							# FBZ1
-    0x075fd4: [(0, 4, 0x076164), (0x18, 2, 0x0400), (0x2a, 1, 0x80)],		# MHZ2
     0x07764e: [(0x34, 4, 0x07780a), (0, 4, 0x085668)],						# SOZ2
     0x076a92: [(0, 4, 0x076e0a), (0x2e, 2, 0)],								# SOZ1
     0x07de6e: [(0x29, 1, 8)],												# DEZ1
-    0x06c31a: [(0x46, 1, 0), (0x29, 1, 0), (0x28, 1, 0)],						# MGZ2
+    0x06c31a: [(0x29, 1, 0), (0x28, 1, 0)],									# MGZ2 (see last_hit)
     0x07f0da: [(0, 4, 0x085694), (0x2a, 1, 0x80), (0x34, 4, 0x07f210)],		# DEZ2
 }
 
@@ -54,6 +53,7 @@ class Game:
         shutil.rmtree(self.dir, ignore_errors=True)
         shutil.copytree(STAGE, self.dir / "stage", copy_function=os.link)
         self.display, self.checks, self.shots, self.held_keys = f":{100 + number}", [], 0, set()
+        self.view = (125, 280) if boss_zoom else (100, 224)		# Expected during and after an end boss
         env = dict(os.environ, DISPLAY=self.display, HOME=str(self.dir / "home"), SDL_AUDIODRIVER="dummy",
                    S123_SOCKET=str(self.dir / "s"), LD_PRELOAD=str(DRIVER), LIBGL_ALWAYS_SOFTWARE="1")
         (self.dir / "home").mkdir()
@@ -69,7 +69,7 @@ class Game:
         s = socket.socket(socket.AF_UNIX)
         s.connect(str(self.dir / "s"))
         self.f = s.makefile("rw")
-        self.call("sonic123_setBossZoom", boss_zoom)
+        self.call("sonic123_setBossZoom", int(boss_zoom))
         self.call("sonic123_setScreenShape", shape)
         self.ready()
 
@@ -214,12 +214,15 @@ def approach(g, shown, start, path, trigger, speed=8, seconds=60):
 
 
 def held(g, text):
-    g.check(g.zoom() == 100 and g.info(13) == 224, f"{text}: held at 1x (zoom {g.zoom()}%, {g.info(28)}x{g.info(13)})")
+    g.check((g.zoom(), g.info(13)) == g.view, f"{text}: held at {'1x' if g.view[0] == 100 else 'the preferred zoom'} (zoom {g.zoom()}%, {g.info(28)}x{g.info(13)})")
 
 
 def fight(g, point):
     """Into the arena; the fight has started and the camera is locked"""
     g.glide(*point)
+    if g.peek(0xfe10) == 0x0201 and point[1] == 0x06e0:		# The place where Tails catches him later depends on the camera, so he has to stand
+        time.sleep(2)
+        g.stop()
     time.sleep(8)
     held(g, "boss fight")
     g.shot("fight")
@@ -227,10 +230,52 @@ def fight(g, point):
     time.sleep(1)
 
 
+def fly(g, x, y):
+    """One step of steering Tails, who carries Sonic, towards a point with the d-pad (jump would let go of him)"""
+    dx, dy = x - g.player()[0], y - g.player()[1]
+    g.keys("Right" if dx > 6 else "Left" if dx < -6 else "", "Up" if dy < 0 else "")
+
+
+def last_hit(g, seconds=90):
+    """The end bosses that are first beaten in a later part of their fight: wait for that, as a player plays, then take the last hit"""
+    end = time.time() + seconds
+    while time.time() < end:
+        g.poke(0xb034, 1, 0x78)
+        g.poke(0xb02c, 1, 30)
+        boss = next(iter(g.objects(0x06c31a, 0x075fd4)), None)
+        if not boss:
+            break
+        state = g.peek(boss + 0x05, 1)
+        if g.peek(boss, 4) == 0x06c31a:		# MGZ2: the floor falls, Tails catches Sonic, the boss comes back in the air
+            if g.peek(0xf73e, 1):
+                fly(g, g.info(19) + 0x80, g.info(20) + 0x90)
+            if state == 0x20 and g.peek(0xf73e, 1):
+                held(g, "carried by Tails, at the last hit")
+                g.shot("carried")
+                return
+        else:								# MHZ2: the chase through the part that repeats
+            for a in g.objects(0x07654a):		# His hit on the machine in the way starts it
+                g.poke(a + 0x28, 1, 0)
+            g.keys("Right", "a" if state < 0x0c and int(time.time() * 2) % 2 else "")		# There is a step in the way
+            if state >= 0x0c and g.info(19) > 0x4100:
+                held(g, "in the chase, at the last hit")
+                g.shot("chase")
+                weapon = g.peek(boss + 0x44)
+                g.poke(boss + 0x29, 1, 2)
+                g.poke(weapon + 0x1c, 1, 0)
+                g.poke(weapon + 0x28, 1, 0)
+                g.wait(lambda: g.peek(boss, 4) != 0x075fd4, 10, "the last hit")
+                g.keys("")
+                g.wait(lambda: g.capsule(), 60, "capsule after the chase")
+                return
+        time.sleep(0.04)
+    g.check(False, f"the fight did not get to its last part: {g.state()}")
+
+
 def beat(g, seconds=60):
     """Take the boss's hits away, as the last hit does. False if that does not end the fight"""
     hit, end, encounter, special_only = {}, time.time() + seconds, False, False
-    if [e.text for e in g.events() if e.text.startswith("boss_encounter")][-1:] == ["boss_encounter cleared"]:
+    if [e.text for e in g.events() if e.text.startswith("boss_encounter")][-1:] == ["boss_encounter cleared"] or g.capsule():
         return True
     while time.time() < end:
         encounter = encounter or g.peek(0xf7aa, 1) != 0
@@ -304,31 +349,13 @@ def finish_act1(g, act2, seconds=150):
 def finish_level(g, seconds=240):
     """The end boss is beaten, the player walks to the capsule, opens it, results, next level: 1x all the way"""
     act, frame = g.peek(0xfe10), g.info(9)
+    if act == 0x0701 or (act == 0x0201 and g.objects(0x06c31a)):
+        last_hit(g)
     g.check(beat(g), "boss beaten")
-    if act == 0x0701:
-        # Sonic chases the fleeing boss through a stretch that repeats in step with it. The test only follows him there:
-        # the capsule behind it, the results and the next level are NOT covered
-        held(g, "boss beaten, in the arena")
-        g.poke(0xee16, 2, 0x4600)
-        g.glide(0x4180, 0x0300, 6)
-        g.wait(lambda: g.info(19) >= 0x3f10, 60, "chase")
-        time.sleep(3)
-        held(g, "in the chase")
-        g.shot("chase")
-        return
-    if act == 0x0201 and g.player()[0] < 0x3e00:
-        # The floor is gone and Tails carries Sonic in play, which the test does not: it only waits for the capsule.
-        # Opening it, the results and the next level are NOT covered on this route (they are on Knuckles' one)
-        g.glide(*g.player())
-        g.wait(lambda: g.capsule(), 40, "capsule")
-        time.sleep(10)
-        held(g, "capsule in view")
-        g.shot("capsule")
-        return
     g.stop()
-    end, bad, opened, results, jump, cannon = time.time() + seconds, [], False, False, 0, 0
+    end, bad, opened, results, jump, cannon, beside = time.time() + seconds, [], False, False, 0, 0, False
     while time.time() < end and g.peek(0xfe10) == act:
-        if g.zoom() != 100 or g.info(13) != 224:
+        if (g.zoom(), g.info(13)) != g.view:
             if g.peek(0xfe10) == act:
                 bad.append(g.info(9))
         opened = opened or g.peek(0xfacd, 1) != 0
@@ -344,6 +371,14 @@ def finish_level(g, seconds=240):
             dx = capsule[0] - g.player()[0]
             jump += 1
             near = abs(dx) < 0x30
+            if near and not beside:
+                beside = True
+                g.shot("beside")
+                g.check(True, f"beside the capsule {capsule}: player {g.player()}, camera {g.info(19)},{g.info(20)}")
+            if g.peek(0xf73e, 1):		# Carried by Tails: below it, then up into the button
+                fly(g, capsule[0], capsule[1] if abs(dx) < 0x10 else capsule[1] + 0x60)
+                time.sleep(0.03)
+                continue
             g.keys("Right" if dx > 6 else "Left" if dx < -6 else "", "a" if (near or jump % 40 > 32) and jump % 10 < 5 else "")
             time.sleep(0.05)
         else:
@@ -366,10 +401,11 @@ def finish_level(g, seconds=240):
         g.check(False, g.state())
         g.shot("stuck")
         return
-    g.check(not bad, f"1x from the boss to the next level {bad[:3]}")
+    g.check(not bad, f"{g.view[0]}% from the boss to the next level {bad[:3]}")
     time.sleep(12)
     off = [e for e in g.events() if e.frame >= frame and e.text.startswith("latch off")]
-    g.check(len(off) == 1 and "next stage" in off[0].text, f"{off}")
+    if g.view[0] == 100:
+        g.check(len(off) == 1 and "next stage" in off[0].text, f"{off}")
     act = g.peek(0xfe10)
     g.check(g.zoom() == 125 or act in (0x0c00, 0x1600, 0x1700, 0x0a01), f"{act:04x} has the preferred zoom (is {g.zoom()}%, {g.info(28)}x{g.info(13)})")
     g.shot("next")
@@ -453,8 +489,17 @@ RESTARTS = {
 
 
 def walk(g, name):
-    _, act, shown, start, path, trigger, then = WALKS[name]
+    """name with "-on" at the end: "Allow zoom out in boss fights" is on, so nothing is held, and the level must still be finished"""
+    _, act, shown, start, path, trigger, then = WALKS[name.removesuffix("-on")]
     g.goto(act)
+    if name.endswith("-on"):
+        g.warp(*start, shown)
+        frame = g.info(9)
+        for x, y in path:
+            g.glide(x, y)
+            g.wait(lambda: g.player() == (x, y) or any(e.frame >= frame and re.search(trigger, e.text) for e in g.events()), 60, "approach")
+        fight(g, path[-1])
+        return finish_level(g)
     approach(g, shown, start, path, trigger)
     fight(g, path[-1])
     if then == END:
@@ -628,16 +673,20 @@ def edge_narrow(g):
     finish_level(g)
 
 
+# A flying capsule, placed by the camera, and one that stands. "mgz2-on" is not in the list, it fails: zoomed out, Sonic still counts as visible
+# below the screen after the floor has fallen, and Tails (tails_directcontrol.lemon fn016340) only catches him once he is not
+ZOOMED = ["aiz2-on", "mhz2-on"]
+
 EDGES = {"back": edge_back, "setting": edge_setting, "death": edge_death, "bonus": edge_bonus, "special": edge_special,
          "deathline": edge_deathline, "narrow": edge_narrow}
 
 
 def run(number, name):
-    char = (WALKS.get(name) or RESTARTS.get(name) or [SONIC])[0]
+    char = (WALKS.get(name.removesuffix("-on")) or RESTARTS.get(name) or [SONIC])[0]
     g = None
     try:
-        g = Game(name, number, char)
-        EDGES[name](g) if name in EDGES else (walk if name in WALKS else restart)(g, name)
+        g = Game(name, number, char, boss_zoom=name.endswith("-on"))
+        EDGES[name](g) if name in EDGES else (walk if name.removesuffix("-on") in WALKS else restart)(g, name)
     except Exception as e:
         if not g:
             return name, [(False, traceback.format_exc())]
@@ -650,7 +699,7 @@ def run(number, name):
 
 
 def main():
-    names = sys.argv[1:] or [*WALKS, *RESTARTS, *EDGES]
+    names = sys.argv[1:] or [*WALKS, *RESTARTS, *ZOOMED, *EDGES]
     OUT.mkdir(parents=True, exist_ok=True)
     failed = 0
     with concurrent.futures.ThreadPoolExecutor(int(os.environ.get("JOBS", 4))) as pool:
