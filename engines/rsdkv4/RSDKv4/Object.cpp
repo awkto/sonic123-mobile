@@ -114,6 +114,7 @@ void ProcessObjects()
         if (processObjectFlag[objectEntityPos] && entity->type > OBJ_TYPE_BLANKOBJECT) {
             ObjectScript *scriptInfo = &objectScriptList[entity->type];
 #if !RETRO_USE_ORIGINAL_CODE
+            S123_ObjectUpdate(objectEntityPos);      // sonic123 (#116)
             S123_SidekickPreUpdate(objectEntityPos); // sonic123 (#12)
 #endif
             if (scriptCode[scriptInfo->eventUpdate.scriptCodePtr] > 0)

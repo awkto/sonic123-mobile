@@ -31,8 +31,8 @@ enum S123StateBits {
     S123_STATE_SWAP_READY     = 1 << 6, // a swap would happen now (else the press is ignored: title card, act end, tubes, ...)
     S123_STATE_SWAPPED        = 1 << 7, // the player controls Tails (Sonic is the sidekick)
     S123_STATE_SIDEKICK_STILL = 1 << 16, // the setting: Sonic stands still (else he follows with the AI)
-    S123_STATE_BOSS           = 1 << 17, // a boss fight runs (the boss music plays, or an invincibility / super / drowning jingle over it)
-    S123_STATE_ZOOM_LOCKED    = 1 << 18, // the zoom is held at the default view for the fight (S123_STATE_BOSS and zoom in boss fights off)
+    S123_STATE_BOSS           = 1 << 17, // the boss latch is on: the player came near a boss of this stage (stays on until the next stage load)
+    S123_STATE_ZOOM_LOCKED    = 1 << 18, // the zoom is held at the default view for it (S123_STATE_BOSS and zoom in boss fights off)
 };
 
 // ---- public API ----
@@ -50,9 +50,9 @@ void S123_SetSfxVolume(int percent);     // 0..100: engine sound effect volume (
 int S123_GetEmeralds();                  // #66: the live emerald bitmask (bit i = emerald i): the script global specialStage.emeralds
 void S123_SetSpindash(int on);           // #67: Sonic 1: the game's own spin dash option (save RAM value 35), 0 off / 1 on; any thread, kept for the run, saved
 void S123_CycleZoom(int dir);             // 0 -> 1 -> 2 -> 0 (dir -1 goes back)
-void S123_SetBossZoom(int allow);         // #116: 1 = zoom stays in boss fights (the engine's default), 0 = the view snaps to the default for the fight and the level comes back after
+void S123_SetBossZoom(int allow);         // #116: 1 = zoom stays in boss fights (the engine's default), 0 = the default view from the approach to a boss to the next stage load
 void S123_IntroMusicLog(const char *file); // the launcher intro: the music start in logcat (no sound on a test machine)
-void S123_MusicStarted(const char *file); // PlayMusic: the boss fight is told from the music file (a name with "boss")
+void S123_MusicStarted(const char *file); // PlayMusic: boss music sets the boss latch (fallback, a name with "boss")
 int S123_GetState();                      // S123StateBits | zoom level << 8 | fast-forward speed << 12 (bits 12..15)
 
 // ---- settings.ini [sonic123] ----
@@ -64,9 +64,11 @@ bool S123_ParseArgument(const char *arg); // engine arguments: s123ff=, s123skip
 // ---- engine hooks ----
 int S123_FrameBegin();             // RetroEngine::Run, before the engine steps of a shown frame: how many steps to run
 void S123_StepBegin(int s, int n); // before step s of n (after ProcessInput): skip trigger, the Start press it takes
+void S123_ObjectUpdate(int slot);  // ProcessObjects, before an object's update script: the first boss update (#116)
 bool S123_StepIsLast();            // this step is shown: render it (RenderScene, TransferRetroBuffer)
 bool S123_SfxAllowed(int sfx);     // PlaySfx: one start per sound per shown frame while steps run fast
 void S123_StageLoad();             // ProcessStage, start of a stage load (the new stage's list / position are set)
+void S123_LayoutLoaded();           // LoadStageFiles, act layout loaded, before the start-up scripts: boss anchors (#116)
 void S123_StageStarted();          // ProcessStage, after a stage load (test aids)
 extern int s123QuickList;          // quick start stage list (test aid s123list=), Object.cpp
 
