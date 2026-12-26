@@ -128,6 +128,16 @@ void S123_AndroidFrame()
     }
 }
 
+#ifdef __EMSCRIPTEN__
+// the desktop app: the shell sends the held buttons (S123TouchBits), as the Android app's pad does
+#include <emscripten.h>
+extern "C" EMSCRIPTEN_KEEPALIVE void s123_set_pad(int mask)
+{
+    int old = s123TouchMask.exchange(mask);
+    s123TouchLatch.fetch_or(mask & ~old);
+}
+#endif
+
 #if RETRO_PLATFORM == RETRO_ANDROID
 extern "C" {
 JNIEXPORT void JNICALL Java_dev_awkto_sonic123_RsdkActivity_nativeSetTouchPad(JNIEnv *, jclass, jint mask)

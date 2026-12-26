@@ -227,6 +227,22 @@ int S123_MenuInfo(int what)
     }
 }
 
+#ifdef __EMSCRIPTEN__
+// the desktop app's embedded page (desktop/app/engine): the same bridge as the Android app's natives
+#include <emscripten.h>
+extern "C" {
+EMSCRIPTEN_KEEPALIVE int s123_menu_state() { return S123_MenuState(); }
+EMSCRIPTEN_KEEPALIVE void s123_menu_request(int r) { S123_MenuRequest(r); }
+EMSCRIPTEN_KEEPALIVE int s123_menu_info(int w) { return S123_MenuInfo(w); }
+// the act again, also when the page parked the game itself (s123_map_pause) and not through the pause button
+EMSCRIPTEN_KEEPALIVE void s123_menu_restart()
+{
+    menuState.fetch_or(S123_MENU_PAUSED);
+    S123_MenuRequest(2);
+}
+}
+#endif
+
 #if RETRO_PLATFORM == RETRO_ANDROID
 #include <jni.h>
 extern "C" {

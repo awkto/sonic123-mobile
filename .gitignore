@@ -45,3 +45,14 @@ android/app/src/personal/res/mipmap-*dpi/ic_launcher_cd_*.png
 
 # standalone apps: the packed A.I.R. data copied in by tools/skapp/build-apk.sh
 /android/skapp/air-assets/
+
+# desktop app: engine builds, art and data made on the player's machine, packages
+/desktop/app/engine/**/*.wasm
+/desktop/app/engine/rsdk4/RSDKv4.js
+/desktop/app/engine/rsdk4/s123map.js
+/desktop/app/engine/rsdk4/object-groups.json
+/desktop/app/art/
+/desktop/app/data/
+/desktop/node_modules/
+/desktop/dist/
+/desktop/art/build/
