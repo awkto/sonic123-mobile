@@ -91,7 +91,7 @@
       else { const c = Object.values(CHARS).find((x) => x.menu === at(0x5c)) || CHARS[3]; lead = c.bit; buddy = c.menu === 0 ? TAILS : 0; }
       const char = charOfBits(lead, buddy);
       return { zone: String(zone), act, period: null, char, buddy: buddy && char !== '3' ? charOfBits(buddy, 0) : null, lives: at(0x64), emeralds: count(at(0x70)),
-        superEmeralds: 0, score: at(0x68), done, mode: null, cart: encore ? ENCORE : MANIA };
+        superEmeralds: 0, score: at(0x68), done, mode: encore ? 'encore' : 'mania', cart: encore ? ENCORE : MANIA };
     }
   }
 
@@ -116,6 +116,26 @@
       if (k === 16) return true;
     }
     return false;
+  }
+
+  /** the same from the first bytes of the player's file, read once per address */
+  const packs = {};
+  async function hasPlus() {
+    const url = Host.dataUrl(GAME);
+    if (packs[url] === undefined) {
+      const stop = new AbortController(), r = await fetch(url, { signal: stop.signal }), reader = r.body.getReader();
+      let head = new Uint8Array(0);
+      while (head.length < 8 || head.length < 8 + 24 * (head[6] | (head[7] << 8))) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const more = new Uint8Array(head.length + value.length);
+        more.set(head); more.set(value, head.length);
+        head = more;
+      }
+      stop.abort();
+      packs[url] = isPlusPack(head);
+    }
+    return packs[url];
   }
 
   // ---------------------------------------------------------------- the start request
@@ -146,6 +166,8 @@
       return { ints: [-1, 1, CHARS[char].menu, zone, (encore ? 1 : 0) | (act << 16) | partner, setup], save: false };
     }
     const slot = Number(what.newGame);
+    // "No save": as a level start, no save goes in and none comes out
+    if (!(slot >= 0)) return { ints: [-1, 1, CHARS[char].menu, -1, (encore ? 1 : 0) | NO_INTRO | partner, setup], save: false };
     saves.clear(slot);
     let bank = slot;
     if (encore) {
@@ -283,7 +305,7 @@
         if (!FS.isFile(st.mode)) continue;
         const was = kept.get(name), mtime = Number(st.mtime);
         if (was && was.mtime === mtime && was.bytes.length === st.size) continue;
-        const bytes = FS.readFile('/game/' + name);
+        const bytes = u8(FS.readFile('/game/' + name)); // an array made in the iframe would keep its whole page in memory
         const same = was && was.bytes.length === bytes.length && was.bytes.every((b, i) => b === bytes[i]);
         kept.set(name, { bytes, mtime });
         if (same) continue;
@@ -402,6 +424,9 @@
   Desktop.games = Desktop.games || {};
   Desktop.games[GAME] = {
     slots: 8,
+    hidden: ['sidekick', 'spindash'],
+    later: ['plus'],
+    refuses: async () => (await hasPlus() ? [] : ['plus']),
     async listSaves() {
       const s = await Saves.read();
       return [0, 1, 2, 3, 4, 5, 6, 7].map((i) => s.entry(i));

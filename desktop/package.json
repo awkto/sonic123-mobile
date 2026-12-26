@@ -1,5 +1,6 @@
 {
   "name": "sonic-classics-desktop",
+  "desktopName": "sonic-classics.desktop",
   "productName": "Sonic Classics",
   "version": "0.1.0",
   "description": "Sonic 1, 2, CD, 3 & Knuckles and Mania in one window, from the game files you own",
@@ -8,7 +9,7 @@
   "main": "main/main.js",
   "scripts": {
     "start": "electron .",
-    "package": "bash package.sh"
+    "package": "bash build-all.sh package"
   },
   "build": {
     "appId": "dev.awkto.sonicclassics",
@@ -20,10 +21,12 @@
     "files": [
       "main/**",
       "app/**",
+      "icon/icon.png",
       "!app/art/**",
       "!app/data/**",
       "!app/**/Data.rsdk",
-      "!app/**/*.bin"
+      "!app/**/*.bin",
+      "!app/**/.gitignore"
     ],
     "extraResources": [
       {
@@ -43,11 +46,12 @@
           "to": "jre"
         }
       ],
-      "artifactName": "Sonic-Classics-${version}-x86_64.${ext}"
+      "artifactName": "Sonic-Classics-${version}-x86_64.${ext}",
+      "syncDesktopName": true
     },
     "win": {
       "target": "zip",
-      "signAndEditExecutable": false,
+      "signAndEditExecutable": true,
       "extraResources": [
         {
           "from": "art/build/jre-win",
@@ -55,7 +59,11 @@
         }
       ],
       "artifactName": "Sonic-Classics-${version}-win.${ext}"
-    }
+    },
+    "icon": "icon/icon.png",
+    "electronLanguages": [
+      "en-US"
+    ]
   },
   "devDependencies": {
     "electron": "45.8.2",

@@ -91,11 +91,14 @@ kbd { font: 600 .8rem/1.4rem "Segoe UI", system-ui, sans-serif; min-width: 1.5re
 .chars button img { flex: 1; min-height: 0; max-width: 100%; object-fit: contain; }
 .chars button.on { border-color: var(--hot); background: var(--sel); box-shadow: 0 0 0 1px var(--hot); }
 .g-mania .chars button.on { color: #10204c; }
+/* six characters: two rows of three */
+.g-mania .chars { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); } .g-mania .chars button { height: 4.9rem; padding: .25rem .1rem; }
 
 /* option rows */
 .opt { display: flex; align-items: center; gap: .8rem; min-height: 2.35rem; }
 .opt + .opt { border-top: 1px solid color-mix(in srgb, var(--line) 35%, transparent); }
 .opt .nm { flex: 1; min-width: 0; font-weight: 600; }
+.opt.why .nm { flex: none; } .opt.why .small { flex: 1; text-align: right; }
 .seg { display: flex; border: 2px solid var(--line); flex: none; background: var(--pan2); color: #fff; }
 .seg button { padding: 0 .65rem; height: 1.75rem; font-size: .88rem; font-weight: 600; white-space: nowrap; }
 .seg button + button { border-left: 1px solid #fff3; } .seg button:hover { background: #fff3; }

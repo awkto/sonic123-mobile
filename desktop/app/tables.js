@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 // The five games as the menus show them: zones, characters, options. The pictures come from art/<id>/ (made by the art tool from the
-// player's own data). Option rows: {k: name for the game (Run.set), n: label, v: labels, d: default index, m: values, else the index}.
+// player's own data). Option rows: {k: name for the game (Run.set), n: label, v: labels, d: default index, m: values, else the index,
+// why: said in place of the row when the player's files cannot do it (the adapter's refuses())}.
 (function () {
   'use strict';
   function z(id, name, acts) { return { id: id, name: name, acts: acts }; }
-  function o(k, n, v, d, m) { return { k: k, n: n, v: v, d: d, m: m }; }
+  function o(k, n, v, d, m, why) { return { k: k, n: n, v: v, d: d, m: m, why: why }; }
   var OFFON = ['Off', 'On'], A1 = 'art/s1/', A2 = 'art/s2/', AC = 'art/cd/', AX = 'art/s3k/', AM = 'art/mania/';
   var CANCEL = 'Tails flight cancel', ASSIST = 'Sidekick flight assist';
   window.GAMES = [
@@ -38,18 +39,18 @@
       zones: [z('aiz', 'Angel Island', 2), z('hcz', 'Hydrocity', 2), z('mgz', 'Marble Garden', 2), z('cnz', 'Carnival Night', 2), z('icz', 'IceCap', 2), z('lbz', 'Launch Base', 2), z('mhz', 'Mushroom Hill', 2), z('fbz', 'Flying Battery', 2), z('soz', 'Sandopolis', 2), z('lrz', 'Lava Reef', 2), z('hpz', 'Hidden Palace', 1), z('ssz', 'Sky Sanctuary', 1), z('dez', 'Death Egg', 2), z('ddz', 'Doomsday', 1)],
       pic: function (zid, a) { return AX + 'pv-' + zid + a + '.png'; },
       chars: [['sonic_tails', 'Sonic & Tails', AX + 'air-ch-sonic_tails.png'], ['sonic', 'Sonic', AX + 'air-ch-sonic.png'], ['tails', 'Tails', AX + 'air-ch-tails.png'], ['knuckles', 'Knuckles', AX + 'air-ch-knuckles.png'], ['knuckles_tails', 'Knuckles & Tails', AX + 'air-ch-knuckles_tails.png']], charPx: 1.5,
-      carts: { k: 'cart', v: ['Sonic 3', 'Sonic & Knuckles', 'Sonic 3 & Knuckles'], m: ['s3', 'sk', 's3k'], d: 2, no: { s3: ['knuckles', 'knuckles_tails'] } },
+      carts: { k: 'cart', v: ['Sonic 3', 'Sonic & Knuckles', 'Sonic 3 & Knuckles'], m: ['s3', 'sk', 's3k'], d: 2, no: { s3: ['knuckles', 'knuckles_tails'], sk: ['sonic_tails', 'tails', 'knuckles_tails'] } },
       life: function (c) { return AX + 'life-' + c.split('_')[0] + '.png'; }, em: function (i) { return AX + 'em-' + i + '.png'; }, ems: 7, emPx: 2,
       slotOpts: [o('flightCancel', CANCEL, OFFON, 1), o('flightAssist', ASSIST, OFFON, 1)],
-      opts: [o('soundtrack', 'Soundtrack', ['Original', 'Remastered'], 1, ['original', 'remastered']), o('dropDash', 'Drop dash', OFFON, 1), o('peelOut', 'Super Peel Out', OFFON, 0), o('skipCutscenes', 'Skip cutscenes', ['Off', 'On press', 'Auto'], 1), o('layouts', 'Level layouts', ['Sonic 3', 'S3&K', 'A.I.R.'], 2, ['s3', 's3k', 'air'])] },
+      opts: [o('soundtrack', 'Soundtrack', ['Original', 'Remastered'], 1, ['original', 'remastered'], 'Original. For Remastered, put audioremaster.bin of Sonic 3 A.I.R. in the data folder s3k'), o('dropDash', 'Drop dash', OFFON, 1), o('peelOut', 'Super Peel Out', OFFON, 0), o('skipCutscenes', 'Skip cutscenes', ['Off', 'On press', 'Auto'], 1), o('layouts', 'Level layouts', ['Sonic 3', 'S3&K', 'A.I.R.'], 2, ['s3', 's3k', 'air'])] },
     { id: 'mania', name: 'Sonic Mania', full: 'Sonic Mania', dir: AM, css: true,
       zones: [z('0', 'Green Hill', 2), z('1', 'Chemical Plant', 2), z('2', 'Studiopolis', 2), z('3', 'Flying Battery', 2), z('4', 'Press Garden', 2), z('5', 'Stardust Speedway', 2), z('6', 'Hydrocity', 2), z('7', 'Mirage Saloon', 2), z('8', 'Oil Ocean', 2), z('9', 'Lava Reef', 2), z('10', 'Metallic Madness', 2), z('11', 'Titanic Monarch', 2), z('12', 'Egg Reverie', 1)],
       pic: function (zid) { return AM + 'zone-' + zid + '.png'; },
-      chars: [['3', 'Sonic & Tails', AM + 'player-3.png'], ['0', 'Sonic', AM + 'player-0.png'], ['1', 'Tails', AM + 'player-1.png'], ['2', 'Knuckles', AM + 'player-2.png'], ['4', 'Mighty', AM + 'player-4.png']], charPx: 1.4,
+      chars: [['3', 'Sonic & Tails', AM + 'player-3.png'], ['0', 'Sonic', AM + 'player-0.png'], ['1', 'Tails', AM + 'player-1.png'], ['2', 'Knuckles', AM + 'player-2.png'], ['4', 'Mighty', AM + 'player-4.png'], ['5', 'Ray', AM + 'player-5.png']], charPx: 1.4,
       carts: { k: 'mode', v: ['Mania Mode', 'Encore Mode'], m: ['mania', 'encore'], d: 0 },
-      life: function (c) { return AM + 'life-' + (c === '3' ? '0' : c) + '.png'; }, em: function (i) { return AM + 'em-' + i + '.png'; }, ems: 7, emPx: 1.6,
+      life: function (c) { return AM + 'life-' + ({ 3: '0', 4: '3', 5: '4' }[c] || c) + '.png'; }, em: function (i) { return AM + 'em-' + i + '.png'; }, ems: 7, emPx: 1.6,
       slotOpts: [o('flightCancel', CANCEL, OFFON, 0), o('flightAssist', ASSIST, OFFON, 1)],
-      opts: [o('looseCamera', 'Loose camera', OFFON, 0), o('plus', 'Plus content', OFFON, 1)] }
+      opts: [o('looseCamera', 'Loose camera', OFFON, 0), o('plus', 'Plus content', OFFON, 1, null, 'Not in this data file')] }
   ];
   window.COMMON = {
     window: o('window', 'Window', ['Windowed', 'Full screen'], 1),
