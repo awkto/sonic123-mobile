@@ -110,6 +110,9 @@ function bool InitBoss(u32 returnAddress, bool useScreenExtend)
 		//  -> But this wouldn't work in script, as the system stack is not used the same way
 		//  -> So the value has to be given explicitly
 		objA0.update_address = returnAddress
+	#if STANDALONE
+		Sonic123.onBossInit(returnAddress)		// sonic123: diagnostics for the boss zoom latch
+	#endif
 		return false
 	}
 	else

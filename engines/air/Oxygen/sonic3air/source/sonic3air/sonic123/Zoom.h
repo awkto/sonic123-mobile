@@ -26,14 +26,14 @@ namespace sonic123
 
 		bool readParameter(const std::string& parameter);	// -s123zoom=<factor>
 
-		inline float getFactor() const  { return mFactor; }		// What is shown now: the wanted factor, or 1.0 while a boss fight holds the view (#116)
+		inline float getFactor() const  { return mFactor; }		// What is shown now: the wanted factor, or 1.0 while a boss holds the view (#116)
 		inline float getWantedFactor() const  { return mWantedFactor; }
 		void setFactor(float factor);					// Live (levels only take it into account), 1.0 .. 1.6
 
-		// #116 "Allow zoom out in boss fights": off, the view snaps back to 1.0 for the fight and the wanted factor returns after it.
+		// #116 "Allow zoom out in boss fights": off, the view goes back to 1.0 before the fight and the wanted factor returns after the act.
 		// The engine's default is "allowed"; the app turns it off (default).
 		void setBossZoomAllowed(bool allowed);
-		void setBossActive(bool active);				// Once per frame, from the scripts' level.boss_encounter
+		void setBossActive(bool active);				// See BossLatch.h
 		inline bool isBossActive() const  { return mBossActive; }
 		inline bool isHeldForBoss() const  { return mBossActive && !mBossZoomAllowed; }
 		int getScreenHeightInLevels() const;				// 224 when off

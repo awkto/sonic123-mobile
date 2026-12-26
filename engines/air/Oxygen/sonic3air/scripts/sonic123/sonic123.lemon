@@ -70,6 +70,7 @@ function void Sonic123.onGameModeStart()
 {
 #if GAMEAPP
 	Sonic123Native.setLevelContext(0)
+	Sonic123Native.bossGameMode(global.game_mode)
 #endif
 	Sonic123.skipLatched = false
 
@@ -86,9 +87,48 @@ function void Sonic123.onLevelInit()
 	// Normal levels (AIZ .. DDZ, LRZ boss act / Hidden Palace) get the portrait screen and the level map: not the ending (0x0d),
 	// Competition Mode (0x0e..0x12), the bonus stages (0x13..0x15) or the final boss (0x17)
 	bool normalLevel = (competition_mode.active == 0) && (global.zone <= 0x0c || global.zone == 0x16)
+	Sonic123Native.bossLevelInit(normalLevel ? 1 : 0)		// Before the level context: a held zoom stays held while the act loads again
 	Sonic123Native.setLevelContext(normalLevel ? 1 : 0)
 #endif
 	Sonic123.skipLatched = false
+}
+
+
+// Boss zoom latch (source/sonic3air/sonic123/BossLatch.h)
+
+// The object table of an act is ready and nothing was spawned from it yet (level load, act 1 to 2 without a fade)
+function void Sonic123.onObjectsLoaded(u32 objectTable)
+{
+#if GAMEAPP
+	Sonic123Native.bossObjectsLoaded(objectTable, level.object_type_table)
+#endif
+}
+
+// Each frame of a level, before objects are spawned or updated
+function void Sonic123.updateBossLatch()
+{
+#if GAMEAPP
+	Sonic123Native.bossUpdate()
+#endif
+}
+
+// A boss or cutscene controller passed its camera test (diagnostics)
+function void Sonic123.onBossInit(u32 address)
+{
+#if GAMEAPP
+	Sonic123Native.bossInit(address)
+#endif
+}
+
+// How far below the 224-line window characters die: the visible margin, or the one from before the view got smaller while a character
+// still stands in it
+function u16 Sonic123.getDeathMarginY()
+{
+#if GAMEAPP
+	return Sonic123Native.getDeathMarginY()
+#else
+	return getScreenMarginY()
+#endif
 }
 
 // Test hook, run by the engine for sonic123_debugAction(1): end the act the way a defeated boss does it

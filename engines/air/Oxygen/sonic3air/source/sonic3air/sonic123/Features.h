@@ -57,7 +57,7 @@ namespace sonic123
 		std::atomic<int> mRequestedSpeed { -1 };
 		std::atomic<int> mRequestedSkipWaiting { -1 };
 		std::atomic<int> mRequestedShape { -1 };
-		std::atomic<int> mRequestedBossZoom { -1 };	// #116: 1 = zoom stays in boss fights, 0 = the view snaps to 1x for the fight
+		std::atomic<int> mRequestedBossZoom { -1 };	// #116: 1 = zoom stays in boss fights, 0 = the view goes to 1x near a boss, until the act is over
 		std::atomic<int> mRequestedZoom { -1 };		// #79: zoom in percent (100 = off, 125), see Zoom.h
 		std::atomic<int> mRequestedJumpVolume { -1 };
 		std::atomic<int> mRequestedMusicVolume { -1 };	// #60: 0..100, A.I.R.'s own Music volume option (settings.json Audio.MusicVolume)
@@ -76,7 +76,7 @@ namespace sonic123
 		std::atomic<int> mSwapCount { 0 };
 
 		// State published for other threads
-		std::atomic<int> mPublishedState { 0 };		// Bit 0: fast-forward active, bit 1: toggled on, bit 2: in a normal level (map available), bit 3: map open, bit 4: a skippable wait runs, bit 5: a boss fight runs (#116), bit 6: the zoom is held at 1x for it, bits 8..15: 0 (was the zoom level), bits 16..23: speed, bits 24..31: skip mode
+		std::atomic<int> mPublishedState { 0 };		// Bit 0: fast-forward active, bit 1: toggled on, bit 2: in a normal level (map available), bit 3: map open, bit 4: a skippable wait runs, bit 5: a boss is near or was reached in this act (#116, BossLatch.h), bit 6: the zoom is held at 1x for it, bits 8..15: 0 (was the zoom level), bits 16..23: speed, bits 24..31: skip mode
 
 	public:
 		void update(float timeElapsed);		// Called once per application frame (game thread)
@@ -90,6 +90,8 @@ namespace sonic123
 		// Called from the game scripts
 		void setLevelContext(bool inLevel);
 
+		void applyScreenSize();				// After a change of the zoom
+
 		// #70: upstream's skippable cutscenes (Game::isInSkippableCutscene), called by Game each simulation frame while one runs:
 		// true when they should run fast now: skip setting "automatic", or "on button press" and the on-screen Skip was pressed
 		bool wantsCutsceneSkip();
@@ -97,7 +99,6 @@ namespace sonic123
 	private:
 		void updateInput();
 		void updateFastForward();
-		void applyScreenSize();
 		void applyJumpVolume();
 		void publishState();
 
@@ -133,7 +134,7 @@ extern "C"
 	void sonic123_setFastForwardSpeed(int speed);		// 2..4
 	void sonic123_setScreenShape(int shape);
 	void sonic123_setZoom(int percent);				// #79: levels only, 100 (default, off) .. 160; 125 = 1.25x (400 x 280); live
-	void sonic123_setBossZoom(int allowed);			// #116: 1 = zoom stays in boss fights (the engine's default), 0 = held at 1x for the fight
+	void sonic123_setBossZoom(int allowed);			// #116: 1 = zoom stays in boss fights (the engine's default), 0 = held at 1x from before the fight to the end of the act
 	int  sonic123_getZoom();							// Current zoom in percent
 	void sonic123_resumeFromFocusLoss();				// #30: leave the "Tap to continue" pause (any thread)
 	void sonic123_requestSkip();						// As pressing a button during a skippable wait (on-screen Skip, #24)			// 0 wide (default), 1 4:3 (Android portrait)
