@@ -163,7 +163,7 @@
       return '<div class="zone' + (i === S.z ? ' on' : '') + '"><div class="zn">' + esc(q.name) + '</div><div class="pic">' + img(x.pic(q.id, 1, x.periods && S.per)) + '</div><div class="as">' + as + '</div></div>';
     }).join('') + '</div>';
     var a = ad(), d = '<h3>' + lab('Start here', 1) + '</h3><div class="big">' + img(x.pic(z.id, S.a, S.per)) + '</div><b style="font-size:1.4rem">' + esc(actName(z, S.a)) + '</b>' +
-      (x.periods ? '<div class="per">' + x.periods.map(function (p) { return '<button data-per="' + p[0] + '" class="' + (S.per === p[0] ? 'on' : '') + '">' + img(x.pic(z.id, 1, p[0])) + '<b>' + p[1] + '</b></button>'; }).join('') + '</div>' : '') + chars() + (x.buddy ? buddy() : '') + note() +
+      (x.periods ? '<div class="per">' + x.periods.map(function (p) { return '<button data-per="' + p[0] + '" class="' + (S.per === p[0] ? 'on' : '') + '">' + img(x.pic(z.id, 1, p[0])) + '<b>' + p[1] + '</b></button>'; }).join('') + '</div>' : '') + (trouble() ? '' : chars() + (x.buddy ? buddy() : '')) + note() +
       '<div class="btns" style="grid-template-columns:1fr auto"><button class="btn go" data-play="1"' + (trouble() ? ' disabled' : '') + '>Play <kbd>Enter</kbd></button>' + (a && a.browseMap && z.id !== 'ss' ? '<button class="btn" data-map="1"' + (trouble() ? ' disabled' : '') + '>Map <kbd>M</kbd></button>' : '') + '</div>';
     return frame(grid + '<aside class="panel det">' + d + '</aside>', '<span>Double-click an act to play it</span>');
   }

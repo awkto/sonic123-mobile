@@ -109,7 +109,7 @@ on('list', async (g) => {
 });
 
 const dataFile = (g) => path.join(dir('data', g), data.FILE[g]);
-on('hasData', (g) => isGame(g) && fs.existsSync(dataFile(g)));
+on('hasData', (g, extra) => isGame(g) && (extra === undefined || extra === null || /^[\w-]+\.bin$/.test(extra)) && fs.existsSync(extra ? path.join(dir('data', g), extra) : dataFile(g)));
 on('pickData', async (g) => {
   if (!isGame(g)) return null;
   const r = await dialog.showOpenDialog(win, { title: data.NAME[g] + ': ' + data.FILE[g], properties: ['openFile'], filters: [{ name: 'Game file', extensions: g === 's3k' ? ['bin', 'md', 'gen'] : ['rsdk'] }, { name: 'All files', extensions: ['*'] }] });

@@ -34,7 +34,8 @@
     write: function (g, n, b) { return idb('readwrite', function (s) { return s.put(b, g + '/' + n); }); },
     remove: function (g, n) { return idb('readwrite', function (s) { return s.delete(g + '/' + n); }); },
     list: function (g) { return idb('readonly', function (s) { return s.getAllKeys(); }).then(function (k) { return k.filter(function (x) { return x.indexOf(g + '/') === 0; }).map(function (x) { return x.slice(g.length + 1); }); }); },
-    hasData: async function (g) {
+    hasData: async function (g, extra) {
+      if (extra) { try { return (await fetch(base + g + '/' + extra, { method: 'HEAD' })).ok; } catch (e) { return false; } }
       if (urls[g]) return true;
       var u = base + g + '/' + FILE[g];
       try { var r = await fetch(u, { method: 'HEAD' }); if (r.ok) { urls[g] = u; return true; } } catch (e) { /* no server data */ }
@@ -74,8 +75,9 @@
     write: function (g, n, b) { var c = new Uint8Array(b); return queued(g + '/' + n, function () { return (E || web).write(g, n, c); }); },
     remove: function (g, n) { return queued(g + '/' + n, function () { return (E || web).remove(g, n); }); },
     list: function (g) { return (E || web).list(g); },
-    hasData: function (g) { return (E || web).hasData(g); },
-    dataUrl: function (g) { return E ? new URL('data/' + g + '/' + FILE[g], location.href).href : urls[g] || base + g + '/' + FILE[g]; },
+    /** extra: another file in the game's data folder, like A.I.R.'s audioremaster.bin */
+    hasData: function (g, extra) { return (E || web).hasData(g, extra); },
+    dataUrl: function (g, extra) { return E ? new URL('data/' + g + '/' + (extra || FILE[g]), location.href).href : !extra && urls[g] || base + g + '/' + (extra || FILE[g]); },
     /** the player picks a game's file: null (cancelled), {added: [ids]} or {error} */
     pickData: function (g) { return (E || web).pickData(g); },
     /** Electron only: a folder searched for all games' files; the folder the files are kept in; the art tool */
