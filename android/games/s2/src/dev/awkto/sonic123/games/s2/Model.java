@@ -96,6 +96,7 @@ public final class Model {
             op.put("assist", sc.on(PlayModes.FLIGHT_ASSIST));
             op.put("box", MenuPrefs.getInt(c, BOX_KEY, 0));
             op.put("intro", introOn(c));
+            op.put("touch", MenuPrefs.get(c, MenuPrefs.TOUCH) == 1);
             o.put("o", op);
         } catch (Exception e) {
             android.util.Log.w("sonic2", "state", e);
@@ -142,6 +143,7 @@ public final class Model {
             case "music": MenuPrefs.setVolume(c, MenuPrefs.MUSIC_VOLUME, Math.max(0, Math.min(10, v)) * 10); return true;
             case "sfx": MenuPrefs.setVolume(c, MenuPrefs.SFX_VOLUME, Math.max(0, Math.min(10, v)) * 10); return true;
             case "box": MenuPrefs.putInt(c, BOX_KEY, Math.max(0, Math.min(2, v))); return true;
+            case "touch": MenuPrefs.set(c, MenuPrefs.TOUCH, v != 0 ? 1 : 0); return true;
             case "intro": MenuPrefs.putInt(c, IntroStart.prefKey(GAME), v != 0 ? 1 : 0); return true;
             case "jump":
             case "assist": {

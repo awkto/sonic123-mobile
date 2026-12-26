@@ -51,6 +51,7 @@ public final class SettingsList {
                 new String[] { "Normal", "Out 1", "Out 2" }, onChange);
         switchRow(ui, screen, MenuPrefs.BOSS_ZOOM, "Allow zoom out in boss fights", "Zooming out during boss fights can break arenas or camera locks", onChange);
         LinearLayout ctl = group(ui, list, "Controls");
+        switchRow(ui, ctl, MenuPrefs.TOUCH, "Touch controls", "Off: no buttons on screen, for a gamepad. Turn them on again here", onChange);
         segRow(ui, ctl, MenuPrefs.SIZE, "Button size", "Touch buttons on screen", new String[] { "Small", "Normal", "Large" }, onChange);
         segRow(ui, ctl, MenuPrefs.OPACITY, "Opacity", "Landscape only", new String[] { "Faint", "Normal", "Solid" }, onChange);
         switchRow(ui, ctl, MenuPrefs.HAPTICS, "Vibration", "Buzz on button presses", onChange);

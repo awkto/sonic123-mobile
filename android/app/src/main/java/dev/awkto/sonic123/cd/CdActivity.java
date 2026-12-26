@@ -321,7 +321,19 @@ public class CdActivity extends SDLActivity {
         }
     }
 
+    private boolean touchOff; // the "Touch controls" setting: no pad at all
+
+    /** the card follows the shared setting, the launcher its own Options page (ON SCREEN: off) */
+    private void applyTouch() {
+        boolean o = libPause ? "off".equals(dev.awkto.timeflash.Prefs.controls(this)) : MenuPrefs.get(this, MenuPrefs.TOUCH) == 0;
+        if (o == touchOff) return;
+        touchOff = o;
+        if (layoutKnown) setPortrait(portraitLayout);
+        if (root != null) root.requestLayout();
+    }
+
     private void applyPadStyle() {
+        applyTouch();
         if (padPortrait != null) padPortrait.reloadPrefs();
         if (padLandscape != null) padLandscape.reloadPrefs();
         int z = libPause ? dev.awkto.timeflash.Prefs.zoom(this) : MenuPrefs.get(this, MenuPrefs.ZOOM);
@@ -412,6 +424,7 @@ public class CdActivity extends SDLActivity {
             View game = getChildAt(0), pad = getChildAt(1), over = getChildAt(2);
             int x = safe.left, y = safe.top;
             if (portraitLayout) {
+                if (touchOff && pauseView == null) y += pad.getMeasuredHeight() / 2; // no controls: the picture in the middle
                 game.layout(x, y, x + game.getMeasuredWidth(), y + game.getMeasuredHeight());
                 int py = y + game.getMeasuredHeight();
                 pad.layout(x, py, x + pad.getMeasuredWidth(), py + pad.getMeasuredHeight());
@@ -451,11 +464,11 @@ public class CdActivity extends SDLActivity {
         layoutKnown = true;
         if (padPortrait != null) {
             padPortrait.release();
-            padPortrait.setVisibility(portrait && !GameMenuHost.introTap ? View.VISIBLE : View.GONE); // no pad in the launcher intro
+            padPortrait.setVisibility(portrait && !touchOff && !GameMenuHost.introTap ? View.VISIBLE : View.GONE); // no pad in the launcher intro
         }
         if (padLandscape != null) {
             padLandscape.release();
-            padLandscape.setVisibility(portrait || GameMenuHost.introTap ? View.GONE : View.VISIBLE);
+            padLandscape.setVisibility(portrait || touchOff || GameMenuHost.introTap ? View.GONE : View.VISIBLE);
         }
     }
 
