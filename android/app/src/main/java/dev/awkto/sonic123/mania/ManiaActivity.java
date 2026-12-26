@@ -283,7 +283,7 @@ public class ManiaActivity extends GameActivity {
             int x = safe.left, y = safe.top, ih = (b - t) - safe.top - safe.bottom;
             if (portraitLayout) {
                 int gy = y;
-                if (screenState == SCREEN_INTRO) gy = y + Math.max(0, (ih - gameFrame.getMeasuredHeight()) / 2); // centred on the backdrop
+                if (screenState == SCREEN_INTRO || (screenState == SCREEN_GAME && padPortrait.isOff())) gy = y + Math.max(0, (ih - gameFrame.getMeasuredHeight()) / 2); // centred on the backdrop
                 gameFrame.layout(x, gy, x + gameFrame.getMeasuredWidth(), gy + gameFrame.getMeasuredHeight());
                 int py = y + gameFrame.getMeasuredHeight();
                 pad.layout(x, py, x + pad.getMeasuredWidth(), py + pad.getMeasuredHeight());

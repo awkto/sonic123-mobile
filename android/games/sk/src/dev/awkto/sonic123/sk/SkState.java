@@ -117,6 +117,7 @@ final class SkState {
         o.put("music", MenuPrefs.volume(c, MenuPrefs.MUSIC_VOLUME) / 10);
         o.put("sfx", MenuPrefs.volume(c, MenuPrefs.SFX_VOLUME) / 10);
         o.put("intro", introOn(c));
+        o.put("touch", MenuPrefs.get(c, MenuPrefs.TOUCH) == 1);
         int jv = 100;
         try { jv = Integer.parseInt(config(c, slot).get(PlayModes.JUMP_VOL)); } catch (NumberFormatException ignored) {}
         o.put("jump", Math.max(0, Math.min(10, jv / 10)));
@@ -133,6 +134,7 @@ final class SkState {
             case "skipEnd": case "skipCut": MenuPrefs.set(c, MenuPrefs.SKIP, v.equals("off") ? 0 : v.equals("on") ? 1 : 2); break;
             case "music": MenuPrefs.setVolume(c, MenuPrefs.MUSIC_VOLUME, n * 10); break;
             case "sfx": MenuPrefs.setVolume(c, MenuPrefs.SFX_VOLUME, n * 10); break;
+            case "touch": MenuPrefs.set(c, MenuPrefs.TOUCH, n > 0 ? 1 : 0); break;
             case "intro": MenuPrefs.putInt(c, IntroStart.prefKey(SkPaths.GAME), n > 0 || v.equals("true") ? 1 : 0); break; // #108
             case "jump": {
                 SlotConfig sc = config(c, slot);

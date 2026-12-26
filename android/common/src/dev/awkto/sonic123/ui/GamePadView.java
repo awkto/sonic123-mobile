@@ -184,12 +184,41 @@ public class GamePadView extends View {
 
     public boolean isOverlay() { return overlay; }
 
+    // ---- the "Touch controls" setting (MenuPrefs.TOUCH): off = the pad is gone, whatever visibility the game asks for
+    private static final java.util.Set<GamePadView> attached = new java.util.concurrent.CopyOnWriteArraySet<>();
+    private int wanted = VISIBLE;
+    private boolean off;
+
+    /** the controls are turned off in the settings (the portrait picture takes the middle of the screen then) */
+    public boolean isOff() { return off; }
+
+    /** the setting changed in this process, on any thread (the pause pages' bridge) */
+    public static void touchChanged() {
+        for (GamePadView v : attached) v.post(v::readOff);
+    }
+
+    private void readOff() {
+        boolean o = dev.awkto.sonic123.menu.MenuPrefs.get(getContext(), dev.awkto.sonic123.menu.MenuPrefs.TOUCH) == 0;
+        if (o == off) return;
+        off = o;
+        if (off) release();
+        super.setVisibility(off ? GONE : wanted);
+        requestLayout();
+    }
+
+    @Override
+    public void setVisibility(int v) {
+        wanted = v;
+        super.setVisibility(off ? GONE : v);
+    }
+
     /** control size (0.8 .. 1.2), the landscape overlay's opacity (0..1), haptic ticks, the optional second jump button */
     public void setStyle(float scale, float overlayOpacity, boolean haptics, boolean secondJump) {
         this.scale = scale;
         this.overlayOpacity = overlayOpacity;
         this.haptics = haptics;
         this.secondJump = secondJump;
+        readOff();
         relayout();
     }
 
@@ -213,12 +242,15 @@ public class GamePadView extends View {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        attached.add(this);
+        readOff();
         removeCallbacks(poll);
         post(poll);
     }
 
     @Override
     protected void onDetachedFromWindow() {
+        attached.remove(this);
         removeCallbacks(poll);
         super.onDetachedFromWindow();
     }

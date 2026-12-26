@@ -223,6 +223,7 @@ public class RsdkActivity extends SDLActivity {
             View game = getChildAt(0), pad = getChildAt(1), over = getChildAt(2);
             int x = safe.left, y = safe.top;
             if (portraitLayout) {
+                if (padPortrait != null && padPortrait.isOff()) y += pad.getMeasuredHeight() / 2; // no controls: the picture in the middle
                 game.layout(x, y, x + game.getMeasuredWidth(), y + game.getMeasuredHeight());
                 int py = y + game.getMeasuredHeight();
                 pad.layout(x, py, x + pad.getMeasuredWidth(), py + pad.getMeasuredHeight());

@@ -36,6 +36,8 @@ public final class MenuPrefs {
     public static final Row ZOOM = new Row("zoom", "Zoom", 0, true, "Normal", "Out 1", "Out 2");
     /** global: zoom out stays available in boss fights. Off (default): zoom snaps to 1x for the fight (BossZoom) */
     public static final Row BOSS_ZOOM = new Row("bossZoom", "Allow zoom out in boss fights", 0, true, "Off", "On");
+    /** off: no touch controls at all in the games (gamepad play). Back still opens the pause sheet; every options page can turn it on again */
+    public static final Row TOUCH = new Row("touchControls", "Touch controls", 1, true, "Off", "On");
     public static final Row SIZE = new Row("controlSize", "Button size", 1, true, "Small", "Normal", "Large");
     public static final Row OPACITY = new Row("controlOpacity", "Opacity (landscape)", 1, true, "Faint", "Normal", "Solid");
     public static final Row HAPTICS = new Row("haptics", "Vibration", 1, true, "Off", "On");
@@ -48,7 +50,7 @@ public final class MenuPrefs {
     public static final Row SLOTS = new Row("slots8", "Save slots per game", 0, false, "4", "8");
 
     public static final String[] GROUPS = { "Screen", "Controls", "Gameplay" };
-    public static final Row[][] ROWS = { { HOME, ORIENTATION, FULLSCREEN, ZOOM }, { SIZE, OPACITY, HAPTICS, SECOND_JUMP }, { FF, SKIP, SIDEKICK, CLASSIC, SLOTS } };
+    public static final Row[][] ROWS = { { HOME, ORIENTATION, FULLSCREEN, ZOOM }, { TOUCH, SIZE, OPACITY, HAPTICS, SECOND_JUMP }, { FF, SKIP, SIDEKICK, CLASSIC, SLOTS } };
 
     // ---- Sonic CD (TimeFlash's settings page, as two groups; the rows above cover its zoom, fast-forward and act end skip)
     /** the time travel mode of No save games (a save slot keeps its own); TimeFlash's ids */
@@ -163,6 +165,7 @@ public final class MenuPrefs {
         // Sonic123Controls, the same keys)
         for (String k : AIR_KEYS)
             if (k.equals(r.key)) airPrefs(c).edit().putInt(k, v).commit();
+        if (r == TOUCH) dev.awkto.sonic123.ui.GamePadView.touchChanged(); // a running game's pads follow at once
     }
 
     private static final String[] AIR_KEYS = { "orientation", "controlSize", "controlOpacity", "haptics", "secondJump" };
