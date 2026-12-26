@@ -32,6 +32,7 @@ engines/air/Oxygen/sonic3air/sonic3air_linux
 # never commit the ROM, even inside engines/ (which re-includes *.bin)
 **/Sonic_Knuckles_wSonic3.bin
 /dist-web/
+/dist-web-cd/
 tools/deploy.env
 # fetched by tools/build-apk.sh
 engines/rsdkv4/dependencies/android/*/
