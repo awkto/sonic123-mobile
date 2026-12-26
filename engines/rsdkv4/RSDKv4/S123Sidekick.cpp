@@ -1095,6 +1095,8 @@ EMSCRIPTEN_KEEPALIVE void s123_swap_character() { S123_SwapCharacter(); }
 EMSCRIPTEN_KEEPALIVE void s123_set_sidekick_mode(int mode) { S123_SetSidekickMode(mode); }
 EMSCRIPTEN_KEEPALIVE void s123_set_no_flight_assist(int on) { S123_SetNoFlightAssist(on); }
 EMSCRIPTEN_KEEPALIVE void s123_set_flight_cancel(int on) { S123_SetFlightCancel(on); }
+EMSCRIPTEN_KEEPALIVE int s123_no_flight_assist() { return S123_NoFlightAssist(); }
+EMSCRIPTEN_KEEPALIVE int s123_flight_cancel() { return S123_FlightCancel(); }
 EMSCRIPTEN_KEEPALIVE int s123_sidekick_info(int what) { return S123_SidekickInfo(what); }
 }
 #endif

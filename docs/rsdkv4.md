@@ -231,6 +231,13 @@ swap gives you Tails; Sonic becomes the CPU sidekick. Swap again for Sonic.
 
 ## Web (WebAssembly)
 
+- **Options (#121):** the page has the app's gameplay options: next to speed, zoom, act end skip and sidekick these are "Allow zoom out in
+  boss fights" (off by default, as in the app), spin dash (Sonic 1), sidekick flight assist (Sonic 2), flight cancel, music / SFX / jump
+  volume. They are kept in `localStorage` (`s123.<name>`, both games share them), `?<name>=` sets one for a visit (`bosszoom`, `spindash`, `flightassist`,
+  `flightcancel`, `musicvol`, `sfxvol`, `jumpvol`); the engine gets them as start arguments and live through `Module._s123_set_*`. The volumes and
+  the spin dash follow the game's own options menu until they are changed on the page. A boss act that holds the view dims the zoom select.
+  Test: `WEB_TEST=web-options-test.js tools/web-test.sh s1 Data.rsdk out 0 "stage=GHZ3"`.
+
 ```
 tools/build-web.sh                         # dist-web/: index.html, config.js, RSDKv4.js, RSDKv4.wasm (~1.6 MB)
 tools/web-test.sh s1 ~/game/s1/Data.rsdk shots/web/s1 96 '' '36:Enter,40:Enter'   # headless Chrome (puppeteer)

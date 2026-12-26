@@ -1164,6 +1164,8 @@ EMSCRIPTEN_KEEPALIVE void s123_set_skip_mode(int mode) { S123_SetSkipMode(mode);
 EMSCRIPTEN_KEEPALIVE void s123_request_skip() { S123_RequestSkip(); }
 EMSCRIPTEN_KEEPALIVE void s123_set_zoom(int level) { S123_SetZoom(level); }
 EMSCRIPTEN_KEEPALIVE void s123_cycle_zoom(int dir) { S123_CycleZoom(dir); }
+EMSCRIPTEN_KEEPALIVE void s123_set_boss_zoom(int allow) { S123_SetBossZoom(allow); }
+EMSCRIPTEN_KEEPALIVE int s123_boss_zoom() { return bossZoomAllowed.load(); }
 EMSCRIPTEN_KEEPALIVE void s123_set_music_volume(int percent) { S123_SetMusicVolume(percent); }
 EMSCRIPTEN_KEEPALIVE void s123_set_sfx_volume(int percent) { S123_SetSfxVolume(percent); }
 EMSCRIPTEN_KEEPALIVE int s123_music_volume() { return bgmVolume; }
