@@ -1,0 +1,114 @@
+diff --git a/engine/RSDKv3/TimeFlash.cpp b/engine/RSDKv3/TimeFlash.cpp
+--- a/engine/RSDKv3/TimeFlash.cpp
++++ b/engine/RSDKv3/TimeFlash.cpp
+@@ -29,6 +29,7 @@
+     int screenXPos, screenYPos, lookPos, trackScroll, controlLock;
+     int frameCounter;
+     int lw, lh, yb2, nyb2, xb2, water;
++    bool wrapActive; // in a looping shaft (Vertical Wrap)
+     bool hasWater; int waterObjY, newWater; // Tidal Tempest water object (Y of the entity) and Stage.NewWaterLevel
+     int extraLife; // Ring.ExtraLife (next ring count that gives a life); StageSetup's startup resets it to 100
+     int phys[10], airTimer, xvel, yvel, speed; byte inWater; bool waterEnt; int waterState, waterValues[4]; // Tidal Tempest underwater physics (#62)
+@@ -673,8 +674,22 @@
+     return NULL;
+ }
+ 
++// Tidal Tempest 2 and 3 have shafts that loop: a Vertical Wrap object puts the player 2048 lines up when he falls past the end. It
++// covers everything to its left, but starts working only once it has been near the screen and then stays on.
++static bool IsWrapObject(const Entity &e) { return e.type && StrComp(typeNames[e.type], "VerticalWrap"); }
++
++// Is one switched on for a player at x?
++static bool WrapActive(int x)
++{
++    for (int e = 0; e < ENTITY_COUNT; ++e)
++        if (IsWrapObject(objectEntityList[e]) && objectEntityList[e].priority == PRIORITY_ACTIVE && x <= objectEntityList[e].XPos)
++            return true;
++    return false;
++}
++
+ void TF_SaveCarryState()
+ {
++    tfCarry.wrapActive = WrapActive(playerList[0].XPos);
+     {
+         Entity *w         = FindWaterEntity();
+         int nw            = FindGlobal("Stage.NewWaterLevel");
+@@ -761,6 +776,12 @@
+         p.values[1] = tfCarry.jumpOffset; // Player.JumpOffset (-1 when mini)
+         printf("TF: carried the mini player size\n");
+     }
++    // Falling in a looping shaft: switch the new period's Vertical Wrap on too. It can be far off screen here and would stay
++    // asleep, so he fell through the end of the level and died.
++    if (tfCarry.wrapActive)
++        for (int e = 0; e < ENTITY_COUNT; ++e)
++            if (IsWrapObject(objectEntityList[e]) && p.XPos <= objectEntityList[e].XPos)
++                objectEntityList[e].priority = PRIORITY_ACTIVE;
+     if (tfCarry.hasWater) {
+         Entity *w = FindWaterEntity();
+         int nw    = FindGlobal("Stage.NewWaterLevel");
+@@ -773,7 +794,11 @@
+         // jumping in (splash) and reset the air timer, so a travel gave fresh air (no drowning). Keep the underwater physics,
+         // the speed, the air timer and the water object's countdown state as they were. If the new period's water is lower,
+         // the Water object takes him out of it as usual; entering water by a travel is left to the Water startup.
+-        if (w && tfCarry.waterEnt && tfCarry.phys[5] != 0x3800) {
++        // The other way round: dry before the travel and still above the carried water line. The Water startup compares him with
++        // the act's default water level (a looping shaft switches the water off, his Y there is far below that level), so it
++        // halved his speed and the first update took him out again with a splash, on a refused travel too (each press slowed him).
++        bool dry = tfCarry.phys[5] == 0x3800 && p.YPos <= tfCarry.waterObjY;
++        if (w && tfCarry.waterEnt && (tfCarry.phys[5] != 0x3800 || dry)) {
+             const int *ph         = tfCarry.phys;
+             p.topSpeed            = ph[0];
+             p.acceleration        = ph[1];
+@@ -1071,8 +1096,9 @@
+             tryGround(cx, cy - d), tryGround(cx, cy + d);
+     }
+     // general search: the spot itself, a small sideways step, then columns 16 px apart, each scanned up first, then down
++    const bool wrap = WrapActive(cx << 16); // in a looping shaft there is no floor below him, and none is needed
+     auto tryFree = [&](int tx, int ty) {
+-        if (!found && TF_HitboxFree(tx, ty, hb, plane, bx1, bx2, by1, by2))
++        if (!found && TF_HitboxFree(tx, ty, hb, plane, bx1, bx2, by1, by2, !wrap))
+             fx = tx, fy = ty, found = true;
+     };
+     tryFree(cx, cy);
+@@ -1082,7 +1108,7 @@
+         for (int d = 0; d <= range && !found; d += step) {
+             for (int sgn = (d == 0 ? 1 : -1); sgn <= 1 && !found; sgn += 2) { // up first, then down
+                 int tx = cx + dxs[i], ty = cy + sgn * d;
+-                if (TF_HitboxFree(tx, ty, hb, plane, bx1, bx2, by1, by2)) {
++                if (TF_HitboxFree(tx, ty, hb, plane, bx1, bx2, by1, by2, !wrap)) {
+                     fx    = tx;
+                     fy    = ty;
+                     found = true;
+diff --git a/tests/check_wrap_travel.sh b/tests/check_wrap_travel.sh
+new file mode 100755
+--- /dev/null
++++ b/tests/check_wrap_travel.sh
+@@ -0,0 +1,29 @@
++#!/bin/bash
++# Time travel while falling in the looping shaft at the start of Tidal Tempest 2 (Vertical Wrap objects). The landing check found
++# no floor below him there and refused the travel in most of the shaft, every refused press halved his speed with a splash, and
++# after a travel low in the shaft the new period did not loop him: he fell out of the level and died. Checks, over the shaft:
++#   - every press travels and nothing is refused;
++#   - his column and his fall speed are kept (gravity only);
++#   - he is looped up and does not die.
++# usage: tools/remote.sh 'tests/check_wrap_travel.sh'
++set -u
++cd "$(dirname "$0")/.."
++OUT=shots/wraptravel; mkdir -p $OUT
++fail=0
++ok()  { echo "ok:   $*"; }
++bad() { echo "FAIL: $*"; fail=1; }
++play() { tools/play.sh "$@" >/dev/null; [ "$(wc -l < "$1/trace.txt" 2>/dev/null || echo 0)" -gt 1 ] || tools/play.sh "$@" >/dev/null; }
++# trace columns: 1 frame 4 stage 7 px 8 py 10 yvel 18 player state
++for c in 300:1400 380:1400 380:1850 460:1850; do
++  X=${c%:*}; Y=${c#*:}; D=$OUT/$X-$Y
++  printf '230 teleport %s %s\n242 F2 down\n243 F2 up\n258 F1 down\n259 F1 up\n266 F3 down\n267 F3 up\n' "$X" "$Y" > $D.input
++  STAGE_LIST=1 STAGE_POS=24 play $D 420 $D.input
++  s=$(awk 'NR>2&&($1==250||$1==262||$1==270){printf "%s ",$4}' $D/trace.txt)
++  [ "$s" = "R42B R42A R42C " ] && ! grep -q REFUSED $D/run.log && ok "$c: three presses, three travels" || bad "$c: periods after the presses: $s"
++  r=$(awk -v x="$X" 'NR>2&&$1>=236&&$1<=272{if($7!=x)m=1; if($10<v)s=1; v=$10} END{print m+0, s+0}' $D/trace.txt)
++  [ "$r" = "0 0" ] && ok "$c: column and fall speed kept" || bad "$c: moved sideways / slowed down: $r"
++  w=$(awk 'NR>2{if(p-$8>1000)n++; p=$8} END{print n+0}' $D/trace.txt)
++  ! grep -q Player_State_Death $D/trace.txt && [ "$w" -ge 1 ] && ok "$c: looped up, alive" || bad "$c: $w loops, $(grep -c Player_State_Death $D/trace.txt) death frames"
++done
++echo "RESULT: $([ $fail = 0 ] && echo PASS || echo FAIL)"
++exit $fail
