@@ -295,11 +295,15 @@ public class GamePadView extends View {
         superX = jumpX - jumpR * 1.2f;
         superY = jumpY - jumpR * 1.35f;
         if (!secondJump) superX = jumpX - jumpR * 1.05f;
-        // the character swap sits at the Y position (above and left of JUMP), as in Sonic Mania; SUPER (S3&K) moves to its left
+        // the character swap sits at the Y position (above and left of JUMP), as in Sonic Mania; SUPER (S3&K) moves to its
+        // right, above JUMP (#124: on its left it was too close to the d-pad)
         swapR = superR * 1.1f;
         swapX = superX - jumpR * 0.12f;
         swapY = superY - jumpR * 0.12f;
-        if (swap != null) superX = swapX - swapR * 2.4f;
+        if (swap != null) {
+            superX = swapX + swapR * 2.4f;
+            superY = jumpY - jumpR * 1.7f;
+        }
         regroupFaceButtons(w);
 
         // utility row: gear, map, zoom, START pill, fast-forward (the swap button is by JUMP, at the Y position)
