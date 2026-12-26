@@ -489,6 +489,7 @@ extern "C"
 	SONIC123_EXPORT void sonic123_setScreenShape(int shape)		{ sonic123::Features::instance().mRequestedShape.store(shape); }
 	SONIC123_EXPORT void sonic123_setZoom(int percent)			{ sonic123::Features::instance().mRequestedZoom.store(percent); }
 	SONIC123_EXPORT void sonic123_setBossZoom(int allowed)		{ sonic123::Features::instance().mRequestedBossZoom.store(allowed != 0 ? 1 : 0); }
+	SONIC123_EXPORT int  sonic123_getBossZoom()					{ return sonic123::Zoom::instance().isBossZoomAllowed() ? 1 : 0; }
 	SONIC123_EXPORT int  sonic123_getZoom()						{ return (int)(sonic123::Zoom::instance().getFactor() * 100.0f + 0.5f); }
 	SONIC123_EXPORT void sonic123_resumeFromFocusLoss()			{ Application::instance().requestResumeFromFocusLoss(); }	// #30
 	SONIC123_EXPORT int  sonic123_getState()					{ return sonic123::Features::instance().mPublishedState.load(); }

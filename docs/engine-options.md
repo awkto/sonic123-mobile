@@ -14,7 +14,7 @@ so a run without them behaves as before.
 | A.I.R. (S3 / S&K / S3&K) | sound effect volume (#60) | `-s123sfxvol=N` | 0-100 | A.I.R.'s option (80) | `Sonic123Native.setSoundVolume(int)`; web `_sonic123_setSoundVolume(n)` / `_sonic123_getSoundVolume()` | `settings.json` `Audio.SoundVolume` |
 | A.I.R. (S3 / S&K / S3&K) | jump volume (#48) | `-s123jumpvol=N` | 0-100 | 100 | `Sonic123Native.setJumpVolume(int)` (next jump); web `_sonic123_setJumpVolume(n)` / `_sonic123_getJumpVolume()` | `settings.json` `Sonic123.JumpVolume` (live calls saved, the argument this run only) |
 | A.I.R. (S3 / S&K / S3&K) | no flight assist (#49) | `-s123opt=noflightassist` (a list: `-s123opt=a:b`, names joined by `:`; unknown names are ignored) | the name | not set | restart the run | no |
-| A.I.R. (S3 / S&K / S3&K) | flight cancel (#87) | `-s123opt=flightcancel` (joined with other names by `:`) | the name | the app sends it unless the slot turned it off (an unset slot = on, as A.I.R. always had it) | `Sonic123Native.setFlightCancel(boolean)`, live; web `_sonic123_setFlightCancel(n)` | no (per slot, the app sends it) |
+| A.I.R. (S3 / S&K / S3&K) | flight cancel (#87) | `-s123opt=flightcancel` (joined with other names by `:`) | the name | the app sends it unless the slot turned it off (an unset slot = on, as A.I.R. always had it) | `Sonic123Native.setFlightCancel(boolean)`, live; web `_sonic123_setFlightCancel(n)` / `_sonic123_getOptions()` (bit 0 no flight assist, bit 1 flight cancel) | no (per slot, the app sends it) |
 | Sonic Mania | flight cancel (#87) | setup word bit 22 (`SAVEGAME_OPT_FLIGHTCANCEL`), sent by the app's direct start | 0 / 1 | 0 | `ManiaActivity.nativeSetFlightCancel(boolean)`, live (`GetVideoSetting(0x5C07)`); web `_web_set_flight_cancel(n)` | no (per slot, the app sends it) |
 | RSDKv4 (Sonic 1 / 2) | flight cancel (#87) | `s123flightcancel=1` | 0 / 1 | 0 | `RsdkActivity.nativeSetFlightCancel(int)`, live; web `Module._s123_set_flight_cancel(n)` / `_s123_flight_cancel()` | no (per slot, the app sends it) |
 | Sonic CD (TimeFlash) | flight cancel (#87) | `cdset:FlightCancel=true\|false` (settings.ini `[TimeFlash] FlightCancel`, env `RSDK_TF_FLIGHTCANCEL`; patch 0005) | true / false | false | `CdActivity.nativeSetFlightCancel(int)`, live (script global `TimeFlash.FlightCancel`) | no (per slot, the app sends it) |
@@ -75,7 +75,7 @@ lands (A.I.R.: `char.jumping = 0`; Mania: `jumpAbilityState` stays 0). Down + Ju
 Per slot, Options > Flight cancel: ON by default on the A.I.R. cards and launchers (S3, S&K, S3&K, also the standalones; a slot with no stored value counts as on, so players keep what they had), OFF by default in Mania, Sonic 1, Sonic 2 and Sonic CD (the originals have no flight cancel, so off is the game as it was). All five games where Tails can fly have it.
 - A.I.R. has its own "Tails Flight Cancel" setting (Down + Jump, script `UpdateTailsFlight_innerA`), and its default is ON (a setting's default is the
   low byte of its id). In the app the slot's option decides (`Sonic123Menu.flightCancelOn`), so off really is off (and, being on by default, nothing changes for existing slots). The A.I.R. setting row is
-  not consulted in the app (web / desktop builds without the app flag still use it).
+  not consulted: every build of the game (web too) has the app flag `GAMEAPP`, so the web page sends its own option (corner menu, on by default).
 - Mania: `Player_State_TailsFlight` in the engine, only for a Tails that is not the AI sidekick.
 
 ### RSDKv4 (Sonic 1 / 2) and Sonic CD

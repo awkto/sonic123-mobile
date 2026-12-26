@@ -467,6 +467,9 @@ extern "C"
 			sonic123::MenuBridge::instance().mOptions &= ~2u;
 	}
 
+	// The options in force, bit per name of OPTION_NAMES: 1 = noflightassist, 2 = flightcancel
+	SONIC123_EXPORT int sonic123_getOptions()		{ return (int)sonic123::MenuBridge::instance().mOptions.load(); }
+
 	SONIC123_EXPORT int sonic123_menuInfo(int what)
 	{
 		if (!EmulatorInterface::hasInstance())
