@@ -851,6 +851,9 @@ void LoadStageFiles(void)
     }
     LoadActLayout();
     Init3DFloorBuffer(0);
+#if !RETRO_USE_ORIGINAL_CODE
+    S123_LayoutLoaded(); // sonic123 (#116)
+#endif
     ProcessStartupObjects();
 }
 int LoadActFile(const char *ext, int stageID, FileInfo *info)
