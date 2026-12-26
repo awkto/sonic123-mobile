@@ -1,0 +1,23 @@
+{
+  "name": "sonic-classics-desktop",
+  "productName": "Sonic Classics",
+  "version": "0.1.0",
+  "description": "Sonic 1, 2, CD, 3 & Knuckles and Mania in one window, from the game files you own",
+  "license": "MIT",
+  "private": true,
+  "main": "main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "package": "bash package.sh"
+  },
+  "build": {
+    "appId": "dev.awkto.sonicclassics",
+    "productName": "Sonic Classics",
+    "directories": { "output": "dist" },
+    "asar": true,
+    "files": ["main/**", "app/**", "!app/art/**", "!app/data/**", "!app/**/Data.rsdk", "!app/**/*.bin"],
+    "extraResources": [{ "from": "art/build", "to": "art", "filter": ["art.jar"] }],
+    "linux": { "target": "AppImage", "category": "Game", "extraResources": [{ "from": "art/build/jre-linux", "to": "jre" }] },
+    "win": { "target": "zip", "signAndEditExecutable": false, "extraResources": [{ "from": "art/build/jre-win", "to": "jre" }] }
+  }
+}
