@@ -13,11 +13,56 @@
   "build": {
     "appId": "dev.awkto.sonicclassics",
     "productName": "Sonic Classics",
-    "directories": { "output": "dist" },
+    "directories": {
+      "output": "dist"
+    },
     "asar": true,
-    "files": ["main/**", "app/**", "!app/art/**", "!app/data/**", "!app/**/Data.rsdk", "!app/**/*.bin"],
-    "extraResources": [{ "from": "art/build", "to": "art", "filter": ["art.jar"] }],
-    "linux": { "target": "AppImage", "category": "Game", "extraResources": [{ "from": "art/build/jre-linux", "to": "jre" }] },
-    "win": { "target": "zip", "signAndEditExecutable": false, "extraResources": [{ "from": "art/build/jre-win", "to": "jre" }] }
+    "files": [
+      "main/**",
+      "app/**",
+      "!app/art/**",
+      "!app/data/**",
+      "!app/**/Data.rsdk",
+      "!app/**/*.bin"
+    ],
+    "extraResources": [
+      {
+        "from": "art/build",
+        "to": "art",
+        "filter": [
+          "art.jar"
+        ]
+      }
+    ],
+    "linux": {
+      "target": "AppImage",
+      "category": "Game",
+      "extraResources": [
+        {
+          "from": "art/build/jre-linux",
+          "to": "jre"
+        }
+      ],
+      "artifactName": "Sonic-Classics-${version}-x86_64.${ext}"
+    },
+    "win": {
+      "target": "zip",
+      "signAndEditExecutable": false,
+      "extraResources": [
+        {
+          "from": "art/build/jre-win",
+          "to": "jre"
+        }
+      ],
+      "artifactName": "Sonic-Classics-${version}-win.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "author": {
+    "name": "awkto",
+    "email": "awkto@outlook.com"
   }
 }

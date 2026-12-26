@@ -144,14 +144,18 @@ on('makeArt', async (ids) => {
     const out = dir('art', id), work = out + '.new';
     await fsp.rm(work, { recursive: true, force: true });
     await fsp.mkdir(work, { recursive: true });
+    const air = work + '.air';
+    if (id === 's3k') try { await fsp.writeFile(air, await fsp.readFile(path.join(APP, 'engine', 's3k', 'sonic3air.data'))); } catch (e) { bad.push(data.NAME[id]); continue; } // (a copy: Java cannot read into the app's archive)
     const code = await new Promise((res) => {
       const a = ['-Xmx1g', '-jar', jar(), id, dataFile(id), work];
+      if (id === 's3k') a.push(air); // A.I.R.'s own menu pictures are in the web engine's data package
       const c = spawn(java(), a, { stdio: 'ignore', windowsHide: true });
       c.on('error', () => res(-1));
       c.on('exit', res);
     });
     if (code === 0) { await fsp.rm(out, { recursive: true, force: true }); await fsp.rename(work, out); }
-    else { bad.push(data.NAME[id]); await fsp.rm(work, { recursive: true, force: true }); }
+    await fsp.rm(air, { force: true });
+    if (code !== 0) { bad.push(data.NAME[id]); await fsp.rm(work, { recursive: true, force: true }); }
   }
   return bad.length ? 'none could be made for ' + bad.join(', ') : '';
 });
