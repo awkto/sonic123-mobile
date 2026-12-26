@@ -4,7 +4,7 @@
 // switching between the games with the memory looked at. The same steps in headless Chrome and in the packaged app.
 //   CHROME=<chrome> NODE_PATH=<puppeteer-core> node test/games-test.js http://localhost:8700/ <folder with game files> <screenshots> [parts]
 //   NODE_PATH=<puppeteer-core> xvfb-run -a -s "-screen 0 1920x1080x24" node test/games-test.js <AppImage or program> <game files> <screenshots> [parts]
-// parts: game ids, "rules" (what each game offers, Mighty / Ray / Encore, a CD slot's own rules, a failed start) and "switch", joined by commas (default: all). HOLD=<ms> between switches, PORT=<debugging port>. V=1 prints the console.
+// parts: game ids, "rules" (what each game offers, Mighty / Ray / Encore, a CD slot's own rules, a failed start) and "switch", joined by commas (default: all; do them in one go: "switch" then runs with saves there). HOLD=<ms> between switches, PORT=<debugging port>. V=1 prints the console.
 'use strict';
 const pt = require('puppeteer-core'), fs = require('fs'), path = require('path'), os = require('os'), { spawn, execSync } = require('child_process');
 const [what, games, out, parts] = process.argv.slice(2), WEB = /^http/.test(what), PORT = +process.env.PORT || 9333, MODE = WEB ? 'web' : 'app';
@@ -180,14 +180,16 @@ async function switching() {
   const list = [];
   await goHome(); list.push(['start', await memory()]);
   for (const g of [...ALL, ...ALL]) {
+    const before = await files(g);
     await game(g); await p.keyboard.press('s'); await sleep(200); await click('[data-slot="-1"]'); await click('[data-play]');
     if (!await playing(g + ' no save')) break;
     await sleep(+process.env.HOLD || 1500); const run = await memory();
     await p.keyboard.press('Escape'); await sleep(300); await click('[data-run=home]'); await until(async () => (await scr()) === 'home', 15000, 'home'); await sleep(700);
+    if (before !== await files(g)) ok(false, g + ': No save wrote a save');
     list.push([g, await memory(), run]);
   }
   for (const [g, m, r] of list) console.log(`  ${g.padEnd(6)} after: ${m.documents} documents, page ${m.renderer} MB, all ${m.all} MB${r ? `; running: page ${r.renderer} MB, all ${r.all} MB` : ''}`);
-  ok(list.length === 11, 'ten switches between the games');
+  if (!ok(list.length === 11, 'ten switches between the games')) return;
   ok(list.slice(1).every((x) => x[1].documents <= list[0][1].documents + 1), 'no engine page stays in memory');
   ok(list[10][1].renderer - list[5][1].renderer < 150, `the second round adds little: ${list[5][1].renderer} -> ${list[10][1].renderer} MB`);
 }

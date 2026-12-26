@@ -166,6 +166,8 @@
       return { ints: [-1, 1, CHARS[char].menu, zone, (encore ? 1 : 0) | (act << 16) | partner, setup], save: false };
     }
     const slot = Number(what.newGame);
+    // "No save": as a level start, no save goes in and none comes out
+    if (!(slot >= 0)) return { ints: [-1, 1, CHARS[char].menu, -1, (encore ? 1 : 0) | NO_INTRO | partner, setup], save: false };
     saves.clear(slot);
     let bank = slot;
     if (encore) {
