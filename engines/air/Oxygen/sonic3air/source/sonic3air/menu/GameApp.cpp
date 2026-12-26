@@ -10,6 +10,7 @@
 #include "sonic3air/menu/GameApp.h"
 #include "sonic3air/sonic123/QuickStart.h"	// sonic123
 #include "sonic3air/sonic123/MenuBridge.h"	// sonic123
+#include "sonic3air/sonic123/Features.h"	// sonic123
 #include "sonic3air/menu/GameMenuManager.h"
 #include "sonic3air/menu/MenuBackground.h"
 #include "sonic3air/menu/PauseMenu.h"
@@ -347,6 +348,11 @@ void GameApp::enableStillImageBlur(bool enable, float timeout)
 
 void GameApp::showUnlockedWindow(SecretUnlockedWindow::EntryType entryType, const std::string& title, const std::string& content)
 {
+#if defined(PLATFORM_WEB)
+	// sonic123: the desktop app has its own menus and does not keep A.I.R.'s achievements and unlocks, so they are no news there
+	if (sonic123::Features::instance().mDesktopApp && sonic123::MenuBridge::instance().isActive())
+		return;
+#endif
 	if (nullptr == mSecretUnlockedWindow)
 	{
 		mSecretUnlockedWindow = new SecretUnlockedWindow();

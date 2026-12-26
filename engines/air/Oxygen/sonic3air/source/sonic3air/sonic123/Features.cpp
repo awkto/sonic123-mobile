@@ -348,6 +348,14 @@ namespace sonic123
 			width = std::max(width, 400);
 			height = Zoom::instance().getScreenHeightInLevels();
 		}
+	#if defined(PLATFORM_WEB)
+		if (mFillAspect > 0)
+		{
+			// Desktop app, "Fill": as wide as the window, in the range and steps upstream's dev mode allows (320 .. 496, 16 pixels)
+			const int wanted = (height * mFillAspect / 1000 + 8) / 16 * 16;
+			width = std::max(MIN_SCREEN_WIDTH + 0, std::min(wanted, 496));
+		}
+	#endif
 	}
 
 	void Features::getScreenSizeOutsideLevels(int& width, int& height) const
@@ -386,13 +394,23 @@ namespace sonic123
 		}
 	}
 
+	int Features::getCutsceneSkipMode() const
+	{
+	#if defined(PLATFORM_WEB)
+		if (mCutsceneSkipMode >= 0)
+			return mCutsceneSkipMode;
+	#endif
+		return mSkipWaiting;
+	}
+
 	bool Features::wantsCutsceneSkip()
 	{
-		if (mSkipWaiting >= 2)
+		const int mode = getCutsceneSkipMode();
+		if (mode >= 2)
 			return true;
-		if (mSkipWaiting == 1 && mSkipRequest.exchange(0))
+		if (mode == 1 && mSkipRequest.exchange(0))
 			mCutsceneSkipLatched = true;
-		return mSkipWaiting == 1 && mCutsceneSkipLatched;
+		return mode == 1 && mCutsceneSkipLatched;
 	}
 
 	void Features::publishState()
@@ -404,7 +422,7 @@ namespace sonic123
 		const bool inCutscene = Game::hasInstance() && Game::instance().hasSkippableCutscene();
 		if (!inCutscene)
 			mCutsceneSkipLatched = false;
-		else if (mSkipWaiting == 1 && !mCutsceneSkipLatched)
+		else if (getCutsceneSkipMode() == 1 && !mCutsceneSkipLatched)
 			mSkippableFrames = std::max(mSkippableFrames, 1);
 		const int state = (mFastForwardActive ? 0x01 : 0) | (mFastForwardToggled ? 0x02 : 0) | (mFastForwardSpeed << 16) | (mSkipWaiting << 24)
 						| ((mLevelContext && Map::isLevelReady()) ? 0x04 : 0) | (Map::instance().isOpen() ? 0x08 : 0)		// Bit 2: in a normal level (map available), bit 3: map open
