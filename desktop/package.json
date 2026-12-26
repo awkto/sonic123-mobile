@@ -1,5 +1,6 @@
 {
   "name": "sonic-classics-desktop",
+  "desktopName": "sonic-classics.desktop",
   "productName": "Sonic Classics",
   "version": "0.1.0",
   "description": "Sonic 1, 2, CD, 3 & Knuckles and Mania in one window, from the game files you own",
@@ -45,11 +46,12 @@
           "to": "jre"
         }
       ],
-      "artifactName": "Sonic-Classics-${version}-x86_64.${ext}"
+      "artifactName": "Sonic-Classics-${version}-x86_64.${ext}",
+      "syncDesktopName": true
     },
     "win": {
       "target": "zip",
-      "signAndEditExecutable": false,
+      "signAndEditExecutable": true,
       "extraResources": [
         {
           "from": "art/build/jre-win",

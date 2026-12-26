@@ -17,7 +17,7 @@ look() { # name, folder with resources/
         case "$(dd if="$f" bs=1 skip=256 count=4 2>/dev/null | tr -d '\0')" in SEGA) no "$1: a ROM: ${f#"$W/"}" ;; esac
     done < <(find "$a" "$2" -type f -print0)
     # (the icon is in icon/)
-    find "$a/app" "$a/main" -type f \( -iname '*.png' -o -iname '*.gif' -o -iname '*.jpg' -o -iname '*.ogg' -o -iname '*.wav' \) && no "$1: pictures or sounds" || true
+    x=$(find "$a/app" "$a/main" -type f \( -iname '*.png' -o -iname '*.gif' -o -iname '*.jpg' -o -iname '*.ogg' -o -iname '*.wav' \)); [ -z "$x" ] || no "$1: pictures or sounds: $x"
     if [ -n "${GAME_FILES:-}" ]; then
         # any 4 KB from the middle of a game file inside any packaged file
         python3 -I - "$GAME_FILES" "$a" "$2" <<'PY' || no "$1: bytes of a game file"
