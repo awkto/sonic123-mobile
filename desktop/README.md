@@ -42,7 +42,26 @@ Classic scripts, no framework, no build step. Same origin everywhere, so the she
 - `restartLevel()` where the game can. `await stop()`: write the save, resolve when it is on the host, then the shell removes the iframe.
 - `canvas`: the engine's canvas (screenshots, scaling filter).
 
-Rules
+### Values the shell passes (all lanes)
+- `start(..., options, ...)`: an object with every live option name of `set()` plus the game's own: `{music, sfx, jump, zoom, bossZoom, ffSpeed, skip, sidekick, shape, flightCancel, flightAssist, ...}`.
+  The shell always sends all of them; per-slot rows (flight cancel, flight assist, spindash, no boss) come from the slot's own settings.
+- Game's own options. s1: `spindash` 0/1. cd: `soundtrack` `jp|us`, `jumpSound` `cd|classic|hybrid`, `spinStyle` `modern|classic`, `camera` `classic|mania`,
+  `transitionSpeed` `normal|slow|slower`, `transitions` array of `tiles anchored sweep wind rip warpstrip radial dither blinds instant`, `noBoss` 0/1.
+  s3k: `soundtrack` `original|remastered`, `dropDash` 0/1, `peelOut` 0/1, `skipCutscenes` 0-2, `layouts` `s3|s3k|air`. mania: `looseCamera` 0/1, `plus` 0/1.
+- `what`: slot is 0-7, or -1 for "No save". Ids: s1 zones `ghz mz syz lz slz sbz fz ss`; s2 `ehz cpz arz cnz htz mcz ooz mpz scz wfz dez ss`; cd `pp cc tt qq ww ss mm`,
+  period `past present good bad`; s3k `aiz hcz mgz cnz icz lbz mhz fbz soz lrz hpz ssz dez ddz`; mania `0`-`12`; act from 1.
+  Characters: s1/s2 `sonic tails knuckles` with buddy `none|tails`; cd `sonic tails`; s3k `sonic_tails sonic tails knuckles knuckles_tails`; mania `3 0 1 2 4` (Sonic & Tails, Sonic, Tails, Knuckles, Mighty).
+  `cart` (s3k): `s3 sk s3k`. `mode`: cd `rings free modern classic original future past present badfuture`; mania `mania encore`. `listSaves` uses the same ids.
+- `{original: true}` as `what`: the game's own title and menus; Start is then bit 64.
+- Data files: `Host.dataUrl(id)`: `Data.rsdk` for s1, s2, cd, mania; `Sonic_Knuckles_wSonic3.bin` for s3k. Await `Host.hasData(id)` before `dataUrl` (in a browser the file may come from IndexedDB).
+- Level map: `run.action('map', true)` returns true when it opened a map inside the iframe; `run.state().mapOpen` is true until the player closes it. While it is open the shell
+  gives the iframe keyboard focus and mouse; the game stays frozen, and the shell goes back to where it was. An adapter with a map sets `hasMap: true`.
+- Optional: `run.set('filter', 'sharp'|'smooth'|'crt')`: return true when the engine does it itself, else the shell uses CSS on `run.canvas`.
+- Optional: `soundTest: {count, play(i) -> name, stop()}` for the Options page; without it the row is hidden.
+- `hidden: ['optionName', ...]`: options the engine cannot do; the shell leaves their rows out.
+- `ready: false` or a missing `app/games/<id>.js`: the shell says the game is not in this build.
+
+### Rules
 - A fresh iframe per run; removing it must end the engine. Two runs after each other must work.
 - Saves: before the engine starts, copy its files from `Host` into its memory file system; after each write by the engine copy them back within a second. No IDBFS.
 - Input comes only through `buttons` / `action`: the engine's own keyboard, mouse, touch and gamepad handling is off.
