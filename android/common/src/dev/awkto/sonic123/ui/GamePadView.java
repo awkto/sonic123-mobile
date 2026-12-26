@@ -242,12 +242,15 @@ public class GamePadView extends View {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        attached.add(this);
+        readOff();
         removeCallbacks(poll);
         post(poll);
     }
 
     @Override
     protected void onDetachedFromWindow() {
+        attached.remove(this);
         removeCallbacks(poll);
         super.onDetachedFromWindow();
     }
