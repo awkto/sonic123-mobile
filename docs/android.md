@@ -133,9 +133,12 @@ The approved game-styled mockup, built natively (`LauncherActivity` + `android/c
     speed shoes, super, drowning or 1up jingle over it keeps the fight, any other music or a stage load ends it.
   - Sonic 3 & Knuckles (A.I.R., `Zoom.cpp`): the scripts' `level.boss_encounter` (RAM 0xfffff7aa, set by `StartBossFight` and
     the boss scripts, cleared when the boss is beaten); it is also set in a few boss-like scenes (the burning AIZ transition).
-  - Sonic CD (TimeFlash, patch `0004-boss-zoom.patch`): act 3 of a zone while an object whose script type name has "boss",
-    "eggman" or "metal sonic" is within a screen and a half of the camera (measured on the default screen, with hysteresis),
-    until the results are up.
+  - Sonic CD (TimeFlash, patches `0004-boss-zoom.patch` and `0008-boss-latch.patch`): the view goes back to 1x before the player
+    reaches a boss and stays there until the next stage load (defeat, capsule, results, walking back and time travel included).
+    The boss positions come from the act 3 layouts: placed objects whose script type name has "boss", "eggman", "eggmobile",
+    "eggjetpack" or "metalsonic". In the other acts such objects are scenery and never count. The buffer from the player is 1.5x
+    the screen width + 192 px across and 680 px up and down. Act 3s run their start-up scripts at 1x while the hold applies:
+    they place the capsule by the screen width, up to 132 px off when zoomed.
   - Sonic Mania (Mania Mobile): the game tells the engine from its music code (`Music_ReportBoss`): a boss, Heavy or Eggman track
     starts the fight (the final fight too), any other track or a fade out ends it. The Eggman tracks are also used by a few
     cutscenes, which then count as a fight.
