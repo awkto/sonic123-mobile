@@ -88,3 +88,19 @@ Tails can fly in all three (Sonic 1: the 2013 remaster with Tails playable; Soni
 - Sonic CD: `engines/timeflash-patches/0005-flight-cancel.patch` (the pattern of 0003 / 0004): the global `TimeFlash.FlightCancel`, set from settings.ini, the env
   var or `nativeSetFlightCancel`, is read by `Player_State_Fly` (Down + Jump: back to `Player_State_Air`, jumping animation, flight sound stopped) and
   `Player_Action_DblJumpTails` (no flight with Down held, nor after a cancel: `TimeFlash.FlightCancelled`, cleared by `Player_State_Ground`).
+
+## Sonic CD on the web
+
+`tools/build-web-cd.sh` builds TimeFlash's web page from the pinned submodule with all of `engines/timeflash-patches/` (boss zoom and flight
+cancel exist only there). `0009-web-options.patch` adds the page's controls and `tf_web_*` exports in `TimeFlash.cpp` (Emscripten only):
+
+| Setting | Default | localStorage, URL | To the engine |
+|---|---|---|---|
+| Allow zoom out in boss fights | off | `tfBossZoom`, `?bosszoom=1` | `tf_web_set_boss_zoom`, before the engine starts and live |
+| Flight cancel | off | `tfFlightCancel`, `?flightcancel=1` | settings.ini `FlightCancel`, live `tf_web_set_flight_cancel` |
+| Music volume, SFX volume | 100% | `tfMusicVolume`, `tfSfxVolume` | settings.ini `BGMVolume` / `SFXVolume`, live `tf_web_set_music_volume` / `_sfx_volume` |
+| Skip end of act: Off, On press, Automatic | On press | `tfSkipEnd` 0 / 1 / 2, `?skipend=` | `SkipActEnd`; Automatic polls `tf_web_skip_kind` and calls `tf_web_skip` |
+| Boss acts (act 3) | on | `tfNoBoss` (1 = off), `?noboss=1` | `NoBoss`, live for a game without a save slot |
+
+The Zoom button hides while a boss holds the view (`tf_web_boss_zoom_held`). `tf_web_get(n)` reads a setting back for tests. There is no sidekick
+flight assist switch: Sonic CD has no sidekick (the app leaves it out too). Tails is playable in the original menus once the game is finished.

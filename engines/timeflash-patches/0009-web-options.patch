@@ -1,0 +1,318 @@
+diff --git a/docs/how-it-works.md b/docs/how-it-works.md
+index e3ea1d7..4614106 100644
+--- a/docs/how-it-works.md
++++ b/docs/how-it-works.md
+@@ -443,7 +443,7 @@ scaled into the same window / canvas / Android surface, so everything gets small
+ |---|---|---|---|
+ | `[TimeFlash] FastForwardSpeed` | `4`, `2`, `3`, `6` (engine frames per shown frame, 2-8 accepted) | ini, Android Settings > Game > Fast-forward, web "Fast-forward" next to Play (`?ff=`, remembered as `tfFFSpeed`); env `RSDK_TF_FFSPEED` | yes (`nativeSetFastForwardSpeed`, `Module.tfFFSpeed`, harness `tfset ffspeed N`) |
+ | `[TimeFlash] KeyFastForward` / `PadFastForward` | `43` (Tab) / `-2` (right trigger RT / R2; `-3` left trigger, `-1` none, or an SDL controller button) | ini | |
+-| `[TimeFlash] SkipActEnd` | `true`, `false` | ini, Android Settings > Game > Skip act end, web "Skip act end" checkbox (`?skipend=0`, `tfSkipEnd`); env `RSDK_TF_SKIPACTEND` | yes (`nativeSetSkipActEnd`, `Module.tfSkip`, harness `tfset skipactend 0/1`) |
++| `[TimeFlash] SkipActEnd` | `true`, `false` | ini, Android Settings > Game > Skip act end, web "Skip end of act" (`?skipend=0|1|2`, 2 = automatic, `tfSkipEnd`); env `RSDK_TF_SKIPACTEND` | yes (`nativeSetSkipActEnd`, `Module.tfSkip`, harness `tfset skipactend 0/1`) |
+ 
+ **Fast-forward**, in the style of Sonic Mania (whose engine runs `gameSpeed` updates per frame): a `>>` button, "while held", a speed setting. Hold: the Android **>>** button (top right of the touch panel, opposite the gear and the map button;
+ `tf_controls_layout.json` `ff`; it stays when a gamepad hides the other controls), the gamepad **right trigger** (RT / R2, free in every mode), the
+diff --git a/docs/settings.md b/docs/settings.md
+index ea05902..73700e0 100644
+--- a/docs/settings.md
++++ b/docs/settings.md
+@@ -66,6 +66,7 @@ script globals `TimeFlash.NoBoss` and `TimeFlash.NoFlightAssist` on every stage
+ |---|---|---|---|
+ | `NoBoss` | `false`, `true` | `RSDK_TF_NOBOSS` | act 3 and its boss are skipped in every zone: the end of act 2 goes to the next zone's act 1 (in any period, in the period played in the single-period modes) and the slot is saved as after a finished act 3. After Metallic Madness 2 the ending starts (the staff credits, the slot is finished, `Completed=1`), the way it does after the final boss. The level select does not list act 3 (app) |
+ | `NoFlightAssist` | `false`, `true` | `RSDK_TF_NOFLIGHTASSIST` | the AI sidekick Tails does not fly or carry the lead. Sonic CD has no AI sidekick, so in CD the rule is stored and pushed but changes nothing: a Tails the player controls keeps his flight |
++| `FlightCancel` | `false`, `true` | `RSDK_TF_FLIGHTCANCEL` | Down + Jump while Tails flies drops him into a normal fall (no new flight until he lands). Not kept per slot; live on the web and Android |
+ 
+ Live: the web page's switches and the harness (`tfset rules <bits>`, `tfset noboss <0|1>`, `tfset noflightassist <0|1>`) change them for quick play;
+ a running save slot keeps its own. The Android app picks them with New game, changes them with Rules on the slot menu and sets the defaults for
+@@ -137,6 +138,7 @@ off) > `RSDK_DEBUG_SWAP` > ini `DebugKeys` > ini `DebugSwap`.
+ | `[Game] Soundtrack` | `jp` (JP/EU), `us`, `save` | `RSDK_SOUNDTRACK` | live switch keeps the stage music going in the other version |
+ | `JumpSound` | `cd`, `classic`, `hybrid` | `RSDK_TF_JUMPSOUND` | Sonic CD's own jump, or TimeFlash's own synthesized "Sonic 3 style" (`classic`) or `hybrid` jump; live on the web and Android |
+ | `JumpVolume` | `100`, `50`, `20` (the pick lists; any `1`-`100` is valid) | `RSDK_TF_JUMPVOLUME` | percent of the sound effect volume for the jump, any jump sound; live on the web and Android. An older `70` still loads as 70 |
++| `[Audio] BGMVolume`, `SFXVolume` | `1.0`, `0.0`-`1.0` | | music and sound effect volume; the web page's Music volume and SFX volume sliders write them, live on the web and Android |
+ | `[Window] ScreenWidth` | `530` (native, web), Android `320` portrait / `424` landscape | | 240 lines high; the web page's Aspect setting writes it |
+ 
+ The rest of `settings.ini` (`[Dev]`, `[Game]`, `[Window]`, `[Audio]`, `[Keyboard 1]`, `[Controller 1]`) is the RSDKv3
+@@ -144,8 +146,8 @@ decompilation's own and documented in the file.
+ 
+ ## Web page URL options
+ 
+-The web page remembers every choice in the browser. These URL parameters set them too: `?mode=rings|free|modern|classic|future|past|present|badfuture|original`, `?noboss=0|1`, `?noflightassist=0|1`, `?jumpvol=<1-100>`,
+-`?debugkeys=0|1`, `?camera=classic|mania`, `?jump=cd|classic|hybrid`, `?zoom=0|1|2`, `?ff=<speed>`, `?skipend=0|1`, `?warpsound=0|1`, `?classicmenus=0|1`,
++The web page remembers every choice in the browser. These URL parameters set them too: `?mode=rings|free|modern|classic|future|past|present|badfuture|original`, `?noboss=0|1`, `?noflightassist=0|1`, `?flightcancel=0|1`, `?bosszoom=0|1`, `?jumpvol=<1-100>`,
++`?debugkeys=0|1`, `?camera=classic|mania`, `?jump=cd|classic|hybrid`, `?zoom=0|1|2`, `?ff=<speed>`, `?skipend=0|1|2` (2 = automatic), `?warpsound=0|1`, `?classicmenus=0|1`,
+ `?aspect=4:3|16:10|16:9|wide|21:9|fit|<width>`, `?scale=sharp|integer|smooth`, `?fps=1` (frame counter), `?list=1&pos=N`
+ (boot straight into a stage by stage list position).
+ 
+diff --git a/engine/RSDKv3/TFZoom.cpp b/engine/RSDKv3/TFZoom.cpp
+index 25b01f0..886a62c 100644
+--- a/engine/RSDKv3/TFZoom.cpp
++++ b/engine/RSDKv3/TFZoom.cpp
+@@ -105,6 +105,7 @@ static int tfStageStep    = 0;     // engine steps since the stage load
+ static int tfStartupW = 0, tfStartupH = 0; // the zoomed screen size while the start-up scripts see the default one
+ 
+ void TF_SetBossZoomAllowed(bool allowed) { tfBossZoomAllowed.store(allowed); }
++bool TF_BossZoomAllowed() { return tfBossZoomAllowed.load(); }
+ bool TF_BossLatched() { return tfBossLatch.load(); }
+ bool TF_BossZoomHeld() { return tfBossLatch.load() && !tfBossZoomAllowed.load(); }
+ 
+diff --git a/engine/RSDKv3/TimeFlash.cpp b/engine/RSDKv3/TimeFlash.cpp
+index ae62ca2..5df1599 100644
+--- a/engine/RSDKv3/TimeFlash.cpp
++++ b/engine/RSDKv3/TimeFlash.cpp
+@@ -2822,3 +2822,43 @@ void TF_RestartAt(int c, int s)
+         Engine.highResMode = false;
+     printf("TF: restart at stage list %d position %d (%s)\n", c, s, stageList[c][s].folder);
+ }
++
++#ifdef __EMSCRIPTEN__
++// ---- web: settings the page sets by direct calls (the page's JavaScript runs between two frames, on the engine's thread). Unlike
++// Module.tfReq, which holds one request per frame, several of them can change at once (a volume slider sends many). ----
++extern "C" {
++// "Allow zoom out in boss fights": the page sets it before main() too (it is not in settings.ini, the engine's own default is allowed)
++EMSCRIPTEN_KEEPALIVE void tf_web_set_boss_zoom(int allow) { TF_SetBossZoomAllowed(allow != 0); }
++EMSCRIPTEN_KEEPALIVE int tf_web_boss_zoom_held() { return TF_BossZoomHeld() ? 1 : 0; }
++// flight cancel and the volumes start from settings.ini, these are the live changes
++EMSCRIPTEN_KEEPALIVE void tf_web_set_flight_cancel(int on) { TF_SetFlightCancel(on != 0); }
++static int WebVolume(int percent) { return (percent < 0 ? 0 : percent > 100 ? 100 : percent) * MAX_VOLUME / 100; }
++EMSCRIPTEN_KEEPALIVE void tf_web_set_music_volume(int percent) { bgmVolume = WebVolume(percent); }
++EMSCRIPTEN_KEEPALIVE void tf_web_set_sfx_volume(int percent) { sfxVolume = WebVolume(percent); } // the jump volume scales on top of it
++// what can be skipped now (TF_SKIP_*, 1 = the act end) and the skip itself: "Skip end of act: Automatic"
++EMSCRIPTEN_KEEPALIVE int tf_web_skip_kind() { return TF_SkipKind(); }
++EMSCRIPTEN_KEEPALIVE void tf_web_skip() { TF_SkipRequest(); }
++// reads a setting back (tests): 0 boss zoom allowed, 1 flight cancel, 2 music volume, 3 sfx volume (0 - MAX_VOLUME), 4 jump volume, 5 zoom
++// level picked, 6 lines shown now, 7 skip act end, 8 no boss, 9 the boss latch, 10 flight cancel as the scripts see it
++EMSCRIPTEN_KEEPALIVE int tf_web_get(int what)
++{
++    switch (what) {
++        case 0: return TF_BossZoomAllowed() ? 1 : 0;
++        case 1: return tfFlightCancel ? 1 : 0;
++        case 2: return bgmVolume;
++        case 3: return sfxVolume;
++        case 4: return tfJumpVolume;
++        case 5: return tfZoomLevel;
++        case 6: return SCREEN_YSIZE;
++        case 7: return tfSkipActEnd;
++        case 8: return tfNoBoss ? 1 : 0;
++        case 9: return TF_BossLatched() ? 1 : 0;
++        case 10: {
++            int g = TF_FindGlobal("TimeFlash.FlightCancel");
++            return g >= 0 ? globalVariables[g] : -1;
++        }
++    }
++    return -1;
++}
++}
++#endif
+diff --git a/engine/RSDKv3/TimeFlash.hpp b/engine/RSDKv3/TimeFlash.hpp
+index ae0381b..a4d556f 100644
+--- a/engine/RSDKv3/TimeFlash.hpp
++++ b/engine/RSDKv3/TimeFlash.hpp
+@@ -304,6 +304,7 @@ void TF_ZoomBaseChanged(int width);      // #34 width change while zoomed
+ void TF_ZoomStep();                      // every engine step: live changes, leaving a zone
+ // #116 "Allow zoom out in boss fights" (see TFZoom.cpp): off, the view is held at the default level from the approach to a boss to the next stage load
+ void TF_SetBossZoomAllowed(bool allowed); // any thread; the engine's default is allowed
++bool TF_BossZoomAllowed();
+ bool TF_BossLatched();                    // any thread: the player came near a boss of this stage (stays on until the next stage load)
+ bool TF_BossZoomHeld();                   // any thread: the zoom is held at the default level for it (an app hides its zoom button)
+ void TF_ZoomLayoutLoaded();               // LoadStageFiles, before the start-up scripts: where the bosses are
+diff --git a/tools/ff-web-test.js b/tools/ff-web-test.js
+index adcead0..bd0bc77 100644
+--- a/tools/ff-web-test.js
++++ b/tools/ff-web-test.js
+@@ -22,7 +22,7 @@ setTimeout(() => { console.log("WATCHDOG"); process.exit(3); }, 240000);
+   const ff = () => logs.filter((l) => /TF: fast-forward|skip act end/.test(l));
+   await page.goto(url, { waitUntil: "load" });
+   await page.waitForFunction("window.__tfReady", { timeout: 180000 });
+-  console.log("defaults: speed", await page.$eval("#ffspeed", (e) => e.value), "skip", await page.$eval("#skipend", (e) => e.checked));
++  console.log("defaults: speed", await page.$eval("#ffspeed", (e) => e.value), "skip", await page.$eval("#skipend", (e) => e.value));
+   await page.select("#ffspeed", "3");
+   await shot("w1-startrow");
+   await page.click("#play");
+@@ -47,7 +47,7 @@ setTimeout(() => { console.log("WATCHDOG"); process.exit(3); }, 240000);
+   await page.mouse.up(); await sleep(300);
+   console.log("after button:", ff().slice(-3).join(" | "), "| Module.tfFF", await page.evaluate(() => Module.tfFF));
+   // live skip toggle
+-  await page.evaluate(() => { const c = document.getElementById("skipend"); c.checked = false; c.onchange(); });
++  await page.evaluate(() => { const c = document.getElementById("skipend"); c.value = "0"; c.onchange(); });
+   await sleep(300);
+   console.log("skip toggle:", ff().slice(-1).join(""));
+   await page.keyboard.up("ArrowRight");
+diff --git a/web/index.html b/web/index.html
+index 77b5b73..3c3fbb5 100644
+--- a/web/index.html
++++ b/web/index.html
+@@ -203,6 +203,7 @@
+   .seg button:hover { color:var(--ink); }
+   .seg button[aria-pressed="true"] { background:var(--surface-hi); color:var(--ink); box-shadow:inset 0 0 0 1px var(--line), 0 1px 0 rgba(255,255,255,.04); }
+   .seg button[aria-pressed="true"]::before { content:""; display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--accent); margin-right:6px; vertical-align:2px; }
++  .slider { width:100%; height:28px; margin:0; accent-color:var(--accent); cursor:pointer; display:block; }
+   .switch { position:relative; display:flex; align-items:center; gap:12px; cursor:pointer; }
+   .switch .txt { flex:1; min-width:0; }
+   .switch .txt b { display:block; font-weight:600; }
+@@ -372,7 +373,7 @@
+           <dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt><dd>Run</dd>
+           <dt><kbd>&uarr;</kbd> <kbd>&darr;</kbd></dt><dd>Look up / duck</dd>
+           <dt><kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd></dt><dd>Jump</dd>
+-          <dt><kbd>Enter</kbd></dt><dd>Start / pause. At the end of an act it skips the sign post, capsule and tally (Skip act end)</dd>
++          <dt><kbd>Enter</kbd></dt><dd>Start / pause. At the end of an act it skips the sign post, capsule and tally (Skip end of act)</dd>
+           <dt><kbd>Tab</kbd> hold</dt><dd>Fast-forward (speed in Settings; gamepad: right trigger)</dd>
+           <dt><small>Moves</small></dt><dd>Hold &darr; + jump: Spin Dash &middot; hold &uarr; + jump: Super Peel Out</dd>
+           <dt><small>Gamepad</small></dt><dd>If the browser sees it: A jump, X / Y / B = Past / Present / Future</dd>
+@@ -429,12 +430,16 @@
+           </select></div>
+         <label class="row" style="display:block" id="startrow2" hidden><div class="name">Start at</div><div id="startat-slot"></div>
+           <p class="hint">Skips the title, menu and character select (Sonic, 3 lives, nothing saved). Used at Play and by Restart.</p></label>
+-        <div class="row"><label class="switch"><span class="txt"><b>No boss</b><small>Act 3 of every zone is skipped: act 2 leads to the next zone, the ending follows Metallic Madness 2. A save slot keeps the rules it started with</small></span>
+-          <input type="checkbox" id="noboss"><span class="track"></span></label></div>
+-        <div class="row"><label class="switch"><span class="txt"><b>Sidekick flight assist off</b><small>an AI sidekick Tails does not fly or carry (no effect in Sonic CD, which has no sidekick)</small></span>
+-          <input type="checkbox" id="noflightassist"><span class="track"></span></label></div>
+-        <div class="row"><label class="switch"><span class="txt"><b>Skip act end</b><small>Enter (Start) at the sign post, capsule or results: bonuses added, next act at once</small></span>
+-          <input type="checkbox" id="skipend" checked><span class="track"></span></label></div>
++        <div class="row"><label class="switch"><span class="txt"><b>Boss acts (act 3)</b><small>Off: act 2 leads straight to the next zone, act 3 and its boss are skipped. A save slot keeps what it started with</small></span>
++          <input type="checkbox" id="bossacts" checked><span class="track"></span></label></div>
++        <div class="row"><label class="switch"><span class="txt"><b>Flight cancel</b><small>Down + Jump while Tails flies drops him out of flight</small></span>
++          <input type="checkbox" id="flightcancel"><span class="track"></span></label></div>
++        <div class="row"><div class="name">Skip end of act</div>
++          <select id="skipend" class="sr" tabindex="-1">
++            <option value="0" data-hint="The sign post, capsule and results always play to the end">Off</option>
++            <option value="1" data-hint="Enter (Start) at the sign post, capsule or results: bonuses added, next act at once (default)" selected>On press</option>
++            <option value="2" data-hint="The sign post, capsule and results are skipped by themselves: bonuses added, next act at once">Automatic</option>
++          </select></div>
+         <div class="row"><label class="switch"><span class="txt"><b>Debug keys 1&ndash;4</b><small>Jump to Present / Past / Good Future / Bad Future at any time, in any mode</small></span>
+           <input type="checkbox" id="debugkeys"><span class="track"></span></label></div>
+       </div></section>
+@@ -479,6 +484,10 @@
+ 
+     <section class="group" id="g-audio"><h3><svg class="i"><use href="#i-note"/></svg>Audio</h3>
+       <div class="gcard">
++        <div class="row"><label for="musicvol" class="name">Music volume <span class="cur" id="musicvolv">100%</span></label>
++          <input type="range" class="slider" id="musicvol" min="0" max="100" step="1" value="100"></div>
++        <div class="row"><label for="sfxvol" class="name">SFX volume <span class="cur" id="sfxvolv">100%</span></label>
++          <input type="range" class="slider" id="sfxvol" min="0" max="100" step="1" value="100"></div>
+         <div class="row"><div class="name">Soundtrack</div>
+           <select id="ost" class="sr" tabindex="-1">
+             <option value="jp" data-hint="The original score (default)">JP / EU</option>
+@@ -515,6 +524,8 @@
+             <option value="1" data-hint="See 1.25&times; more of the level (zones only; V cycles it)">Zoom 1</option>
+             <option value="2" data-hint="See 1.5&times; more of the level (zones only; V cycles it)">Zoom 2</option>
+           </select></div>
++        <div class="row"><label class="switch"><span class="txt"><b>Allow zoom out in boss fights</b><small>Off: the view goes back to Default before a boss and stays there until the act is over</small></span>
++          <input type="checkbox" id="bosszoom"><span class="track"></span></label></div>
+         <div class="row"><div class="name">Scale</div>
+           <select id="scale" class="sr" tabindex="-1">
+             <option value="sharp" data-hint="As big as fits, square pixels">Sharp</option>
+@@ -878,16 +889,33 @@
+     setMode(next);
+     $("canvas").focus();
+   };
+-  // ---- rules (#73): No boss, Sidekick flight assist off. Remembered, written to settings.ini at Play (what a new save slot starts with), live
++  // ---- rules (#73): Boss acts (off = the engine's NoBoss). NoFlightAssist has no switch here, as Sonic CD has no sidekick (URL only). Remembered, written to settings.ini at Play (what a new save slot starts with), live
+   // while playing for quick play (Module.tfReq 500 + bits; a running save slot keeps its own). ?noboss=1 / ?noflightassist=1 win. ----
+-  var nbBox = $("noboss"), nfBox = $("noflightassist");
++  var baBox = $("bossacts");
+   function flag(name, key) { var v = qs.get(name); if (v === null) v = lsGet(key); return v === "1" || v === "true"; }
+-  nbBox.checked = flag("noboss", "tfNoBoss"); nfBox.checked = flag("noflightassist", "tfNoFlightAssist");
+-  function rulesChanged() {
+-    lsSet("tfNoBoss", nbBox.checked ? "1" : "0"); lsSet("tfNoFlightAssist", nfBox.checked ? "1" : "0");
+-    if (window.__tfStarted) Module.tfReq = 500 + (nbBox.checked ? 1 : 0) + (nfBox.checked ? 2 : 0);
++  var noAssist = flag("noflightassist", "tfNoFlightAssist");
++  baBox.checked = !flag("noboss", "tfNoBoss");
++  baBox.onchange = function () {
++    lsSet("tfNoBoss", baBox.checked ? "0" : "1");
++    if (window.__tfStarted) Module.tfReq = 500 + (baBox.checked ? 0 : 1) + (noAssist ? 2 : 0);
++  };
++  // ---- flight cancel, zoom out in boss fights (both off by default), music / SFX volume (percent): remembered, live by direct engine calls.
++  // Flight cancel and the volumes are written to settings.ini at Play, the boss zoom is set just before the engine starts. ----
++  var fcBox = $("flightcancel"), bzBox = $("bosszoom");
++  function engineSet(fn, v) { if (Module["_" + fn]) Module["_" + fn](v); }
++  fcBox.checked = flag("flightcancel", "tfFlightCancel"); bzBox.checked = flag("bosszoom", "tfBossZoom");
++  fcBox.onchange = function () { lsSet("tfFlightCancel", fcBox.checked ? "1" : "0"); if (window.__tfStarted) engineSet("tf_web_set_flight_cancel", fcBox.checked ? 1 : 0); };
++  bzBox.onchange = function () { lsSet("tfBossZoom", bzBox.checked ? "1" : "0"); if (window.__tfStarted) engineSet("tf_web_set_boss_zoom", bzBox.checked ? 1 : 0); };
++  function volume(id, key, fn) {
++    var r = $(id), v = lsGet(key);
++    r.value = /^\d+$/.test(v || "") && +v <= 100 ? v : "100";
++    function show() { $(id + "v").textContent = r.value + "%"; }
++    show();
++    r.oninput = function () { show(); lsSet(key, r.value); if (window.__tfStarted) engineSet(fn, +r.value); };
++    r.addEventListener("keydown", function (e) { if (/^(Arrow|Page|Home|End)/.test(e.key)) e.stopPropagation(); }); // the slider's keys, not the game's
++    return r;
+   }
+-  nbBox.onchange = nfBox.onchange = rulesChanged;
++  var mvBar = volume("musicvol", "tfMusicVolume", "tf_web_set_music_volume"), svBar = volume("sfxvol", "tfSfxVolume", "tf_web_set_sfx_volume");
+   var dk = qs.get("debugkeys"); if (dk === null) dk = lsGet("tfDebugKeys");
+   dkBox.checked = dk === null ? true : dk === "1" || dk === "true"; // default on for this test page
+   function showDk() { $("dkhint").hidden = !dkBox.checked; $("dkhint").nextElementSibling.hidden = !dkBox.checked; }
+@@ -999,7 +1027,7 @@
+     layout();
+   }
+   segmented(aspSel); segmented(zoomSel); segmented(scSel);
+-  segmented(tsSel); segmented(sdSel); segmented(camSel); segmented(ostSel); segmented(jsSel);
++  segmented(tsSel); segmented(sdSel); segmented(camSel); segmented(ostSel); segmented(jsSel); segmented(jvSel);
+   curWidth = wantWidth(); layout();
+   aspSel.onchange = function () { lsSet("tfAspect", aspSel.value); setWidth(wantWidth()); if (!drawerOpen()) $("canvas").focus(); };
+   scSel.onchange = function () { lsSet("tfScale", scSel.value); layout(); if (!drawerOpen()) $("canvas").focus(); };
+@@ -1015,11 +1043,11 @@
+   };
+   // #33 fast-forward while held (Tab, gamepad RT, or the button: Module.tfFF), speed remembered (Module.tfFFSpeed live);
+   // #32 skip the act end (Module.tfSkip live). Both are written into settings.ini at Play.
+-  var ffSel = $("ffspeed"), skBox = $("skipend"), FFS = ["2", "3", "4", "6"];
++  var ffSel = $("ffspeed"), skSel = $("skipend"), FFS = ["2", "3", "4", "6"];
+   (function () {
+     var v = qs.get("ff") || lsGet("tfFFSpeed"); ffSel.value = FFS.indexOf(v) >= 0 ? v : "4";
+     var k = qs.get("skipend"); if (k === null) k = lsGet("tfSkipEnd");
+-    skBox.checked = k === null ? true : k === "1" || k === "true";
++    skSel.value = k === "0" || k === "false" ? "0" : k === "2" ? "2" : "1";
+     ffSel.onchange = function () { lsSet("tfFFSpeed", ffSel.value); showFF(); if (window.__tfStarted) Module.tfFFSpeed = +ffSel.value; };
+     // #47: the warp strip transition plays a slice of the time-warp sound (settings.ini WarpStripSound; no live switch, used from the next Play)
+     var wsBox = $("warpsound"), w = qs.get("warpsound"); if (w === null) w = lsGet("tfWarpSound");
+@@ -1029,8 +1057,14 @@
+     var cmBox = $("classicmenus"), cm = qs.get("classicmenus"); if (cm === null) cm = lsGet("tfClassic");
+     cmBox.checked = cm === "1" || cm === "true";
+     cmBox.onchange = function () { lsSet("tfClassic", cmBox.checked ? "1" : "0"); if (window.__tfStarted) Module.tfToast("Classic menus: from the next Play"); };
+-    skBox.onchange = function () { lsSet("tfSkipEnd", skBox.checked ? "1" : "0"); if (window.__tfStarted) Module.tfSkip = skBox.checked ? 1 : 0; };
+-    segmented(ffSel);
++    skSel.onchange = function () { lsSet("tfSkipEnd", skSel.value); if (window.__tfStarted) Module.tfSkip = skSel.value === "0" ? 0 : 1; };
++    segmented(ffSel); segmented(skSel);
++    // five times a second while playing: Skip end of act = Automatic, and no Zoom button while a boss holds the view at the default
++    setInterval(function () {
++      if (!window.__tfStarted || !Module._tf_web_skip_kind) return;
++      if (skSel.value === "2" && Module._tf_web_skip_kind() === 1) Module._tf_web_skip();
++      $("zoombtn").hidden = !!Module._tf_web_boss_zoom_held();
++    }, 200);
+     var btn = $("ffbtn");
+     function showFF() { btn.querySelector(".txt").textContent = "Hold " + ffSel.value + "×"; btn.title = "Fast-forward " + ffSel.value + "× while held (or hold Tab)"; }
+     showFF();
+@@ -1143,9 +1177,11 @@
+                .replace(/^OriginalControls=.*$/m, "OriginalControls=" + sdSel.value).replace(/^Soundtrack=.*$/m, "Soundtrack=" + ostSel.value)
+                .replace(/^TransitionSpeed=.*$/m, "TransitionSpeed=" + tsSel.value).replace(/^CameraStyle=.*$/m, "CameraStyle=" + camSel.value)
+                .replace(/^ScreenWidth=.*$/m, "ScreenWidth=" + curWidth);
+-      ini = ini.replace(/^FastForwardSpeed=.*$/m, "FastForwardSpeed=" + ffSel.value).replace(/^SkipActEnd=.*$/m, "SkipActEnd=" + (skBox.checked ? "true" : "false")); // #32 #33
++      ini = ini.replace(/^FastForwardSpeed=.*$/m, "FastForwardSpeed=" + ffSel.value).replace(/^SkipActEnd=.*$/m, "SkipActEnd=" + (skSel.value === "0" ? "false" : "true")); // #32 #33
+       ini = ini.replace(/^WarpStripSound=.*$/m, "WarpStripSound=" + ($("warpsound").checked ? "true" : "false")); // #47
+-      ini = ini.replace(/^NoBoss=.*$/m, "NoBoss=" + (nbBox.checked ? "true" : "false")).replace(/^NoFlightAssist=.*$/m, "NoFlightAssist=" + (nfBox.checked ? "true" : "false")); // #73
++      ini = ini.replace(/^NoBoss=.*$/m, "NoBoss=" + (baBox.checked ? "false" : "true")).replace(/^NoFlightAssist=.*$/m, "NoFlightAssist=" + (noAssist ? "true" : "false")); // #73
++      ini = ini.replace(/^FlightCancel=.*$/m, "FlightCancel=" + (fcBox.checked ? "true" : "false"))
++               .replace(/^BGMVolume=.*$/m, "BGMVolume=" + (mvBar.value / 100).toFixed(6)).replace(/^SFXVolume=.*$/m, "SFXVolume=" + (svBar.value / 100).toFixed(6));
+       ini = ini.replace(/^ClassicMenus=.*$/m, "ClassicMenus=" + ($("classicmenus").checked ? "true" : "false")); // #36
+       ini = /^JumpSound=/m.test(ini) ? ini.replace(/^JumpSound=.*$/m, "JumpSound=" + jsSel.value) : ini.replace(/^\[TimeFlash\]$/m, "[TimeFlash]\nJumpSound=" + jsSel.value); // #60
+       ini = /^JumpVolume=/m.test(ini) ? ini.replace(/^JumpVolume=.*$/m, "JumpVolume=" + jvSel.value) : ini.replace(/^\[TimeFlash\]$/m, "[TimeFlash]\nJumpVolume=" + jvSel.value); // #69
+@@ -1159,6 +1195,7 @@
+     curWidth = wantWidth(); layout(); $("canvas").focus();
+     if (qs.get("fps")) { $("fps").style.display = "block"; fpsLoop(); }
+     window.__tfStarted = true;
++    engineSet("tf_web_set_boss_zoom", bzBox.checked ? 1 : 0);
+     saveLoop();
+     Module.callMain([]);
+   }
+diff --git a/web/settings.web.ini b/web/settings.web.ini
+index dc0dee7..797dd58 100644
+--- a/web/settings.web.ini
++++ b/web/settings.web.ini
+@@ -167,6 +167,8 @@ JumpVolume=100
+ ; These are what a new save slot starts with (and quick play uses); a save slot keeps its own (TimeFlashSaves.ini).
+ NoBoss=false
+ NoFlightAssist=false
++; Flight cancel: true = Down + Jump while Tails flies drops him into a normal fall; false (default) = the 2011 game. Live on the web and Android.
++FlightCancel=false
+ ; live = the old period keeps rendering during the transition (F7 / 0 toggles live/frozen)
+ TransitionLive=true
+ ; warpstrip: play a short fading slice of the original time-warp sound (read from your Data.rsdk)
