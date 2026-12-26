@@ -287,7 +287,7 @@ public class GamePadView extends View {
         }
         dpadY = cy;
         jumpY = cy + jumpR * 0.15f;
-        // the second jump left of JUMP and a little lower, SUPER above and left of JUMP, both smaller
+        // the second jump left of JUMP and a little lower, SUPER and the swap above JUMP, all smaller
         bR = jumpR * 0.72f;
         bX = jumpX - jumpR * 1.85f;
         bY = jumpY + jumpR * 0.45f;
@@ -295,15 +295,13 @@ public class GamePadView extends View {
         superX = jumpX - jumpR * 1.2f;
         superY = jumpY - jumpR * 1.35f;
         if (!secondJump) superX = jumpX - jumpR * 1.05f;
-        // the character swap sits at the Y position (above and left of JUMP), as in Sonic Mania; SUPER (S3&K) moves to its
-        // right, above JUMP (#124: on its left it was too close to the d-pad)
+        // the character swap sits at the Y position (above and left of JUMP), as in Sonic Mania; SUPER (S3&K) to its right,
+        // above JUMP, with or without a swap button (#124: further left it was too close to the d-pad)
         swapR = superR * 1.1f;
         swapX = superX - jumpR * 0.12f;
         swapY = superY - jumpR * 0.12f;
-        if (swap != null) {
-            superX = swapX + swapR * 2.4f;
-            superY = jumpY - jumpR * 1.7f;
-        }
+        superX = swapX + swapR * 2.4f;
+        superY = jumpY - jumpR * 1.7f;
         regroupFaceButtons(w);
 
         // utility row: gear, map, zoom, START pill, fast-forward (the swap button is by JUMP, at the Y position)
