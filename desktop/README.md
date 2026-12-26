@@ -49,3 +49,15 @@ Rules
 - No intro animations: a run starts in the level (or the game's own save-less title only if asked with `{original: true}`).
 - Defaults and wording as in the Android app (`docs/engine-options.md`, `MenuPrefs.java`).
 - The public web pages (`web/`, `sonic3air_web.html`, ...) keep working unchanged.
+
+## Sonic Mania
+
+Engine files: in sonicmania-mobile (branch `desktop-embed` or later) with emsdk 3.1.74 run `tools/build-web.sh`, then copy `dist-web/RSDKv5U.js`
+and `dist-web/RSDKv5U.wasm` to `app/engine/mania/`.
+
+- Ids: zones `0`-`12` (12 = Egg Reverie); characters `3` Sonic & Tails, `0` Sonic, `1` Tails, `2` Knuckles, `4` Mighty, `5` Ray; `buddy` takes the same ids. `cart` is `Mania Mode` or `Encore Mode`, also for `level`.
+- Own options: `plus` (0/1, off by default; needed for Mighty, Ray and Encore Mode; next start), `looseCamera` (0/1, live), `swapStyle` (`free` by default, `none`; new games only).
+- Encore Mode with Sonic (partner Mighty, or Ray as `buddy`) plays by Encore's own rules. Other characters play its levels by Mania Mode's rules.
+- `music` 100 is Mania's own level (0.8 in the engine), as in the Android app. `sidekick` and `spindash` do not exist here: `set` returns false.
+- Saves: the game's `SaveData.bin` and `SaveDataEncore.bin`, plus `slots.json` (which Encore save a slot plays in).
+- Test: `CHROME=... NODE_PATH=<node_modules with puppeteer-core> node test/mania/test.js <part> <Data.rsdk> <out folder>`; parts: saves play level encore twice end skip.

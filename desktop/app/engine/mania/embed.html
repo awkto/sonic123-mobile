@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Sonic Mania's engine (sonicmania-mobile, RSDKv5) for one run. games/mania.js drives it through window.ManiaEngine. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sonic Mania</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  /* the engine sets the canvas' own CSS size: the page's wins */
+  #canvas { position: fixed; inset: 0; width: 100% !important; height: 100% !important; object-fit: contain; pointer-events: none; outline: none; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<script>
+'use strict';
+(() => {
+  // Input comes from the shell only. These listeners are the first on this window, so the engine's own (added later) never run;
+  // it also never learns that the window lost the focus (it would pause itself).
+  const stop = (e) => { e.stopImmediatePropagation(); };
+  for (const t of ['keydown', 'keyup', 'keypress', 'mousedown', 'mouseup', 'mousemove', 'wheel', 'touchstart', 'touchmove', 'touchend', 'touchcancel',
+    'pointerdown', 'pointerup', 'pointermove', 'gamepadconnected', 'gamepaddisconnected', 'blur', 'focus', 'visibilitychange'])
+    window.addEventListener(t, stop, true);
+  try { Object.defineProperty(navigator, 'getGamepads', { value: () => [], configurable: true }); } catch (e) {}
+  // the keyboard stays with the shell, also after a click into the frame
+  window.addEventListener('focusin', () => { if (parent !== window) parent.focus(); }, true);
+
+  const canvas = document.getElementById('canvas');
+  const log = []; // the engine's last lines, for the message when a start fails
+  const keep = (t) => { log.push(String(t)); if (log.length > 60) log.shift(); };
+  let ready, broken;
+  const runtime = new Promise((resolve, reject) => { ready = resolve; broken = reject; });
+  window.addEventListener('error', (e) => broken(new Error(e.message || 'the engine stopped')));
+
+  window.Module = {
+    canvas,
+    print: keep,
+    printErr: keep,
+    onAbort: (why) => { broken(new Error('the engine stopped: ' + why)); if (window.ManiaEngine.onAbort) window.ManiaEngine.onAbort(String(why)); },
+    onRuntimeInitialized: () => ready(),
+  };
+  const s = document.createElement('script');
+  s.src = 'RSDKv5U.js';
+  s.onerror = () => broken(new Error('RSDKv5U.js is missing next to embed.html'));
+  document.body.appendChild(s);
+
+  window.ManiaEngine = {
+    runtime, canvas, log, onAbort: null,
+    audio: () => (Module.SDL2 && Module.SDL2.audioContext) || null,
+  };
+})();
+</script>
+</body>
+</html>
