@@ -1,0 +1,7 @@
+node_modules/
+dist/
+app/art/
+app/data/
+app/engine/*/*
+!app/engine/*/embed.html
+!app/engine/*/embed.js
