@@ -1,0 +1,213 @@
+diff --git a/engine/RSDKv3/TFAndroid.cpp b/engine/RSDKv3/TFAndroid.cpp
+index 53d90bc..465efe2 100644
+--- a/engine/RSDKv3/TFAndroid.cpp
++++ b/engine/RSDKv3/TFAndroid.cpp
+@@ -43,6 +43,13 @@ static int tfTouchStep = 0; // what this engine step sees
+ void TF_TouchStep() { tfTouchStep = tfTouchMask.load() | tfTouchLatch.exchange(0) | TF_SkipInput(); }
+ int TF_TouchMask() { return tfTouchStep; }
+ int TF_TouchHeldRaw() { return tfTouchMask.load(); }
++#ifdef __EMSCRIPTEN__
++void TF_WebTouchSet(int mask) // the desktop app (TFDesktop.cpp): the held buttons, as nativeSetTouchPad on Android
++{
++    int old = tfTouchMask.exchange(mask);
++    tfTouchLatch.fetch_or(mask & ~old);
++}
++#endif
+ 
+ bool TF_TouchHeld(int input)
+ {
+diff --git a/engine/RSDKv3/TFDesktop.cpp b/engine/RSDKv3/TFDesktop.cpp
+new file mode 100644
+index 0000000..ddf279d
+--- /dev/null
++++ b/engine/RSDKv3/TFDesktop.cpp
+@@ -0,0 +1,159 @@
++#include "RetroEngine.hpp"
++
++// TimeFlash in the Sonic Classics desktop app: the engine's web build in an iframe of the app's window (desktop/app/games/cd.js there).
++// The app draws its own menus, pause screen and settings. It starts a run through the native front ([TimeFlash] NativeStart, TFFront.cpp)
++// with AppMenu=true and then drives the engine with the tf_desktop_* calls below. The page's JavaScript runs between two frames on the
++// engine's thread, so they act directly. Without AppMenu=true (TimeFlash's own web page) the hooks do nothing.
++//  - Start never opens the game's pause menu: the app decides when to pause (tf_desktop_pause parks the loop as the level map does)
++//  - where the native front would quit the engine, the loop parks for good and the page's Module.tfEnded(reason) is called
++
++#if !RETRO_USE_ORIGINAL_CODE && defined(__EMSCRIPTEN__)
++#include <emscripten.h>
++
++extern "C" int tf_map_pause(int on); // TFMap.cpp
++extern "C" int tf_map_in_stage();
++void TF_WebTouchSet(int mask); // TFAndroid.cpp
++void TF_WebNoticeOff();        // TimeFlash.cpp
++
++static bool dtEnded = false;
++
++bool TF_EmbedPause() { return tfAppMenuCfg; } // Start in a stage: nothing, the app has its own pause key
++
++bool TF_EmbedEnd(const char *why)
++{
++    if (!tfAppMenuCfg)
++        return false;
++    if (!dtEnded) {
++        dtEnded = true;
++        tf_map_pause(1);
++        printf("TF: desktop: %s\n", why);
++        EM_ASM({ if (Module.tfEnded) Module.tfEnded(UTF8ToString($0)); }, why);
++    }
++    return true;
++}
++
++void TF_EmbedFrame()
++{
++    if (!tfAppMenuCfg)
++        return;
++    if (Engine.gameMode == ENGINE_EXITGAME) { // the original menus' Quit
++        TF_EmbedEnd("quit");
++        return;
++    }
++    // a pause menu the scripts opened without asking the engine
++    if (Engine.gameMode == ENGINE_MAINGAME && stageMode == STAGEMODE_PAUSED && activeStageList != STAGELIST_PRESENTATION) {
++        Entity &m = objectEntityList[9];
++        if (m.type > 0 && (StrComp(typeNames[m.type], "PauseMenu") || StrComp(typeNames[m.type], "Pause Menu"))) {
++            m.type    = 0;
++            stageMode = STAGEMODE_NORMAL;
++            ResumeSound();
++        }
++    }
++}
++
++void TF_EmbedParkedFrame() {}
++
++// zone 0-6, act 1-3 and period (0 Present, 1 Past, 2 Good Future, 3 Bad Future) of a zone stage folder (R11A .. R83D)
++static bool DtStage(int *zone, int *act, int *period)
++{
++    const char *f = currentStageFolder;
++    if (f[0] != 'R' || f[1] < '1' || f[1] > '8' || f[1] == '2' || f[2] < '1' || f[2] > '3' || f[3] < 'A' || f[3] > 'D' || f[4])
++        return false;
++    *zone   = f[1] == '1' ? 0 : f[1] - '2';
++    *act    = f[2] - '0';
++    *period = f[3] - 'A';
++    return true;
++}
++
++extern "C" {
++// held buttons, TF_TOUCH_* bits
++EMSCRIPTEN_KEEPALIVE void tf_desktop_pad(int mask) { TF_WebTouchSet(mask); }
++
++EMSCRIPTEN_KEEPALIVE void tf_desktop_pause(int on)
++{
++    if (!dtEnded)
++        tf_map_pause(on ? 1 : 0);
++}
++
++// the act again, as the pause menu's Restart (Global/PauseMenu.txt PAUSEMENU_EXIT_LEVEL): costs a life. 0 = not possible now
++EMSCRIPTEN_KEEPALIVE int tf_desktop_restart()
++{
++    if (dtEnded || !tf_map_in_stage() || GetGlobalVariableByName("Player.Lives") < 2)
++        return 0;
++    SetGlobalVariableByName("LampPost.Check", 0);
++    SetGlobalVariableByName("Player.Lives", GetGlobalVariableByName("Player.Lives") - 1);
++    TF_TransCancel();
++    stageMode = STAGEMODE_LOAD;
++    return 1;
++}
++
++// the run is over (the app removes the page): the slot's play time into the sidecar, the loop stays parked
++EMSCRIPTEN_KEEPALIVE void tf_desktop_leave()
++{
++    if (!dtEnded)
++        TF_FrontLeave();
++    dtEnded = true;
++    tf_map_pause(1);
++}
++
++// live settings; 0 = not now (a save slot keeps its mode)
++EMSCRIPTEN_KEEPALIVE int tf_desktop_set(int what, int v)
++{
++    switch (what) {
++        case 0: TF_SetZoom(v, false); break;
++        case 1: TF_SetFastSpeed(v); break;
++        case 2: TF_SetSkipActEnd(v); break;
++        case 3: TF_TransSetPool((unsigned)v); break; // bit per TFTransStyle
++        case 4: TF_TransSetSpeed(v, false); break;
++        case 5: TF_SetSoundtrack(v); break;
++        case 6: TF_SetSpindash(v); break;
++        case 7: TF_SetCameraStyle(v, false); break;
++        case 8: TF_SetJumpSound(v); break;
++        case 9: TF_SetJumpVolume(v, false); break;
++        case 10:
++            if (TF_FrontSlotActive())
++                return 0;
++            TF_SetGameMode(v, false);
++            break;
++        default: return 0;
++    }
++    TF_WebNoticeOff();
++    return 1;
++}
++
++EMSCRIPTEN_KEEPALIVE int tf_desktop_info(int what)
++{
++    int zone = -1, act = 0, period = 0;
++    bool stage = DtStage(&zone, &act, &period);
++    switch (what) {
++        case 0: return tf_map_in_stage();
++        case 1: return activeStageList;
++        case 2: return stage ? zone : -1;
++        case 3: return stage ? act : 0;
++        case 4: return stage ? period : -1;
++        case 5: return playerListPos;
++        case 6: return GetGlobalVariableByName("Player.Lives");
++        case 7: return playerList[0].boundEntity ? playerList[0].boundEntity->values[0] : 0; // Player.Rings (Players/*.txt)
++        case 8: return TF_GetGlobal("SpecialStage.TimeStones");
++        case 9: return tfGameMode;
++        case 10: return TF_GetGlobal("Transporter_Destroyed");
++        case 11: return TF_GetGlobal("MetalSonic_Destroyed");
++        case 12: return tfMapPaused ? 1 : 0;
++        case 13: return TF_FrontSlotActive() ? 1 : 0;
++        case 14: return GetGlobalVariableByName("Player.Score");
++        case 15: return TF_TransActive() ? 1 : 0;
++        case 16: return playerList[0].XPos >> 16;
++        // tests: what the settings are now
++        case 20: return (int)(tfTransRandom ? tfTransPool : 1u << tfTransStyle);
++        case 21: return tfTransSpeed;
++        case 22: return tfSoundtrack;
++        case 23: return controlMode;
++        case 24: return tfCameraStyle;
++        case 25: return tfJumpSound;
++        case 26: return tfFFSpeed;
++        case 27: return Engine.masterPaused;
++        default: return -1;
++    }
++}
++}
++#endif
+diff --git a/engine/RSDKv3/TimeFlash.cpp b/engine/RSDKv3/TimeFlash.cpp
+index 40e87a9..c17974c 100644
+--- a/engine/RSDKv3/TimeFlash.cpp
++++ b/engine/RSDKv3/TimeFlash.cpp
+@@ -2850,6 +2850,7 @@ void TF_RestartAt(int c, int s)
+ }
+ 
+ #ifdef __EMSCRIPTEN__
++void TF_WebNoticeOff() { tfNoticeTimer = 0; } // the desktop app shows its own settings, no "SOUNDTRACK: US" over the game (TFDesktop.cpp)
+ // ---- web: settings the page sets by direct calls (the page's JavaScript runs between two frames, on the engine's thread). Unlike
+ // Module.tfReq, which holds one request per frame, several of them can change at once (a volume slider sends many). ----
+ extern "C" {
+diff --git a/engine/platforms/Emscripten.cmake b/engine/platforms/Emscripten.cmake
+index b9014c8..4958990 100644
+--- a/engine/platforms/Emscripten.cmake
++++ b/engine/platforms/Emscripten.cmake
+@@ -5,6 +5,13 @@
+ 
+ add_executable(${TF_TARGET} ${RETRO_FILES} platforms/web/theoraplay_stub.c)
+ 
++# The desktop app's bridge (TF_Embed* hooks and tf_desktop_* exports). It does nothing unless settings.ini has AppMenu=true, which
++# the web page does not write.
++if(NOT TF_EXTRA_SOURCES)
++    target_sources(${TF_TARGET} PRIVATE RSDKv3/TFDesktop.cpp)
++    target_compile_definitions(${TF_TARGET} PRIVATE TF_EMBED_HOOKS=1)
++endif()
++
+ target_include_directories(${TF_TARGET} PRIVATE platforms/web)
+ 
+ set(TF_WEB_PORTS -sUSE_SDL=2 -sUSE_OGG=1 -sUSE_VORBIS=1)

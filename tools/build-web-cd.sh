@@ -3,6 +3,7 @@
 # Build the WebAssembly version of Sonic CD (TimeFlash, RSDKv3) into dist-web-cd/ (static files, no game data): the pinned
 # engines/timeflash commit with engines/timeflash-patches/ applied, in a copy (the submodule's working tree is not touched).
 # The page downloads Data.rsdk from next to index.html; BUNDLED=0 makes the bring-your-own-file page instead.
+# DESKTOP=1 also puts the engine files next to desktop/app/engine/cd/embed.html, for the desktop app (the same build).
 # Env: EMSDK_VERSION, EMSDK_DIR (TimeFlash's tools/build-wasm.sh installs emsdk there when it is missing), OUT, TF_VERSION (shown on
 # the page), TIMEFLASH_GIT (a TimeFlash clone to export the pin from; default the submodule).
 set -euo pipefail
@@ -22,3 +23,8 @@ export TF_VERSION="${TF_VERSION:-$(git -C "$TF" describe --tags --always "$PIN")
 rm -rf "$OUT"; cp -r "$B/dist/web" "$OUT"
 [ "${BUNDLED:-1}" = 0 ] || sed -i 's/bundled: false/bundled: true, dataUrl: "Data.rsdk"/' "$OUT/config.js"
 echo "OK: $OUT ($(du -sh "$OUT" | cut -f1))"
+if [ "${DESKTOP:-0}" = 1 ]; then
+  D="$ROOT/desktop/app/engine/cd"
+  cp "$OUT"/RSDKv3.{js,wasm,data} "$OUT/tfmap.js" "$OUT/object-groups.json" "$OUT/LICENSE.md" "$OUT/THIRD-PARTY-NOTICES.txt" "$D/"
+  echo "OK: $D"
+fi
