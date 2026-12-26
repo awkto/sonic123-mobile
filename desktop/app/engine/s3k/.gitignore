@@ -1,0 +1,4 @@
+# engine build output (desktop/build-s3k.sh)
+*
+!.gitignore
+!embed.html

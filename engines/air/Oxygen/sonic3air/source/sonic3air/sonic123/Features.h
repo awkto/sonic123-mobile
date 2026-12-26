@@ -64,6 +64,11 @@ namespace sonic123
 		std::atomic<int> mRequestedSoundVolume { -1 };	// #60: 0..100, A.I.R.'s Sound volume option (Audio.SoundVolume)
 		int mArgMusicVolume = -1, mArgSoundVolume = -1;	// #60: -s123musicvol= / -s123sfxvol= (this run only, not saved)
 		int mArgSkipWaiting = -1;					// #70: -s123skip= (this run only, not saved)
+	#if defined(PLATFORM_WEB)
+		bool mDesktopApp = false;					// Runs inside the desktop app (DesktopEmbed.cpp)
+		int mCutsceneSkipMode = -1;					// Desktop app (DesktopEmbed.cpp): skippable cutscenes apart from mSkipWaiting, -1 = the same
+		int mFillAspect = 0;						// Desktop app: level width follows the window (width / height in permille), 0 = off
+	#endif
 		int mArgJumpVolume = -1;					// #48: -s123jumpvol= (this run only, not saved)
 		std::atomic<int> mSkipRequest { 0 };		// On-screen Skip button pressed (#24), taken by the scripts
 		int mSkippableFrames = 0;					// > 0 while a skippable wait runs (set by the scripts each frame)	// SHAPE_WIDE / SHAPE_4_3 (not saved: the platform layer sets it)
@@ -95,6 +100,7 @@ namespace sonic123
 		// #70: upstream's skippable cutscenes (Game::isInSkippableCutscene), called by Game each simulation frame while one runs:
 		// true when they should run fast now: skip setting "automatic", or "on button press" and the on-screen Skip was pressed
 		bool wantsCutsceneSkip();
+		int getCutsceneSkipMode() const;
 
 	private:
 		void updateInput();

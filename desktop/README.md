@@ -24,6 +24,7 @@ Classic scripts, no framework, no build step. Same origin everywhere, so the she
 - `await Host.read(game, name)` -> `Uint8Array` or `null`; `await Host.write(game, name, bytes)`; `await Host.remove(game, name)`; `await Host.list(game)`.
   Save files and settings, by the engine's own file names. Electron: real files in `<userData>/saves/<game>/`, written to a temporary file and renamed. Browser: IndexedDB.
 - `Host.dataUrl(game)` -> URL of the player's game data file; `await Host.hasData(game)`.
+  Optional second argument, a further file in the same folder: `await Host.hasData('s3k', 'audioremaster.bin')`, `Host.dataUrl('s3k', 'audioremaster.bin')` (A.I.R.'s remastered soundtrack, never bundled).
 - `Host.setFullscreen(on)`, `Host.isFullscreen()`, `Host.quit()`.
 
 ### Game adapter (`Desktop.games[id]`)

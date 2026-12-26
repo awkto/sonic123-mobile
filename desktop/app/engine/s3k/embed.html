@@ -1,0 +1,189 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Sonic 3 A.I.R. inside the desktop app: only the picture. app/games/s3k.js drives it through window.S3kEmbed. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sonic 3 A.I.R.</title>
+<style>
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+#canvas { position: absolute; inset: 0; margin: auto; display: block; outline: 0; background: #000; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="-1"></canvas>
+<script>
+(function () {
+  'use strict';
+  var canvas = document.getElementById('canvas');
+  var frozen = false, resizePending = false, mapView = null, dead = false, original = false;
+  var hooks = { progress: function () {}, failed: function () {}, exited: function () {}, saved: function () {} };
+
+  // ---- keep the engine's own input away from it (registered before the engine's listeners, so these run first)
+  function mine(e) { return mapView && e.type !== 'blur' && e.type !== 'focus'; }
+  ['keydown', 'keyup', 'keypress', 'mousedown', 'mouseup', 'mousemove', 'mouseenter', 'mouseleave', 'wheel', 'touchstart', 'touchmove', 'touchend', 'touchcancel',
+    'pointerdown', 'pointerup', 'pointermove', 'pointerlockchange', 'gamepadconnected', 'gamepaddisconnected', 'contextmenu',
+    'focus', 'blur', 'visibilitychange', 'webkitvisibilitychange', 'pagehide', 'beforeunload'].forEach(function (t) {
+    function stop(e) {
+      if (mine(e)) return;
+      if (t === 'mousedown' || t === 'contextmenu') e.preventDefault();    // a click does not take the keyboard from the app
+      e.stopImmediatePropagation();
+    }
+    window.addEventListener(t, stop, { capture: true, passive: false });
+    if (/visibility|pointerlock/.test(t)) document.addEventListener(t, stop, { capture: true });
+  });
+  // while the game is frozen a new size would clear the picture: the engine hears about it when it goes on
+  window.addEventListener('resize', function (e) {
+    layout();
+    if (frozen) { resizePending = true; e.stopImmediatePropagation(); }
+  }, true);
+  canvas.focus = function () {};
+  var realPads = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : null;
+  Object.defineProperty(navigator, 'getGamepads', { value: function () { return mapView && realPads ? realPads() : []; } });
+
+  // ---- sound: remember the context, to suspend it with the game
+  var contexts = [];
+  ['AudioContext', 'webkitAudioContext'].forEach(function (n) {
+    var C = window[n];
+    if (!C) return;
+    window[n] = function (o) { var c = o ? new C(o) : new C(); contexts.push(c); return c; };
+    window[n].prototype = C.prototype;
+  });
+  function sound(on) { contexts.forEach(function (c) { if (c.state !== 'closed') (on ? c.resume() : c.suspend()).catch(function () {}); }); }
+
+  // ---- picture: keep the last frame readable (screenshots, the picture behind the pause menu)
+  var getContext = canvas.getContext;
+  canvas.getContext = function (type, attrs) {
+    return getContext.call(canvas, type, /webgl/.test(type) ? Object.assign({}, attrs, { preserveDrawingBuffer: true }) : attrs);
+  };
+  canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); if (!dead) fail('The graphics driver stopped the game.'); });
+  function layout() {
+    canvas.style.width = innerWidth + 'px';
+    canvas.style.height = innerHeight + 'px';
+  }
+
+  function fail(message) { if (dead) return; dead = true; hooks.failed(message); }
+
+  // ---- engine files
+  var ready, isReady = new Promise(function (r) { ready = r; }), deps = 0;
+  window.Module = {
+    canvas: canvas,
+    noInitialRun: true,
+    noExitRuntime: true,                                                // a stopped main loop (pause) is not the end of the program
+    print: function () {},
+    printErr: function () { console.warn(Array.prototype.join.call(arguments, ' ')); },
+    onExit: function () { hooks.exited(); },
+    onAbort: function (what) { fail('The game stopped: ' + what); },
+    preRun: function () {
+      Module.calledRun = true;                                          // (the data loader wants to know that it may start)
+      script('loader.js');
+    },
+    setStatus: function (t) {
+      var m = /\((\d+(?:\.\d+)?)\/(\d+)\)/.exec(t || '');
+      if (m) hooks.progress(m[1] / m[2] * 0.6, 'Loading the game');
+    },
+    monitorRunDependencies: function (left) {
+      deps = Math.max(deps, left);
+      if (!left && window.FS && FS.analyzePath('/sonic3air/config.json', true).exists) ready();
+    }
+  };
+  function script(src) {
+    var s = document.createElement('script');
+    s.src = src;
+    s.onerror = function () { fail('The engine file ' + src + ' is missing from this build.'); };
+    document.body.appendChild(s);
+  }
+  window.addEventListener('error', function (e) { if (e.message && !dead) fail('The game stopped: ' + e.message); });
+
+  async function download(url, from, to, text) {
+    var r = await fetch(url);
+    if (!r.ok) return null;
+    var total = +r.headers.get('Content-Length'), reader = r.body.getReader(), parts = [], size = 0;
+    for (;;) {
+      var c = await reader.read();
+      if (c.done) break;
+      parts.push(c.value); size += c.value.length;
+      if (total) hooks.progress(from + (to - from) * Math.min(1, size / total), text);
+    }
+    var data = new Uint8Array(size), at = 0;
+    parts.forEach(function (p) { data.set(p, at); at += p.length; });
+    return data;
+  }
+
+  var SD = '/sonic3air/savedata/', SLOTS = SD + 'sonic123/';
+  window.S3kEmbed = {
+    canvas: canvas,
+    /** o: {args, rom: url, remaster: url or null, files: {name: bytes} (slot files), original, hooks} */
+    start: async function (o) {
+      hooks = Object.assign(hooks, o.hooks);
+      original = !!o.original;
+      layout();
+      script('sonic3air_web.js');
+      await Promise.race([isReady, new Promise(function (_, no) { var f = hooks.failed; hooks.failed = function (m) { f(m); no(new Error(m)); }; })]);
+      var rom = await download(o.rom, 0.6, o.remaster ? 0.65 : 0.95, 'Loading the game data');
+      // 4 MB and serial MK-1563 (Sonic & Knuckles) in the header, as the web page checks it
+      if (!rom || rom.length !== 4194304 || String.fromCharCode(rom[0x186], rom[0x187], rom[0x188], rom[0x189]) !== '1563') throw new Error('Sonic_Knuckles_wSonic3.bin is missing or is not the Sonic 3 & Knuckles ROM.');
+      FS.mkdir(SD); FS.mkdir('/sonic3air/___internal'); FS.mkdir(SLOTS);
+      FS.writeFile(SD + 'Sonic_Knuckles_wSonic3.bin', rom);
+      if (o.remaster) {
+        var music = await download(o.remaster, 0.65, 0.95, 'Loading the remastered soundtrack').catch(function () { return null; });
+        if (music && isPackage(music)) FS.writeFile('/sonic3air/data/audioremaster.bin', music, { canOwn: true });
+        else if (music) console.warn('audioremaster.bin is not a Sonic 3 A.I.R. package: left out');
+      }
+      Object.keys(o.files).forEach(function (n) { FS.writeFile(SLOTS + n, o.files[n]); });
+      // the engine asks for this after each file it writes; there is no IDBFS here
+      FS.syncfs = function (populate, done) { if (typeof populate === 'function') done = populate; hooks.saved(); if (done) done(null); };
+      FS.chdir('/sonic3air');
+      callMain(o.args);
+      if (!Module._sonic123_embedStart()) throw new Error('The game did not start.');
+      hooks.progress(1, '');
+      sound(true);
+    },
+    call: function (name) { return Module['_sonic123_' + name].apply(null, Array.prototype.slice.call(arguments, 1)); },
+    /** a slot file as it is now, or null */
+    read: function (name) { return window.FS && FS.analyzePath(SLOTS + name, true).exists ? FS.readFile(SLOTS + name) : null; },
+    freeze: function (on) {
+      if (on === frozen || dead) return;
+      frozen = on;
+      Module._sonic123_embedFreeze(on ? 1 : 0);
+      sound(!on);
+      if (!on && resizePending) { resizePending = false; window.dispatchEvent(new Event('resize')); }
+    },
+    wakeSound: function () { if (!frozen) contexts.forEach(function (c) { if (c.state === 'suspended') c.resume().catch(function () {}); }); },
+    openMap: function (closed) {
+      if (mapView || !window.S3MapView) return false;
+      mapView = new S3MapView({ M: Module, onClose: function () { mapView = null; closed(); } });
+      mapView.root.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      mapView.open().catch(function (e) { console.warn('map: ' + e); if (mapView) mapView.close(); });
+      return true;
+    },
+    closeMap: function () { if (mapView) mapView.close(); },
+    mapOpen: function () { return !!mapView; },
+    /** the end: nothing of the engine runs or makes a sound after this */
+    end: async function () {
+      if (mapView) mapView.close();
+      if (!dead && !frozen) try { Module._sonic123_embedFreeze(1); } catch (e) { /* it had stopped */ }
+      dead = frozen = true;
+      // (a script processor that is still connected, or a context that is still closing, would keep the whole page alive)
+      var node = Module.SDL2 && Module.SDL2.audio && Module.SDL2.audio.scriptProcessorNode;
+      if (node) { node.onaudioprocess = null; node.disconnect(); Module.SDL2.audio = undefined; }
+      var closing = Promise.all(contexts.map(function (c) { return c.state === 'closed' ? 0 : c.close().catch(function () {}); }));
+      var gl = window.GL && GL.currentContext && GL.currentContext.GLctx, x = gl && gl.getExtension('WEBGL_lose_context');
+      if (x) x.loseContext();
+      await Promise.race([closing, new Promise(function (r) { setTimeout(r, 500); })]);
+      contexts = [];
+    }
+  };
+  // the map: keys as in the web page
+  window.addEventListener('keydown', function (e) {
+    if (!mapView) return;
+    if (e.key === 'm' || e.key === 'M' || e.key === 'Escape') { if (!e.repeat) mapView.close(); } else mapView.key(e);
+    e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
+  function isPackage(b) { return b.length > 1e6 && String.fromCharCode(b[0], b[1], b[2], b[3]) === PACKAGE; }
+  var PACKAGE = 'OPCK';
+})();
+</script>
+<script src="s3map.js"></script>
+</body>
+</html>
