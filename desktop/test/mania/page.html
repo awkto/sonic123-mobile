@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Test page of the Mania adapter: a stub of Host (saves in memory, ?data= the player's Data.rsdk) and a bare window for one run at a time. -->
+<html lang="en"><head><meta charset="utf-8"><title>Mania adapter test</title><base href="../../app/">
+<style>html,body{margin:0;height:100%;background:#222}#stage,#stage iframe{position:fixed;inset:0;width:100%;height:100%;border:0}</style></head>
+<body><div id="stage"></div>
+<script>
+'use strict';
+const files = new Map(), writes = [];
+window.Host = {
+  async read(g, n) { return files.has(n) ? files.get(n).slice() : null; },
+  async write(g, n, b) { await new Promise((r) => setTimeout(r, 20)); files.set(n, new Uint8Array(b)); writes.push([Math.round(performance.now()), n, b.length]); },
+  async remove(g, n) { files.delete(n); },
+  async list() { return [...files.keys()]; },
+  dataUrl: () => new URLSearchParams(location.search).get('data') || '/data/Data.rsdk',
+  async hasData() { return true; },
+};
+window.T = { files, writes, run: null, ended: null, failed: null, progress: [],
+  async start(what, options) {
+    T.ended = T.failed = null; T.progress = [];
+    const f = document.createElement('iframe');
+    document.getElementById('stage').replaceChildren(f);
+    T.frame = f;
+    T.run = await Desktop.games.mania.start(f, what, options, { progress: (p, t) => T.progress.push([p, t]), ended: (r) => { T.ended = r; }, failed: (m) => { T.failed = m; } });
+  },
+  async stop() { await T.run.stop(); T.frame.remove(); T.frame = T.run = null; },
+  raw: () => { const M = T.frame.contentWindow.Module; return JSON.parse(M.UTF8ToString(M._web_host_state())); },
+};
+</script>
+<script src="games/mania.js"></script>
+</body></html>
