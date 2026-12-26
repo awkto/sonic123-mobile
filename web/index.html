@@ -34,14 +34,18 @@
   table { border-collapse:collapse; width:100%; } td { padding:2px 0; } td:first-child { white-space:nowrap; padding-right:12px; }
   small { color:var(--mute); }
   /* #6 #7 #8 gameplay options */
-  #opts { display:flex; gap:8px 14px; align-items:center; flex-wrap:wrap; margin: 10px 0 0; color:var(--mute); font-size:14px; }
-  #opts select { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:5px 8px; font:inherit; }
+  .opts { display:flex; gap:8px 14px; align-items:center; flex-wrap:wrap; margin: 10px 0 0; color:var(--mute); font-size:14px; }
+  .opts [hidden] { display:none; }
+  .opts select { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:5px 8px; font:inherit; }
   #opts button { padding:6px 14px; font-weight:600; background:var(--panel); color:var(--ink); border:1px solid var(--line); user-select:none; touch-action:none; }
   #opts button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
   #opts button.toggled { box-shadow:0 0 0 2px var(--accent) inset; } /* #34: fast-forward kept on by F / gamepad R3 */
-  #opts label { display:flex; gap:6px; align-items:center; }
+  .opts label { display:flex; gap:6px; align-items:center; }
   #opts a { color:var(--mute); }
   #opts button.wait { opacity:.55; } /* #12: swapping is not possible right now (title card, act end, tube, ...) */
+  #zoom.held { opacity:.55; } /* #121: a boss act holds the view at the default; the choice shows again after it */
+  .opts input[type=range] { width:110px; accent-color:var(--accent); }
+  .opts output { min-width:2.6em; font-variant-numeric:tabular-nums; }
 </style>
 </head>
 <body>
@@ -75,7 +79,7 @@
       <div id="err"></div>
     </div>
   </div>
-  <div id="opts">
+  <div id="opts" class="opts">
     <button id="ff-hold" title="Fast-forward while held (Tab, gamepad R1; F / gamepad R3 toggle it)">&#9193; Fast-forward</button>
     <label>Speed <select id="ff-speed"><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option></select></label>
     <label>Zoom <select id="zoom" title="Zoom out in zones (V, gamepad L1)"><option value="0">Default</option><option value="1">1.25x</option><option value="2">1.5x</option></select></label>
@@ -86,6 +90,20 @@
     <button id="swapbtn" hidden title="Sonic &amp; Tails: swap who you control (T, gamepad Y)">&#8644; Swap</button>
     <label id="sidekick-opt">Sonic when you play Tails <select id="sidekick" title="What Sonic does while you control Tails">
       <option value="0">Follows you (AI)</option><option value="1">Stands still</option></select></label>
+  </div>
+  <div id="opts2" class="opts">
+    <label>Allow zoom out in boss fights <select id="bosszoom" title="Zooming out during boss fights can break arenas or camera locks">
+      <option value="0">Off</option><option value="1">On</option></select></label>
+    <label id="spindash-opt" hidden>Spin dash <select id="spindash" title="Off: the original 1991 moves">
+      <option value="1">On</option><option value="0">Off</option></select></label>
+    <label id="flightassist-opt" hidden>Sidekick flight assist <select id="flightassist" title="Tails lifts you when he follows (Sonic &amp; Tails)">
+      <option value="1">On</option><option value="0">Off</option></select></label>
+    <label>Flight cancel <select id="flightcancel" title="Down + Jump while Tails flies drops him out of flight">
+      <option value="0">Off</option><option value="1">On</option></select></label>
+    <label>Music volume <input id="musicvol" type="range" min="0" max="100" step="5"><output id="musicvol-out"></output></label>
+    <label>SFX volume <input id="sfxvol" type="range" min="0" max="100" step="5"><output id="sfxvol-out"></output></label>
+    <label>Jump volume <select id="jumpvol" title="How loud the jump sound is, against everything else">
+      <option value="100">100</option><option value="50">50</option><option value="20">20</option></select></label>
   </div>
 
   <div class="legend">
@@ -270,6 +288,43 @@
   $("ff-speed").onchange = function () { OPT.speed = +this.value; optSet("ffspeed", OPT.speed); engineCall("s123_set_ff_speed", OPT.speed); $("canvas").focus(); };
   $("zoom").onchange = function () { OPT.zoom = +this.value; optSet("zoom", OPT.zoom); engineCall("s123_set_zoom", OPT.zoom); $("canvas").focus(); };
   $("skip").onchange = function () { OPT.skip = +this.value; optSet("skip", OPT.skip); engineCall("s123_set_skip_mode", OPT.skip); $("canvas").focus(); };
+  // #121: the app's other gameplay options. set = the player chose a value here (or in the address). Until then the volumes and
+  // Sonic 1's spin dash stay what the game's own options menu saved, and the page shows that value (readBack).
+  var XOPT = {
+    bosszoom:     { def: 0, max: 1, call: "s123_set_boss_zoom", arg: "s123bosszoom=" },
+    flightcancel: { def: 0, max: 1, call: "s123_set_flight_cancel", arg: "s123flightcancel=" },
+    flightassist: { def: 1, max: 1, call: "s123_set_no_flight_assist", arg: "s123noflightassist=", invert: true, only: "s2" },
+    spindash:     { def: 1, max: 1, call: "s123_set_spindash", arg: "s123spindash=", only: "s1",
+                    game: function () { return Module._s123_sidekick_info(26); } }, // the game's save RAM value
+    jumpvol:      { def: 100, max: 100, call: "s123_set_jump_volume", arg: "s123jumpvol=" },
+    musicvol:     { def: 100, max: 100, call: "s123_set_music_volume", arg: "s123musicvol=", game: function () { return Module._s123_music_volume(); } },
+    sfxvol:       { def: 100, max: 100, call: "s123_set_sfx_volume", arg: "s123sfxvol=", game: function () { return Module._s123_sfx_volume(); } }
+  };
+  Object.keys(XOPT).forEach(function (k) {
+    var o = XOPT[k], el = $(k);
+    if (o.only && o.only !== GAME) return;
+    if ($(k + "-opt")) $(k + "-opt").hidden = false;
+    var stored = optGet(k, -1, o.max);
+    o.set = stored >= 0;
+    o.show = function (v) {
+      el.value = String(v);
+      if (el.selectedIndex === -1) { v = o.def; el.value = String(v); } // not one of the choices
+      o.v = v;
+      if ($(k + "-out")) $(k + "-out").textContent = v + "%";
+    };
+    o.show(o.set ? stored : o.def);
+    o.engine = function () { return o.invert ? 1 - o.v : o.v; };
+    el.oninput = function () { o.show(+this.value); o.set = true; optSet(k, o.v); engineCall(o.call, o.engine()); };
+    el.onchange = function () { this.oninput(); $("canvas").focus(); };
+  });
+  // the engine arguments of these options: what the player chose, and the rest where the engine's own default is another one
+  function optArgs() {
+    return Object.keys(XOPT).filter(function (k) { return XOPT[k].engine && (XOPT[k].set || !XOPT[k].game); })
+      .map(function (k) { return XOPT[k].arg + XOPT[k].engine(); });
+  }
+  function readBack() {
+    Object.keys(XOPT).forEach(function (k) { var o = XOPT[k]; if (o.game && o.engine && !o.set && document.activeElement !== $(k)) o.show(o.game()); });
+  }
   var hold = $("ff-hold");
   function holdOn(e) { e.preventDefault(); hold.classList.add("on"); engineCall("s123_set_ff_held", 1); }
   function holdOff() { if (hold.classList.contains("on")) { hold.classList.remove("on"); engineCall("s123_set_ff_held", 0); $("canvas").focus(); } }
@@ -284,6 +339,7 @@
     hold.classList.toggle("toggled", (s & 2) !== 0);
     var z = (s >> 8) & 15;
     if (+$("zoom").value !== z) { $("zoom").value = String(z); OPT.zoom = z; optSet("zoom", z); }
+    $("zoom").classList.toggle("held", (s & (1 << 18)) !== 0); // S123_STATE_ZOOM_LOCKED
     var sw = $("swapbtn"); // #12: bit 5 available, 6 ready now, 7 you play Tails
     sw.hidden = !(s & 32);
     sw.className = (s & 128 ? "on" : "") + (s & 64 ? "" : " wait");
@@ -338,7 +394,8 @@
     window.__s123Started = true;
     saveLoop();
     // ?arg=... adds engine arguments (test aids, e.g. arg=s123warp=SignPost:16:0, see S123Features.cpp)
-    Module.callMain((qStage >= 0 ? ["s123stage=" + qStage, "s123player=" + qPlayer] : []).concat(qs.getAll("arg")));
+    Module.callMain((qStage >= 0 ? ["s123stage=" + qStage, "s123player=" + qPlayer] : []).concat(optArgs(), qs.getAll("arg")));
+    setInterval(readBack, 1000);
   }
 
   // copy save files to IndexedDB whenever the game writes them
