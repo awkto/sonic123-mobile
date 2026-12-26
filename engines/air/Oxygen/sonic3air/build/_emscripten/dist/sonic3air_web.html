@@ -135,12 +135,13 @@ input[type="file"] {display: none;}
 #qs.idle:not(.open){opacity:0;}
 #qs > button{background:rgba(40,40,40,0.6);color:#ccc;border:1px solid #555;border-radius:4px;padding:2px 8px;cursor:pointer;font-size:12px;opacity:0.5;}
 #qs > button:hover{opacity:1;}
-#qs form{display:none;margin-top:4px;background:rgba(20,20,20,0.92);border:1px solid #555;border-radius:6px;padding:8px;}
+#qs form{display:none;margin-top:4px;background:rgba(20,20,20,0.92);border:1px solid #555;border-radius:6px;padding:8px;max-height:calc(100vh - 60px);overflow-y:auto;}
 #qs.open form{display:block;}
 #qs select,#qs form button{font-size:13px;margin:2px;}
 /* sonic123: fast-forward / skip options in the same corner menu */
 #qs .s123opts{margin-top:6px;border-top:1px solid #444;padding-top:6px;}
 #qs .s123opts label{display:block;margin:2px 0;}
+#qs .s123opts input[type=range]{width:110px;vertical-align:middle;margin:0 4px;}
 #qs .s123opts button.on{background:#2a6;color:#fff;}
 #qs .s123hint{font-size:11px;color:#999;margin-top:4px;}
 /* sonic123: level map button (#10), next to the corner menu */
@@ -157,6 +158,7 @@ input[type="file"] {display: none;}
     //Feel free to use it as an example of how to interact with emscripten WebAssembly builds for other projects.
 var hasRemasteredAudio = false;
 function startGame(){
+	sonic123ApplyOptions();	// sonic123: the stored gameplay options (#121)
 	callMain(sonic123QuickStartArgs());	// sonic123: -stage= / -char= from the URL
 	
 	//Resize canvas AFTER it starts, because it needs an inital size to work properly.
@@ -298,13 +300,14 @@ function sonic123SetupQuickStart(){
 	// Keep keyboard input for the game after using the selector
 	form.addEventListener('keydown', function(e){ e.stopPropagation(); });
 	sonic123SetupOptions(form);
+	sonic123SetupMoreOptions(form);
 	// Fade out while the mouse is idle, so nothing sits on top of the game
 	var qs = document.getElementById('qs'), idleTimer = null;
 	function wake(){ qs.classList.remove('idle'); clearTimeout(idleTimer); idleTimer = setTimeout(function(){ qs.classList.add('idle'); }, 3000); }
 	document.addEventListener('mousemove', wake);
 	wake();
 }
-// sonic123: fast-forward (#6) and skip end-of-level waiting (#8); no zoom (#22, docs/air.md). The engine side is
+// sonic123: fast-forward (#6) and skip end-of-level waiting (#8). The engine side is
 // sonic3air/sonic123/Features.cpp; these call its C entry points. Keys in the game: F or Tab (hold) =
 // fast-forward, Shift+F = toggle; gamepad: R (hold) = fast-forward, L = toggle.
 function sonic123Call(name, args){
@@ -355,6 +358,57 @@ function sonic123SetupOptions(form){
 		swap.innerHTML = (st & 4) ? '&#8644; Sonic' : '&#8644; Tails';
 		if(document.activeElement !== sidekick) sidekick.value = (st & 16) ? '1' : '0';
 	}, 250);
+}
+// sonic123 (#121): the app's other gameplay options. Zoom, the boss rule and the two flight rules are this page's (localStorage); the
+// volumes are saved by the engine (settings.json, as fast-forward, skip and sidekick), so the page only shows and changes them.
+var SONIC123_OPTIONS = {		// default, engine call, value for it
+	zoom:         { def: 0, call: 'sonic123_setZoom', value: function(v){ return v ? 125 : 100; } },
+	bosszoom:     { def: 0, call: 'sonic123_setBossZoom', value: function(v){ return v; } },
+	flightassist: { def: 1, call: 'sonic123_setNoFlightAssist', value: function(v){ return 1 - v; } },
+	flightcancel: { def: 1, call: 'sonic123_setFlightCancel', value: function(v){ return v; } }
+};
+// 100% is what A.I.R. does on its own: its music and sound volume options start at 80
+var SONIC123_AIR_VOLUME = 80;
+function sonic123GetOption(name){
+	var v = sonic123Params.get(name);		// ?zoom=1 and the like, this visit only
+	if(v === null) try{ v = localStorage.getItem('s123.air.' + name); }catch(e){}
+	return (v === '0' || v === '1') ? +v : SONIC123_OPTIONS[name].def;
+}
+function sonic123ApplyOption(name, v){ sonic123Call(SONIC123_OPTIONS[name].call, [SONIC123_OPTIONS[name].value(v)]); }
+function sonic123ApplyOptions(){
+	for(var name in SONIC123_OPTIONS) sonic123ApplyOption(name, sonic123GetOption(name));
+}
+function sonic123SetupMoreOptions(form){
+	Object.keys(SONIC123_OPTIONS).forEach(function(name){
+		var el = form.elements[name];
+		el.value = String(sonic123GetOption(name));
+		el.onchange = function(){
+			try{ localStorage.setItem('s123.air.' + name, el.value); }catch(e){}
+			sonic123ApplyOption(name, +el.value);
+		};
+	});
+	function volume(name, set, get){
+		var el = form.elements[name], out = el.nextElementSibling, moved = 0;
+		function show(){ out.textContent = el.value + '%'; }
+		el.oninput = function(){ moved = Date.now(); show(); sonic123Call(set, [Math.round(+el.value * SONIC123_AIR_VOLUME / 100)]); };
+		return function(){
+			var v = sonic123Call(get);
+			if(v === null || Date.now() - moved < 1000) return;		// (while dragging the slider leads)
+			el.value = String(Math.min(100, Math.round(v * 100 / SONIC123_AIR_VOLUME))); show();
+		};
+	}
+	var music = volume('musicvol', 'sonic123_setMusicVolume', 'sonic123_getMusicVolume');
+	var sfx = volume('sfxvol', 'sonic123_setSoundVolume', 'sonic123_getSoundVolume');
+	var jump = form.elements['jumpvol'];
+	jump.onchange = function(){ sonic123Call('sonic123_setJumpVolume', [+jump.value]); };
+	setInterval(function(){
+		var st = sonic123Call('sonic123_getState');
+		// (the engine has its settings once a game frame has run: state 0 before)
+		if(!st || !document.getElementById('qs').classList.contains('open')) return;
+		music(); sfx();
+		if(document.activeElement !== jump) jump.value = String(sonic123Call('sonic123_getJumpVolume'));
+		form.elements['zoom'].style.opacity = (st & 0x40) ? 0.5 : 1;		// a boss act holds the view at normal
+	}, 500);
 }
 // sonic123: level map (#10). The Map button, M or the gamepad's Select button open it in a level: the game pauses
 // and s3map.js shows the whole act (engine side: sonic3air/sonic123/Map.cpp). M, Esc, the X button or gamepad B /
@@ -687,6 +741,13 @@ function fileManagerExportFile(filePath){
 			speed <select name="ffspeed"><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option></select></label>
 		<label>Skip level end waits <select name="skip"><option value="0">Off</option><option value="1">On button press</option><option value="2">Automatic</option></select></label>
 		<label>Sonic when you play Tails <select name="sidekick"><option value="0">Follows you</option><option value="1">Stands still</option></select></label>
+		<label>Zoom <select name="zoom" title="Out 1 shows 1.25x of the level"><option value="0">Normal</option><option value="1">Out 1 (1.25x)</option></select></label>
+		<label>Allow zoom out in boss fights <select name="bosszoom" title="Zooming out during boss fights can break arenas or camera locks"><option value="0">Off</option><option value="1">On</option></select></label>
+		<label>Sidekick flight assist <select name="flightassist" title="Tails lifts you when he follows"><option value="1">On</option><option value="0">Off</option></select></label>
+		<label>Flight cancel <select name="flightcancel" title="Down + Jump while Tails flies drops him out of flight"><option value="0">Off</option><option value="1">On</option></select></label>
+		<label>Music volume <input type="range" name="musicvol" min="0" max="100" step="5"><output></output></label>
+		<label>SFX volume <input type="range" name="sfxvol" min="0" max="100" step="5"><output></output></label>
+		<label>Jump volume <select name="jumpvol" title="How loud the jump sound is, against everything else"><option value="100">100</option><option value="50">50</option><option value="20">20</option></select></label>
 		<div class="s123hint">Keys: F / Tab hold = fast-forward, Shift+F toggle, M level map, T swap Sonic / Tails.<br>Gamepad: R hold = fast-forward, L toggle, Select level map, left stick button swap.</div>
 	</div></form>
 </div>

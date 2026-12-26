@@ -33,6 +33,7 @@ namespace sonic123
 		// #116 "Allow zoom out in boss fights": off, the view goes back to 1.0 before the fight and the wanted factor returns after the act.
 		// The engine's default is "allowed"; the app turns it off (default).
 		void setBossZoomAllowed(bool allowed);
+		inline bool isBossZoomAllowed() const  { return mBossZoomAllowed; }
 		void setBossActive(bool active);				// See BossLatch.h
 		inline bool isBossActive() const  { return mBossActive; }
 		inline bool isHeldForBoss() const  { return mBossActive && !mBossZoomAllowed; }
