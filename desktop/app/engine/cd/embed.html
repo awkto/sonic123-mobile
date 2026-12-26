@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Sonic CD (TimeFlash, RSDKv3) in the desktop app's window: only the picture. games/cd.js starts and drives it. The engine files next to
+     this page come from tools/build-web-cd.sh (DESKTOP=1). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sonic CD</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: block; pointer-events: none; outline: none;
+            width: var(--w, 0px) !important; height: var(--h, 0px) !important; image-rendering: pixelated; }
+  #nokeys { display: none; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="-1"></canvas>
+<div id="nokeys"></div>
+<script>
+(function () {
+  'use strict';
+  var canvas = document.getElementById('canvas'), map = null, shape = 'fill', ready, broken;
+  var lastW = 0, lastH = 0, started = false;
+
+  // All input comes from the app (tf_desktop_pad): SDL sees no gamepads, listens for keys on an element that never has any, and the canvas
+  // takes no pointer.
+  Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: function () { return []; } });
+  ['gamepadconnected', 'gamepaddisconnected'].forEach(function (t) { window.addEventListener(t, function (e) { e.stopImmediatePropagation(); }, true); });
+  // the app's own window keeps the keyboard, except while the level map is open
+  window.addEventListener('focus', function () { if (!map && window.parent !== window) window.parent.focus(); });
+
+  // screenshots read the canvas at any time
+  var getContext = canvas.getContext;
+  canvas.getContext = function (type, attr) {
+    if (/webgl/.test(type)) attr = Object.assign({}, attr, { preserveDrawingBuffer: true });
+    return getContext.call(canvas, type, attr);
+  };
+
+  // the game's width in its own pixels, 240 lines high
+  function width() {
+    if (shape === '4:3') return 320;
+    if (shape === '16:9') return 426;
+    var w = window.innerWidth, h = window.innerHeight;
+    return h > 0 && w > 0 ? Math.max(320, Math.min(640, Math.round(240 * w / h))) & ~1 : 426;
+  }
+  // as big as fits, in the shape the engine draws now (a new width comes with its next frame)
+  function layout() {
+    var cw = canvas.width, ch = canvas.height, w = window.innerWidth, h = window.innerHeight;
+    if (!cw || !ch) return;
+    var k = Math.min(w / cw, h / ch), root = document.documentElement.style;
+    // a pixel or two of the rounding to even widths is not worth a black line
+    root.setProperty('--w', (w - cw * k < 4 ? w : cw * k) + 'px');
+    root.setProperty('--h', (h - ch * k < 4 ? h : ch * k) + 'px');
+    lastW = cw; lastH = ch;
+  }
+  function applyWidth() {
+    if (started) Module.tfReq = 30000 + width();
+    layout();
+  }
+  var timer = 0;
+  window.addEventListener('resize', function () { layout(); clearTimeout(timer); timer = setTimeout(applyWidth, 120); });
+
+  window.Module = {
+    canvas: canvas,
+    noInitialRun: true,
+    print: function (t) { if (window.cdLog) window.cdLog(t); },
+    printErr: function (t) { console.warn(t); },
+    preRun: [function () { Module.ENV.SDL_EMSCRIPTEN_KEYBOARD_ELEMENT = '#nokeys'; }],
+    onRuntimeInitialized: function () { ready(); },
+    onAbort: function (why) { broken(new Error('The Sonic CD engine stopped: ' + why)); if (embed.onFail) embed.onFail(String(why)); },
+    setStatus: function (t) {
+      var m = /\((\d+(?:\.\d+)?)\/(\d+)\)/.exec(t || '');
+      if (m && embed.onProgress) embed.onProgress(m[1] / m[2]);
+    },
+    tfOnFrame: function () { if (canvas.width !== lastW || canvas.height !== lastH) layout(); },
+    tfEnded: function (why) { if (embed.onEnded) embed.onEnded(why); }
+  };
+
+  var embed = window.CdEmbed = {
+    canvas: canvas,
+    ready: new Promise(function (ok, no) { ready = ok; broken = no; }),
+    onProgress: null, onFail: null, onEnded: null,
+    width: width,
+    setShape: function (s) { shape = s === '4:3' || s === '16:9' ? s : 'fill'; if (started) applyWidth(); },
+    run: function () { started = true; Module.callMain([]); layout(); },
+    mapOpen: function () { return !!map; },
+    // the level map of TimeFlash (tfmap.js) over the frozen game; closed() after the player closed it
+    openMap: function (closed) {
+      if (map || !window.TFMapView || !Module._tf_map_in_stage()) return false;
+      Module._tf_map_pause(1);
+      map = new TFMapView({ M: Module, onClose: function () { map = null; closed(); } });
+      map.open().catch(function (e) { console.warn('level map:', e); if (map) map.close(); });
+      window.focus();
+      return true;
+    },
+    closeMap: function () { if (map) map.close(); }
+  };
+  embed.ready.catch(function () {});
+
+  window.addEventListener('keydown', function (e) {
+    if (!map) return;
+    e.preventDefault();
+    if (e.key === 'Escape' || e.key === 'm' || e.key === 'M') map.close();
+    else map.key(e);
+  });
+  window.cdBroken = function () { broken(new Error('The Sonic CD engine files are missing')); };
+})();
+</script>
+<script src="tfmap.js"></script>
+<script src="RSDKv3.js" onerror="cdBroken()"></script>
+</body>
+</html>
