@@ -8,7 +8,7 @@
   "main": "main/main.js",
   "scripts": {
     "start": "electron .",
-    "package": "bash package.sh"
+    "package": "bash build-all.sh package"
   },
   "build": {
     "appId": "dev.awkto.sonicclassics",
@@ -20,10 +20,12 @@
     "files": [
       "main/**",
       "app/**",
+      "icon/icon.png",
       "!app/art/**",
       "!app/data/**",
       "!app/**/Data.rsdk",
-      "!app/**/*.bin"
+      "!app/**/*.bin",
+      "!app/**/.gitignore"
     ],
     "extraResources": [
       {
@@ -55,7 +57,11 @@
         }
       ],
       "artifactName": "Sonic-Classics-${version}-win.${ext}"
-    }
+    },
+    "icon": "icon/icon.png",
+    "electronLanguages": [
+      "en-US"
+    ]
   },
   "devDependencies": {
     "electron": "45.8.2",

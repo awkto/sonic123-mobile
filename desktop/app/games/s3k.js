@@ -314,6 +314,9 @@
     hasMap: true,
     maxZoom: 1,
     hidden: ['spindash'],
+    later: ['layouts'],
+    /** the remastered soundtrack is a file of its own */
+    refuses: async () => (await Host.hasData(ID, MUSIC) ? [] : ['soundtrack']),
     /** per cartridge: who can play (S3kModes.tails / knuckles) */
     cartChars: { s3: ['sonic_tails', 'sonic', 'tails'], sk: ['sonic', 'knuckles'], s3k: CHARS },
     async listSaves() {

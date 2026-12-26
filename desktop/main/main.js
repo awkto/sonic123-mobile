@@ -28,7 +28,7 @@ function start() {
   protocol.handle('app', serve);
   session.defaultSession.setPermissionRequestHandler((w, permission, cb) => cb(permission === 'fullscreen'));
   win = new BrowserWindow({
-    width: 1280, height: 720, minWidth: 640, minHeight: 360, useContentSize: true, backgroundColor: '#000000', show: false, title: 'Sonic Classics',
+    width: 1280, height: 720, minWidth: 640, minHeight: 360, useContentSize: true, backgroundColor: '#000000', show: false, title: 'Sonic Classics', icon: path.join(__dirname, '..', 'icon', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, spellcheck: false }
   });
   win.once('ready-to-show', () => win.show());

@@ -51,7 +51,7 @@ Classic scripts, no framework, no build step. Same origin everywhere, so the she
   s3k: `soundtrack` `original|remastered`, `dropDash` 0/1, `peelOut` 0/1, `skipCutscenes` 0-2, `layouts` `s3|s3k|air`. mania: `looseCamera` 0/1, `plus` 0/1.
 - `what`: slot is 0-7, or -1 for "No save". Ids: s1 zones `ghz mz syz lz slz sbz fz ss`; s2 `ehz cpz arz cnz htz mcz ooz mpz scz wfz dez ss`; cd `pp cc tt qq ww ss mm`,
   period `past present good bad`; s3k `aiz hcz mgz cnz icz lbz mhz fbz soz lrz hpz ssz dez ddz`; mania `0`-`12`; act from 1.
-  Characters: s1/s2 `sonic tails knuckles` with buddy `none|tails`; cd `sonic tails`; s3k `sonic_tails sonic tails knuckles knuckles_tails`; mania `3 0 1 2 4` (Sonic & Tails, Sonic, Tails, Knuckles, Mighty).
+  Characters: s1/s2 `sonic tails knuckles` with buddy `none|tails`; cd `sonic tails`; s3k `sonic_tails sonic tails knuckles knuckles_tails`; mania `3 0 1 2 4 5` (Sonic & Tails, Sonic, Tails, Knuckles, Mighty, Ray).
   `cart` (s3k): `s3 sk s3k`. `mode`: cd `rings free modern classic original future past present badfuture`; mania `mania encore`. `listSaves` uses the same ids.
 - `{original: true}` as `what`: the game's own title and menus; Start is then bit 64.
 - Data files: `Host.dataUrl(id)`: `Data.rsdk` for s1, s2, cd, mania; `Sonic_Knuckles_wSonic3.bin` for s3k. Await `Host.hasData(id)` before `dataUrl` (in a browser the file may come from IndexedDB).
@@ -59,7 +59,13 @@ Classic scripts, no framework, no build step. Same origin everywhere, so the she
   gives the iframe keyboard focus and mouse; the game stays frozen, and the shell goes back to where it was. An adapter with a map sets `hasMap: true`.
 - Optional: `run.set('filter', 'sharp'|'smooth'|'crt')`: return true when the engine does it itself, else the shell uses CSS on `run.canvas`.
 - Optional: `soundTest: {count, play(i) -> name, stop()}` for the Options page; without it the row is hidden.
-- `hidden: ['optionName', ...]`: options the engine cannot do; the shell leaves their rows out.
+- `hidden: ['optionName', ...]`: options the engine cannot do; the shell leaves their rows out. `later: [...]`: options that count from the next start only, not offered
+  while playing. `noKeys: ['swap', 'super', ...]`: actions the game does not have, not in Controls (`map` goes by `hasMap`). `maxZoom`: the last zoom step.
+- Optional `await refuses()` -> option names the player's own files cannot do (Mania's `plus` without the Plus content, S3&K's `soundtrack` without `audioremaster.bin`):
+  no row, but a line that says why (`why` in tables.js).
+- `{continue: slot, mode}`: the save's own `mode` (Sonic CD). A slot option that `listSaves` returns as a number (`noBoss`) is that slot's value until the player changes it.
+- A failed start: call `hooks.failed`, reject, or both; the shell shows one message. `state().canRestart === false`: no "Restart act". `ended('done')`: the game was finished.
+- Bytes read inside the iframe are copied (`new Uint8Array(bytes)`) before `Host.write` or keeping them: an array made in there keeps the whole engine page in memory.
 - `ready: false` or a missing `app/games/<id>.js`: the shell says the game is not in this build.
 
 ### Rules
@@ -70,12 +76,20 @@ Classic scripts, no framework, no build step. Same origin everywhere, so the she
 - Defaults and wording as in the Android app (`docs/engine-options.md`, `MenuPrefs.java`).
 - The public web pages (`web/`, `sonic3air_web.html`, ...) keep working unchanged.
 
+## Building everything
+
+`desktop/build-all.sh` builds the five engines, the art tool, the AppImage and the Windows zip into `dist/`, and looks into both packages for game data and art
+(`check-package.sh`; `GAME_FILES=<folder>` also searches them for pieces of your own files). `build-all.sh <rsdk4|cd|s3k|mania ...>` builds only those engines,
+`build-all.sh package` none. It installs the two emsdk versions it needs. Sonic Mania's engine comes from the commit named in `build-mania.sh`.
+
+`test/games-test.js` plays all five games through the shell, in Chrome or in the packaged app (how: at its top). The icon is `icon/icon.svg`, an own drawing.
+
 ## Building and testing the shell (lane 1)
 
 - Engine of Sonic 1 / 2: `desktop/build-rsdk4.sh` (emsdk 4.0.23) fills `app/engine/rsdk4/`, which `engine/s1` and `engine/s2` share. `app/games/s1.js` registers both games.
 - Menu art: `desktop/art/build.sh` (JDK 11+), then `java -jar desktop/art/build/art.jar <s1|s2|cd|mania> <Data.rsdk> desktop/app/art/<id>`; for `s3k` the ROM, the folder and A.I.R.'s `gamedata.bin` (or the web build's `sonic3air.data`, which contains it). In the app "Add game files" runs it, with the small Java runtime from `art/jre.sh` that the packages carry.
 - In a browser: `node desktop/test/serve.js 8700 <folder with s1/Data.rsdk, ...>`. Tests: `test/run-test.js`, `test/screens-test.js`, `test/package-test.js` (the packaged app under Xvfb).
-- Packages: `desktop/package.sh [linux] [win]` -> `dist/*.AppImage`, `dist/*-win.zip`. No game data, no art; the script checks that.
+- Packages alone: `desktop/package.sh [linux] [win]`.
 - The player's files are in `<userData>/{data,saves,art}/<game>/`; `SONIC_CLASSICS_HOME=<folder>` moves all of it.
 
 ### More of the contract
@@ -87,11 +101,10 @@ Classic scripts, no framework, no build step. Same origin everywhere, so the she
 
 ## Sonic Mania
 
-Engine files: in sonicmania-mobile (branch `desktop-embed` or later) with emsdk 3.1.74 run `tools/build-web.sh`, then copy `dist-web/RSDKv5U.js`
-and `dist-web/RSDKv5U.wasm` to `app/engine/mania/`.
+Engine files: `desktop/build-mania.sh` (sonicmania-mobile, branch `desktop-embed`, emsdk 3.1.74).
 
 - Ids: zones `0`-`12` (12 = Egg Reverie); characters `3` Sonic & Tails, `0` Sonic, `1` Tails, `2` Knuckles, `4` Mighty, `5` Ray; `buddy` takes the same ids. `cart` is `Mania Mode` or `Encore Mode`, also for `level`.
-- Own options: `plus` (0/1, off by default; needed for Mighty, Ray and Encore Mode; next start), `looseCamera` (0/1, live), `swapStyle` (`free` by default, `none`; new games only).
+- Own options: `plus` (0/1, off by default; needed for Mighty, Ray and Encore Mode; next start; the shell sends 1 unless the player turns it off), `looseCamera` (0/1, live), `swapStyle` (`free` by default, `none`; new games only).
 - Encore Mode with Sonic (partner Mighty, or Ray as `buddy`) plays by Encore's own rules. Other characters play its levels by Mania Mode's rules.
 - `music` 100 is Mania's own level (0.8 in the engine), as in the Android app. `sidekick` and `spindash` do not exist here: `set` returns false.
 - Saves: the game's `SaveData.bin` and `SaveDataEncore.bin`, plus `slots.json` (which Encore save a slot plays in).

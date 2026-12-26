@@ -97,7 +97,7 @@
       /** the engine wrote its save: to the host */
       function sync() {
         if (!keep) return writing;
-        var b = w.Embed.save();
+        var inside = w.Embed.save(), b = inside && new Uint8Array(inside); // our own array: one made in the iframe keeps its whole page in memory
         if (!b || same(b, last)) return writing;
         last = b;
         writing = (writing || Promise.resolve()).then(async function () {
@@ -160,7 +160,8 @@
     }
 
     return {
-      slots: 8, hasMap: true, hidden: [],
+      slots: 8, hasMap: true, hidden: id === 's1' ? ['sidekick', 'flightAssist'] : ['spindash'], // Sonic 1 has no second character
+      noKeys: id === 's1' ? ['swap', 'super'] : ['super'], // (Super Sonic is a second jump here)
       listSaves: async function () {
         var a = await Host.read(id, FILE), b = await Host.read(id, MORE), r = [];
         for (var i = 0; i < 8; i++) r.push(record(i < 4 ? a : b, (i & 3) * 32));
