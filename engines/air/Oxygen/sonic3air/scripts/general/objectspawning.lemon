@@ -103,6 +103,7 @@ function void DynamicObjectsLoading.Init()
 	A0 = u32[0x1e3d98 + offset]
 #if STANDALONE
 	LevelObjectTableBuilder.buildObjects()
+	Sonic123.onObjectsLoaded(A0)		// sonic123: find the act's bosses
 #endif
 
 	bool useDefault = false

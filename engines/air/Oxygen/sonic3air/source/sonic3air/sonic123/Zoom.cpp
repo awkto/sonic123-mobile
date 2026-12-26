@@ -60,7 +60,7 @@ namespace sonic123
 
 	void Zoom::applyEffectiveFactor()
 	{
-		// #116: a zoomed-out view can break a boss arena or its camera lock: the default view for the fight, the player's factor after it
+		// #116: a zoomed-out view can break a boss arena or its camera lock: the default view while the boss latch is on (BossLatch.h), the player's factor after it
 		mFactor = (mBossActive && !mBossZoomAllowed) ? 1.0f : mWantedFactor;
 	}
 

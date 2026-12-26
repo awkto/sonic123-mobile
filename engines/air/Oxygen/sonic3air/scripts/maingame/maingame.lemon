@@ -85,6 +85,7 @@ function void GameMode.MainGame()
 
 		#if STANDALONE
 			Sonic123.updateSidekickSwitch()		// sonic123 (#12): a requested swap happens between two frames
+			Sonic123.updateBossLatch()			// sonic123: 1x view before the boss objects exist
 		#endif
 
 			DynamicObjectsLoading()

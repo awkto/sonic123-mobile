@@ -3,6 +3,7 @@
 
 #include "sonic3air/pch.h"
 #include "sonic3air/sonic123/Features.h"
+#include "sonic3air/sonic123/BossLatch.h"
 #include "sonic3air/sonic123/Map.h"
 #include "sonic3air/sonic123/MenuBridge.h"	// #28: sonic123_menuGetState for debugInfo
 #include "sonic3air/sonic123/Zoom.h"	// zoom spike (#78)
@@ -45,6 +46,14 @@ namespace sonic123
 		uint8 scriptGetSkipWaitingMode()					{ return (uint8)Features::instance().mSkipWaiting; }
 		void scriptSetLevelContext(uint8 inLevel)			{ Features::instance().setLevelContext(inLevel != 0); }
 		uint8 scriptIsFastForwarding()					{ return Features::instance().isFastForwarding() ? 1 : 0; }
+
+		// Boss zoom latch
+		void scriptBossGameMode(uint8 gameMode)							{ BossLatch::instance().onGameModeStart(gameMode); }
+		void scriptBossLevelInit(uint8 normalLevel)						{ BossLatch::instance().onLevelInit(normalLevel != 0); }
+		void scriptBossObjectsLoaded(uint32 objectTable, uint32 typeTable)	{ BossLatch::instance().onObjectsLoaded(objectTable, typeTable); }
+		void scriptBossUpdate()											{ BossLatch::instance().update(); }
+		void scriptBossInit(uint32 address)								{ BossLatch::instance().onBossInit(address); }
+		uint16 scriptGetDeathMarginY()									{ return BossLatch::instance().getDeathMarginY(); }
 
 		// #12 sidekick switch (scripts/sonic123/sidekick.lemon)
 		uint16 scriptGetDebugValue(uint8 index)			{ return (uint16)Features::instance().mDebugValues[index & 1].load(); }
@@ -195,21 +204,8 @@ namespace sonic123
 
 		if (mLevelSettleFrames > 0 && --mLevelSettleFrames == 0)
 			applyScreenSize();
-		{
-			// #116: the scripts' level.boss_encounter (0xfffff7aa, set by StartBossFight and the boss scripts, cleared when the boss is
-			// beaten): the boss fight that holds the zoom at 1x
-			const bool boss = mLevelContext && Map::isLevelReady() && EmulatorInterface::hasInstance() && EmulatorInterface::instance().readMemory8(0xfffff7aa) != 0;
-			if (boss != Zoom::instance().isBossActive())
-			{
-				Zoom::instance().setBossActive(boss);
-				applyScreenSize();
-			#if defined(PLATFORM_ANDROID)
-				__android_log_print(ANDROID_LOG_INFO, "sonic123", "sonic123: boss fight %s (zone/act %04x, camera %d,%d), zoom factor now %d%%", boss ? "starts" : "over",
-									EmulatorInterface::instance().readMemory16(0xfffffe10), EmulatorInterface::instance().readMemory16(0xffffee78),
-									EmulatorInterface::instance().readMemory16(0xffffee7c), (int)(Zoom::instance().getFactor() * 100.0f + 0.5f));
-			#endif
-			}
-		}
+		if (Game::hasInstance() && Game::instance().isInMainMenuMode())
+			BossLatch::instance().clear("main menu");
 		Zoom::instance().update();
 
 		if (!Map::instance().isOpen())		// Keys pressed while the map is open belong to the map
@@ -412,7 +408,7 @@ namespace sonic123
 			mSkippableFrames = std::max(mSkippableFrames, 1);
 		const int state = (mFastForwardActive ? 0x01 : 0) | (mFastForwardToggled ? 0x02 : 0) | (mFastForwardSpeed << 16) | (mSkipWaiting << 24)
 						| ((mLevelContext && Map::isLevelReady()) ? 0x04 : 0) | (Map::instance().isOpen() ? 0x08 : 0)		// Bit 2: in a normal level (map available), bit 3: map open
-						| (Zoom::instance().isBossActive() ? 0x20 : 0) | (Zoom::instance().isHeldForBoss() ? 0x40 : 0)		// Bit 5: a boss fight runs, bit 6: the zoom is held at 1x for it (#116)
+						| (Zoom::instance().isBossActive() ? 0x20 : 0) | (Zoom::instance().isHeldForBoss() ? 0x40 : 0)		// Bit 5: a boss is near or was reached in this act, bit 6: the zoom is held at 1x for it (#116)
 						| (mSkippableFrames > 0 ? 0x10 : 0);		// Bit 4: a skippable wait runs (on-screen Skip, #24)
 		mPublishedState.store(state);
 	}
@@ -451,6 +447,16 @@ namespace sonic123
 		builder.addNativeFunction("Sonic123Native.getSkipWaitingMode", lemon::wrap(&scriptGetSkipWaitingMode), defaultFlags);
 		builder.addNativeFunction("Sonic123Native.setLevelContext", lemon::wrap(&scriptSetLevelContext), defaultFlags)
 			.setParameters("inLevel");
+		builder.addNativeFunction("Sonic123Native.bossGameMode", lemon::wrap(&scriptBossGameMode), defaultFlags)
+			.setParameters("gameMode");
+		builder.addNativeFunction("Sonic123Native.bossLevelInit", lemon::wrap(&scriptBossLevelInit), defaultFlags)
+			.setParameters("normalLevel");
+		builder.addNativeFunction("Sonic123Native.bossObjectsLoaded", lemon::wrap(&scriptBossObjectsLoaded), defaultFlags)
+			.setParameters("objectTable", "typeTable");
+		builder.addNativeFunction("Sonic123Native.bossUpdate", lemon::wrap(&scriptBossUpdate), defaultFlags);
+		builder.addNativeFunction("Sonic123Native.bossInit", lemon::wrap(&scriptBossInit), defaultFlags)
+			.setParameters("address");
+		builder.addNativeFunction("Sonic123Native.getDeathMarginY", lemon::wrap(&scriptGetDeathMarginY), defaultFlags);
 		builder.addNativeFunction("Sonic123Native.isFastForwarding", lemon::wrap(&scriptIsFastForwarding), defaultFlags);
 		builder.addNativeFunction("Sonic123Native.getDebugValue", lemon::wrap(&scriptGetDebugValue), defaultFlags)
 			.setParameters("index");

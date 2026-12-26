@@ -57,6 +57,17 @@ launcher write them and can change them live.
   screen is rendered bigger and shown in the same place; camera, object activation, layers, parallax and water follow
   the screen size. The title card, results and game over text are laid out over the taller screen, the lives counter stays
   at the bottom; touches stay in the unzoomed layout. Special stages, menus and the pause menu are not zoomed.
+- **Zoom out and bosses** (#116, "Allow zoom out in boss fights" off, `s123bosszoom=0`): the view goes back to the default before
+  the player reaches a boss and stays there until the next stage load (defeat, capsule, results and walking back included).
+  - The boss positions come from the act layout: placed objects whose type name contains `Eggman`, `Boss`, `MechaSonic` or
+    `DeathEgg`. Both games have one in every boss act, and none in the other acts except Scrap Brain 2 (the Eggman scene at its end).
+  - Buffer from the player: 1.5x screen width + 0x80 + 64 px, and 360 + 0x100 + 64 lines (objects that ignore the height: width only).
+    It is tested before every engine step, fast-forward included. A boss that is always active (Final Zone) holds from the start.
+  - Fallbacks that only set the hold: the first update of a boss object, and boss music.
+  - Boss acts run the objects' start-up scripts at the default view: Star Light 3 places its boss by the screen width.
+  - Test aids: `s123walk=Eggman:-1600:-60:0:12` (approach a boss), `s123walkthen=back|fight` (`fight` beats most bosses and goes to
+    the capsule on foot), `s123post=1` (die at the last checkpoint first), `S123_TEST_BOSSZOOM_AT=<frame>:<0|1>`,
+    `S123_DUMP_ENTITIES=1`. The log has the anchors, the hold and the first boss update with its screen size.
 - Engine API for the platform layers (any thread, applied at the next frame): `S123_SetFastForwardHeld`,
   `S123_SetFastForwardToggle`, `S123_SetFastForwardSpeed`, `S123_SetSkipMode`, `S123_RequestSkip`, `S123_SetZoom`,
   `S123_CycleZoom`, `S123_GetState`. Web: `Module._s123_*`; Android: `RsdkActivity.native*`.

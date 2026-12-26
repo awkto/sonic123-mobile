@@ -26,6 +26,8 @@
 //   (lives) moves to the bottom. Touch input stays in the unzoomed layout. Special stages, menus, the title and the pause
 //   menu (drawn by the engine, not the software screen) are not zoomed. A change applies at once in a running zone (the
 //   camera keeps its centre) and waits while the game is paused.
+//   Boss acts (#116, "allow zoom out in boss fights" off): the boss latch below puts the view back to the default before the
+//   player reaches a boss and holds it there until the next stage load.
 
 #include "RetroEngine.hpp"
 
@@ -171,6 +173,16 @@ static int argFFToggle = -1, argFFSpeed = 0, argSkip = -1, argZoom = -1;
 static char warpType[0x40];
 static int warpDX = 0, warpDY = 0, warpCountdown = -1;
 int s123QuickList = -1; // Object.cpp
+// s123walk=<TypeName>:<from>:<to>[:<dy>[:<speed>[:<fall>]]]: carries player 0 past the first object of that type, from x offset <from> to <to>
+//   (a straight line at the object's y + dy, speed pixels per step, default 12; from > to goes left), so a test approaches a boss at
+//   a known speed. The level's solids are ignored, the camera and all scripts run as usual. s123walkthen=back returns to <from>;
+//   s123walkthen=fight drops the player onto the object in a jump until the object is gone (a boss is beaten by its own script),
+//   then goes to the capsule on foot (d-pad and jump); a player who falls <fall> (160) pixels below the line is put back up.
+// s123post=1 (with s123walk=): first touches the last checkpoint left of that object and drops out of the level, so the walk starts from
+//   there after a real respawn (<from> is not used).
+static char walkType[0x40];
+static bool walkPost = false;
+static int walkFrom = 0, walkTo = 0, walkDY = 0, walkSpeed = 12, walkFall = 160, walkThen = 0;
 
 bool S123_ParseArgument(const char *a)
 {
@@ -205,6 +217,14 @@ bool S123_ParseArgument(const char *a)
                 warpDY = atoi(d + 1);
         }
     }
+    else if (!strncmp(a, "s123walk=", 9)) {
+        if (sscanf(a + 9, "%63[^:]:%d:%d:%d:%d:%d", walkType, &walkFrom, &walkTo, &walkDY, &walkSpeed, &walkFall) < 3 || walkSpeed < 1)
+            walkType[0] = 0;
+    }
+    else if (!strncmp(a, "s123post=", 9))
+        walkPost = atoi(a + 9) != 0;
+    else if (!strncmp(a, "s123walkthen=", 13))
+        walkThen = !strcmp(a + 13, "back") ? 1 : !strcmp(a + 13, "fight") ? 2 : 0;
     else if (S123_SidekickParseArgument(a)) // #12: s123sidekick=, s123swap=
         return true;
     else
@@ -224,7 +244,7 @@ static int zoomLevel    = 0; // wanted level (setting / keys)
 static int zoomApplied  = 0; // level of the current screen size
 static int zoomBaseW    = 0; // unzoomed width while zoomed
 static bool zoomSuspend = false;
-static bool bossFight   = false; // #116: the boss music (or a jingle over it) is the music of the stage now
+static bool bossLatch   = false; // #116: the player came near a boss of this stage; only the next stage load clears it
 static byte sfxPlayed[SFX_COUNT];
 static long long stepCount = 0, shownCount = 0;
 
@@ -250,51 +270,157 @@ static bool PadHeld(int button)
 #endif
 }
 
-// #116: in a boss fight the view is held at the default (zoom level 0); the level the player picked (zoomLevel) is untouched and
-// shows again as soon as the fight is over. Only zone stages count (ZoomWanted).
+// #116: with "allow zoom out in boss fights" off the view is held at the default (zoom level 0) from the approach to a boss to the
+// next stage load; the level the player picked (zoomLevel) is untouched and shows again there. Only zone stages count (ZoomWanted).
 static bool BossZoomHeld()
 {
-    return bossFight && !bossZoomAllowed.load() && activeStageList == STAGELIST_REGULAR;
+    return bossLatch && !bossZoomAllowed.load() && activeStageList == STAGELIST_REGULAR;
 }
 
 // the launcher intro: the music start in logcat (this file's printf goes to logcat)
 void S123_IntroMusicLog(const char *file) { printf("sonic123: intro: music start %s\n", file); }
 
-// the boss fight is told from the music: the boss track starts it; a jingle that plays over it (invincibility, super, drowning,
-// speed shoes, extra life) leaves it; any other music (the zone's own, the act clear, ...) ends it. A stage load ends it too.
+// ---- the boss latch (#116) ----
+// The act layouts place every boss and most arena parts as objects, so where the bosses are is known as soon as a stage is loaded:
+// S123_LayoutLoaded records these anchors, S123_StepBegin tests the player's distance to them before every engine step.
+// The type names come from the object lists of both games' stages; every zone boss is an "Eggman" (or its arena part), the final
+// zones add MechaSonic and DeathEggRobot. Types of a zone are loaded in all its acts: only placed objects count.
+static bool IsBossType(const char *name)
+{
+    static const char *words[] = { "eggman", "boss", "mechasonic", "deathegg" };
+    char l[0x40];
+    int i = 0;
+    for (; name[i] && i < 0x3F; ++i) l[i] = (name[i] >= 'A' && name[i] <= 'Z') ? name[i] + 32 : name[i];
+    l[i] = 0;
+    for (const char *w : words)
+        if (strstr(l, w))
+            return true;
+    return false;
+}
+
+struct BossAnchor {
+    int slot, type, x, y, priority;
+};
+static BossAnchor bossAnchors[ENTITY_COUNT];
+static int bossAnchorCount = 0;
+static bool bossType[OBJECT_COUNT];
+static bool bossUpdated    = false; // a boss object ran its update in this stage
+static long long stageStep = 0;     // engine steps since the stage load
+
+static void DumpEntities(const char *when)
+{
+    static const bool dump = getenv("S123_DUMP_ENTITIES") != NULL; // test aid: all objects at a stage's start and at the first boss update
+    if (!dump)
+        return;
+    printf("sonic123: entities %s, bounds x %d %d y %d %d, scroll %d %d\n", when, newXBoundary1, newXBoundary2, newYBoundary1, newYBoundary2,
+           xScrollOffset, yScrollOffset);
+    for (int e = 0; e < ENTITY_COUNT; ++e) {
+        Entity *o = &objectEntityList[e];
+        if (o->type)
+            printf("sonic123: entity %s %d:%d %d %s %d prio %d %d %d state %d values %d %d %d %d %d %d %d %d\n", when, activeStageList, stageListPosition, e,
+                   typeNames[o->type], o->propertyValue, o->priority, o->xpos >> 16, o->ypos >> 16, o->state, o->values[0], o->values[1],
+                   o->values[2], o->values[3], o->values[4], o->values[5], o->values[6], o->values[7]);
+    }
+}
+
+static void SetBossLatch(const char *why)
+{
+    if (bossLatch)
+        return;
+    bossLatch = true;
+    printf("sonic123: boss latch on (%s), stage %d:%d step %lld player (%d, %d)%s\n", why, activeStageList, stageListPosition, stageStep,
+           objectEntityList[0].xpos >> 16, objectEntityList[0].ypos >> 16, bossZoomAllowed.load() ? ", zoom allowed: not held" : "");
+}
+
+static void FindBossAnchors()
+{
+    bossAnchorCount = 0;
+    bossUpdated     = false;
+    stageStep       = 0;
+    for (int t = 0; t < OBJECT_COUNT; ++t) bossType[t] = t && IsBossType(typeNames[t]);
+    if (activeStageList != STAGELIST_REGULAR)
+        return; // never zoomed
+    for (int e = 0; e < ENTITY_COUNT; ++e) {
+        Entity *ent = &objectEntityList[e];
+        if (!bossType[ent->type])
+            continue;
+        bossAnchors[bossAnchorCount++] = { e, ent->type, ent->xpos >> 16, ent->ypos >> 16, ent->priority };
+    }
+    printf("sonic123: boss anchors: %d in stage %d:%d\n", bossAnchorCount, activeStageList, stageListPosition);
+}
+
+// The buffer is computed for the largest zoom, whatever the zoom is now. An object is active up to 0x80 (y: 0x100) outside the
+// screen, and the player is at most one screen away from the far edge (camera at a level bound): beyond a screen + border the boss
+// cannot run. 64 px more than that cover the player's fastest step and the camera's lag.
+static const int BOSS_MARGIN = 64;
+
+static void CheckBossAnchors()
+{
+    if (bossLatch || !bossAnchorCount || Engine.gameMode != ENGINE_MAINGAME || stageMode != STAGEMODE_NORMAL || activeStageList != STAGELIST_REGULAR)
+        return;
+    int maxH = zoomH[S123_ZOOM_COUNT - 1];
+    int maxW = S123_BaseScreenWidth() * maxH / SCREEN_YSIZE_BASE;
+    if (maxW > SCREEN_XSIZE_MAX)
+        maxW = SCREEN_XSIZE_MAX;
+    const int rangeX = maxW + 0x80 + BOSS_MARGIN, rangeY = maxH + 0x100 + BOSS_MARGIN;
+    const int px = objectEntityList[0].xpos >> 16, py = objectEntityList[0].ypos >> 16;
+    const int cx = xScrollOffset + SCREEN_XSIZE / 2, cy = yScrollOffset + SCREEN_YSIZE / 2;
+    for (int i = 0; i < bossAnchorCount; ++i) {
+        const BossAnchor &a = bossAnchors[i];
+        if (a.priority == PRIORITY_INACTIVE)
+            continue;
+        bool always = a.priority == PRIORITY_ACTIVE || a.priority == PRIORITY_ALWAYS || a.priority == PRIORITY_ACTIVE_SMALL;
+        bool anyY   = a.priority == PRIORITY_XBOUNDS || a.priority == PRIORITY_XBOUNDS_DESTROY; // active at any height
+        bool player = abs(a.x - px) < rangeX && (anyY || abs(a.y - py) < rangeY);
+        // a camera away from the player (cutscene); half a screen less, as the distance is from the middle of the view
+        bool camera = abs(a.x - cx) < rangeX - maxW / 2 && (anyY || abs(a.y - cy) < rangeY - maxH / 2);
+        if (always || player || camera) {
+            char why[0xA0];
+            snprintf(why, sizeof(why), "%s: %s at (%d, %d), distance %d %d, buffer %d %d", always ? "boss runs from the start" : player ? "near" : "camera near",
+                     typeNames[a.type], a.x, a.y, abs(a.x - px), abs(a.y - py), rangeX, rangeY);
+            SetBossLatch(why);
+            return;
+        }
+    }
+}
+
+// ProcessObjects, before an object's update: the first boss update is logged (the view must be at the default by then). A boss that no
+// anchor announced (made by a script) sets the latch here; the view follows at the next step.
+void S123_ObjectUpdate(int slot)
+{
+    if (bossUpdated || !bossType[objectEntityList[slot].type] || activeStageList != STAGELIST_REGULAR)
+        return;
+    bossUpdated = true;
+    printf("sonic123: first boss update: %s slot %d step %lld, latch %s, screen %dx%d\n", typeNames[objectEntityList[slot].type], slot, stageStep,
+           bossLatch ? "on" : "OFF", SCREEN_XSIZE, SCREEN_YSIZE);
+    DumpEntities("boss");
+    SetBossLatch("boss object runs");
+}
+
+// the boss music is a fallback for the anchors: it can only set the latch. No other music, the boss' defeat included, clears it.
 void S123_MusicStarted(const char *file)
 {
-    static const char *jingles[] = { "invinc", "super", "drown", "speed", "sneaker", "shoes", "1up", "extra", "life" };
     const char *base = file;
     for (const char *c = file; *c; ++c)
         if (*c == '/' || *c == '\\')
             base = c + 1;
-    char l[0x40];
-    int i = 0;
-    for (; base[i] && i < 0x3F; ++i) // lower case
-        l[i] = (base[i] >= 'A' && base[i] <= 'Z') ? base[i] + 32 : base[i];
-    l[i] = 0;
-    if (strstr(l, "boss")) {
-        bossFight = true;
-        printf("sonic123: boss fight starts (music %s)\n", file);
-        return;
-    }
-    for (const char *j : jingles)
-        if (strstr(l, j))
-            return;
-    if (bossFight)
-        printf("sonic123: boss fight over (music %s)\n", file);
-    bossFight = false;
+    if (IsBossType(base))
+        SetBossLatch("boss music");
 }
 
 static void PublishState()
 {
     int s = (ffActive ? S123_STATE_FF_ACTIVE : 0) | (ffToggle ? S123_STATE_FF_TOGGLED : 0) | (skipping ? S123_STATE_SKIPPING : 0) | (skippable ? S123_STATE_SKIPPABLE : 0)
-            | (zoomApplied ? S123_STATE_ZOOMED : 0) | (zoomLevel << 8) | (ffSpeed << 12) | (bossFight ? S123_STATE_BOSS : 0)
+            | (zoomApplied ? S123_STATE_ZOOMED : 0) | (zoomLevel << 8) | (ffSpeed << 12) | (bossLatch ? S123_STATE_BOSS : 0)
             | (BossZoomHeld() ? S123_STATE_ZOOM_LOCKED : 0)
             | (S123_SidekickAvailable() ? S123_STATE_SWAP_AVAILABLE : 0) | (S123_SidekickReady() ? S123_STATE_SWAP_READY : 0)
             | (S123_SidekickSwapped() ? S123_STATE_SWAPPED : 0) | (S123_SidekickInfo(9) ? S123_STATE_SIDEKICK_STILL : 0);
     stateBits.store(s);
+    static bool held = false;
+    if (held != BossZoomHeld()) {
+        held = !held;
+        printf("sonic123: boss zoom hold %s\n", held ? "on" : "off");
+    }
 }
 
 #ifdef __EMSCRIPTEN__
@@ -598,6 +724,16 @@ static void ApplyRequests()
             printf("sonic123: spin dash %s\n", sd ? "on" : "off");
         }
     }
+    { // test aid: S123_TEST_BOSSZOOM_AT=<frame>:<0|1>[,<frame>:<0|1>] switches "allow zoom out in boss fights" live, as the pause sheet does
+        static int frame = 0;
+        static const char *at = getenv("S123_TEST_BOSSZOOM_AT");
+        ++frame;
+        for (const char *c = at; c; c = strchr(c, ',') ? strchr(c, ',') + 1 : NULL)
+            if (atoi(c) == frame && strchr(c, ':')) {
+                S123_SetBossZoom(atoi(strchr(c, ':') + 1));
+                printf("sonic123: test: zoom in boss fights %d\n", bossZoomAllowed.load());
+            }
+    }
     if (getenv("S123_DUMP_GLOBALS")) { // test aid: the global variables whose name has "pin" / "ash" (spin dash), when they change
         static int last[GLOBALVAR_COUNT]; static bool lastInit = false; if (!lastInit) { lastInit = true; for (int i = 0; i < GLOBALVAR_COUNT; ++i) last[i] = -99999; }
         for (int i = 0; i < globalVariablesCount; ++i) {
@@ -707,6 +843,171 @@ int S123_FrameBegin()
     return frameSteps;
 }
 
+// s123walk= (test aid)
+static void WalkStep()
+{
+    static int pos = 0, phase = 0, tick = 0, lastHit = -1; // phase: 0 waits for the timer, 1 there, 2 back, 3 fight, 4 done
+    if (!walkType[0] || phase == 4 || Engine.gameMode != ENGINE_MAINGAME || stageMode != STAGEMODE_NORMAL)
+        return;
+    int t = TypeID(walkType), slot = -1;
+    for (int e = 0; e < ENTITY_COUNT && t > 0 && slot < 0; ++e)
+        if (objectEntityList[e].type == t)
+            slot = e;
+    static int ax = 0, ay = 0, fromY = 0, start = 0;
+    static bool respawned = false;
+    Entity *p = &objectEntityList[0];
+    if (walkPost) {
+        static int post = -1, wait = 0;
+        if (!timeEnabled || slot < 0)
+            return;
+        for (int e = 0; e < ENTITY_COUNT && post < 0; ++e) {
+            const char *name = typeNames[objectEntityList[e].type];
+            if ((!strcmp(name, "LampPost") || !strcmp(name, "StarPost")) && objectEntityList[e].xpos < objectEntityList[slot].xpos
+                && (ax == 0 || objectEntityList[e].xpos > ax)) {
+                ax = objectEntityList[e].xpos;
+                ay = objectEntityList[e].ypos;
+            }
+        }
+        post = 1;
+        if (!ax || ++wait > 60) { // the way to the checkpoint is over (or there is none): die there
+            if (ax)
+                p->ypos = (curYBoundary2 + 200) << 16;
+            else
+                printf("sonic123: walk: no checkpoint before %s\n", walkType);
+            respawned = ax != 0;
+            walkPost  = false;
+            tick      = 0;
+            return;
+        }
+        if (wait == 1) {
+            cameraXPos    = ax >> 16;
+            cameraYPos    = ay >> 16;
+            curXBoundary1 = newXBoundary1 = 0;
+            curXBoundary2 = newXBoundary2 = stageLayouts[0].xsize << 7;
+            curYBoundary1 = newYBoundary1 = 0;
+            curYBoundary2 = newYBoundary2 = stageLayouts[0].ysize << 7;
+            printf("sonic123: walk: checkpoint at (%d, %d)\n", ax >> 16, ay >> 16);
+        }
+        p->xpos = ax + ((wait - 30) << 16);
+        p->ypos = ay;
+        p->xvel = p->yvel = p->speed = 0;
+        return;
+    }
+    if (respawned && !phase && stageStep > 200)
+        return; // still dying; the walk starts early in the reloaded stage
+    if (!phase) {
+        if (!timeEnabled || ++tick < 10 || slot < 0)
+            return;
+        ax    = objectEntityList[slot].xpos >> 16;
+        ay    = (objectEntityList[slot].ypos >> 16) + walkDY;
+        phase = 1;
+        pos   = respawned ? (p->xpos >> 16) - ax : walkFrom;
+        start = pos;
+        fromY = respawned ? p->ypos >> 16 : ay;
+        printf("sonic123: walk: starts %d from %s (%d, %d)\n", pos, walkType, ax, ay);
+    }
+    if (phase == 1 && pos == start && !respawned) { // the camera and its bounds jump there too
+        cameraXPos    = ax + pos;
+        cameraYPos    = ay;
+        curXBoundary1 = newXBoundary1 = 0;
+        curXBoundary2 = newXBoundary2 = stageLayouts[0].xsize << 7;
+        curYBoundary1 = newYBoundary1 = 0;
+        curYBoundary2 = newYBoundary2 = stageLayouts[0].ysize << 7;
+    }
+    if (phase <= 2) {
+        int to  = phase == 1 ? walkTo : walkFrom;
+        int dif = to - pos;
+        pos += abs(dif) <= walkSpeed ? dif : dif > 0 ? walkSpeed : -walkSpeed;
+        p->xpos = (ax + pos) << 16;
+        p->ypos = (start == walkTo ? ay : ay + (int)((long long)(fromY - ay) * (pos - walkTo) / (start - walkTo))) << 16;
+        p->xvel = p->yvel = p->speed = 0;
+        if (pos == to) {
+            tick  = 0;
+            phase = phase == 2 ? 4 : walkThen == 1 ? 2 : walkThen == 2 ? 3 : 4;
+            printf("sonic123: walk: at %d from %s, step %lld, scroll %d %d\n", pos, walkType, stageStep, xScrollOffset, yScrollOffset);
+        }
+        return;
+    }
+    if (phase == 5) { // the timer stopped before the object ran (Scrap Brain 2: the results come first): walk on
+        inputDevice[INPUT_RIGHT].hold = true;
+        return;
+    }
+    // fight
+    if (!timeEnabled) {
+        printf("sonic123: walk: fight over, player (%d, %d), screen %dx%d, step %lld\n", p->xpos >> 16, p->ypos >> 16, SCREEN_XSIZE, SCREEN_YSIZE,
+               stageStep);
+        phase = TypeID("AnimalPrison") > 0 && walkThen == 2 && lastHit < 0 ? 5 : 4;
+        return;
+    }
+    static int since = 0, count = 0; // steps since the boss' state changed, state changes
+    p->values[0] = 50;               // rings
+    int c = tick++ % 48;
+    if (slot >= 0 && objectEntityList[slot].state != lastHit) {
+        lastHit = objectEntityList[slot].state;
+        since   = 0;
+        ++count;
+        printf("sonic123: walk: %s state %d, step %lld\n", walkType, lastHit, stageStep);
+    }
+    static int score = -1;
+    static bool beaten = false;
+    if (score < 0)
+        score = GetGlobalVariableByName("player.score");
+    beaten |= GetGlobalVariableByName("player.score") >= score + 1000; // what a beaten boss gives
+    if (slot < 0 || beaten || (++since > 500 && count > 2)) { // gone or beaten
+        // on foot to the capsule, with nothing but the d-pad and the jump button: right until it is there, a jump when held up or beside it
+        static int capsule = -1, lastX = 0, stuck = 0;
+        static bool there  = false;
+        if (capsule < 0) {
+            for (int e = 0, prison = TypeID("AnimalPrison"); e < ENTITY_COUNT && prison > 0; ++e)
+                if (objectEntityList[e].type == prison && (capsule < 0 || objectEntityList[e].propertyValue == 0))
+                    capsule = e;
+            printf("sonic123: walk: %s beaten, player (%d, %d), capsule (%d, %d), step %lld\n", walkType, p->xpos >> 16, p->ypos >> 16,
+                   capsule < 0 ? 0 : objectEntityList[capsule].xpos >> 16, capsule < 0 ? 0 : objectEntityList[capsule].ypos >> 16, stageStep);
+            if (capsule < 0)
+                capsule = 0;
+        }
+        if ((p->ypos >> 16) > ay + walkFall && capsule > 0 && p->yvel > 0 && (p->xpos >> 16) < (objectEntityList[capsule].xpos >> 16) - 200) { // beaten over a pit
+            p->xpos = ax << 16;
+            p->ypos = (ay - 100) << 16;
+            p->yvel = 0;
+            printf("sonic123: walk: back up at (%d, %d)\n", ax, ay - 100);
+        }
+        int dx = capsule > 0 ? (objectEntityList[capsule].xpos - p->xpos) >> 16 : 1000;
+        stuck  = (p->xpos >> 16) == lastX ? stuck + 1 : 0;
+        lastX  = p->xpos >> 16;
+        if (abs(dx) < 96 && !there) {
+            there = true;
+            printf("sonic123: walk: at the capsule on foot, player (%d, %d), screen %dx%d, step %lld\n", p->xpos >> 16, p->ypos >> 16, SCREEN_XSIZE,
+                   SCREEN_YSIZE, stageStep);
+        }
+        if (abs(dx) > 4)
+            inputDevice[dx > 0 ? INPUT_RIGHT : INPUT_LEFT].hold = true;
+        if (stuck > 8 || (abs(dx) < 80 && tick % 60 < 25)) {
+            inputDevice[INPUT_BUTTONA].press = tick % 60 == 0 || stuck == 9;
+            inputDevice[INPUT_BUTTONA].hold  = true;
+        }
+        return;
+    }
+    else if (count == 1) { // the fight has not begun: walk on
+        inputDevice[INPUT_RIGHT].hold = true;
+        return;
+    }
+    // jump, then fall onto the target from above, every 48 steps
+    if (c < 4)
+        inputDevice[INPUT_BUTTONA].press = !c, inputDevice[INPUT_BUTTONA].hold = true;
+    int top = objectEntityList[slot].ypos >> 16; // not into the lava / pit a boss hides in
+    if (top > ay + 32)
+        top = ay + 32;
+    if (c == 6 || (p->ypos >> 16) > top + 64) {
+        p->xpos = objectEntityList[slot].xpos;
+        p->ypos = (top - 72) << 16;
+        p->xvel = p->speed = 0;
+        p->yvel = 4 << 16;
+    }
+    if (p->yvel)
+        p->animation = 10; // the jump of both games' player: over a pit there is no ground to jump from
+}
+
 void S123_StepBegin(int s, int n)
 {
     ++stepCount;
@@ -761,6 +1062,15 @@ void S123_StepBegin(int s, int n)
             warpType[0] = 0; // once
     }
 
+    WalkStep();
+
+    // #116: before the objects of this step run (the extra steps of fast-forward too), and the view changes at once
+    if (Engine.gameMode == ENGINE_MAINGAME && stageMode == STAGEMODE_NORMAL)
+        ++stageStep;
+    CheckBossAnchors();
+    if (BossZoomHeld())
+        ZoomFrame();
+
     if (skipMode == S123_SKIP_OFF || skipping) {
         skippable = false;
         return;
@@ -798,7 +1108,10 @@ bool S123_SfxAllowed(int sfx)
 void S123_StageLoad()
 {
     S123_SidekickStageLoad(); // #12
-    bossFight        = false; // #116
+    if (bossLatch)
+        printf("sonic123: boss latch off (stage load)\n");
+    bossLatch        = false; // #116: the only place that clears it
+    bossAnchorCount  = 0;
     typesValid       = false;
     anchorCacheValid = false;
     if (skipping) {
@@ -812,9 +1125,30 @@ void S123_StageLoad()
         ZoomResize(want);
 }
 
+// LoadStageFiles, between the act layout and the objects' start-up scripts. Those place arena parts by the screen's width (Star Light
+// 3's boss moves by half of what a zoom adds), so a stage with a boss runs them at the default view while the hold applies; the preferred
+// zoom is back in S123_StageStarted unless the stage starts at its boss.
+void S123_LayoutLoaded()
+{
+    FindBossAnchors();
+    if (bossAnchorCount && !bossZoomAllowed.load() && zoomApplied && !zoomSuspend)
+        ZoomResize(0);
+}
+
 void S123_StageStarted()
 {
     S123_MapStageStarted(); // #10
+    DumpEntities("load");
+    for (int i = 0; i < bossAnchorCount; ++i) { // #116: the start-up scripts may have moved them
+        BossAnchor &a = bossAnchors[i];
+        Entity *ent   = &objectEntityList[a.slot];
+        a.x           = ent->xpos >> 16;
+        a.y           = ent->ypos >> 16;
+        a.priority    = ent->priority;
+        printf("sonic123: boss anchor %s slot %d (%d, %d) priority %d\n", typeNames[a.type], a.slot, a.x, a.y, a.priority);
+    }
+    CheckBossAnchors(); // a stage that starts at a boss is at the default view before its first step
+    ZoomFrame();
     if (warpType[0] && activeStageList != STAGELIST_PRESENTATION) {
         warpCountdown = 30;
     }

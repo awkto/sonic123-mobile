@@ -131,7 +131,9 @@ final class Sonic123Controls implements GamePadView.Host
 		final int iw = Math.max(1, w - safe.left - safe.right);
 		final boolean intro = dev.awkto.sonic123.menu.GameMenuHost.introTap;
 
-		final String key = w + "x" + h + ":" + safe.toShortString() + (intro ? ":intro" : "");
+		final boolean centred = intro || padPortrait.isOff();	// no controls under the picture: it goes in the middle
+
+		final String key = w + "x" + h + ":" + safe.toShortString() + (intro ? ":intro" : "") + (centred ? ":centred" : "");
 		if (!key.equals(lastLayout))
 		{
 			lastLayout = key;
@@ -142,7 +144,7 @@ final class Sonic123Controls implements GamePadView.Host
 				final int band = Math.min(Math.round(iw * 224f / 320f), (h - top - bottom) * 55 / 100);
 				sp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, band);
 				sp.topMargin = top;
-				if (intro)		// sonic123 (#108): the game's intro before a menu has no controls: the picture in the middle
+				if (centred)	// sonic123 (#108): the game's intro before a menu has no controls: the picture in the middle
 					sp.topMargin = top + Math.max(0, (h - top - bottom - band) / 2);
 				cp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, Math.max(0, h - top - band - bottom));
 				cp.topMargin = top + band;
