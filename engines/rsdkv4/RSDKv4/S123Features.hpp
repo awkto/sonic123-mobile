@@ -84,6 +84,12 @@ void S123_ZoomTouchRect(int *r);             // CheckTouchRect: x1 y1 x2 y2 in t
 int S123_ZoomPaletteEnd(int endLine);        // SetActivePalette: "to the bottom" of the zoomed screen
 void S123_ZoomDrawBegin();                   // DrawStageGFX: deformation tables long enough for a zoomed screen
 bool S123_ZoomApplied();
+// screen.xcenter as scripts read it on a screen wider than 424 px. Sonic 2's SignPost puts the level's right edge at sign + xcenter and ends
+// the act when the leaving player is past that, but it stops him at sign + 212 + 40 (half of 424 as a number): wider than 504 px (zoomed
+// out, or a very wide display) he never got there. For that object the right edge stays at sign + 212, as on a 424 px screen, and the left
+// one (the script subtracts xcenter: leftEdge) goes a whole screen to the left of it.
+#define S123_SIGNPOST_HALFWIDTH (212)
+int S123_SignPostCenterX(bool leftEdge);
 void S123_ZoomSuspend();                     // SetupViewport / SetScreenDimensions: base size while they run
 void S123_ZoomResume();
 int S123_BaseScreenWidth();                  // the unzoomed width (touch mapping)
