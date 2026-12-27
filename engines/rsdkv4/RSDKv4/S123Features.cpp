@@ -471,6 +471,13 @@ static void ZoomFrame()
     ZoomResize(want);
 }
 
+int S123_SignPostCenterX(bool leftEdge)
+{
+    if (Engine.gameType != GAME_SONIC2 || stageMode == STAGEMODE_2P || strcmp(typeNames[objectEntityList[objectEntityPos].type], "SignPost"))
+        return SCREEN_CENTERX;
+    return leftEdge ? SCREEN_XSIZE - S123_SIGNPOST_HALFWIDTH : S123_SIGNPOST_HALFWIDTH;
+}
+
 bool S123_ZoomApplied() { return zoomApplied != 0; }
 int S123_BaseScreenWidth() { return zoomApplied ? zoomBaseW : SCREEN_XSIZE; }
 
@@ -752,6 +759,13 @@ static void ApplyRequests()
             for (int i = 0; i < globalVariablesCount; ++i) printf("sonic123: gv %s = %d\n", globalVariableNames[i], globalVariables[i]);
             printf("sonic123: pstate %d type %d\n", objectEntityList[0].state, objectEntityList[0].type);
         }
+    }
+    if (getenv("S123_TRACE_BOUNDS")) { // test aid: player 1, the camera and the level's x bounds every 10 steps (act ends)
+        static int n = 0;
+        if (++n % 10 == 0)
+            printf("sonic123: bounds n %d stage %d x %d y %d xvel %d state %d ctrl %d scroll %d screen %d cur %d %d new %d %d mode %d\n", n, stageListPosition,
+                   objectEntityList[0].xpos >> 16, objectEntityList[0].ypos >> 16, objectEntityList[0].xvel, objectEntityList[0].state,
+                   objectEntityList[0].controlMode, xScrollOffset, SCREEN_XSIZE, curXBoundary1, curXBoundary2, newXBoundary1, newXBoundary2, stageMode);
     }
     if (getenv("S123_TRACE_STATE")) { // test aid: emeralds, the spin dash option and player 1's position / speed every 6 steps
         static int n = 0, lastEm = -1, lastSd = -1;
