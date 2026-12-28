@@ -51,8 +51,8 @@ public class GamePadView extends View {
     public static final int STATE_ZOOM_LOCKED = 1 << 20;
 
     // utility buttons (never sent as game buttons)
-    private static final int GEAR = 1 << 30, MAP = 1 << 29, ZOOM = 1 << 28, FF = 1 << 27, SWAP = 1 << 26, SKIP = 1 << 25;
-    private static final int UTILITY = GEAR | MAP | ZOOM | FF | SWAP | SKIP;
+    private static final int GEAR = 1 << 30, MAP = 1 << 29, ZOOM = 1 << 28, FF = 1 << 27, SWAP = 1 << 26, SKIP = 1 << 25, POCKET = 1 << 24;
+    private static final int UTILITY = GEAR | MAP | ZOOM | FF | SWAP | SKIP | POCKET;
     private static final int CTRL_NONE = 0, CTRL_DPAD = 1, CTRL_FACE = 2;
 
     public interface Host {
@@ -89,7 +89,10 @@ public class GamePadView extends View {
     /** the zoom button is shown and works: not while a boss fight holds the zoom at 1x */
     private boolean zoomUsable() { return hasZoom() && (state & STATE_ZOOM_LOCKED) == 0; }
     private final boolean overlay;
-    private Runnable openMap, swap;
+    private Runnable openMap, swap, usePocket;
+    private int pocketHeld;
+    /** the shields of Sonic Mania's pocket: blue, bubble, fire, lightning */
+    private static final int[] SHIELDS = { 0, Color.rgb(90, 140, 230), Color.rgb(110, 210, 230), Color.rgb(240, 120, 50), Color.rgb(240, 215, 80) };
     private float scale = 1f, overlayOpacity = 0.6f;
     private boolean haptics = true, secondJump = false, hasSuper;
     private int state;
@@ -234,6 +237,16 @@ public class GamePadView extends View {
         relayout();
     }
 
+    /** Sonic Mania's pocket button (null: hidden, the feature is off). held: the shield in it, 0 = empty: the button stays in its
+     *  place, dimmed, so the others never move while playing */
+    public void setPocket(Runnable use, int held) {
+        boolean moved = (use == null) != (usePocket == null);
+        usePocket = use;
+        pocketHeld = held > 0 && held < SHIELDS.length ? held : 0;
+        if (moved) relayout();
+        else invalidate();
+    }
+
     private void relayout() {
         if (getWidth() > 0) layoutControls(getWidth(), getHeight());
         invalidate();
@@ -330,7 +343,7 @@ public class GamePadView extends View {
         float areaL = dpadX + dpadR, areaR = w - jumpR * 0.25f;
         if (overlay) areaL = Math.max(areaL, w / 2f); // landscape: the right-hand area is the right half of the screen
         float cx = (areaL + w) / 2f;
-        boolean b = secondJump, sp = hasSuper, sw = swap != null;
+        boolean b = secondJump, sp = hasSuper || usePocket != null, sw = swap != null; // the pocket sits where SUPER does (S3&K only)
         if (!b && !sp && !sw) {
             jumpR *= 1.3f;
             jumpX = Math.min(cx, w - jumpR * 1.1f);
@@ -435,6 +448,7 @@ public class GamePadView extends View {
         float tr = tbR * 1.25f;
         if (zoomUsable() && near(x, y, zoomX, tbY, tr)) return new int[] { CTRL_NONE, ZOOM };
         if (swap != null && near(x, y, swapX, swapY, swapR * 1.3f)) return new int[] { CTRL_NONE, SWAP };
+        if (usePocket != null && near(x, y, superX, superY, superR * 1.3f)) return new int[] { CTRL_NONE, POCKET };
         if (near(x, y, ffX, tbY, tr)) return new int[] { CTRL_NONE, FF };
         if (inRect(startRect, x, y, startRect.height() * 0.4f)) return new int[] { CTRL_NONE, START };
         if ((state & STATE_SKIPPABLE) != 0 && inRect(skipRect, x, y, skipRect.height() * 0.4f)) return new int[] { CTRL_NONE, SKIP };
@@ -468,6 +482,7 @@ public class GamePadView extends View {
                 if (overlay && p[1] == 0 && p[0] == CTRL_NONE && pointers.size() == 0 && action == MotionEvent.ACTION_DOWN)
                     return false; // landscape: a touch that hits nothing goes to the game
                 pointers.put(e.getPointerId(idx), p);
+                if (p[1] == POCKET && usePocket != null && pocketHeld != 0) usePocket.run(); // on the press: it is needed in the middle of a jump
                 if (p[1] == FF) {
                     // #34: fast only while held; a toggle left on (nothing on Android sets one now) goes off
                     if ((state & STATE_FF_TOGGLED) != 0) host.toggleFastForward();
@@ -586,6 +601,7 @@ public class GamePadView extends View {
         // face buttons: tinted rings
         drawFace(c, jumpX, jumpY, jumpR, "JUMP", null, TINT_A, (mask & A) != 0);
         if (secondJump) drawFace(c, bX, bY, bR, "B", "JUMP", TINT_B, (mask & B) != 0);
+        if (usePocket != null) drawPocket(c, (mask & POCKET) != 0);
         if (hasSuper) drawFace(c, superX, superY, superR, "SUPER", null, ACCENT, (mask & SUPER) != 0);
     }
 
@@ -711,6 +727,29 @@ public class GamePadView extends View {
         c.drawLine(xs[1], t, xs[1], t + h - dy, stroke);
         c.drawLine(xs[2], t + dy, xs[2], t + h, stroke);
         stroke.setStrokeWidth(sw);
+    }
+
+    /** the pocket: a ball in the colour of the shield in it, dimmed while it is empty */
+    private void drawPocket(Canvas c, boolean on) {
+        float op = opacity;
+        int tint = pocketHeld != 0 ? SHIELDS[pocketHeld] : EDGE;
+        if (pocketHeld == 0) opacity *= 0.4f;
+        fill.setColor(col(on && pocketHeld != 0 ? LIT : BASE, 1f));
+        c.drawCircle(superX, superY, superR, fill);
+        stroke.setColor(col(tint, 0.95f));
+        c.drawCircle(superX, superY, superR, stroke);
+        if (pocketHeld != 0) {
+            fill.setColor(col(tint, 1f));
+            c.drawCircle(superX, superY - superR * 0.2f, superR * 0.4f, fill);
+            fill.setColor(col(Color.WHITE, 0.75f));
+            c.drawCircle(superX - superR * 0.13f, superY - superR * 0.34f, superR * 0.1f, fill);
+        }
+        text.setColor(col(tint, 1f));
+        text.setTextSize(superR * 0.3f);
+        text.setLetterSpacing(0.04f);
+        c.drawText("POCKET", superX, superY + superR * (pocketHeld != 0 ? 0.62f : 0.1f), text);
+        text.setLetterSpacing(0f);
+        opacity = op;
     }
 
     /** two arrows in a circle (character swap) */

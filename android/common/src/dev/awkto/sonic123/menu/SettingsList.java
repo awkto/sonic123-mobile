@@ -146,6 +146,8 @@ public final class SettingsList {
 
     private static void addMania(MenuUi ui, LinearLayout box, java.util.function.Consumer<String> onChange) {
         switchRow(ui, box, MenuPrefs.MANIA_LOOSE, "Loose camera", "The camera lags behind you a little", onChange);
+        segRow(ui, box, MenuPrefs.MANIA_POCKET, "Pocket shield", "A second shield keeps the first in your pocket; POCKET swaps them. How long it stays there",
+                new String[] { "Off", "Same zone", "All zones" }, onChange);
         segRow(ui, box, MenuPrefs.MANIA_MENUS, "Menus in portrait", "Mania's own touch menus or the original ones", new String[] { "Touch", "Original" }, onChange);
     }
 
