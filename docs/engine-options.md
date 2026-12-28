@@ -15,6 +15,7 @@ so a run without them behaves as before.
 | A.I.R. (S3 / S&K / S3&K) | jump volume (#48) | `-s123jumpvol=N` | 0-100 | 100 | `Sonic123Native.setJumpVolume(int)` (next jump); web `_sonic123_setJumpVolume(n)` / `_sonic123_getJumpVolume()` | `settings.json` `Sonic123.JumpVolume` (live calls saved, the argument this run only) |
 | A.I.R. (S3 / S&K / S3&K) | no flight assist (#49) | `-s123opt=noflightassist` (a list: `-s123opt=a:b`, names joined by `:`; unknown names are ignored) | the name | not set | restart the run | no |
 | A.I.R. (S3 / S&K / S3&K) | flight cancel (#87) | `-s123opt=flightcancel` (joined with other names by `:`) | the name | the app sends it unless the slot turned it off (an unset slot = on, as A.I.R. always had it) | `Sonic123Native.setFlightCancel(boolean)`, live; web `_sonic123_setFlightCancel(n)` / `_sonic123_getOptions()` (bit 0 no flight assist, bit 1 flight cancel) | no (per slot, the app sends it) |
+| A.I.R. (S3 / S&K / S3&K) | pocket for a second shield | `-s123pocket=N` | 0 off, 1 kept through the acts of a zone, 2 kept in the next zones too | 0 | `Sonic123Native.setPocket(int)` / `getPocket()`; web `_sonic123_setPocket(n)` / `_sonic123_getPocket()`; see "Pocket for a second shield" | no (the app sends it) |
 | Sonic Mania | flight cancel (#87) | setup word bit 22 (`SAVEGAME_OPT_FLIGHTCANCEL`), sent by the app's direct start | 0 / 1 | 0 | `ManiaActivity.nativeSetFlightCancel(boolean)`, live (`GetVideoSetting(0x5C07)`); web `_web_set_flight_cancel(n)` | no (per slot, the app sends it) |
 | RSDKv4 (Sonic 1 / 2) | flight cancel (#87) | `s123flightcancel=1` | 0 / 1 | 0 | `RsdkActivity.nativeSetFlightCancel(int)`, live; web `Module._s123_set_flight_cancel(n)` / `_s123_flight_cancel()` | no (per slot, the app sends it) |
 | Sonic CD (TimeFlash) | flight cancel (#87) | `cdset:FlightCancel=true\|false` (settings.ini `[TimeFlash] FlightCancel`, env `RSDK_TF_FLIGHTCANCEL`; patch 0005) | true / false | false | `CdActivity.nativeSetFlightCancel(int)`, live (script global `TimeFlash.FlightCancel`) | no (per slot, the app sends it) |
@@ -88,6 +89,33 @@ Tails can fly in all three (Sonic 1: the 2013 remaster with Tails playable; Soni
 - Sonic CD: `engines/timeflash-patches/0005-flight-cancel.patch` (the pattern of 0003 / 0004): the global `TimeFlash.FlightCancel`, set from settings.ini, the env
   var or `nativeSetFlightCancel`, is read by `Player_State_Fly` (Down + Jump: back to `Player_State_Air`, jumping animation, flight sound stopped) and
   `Player_Action_DblJumpTails` (no flight with Down held, nor after a cancel: `TimeFlash.FlightCancelled`, cleared by `Player_State_Ground`).
+
+## Pocket for a second shield (A.I.R.)
+
+The same feature as in Sonic Mania, off by default. Player 1 has a shield and gets another one: the old one goes into the empty pocket. With a
+shield in the pocket already, the new one only replaces the worn one. The pocket button swaps the two, or takes the pocketed one out if none is worn.
+A hit takes only the worn shield. The rules are in `scripts/sonic123/pocket.lemon`, the hooks in `sonic123/Features.*`.
+
+| C, web (`Module._...`) | Java (`Sonic123Native`) | Meaning |
+|---|---|---|
+| `void sonic123_setPocket(int mode)` | `setPocket(int)` | 0 off, 1 kept through the acts of a zone, 2 kept in the next zones too; live. Another value counts as 0 |
+| `int sonic123_getPocket()` | `getPocket()` | the mode |
+| `int sonic123_pocketHeld()` | `pocketHeld()` | the shield in the pocket: 0 none, 1 blue, 2 bubble, 3 fire, 4 lightning (as in Mania); 0 while the mode is off |
+| `void sonic123_usePocket()` | `usePocket()` | the pocket button, once per press; call it on the press, it is needed in the middle of a jump |
+
+Desktop and web keys: `C`, or a gamepad's right stick button (`E` and the right bumper, Mania's, are L and fast-forward here).
+
+- An empty pocket ignores the button. It is refused, with the game's error sound, for fire and lightning under water, and while player 1 is Super or
+  Hyper, hurt, dying, or without control (cutscenes, act results, inside a tube or cannon). A press during a pause or a loading screen is dropped.
+- The bubble shield taken out under water resets the drowning countdown and its music, as one from a monitor does. One taken out after another
+  shield's move in the same jump does not bounce on landing.
+- The pocket survives deaths, restarts, act changes, bonus and special stages and the continue screen. A menu (data select, title, A.I.R.'s main menu) and
+  every start from the app empty it. It is never saved, and it is off in Time Attack, Competition Mode and the Blue Sphere game.
+- Zones for mode 1: Lava Reef's boss act belongs to Lava Reef, the final boss of Death Egg to Death Egg. Hidden Palace, Sky Sanctuary and The Doomsday Zone are
+  zones of their own. Bonus stages and the emerald cave behind a giant ring do not count.
+- Turning the mode off hides the pocket and what is in it; turned on again in the same zone, it is back.
+- In mode 2 only the pocket goes to the next zone. The worn shield is lost there as always, unless A.I.R.'s own "maintain shields" setting is on.
+- The HUD shows the pocketed shield under the ring count, with the game's monitor icon.
 
 ## Sonic CD on the web
 

@@ -6375,7 +6375,7 @@ function void Character.LandingOnGroundResetState()
 	#endif
 		{
 		#if STANDALONE
-			if (((char.bonus_effect & char.bonus.INVINCIBLE) == 0 && sonic.dropdash_counter == 0) || Game.getSetting(SETTING_SUPER_SONIC_ABILITY) == 1)
+			if ((((char.bonus_effect & char.bonus.INVINCIBLE) == 0 && sonic.dropdash_counter == 0) || Game.getSetting(SETTING_SUPER_SONIC_ABILITY) == 1) && !Sonic123.pocketNoBounce)	// sonic123: not for a bubble taken out after another shield's move
 		#endif
 			{
 				SonicLandingBubbleBounce()

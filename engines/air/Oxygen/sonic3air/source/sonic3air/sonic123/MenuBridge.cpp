@@ -149,6 +149,11 @@ namespace sonic123
 			Features::instance().mArgSkipWaiting = std::max(0, std::min(2, atoi(parameter.c_str() + 10)));
 			return true;
 		}
+		if (startsWith(parameter, "-s123pocket="))
+		{
+			sonic123_setPocket(atoi(parameter.c_str() + 12));	// Pocket for a second shield: 0 off, 1 same zone, 2 all zones
+			return true;
+		}
 		if (startsWith(parameter, "-s123intro="))
 		{
 			mIntro = (atoi(parameter.c_str() + 11) != 0);
