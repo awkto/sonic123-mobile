@@ -106,6 +106,7 @@ public final class Sonic123Menu implements GameMenuHost.Engine
 	@Override public void applySettings()
 	{
 		applyZoom(mActivity);
+		applyPocket(mActivity);
 		try
 		{
 			int st = Sonic123Native.getState();
@@ -130,9 +131,22 @@ public final class Sonic123Menu implements GameMenuHost.Engine
 		}
 	}
 
+	/** the pocket for a second shield: the app keeps the setting, the engine does not */
+	static void applyPocket(android.content.Context c)
+	{
+		try
+		{
+			Sonic123Native.setPocket(MenuPrefs.get(c, MenuPrefs.S3K_POCKET));
+		}
+		catch (UnsatisfiedLinkError ignored)
+		{
+		}
+	}
+
 	private void applyMenuSettings()
 	{
 		applyZoom(mActivity);
+		applyPocket(mActivity);
 		try
 		{
 			Sonic123Native.setFastForwardSpeed(MenuPrefs.ffSpeed(mActivity));

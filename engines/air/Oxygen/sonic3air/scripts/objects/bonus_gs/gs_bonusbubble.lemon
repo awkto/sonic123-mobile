@@ -310,6 +310,9 @@ function void fn061176()
 function void fn0611d6()
 {
 	A1 = 0xffffb000
+#if STANDALONE
+	Sonic123.pocketOldShield()		// sonic123: pocket for a second shield
+#endif
 	u32[0xffffcce8] = addressof(FireShield.Init)
 	u16[0xffffcce8 + 0x42] = A1.u16
 	u8[A1 + 0x2b] &= ~char.bonus.ALL_SHIELDS
@@ -325,6 +328,9 @@ function void fn0611d6()
 function void fn061200()
 {
 	A1 = 0xffffb000
+#if STANDALONE
+	Sonic123.pocketOldShield()		// sonic123: pocket for a second shield
+#endif
 	u32[0xffffcce8] = addressof(BubbleShield.Init)
 	u16[0xffffcce8 + 0x42] = A1.u16
 	u8[A1 + 0x2b] &= ~char.bonus.ALL_SHIELDS
@@ -340,6 +346,9 @@ function void fn061200()
 function void fn06122a()
 {
 	A1 = 0xffffb000
+#if STANDALONE
+	Sonic123.pocketOldShield()		// sonic123: pocket for a second shield
+#endif
 	u32[0xffffcce8] = addressof(LightningShield.Init)
 	u16[0xffffcce8 + 0x42] = A1.u16
 	u8[A1 + 0x2b] &= ~char.bonus.ALL_SHIELDS

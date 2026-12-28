@@ -1,0 +1,241 @@
+/*
+	sonic123: pocket for a second shield (SPDX-License-Identifier: MIT)
+
+	Player 1 has a shield and gets another one: the old one goes into the pocket if that is empty; with a shield in the pocket already,
+	the new one only replaces the worn one. The pocket button swaps the two, or takes the pocketed one out if none is worn. A hit takes only
+	the worn shield, and the pocketed one never comes out by itself.
+
+	Mode (Sonic123Native.getPocketMode, see Features.h): 0 = off, the game as it is; 1 = the pocket is kept through the acts of a zone;
+	2 = in the next zones too. It survives deaths, restarts, bonus and special stages and the continue screen; a menu empties it, and it is
+	never saved. Not in Time Attack, Competition Mode and the Blue Sphere game.
+
+	The worn shield is player 1's, not the character's: it stays in player 1's slot in a sidekick switch (sonic123/sidekick.lemon), and
+	so does the pocket.
+
+	Where player 1 gets a shield (each calls Sonic123.pocketOldShield before the new one is set): monitors and the monitors hidden at
+	signposts (ItemEffect.applyShield), the Gumball Machine and the Glowing Spheres (gs_bonusbubble.lemon). RestoreShield only gives
+	back a worn shield, so it does not count.
+*/
+
+
+constant u8 Sonic123.POCKET_NONE		= 0
+constant u8 Sonic123.POCKET_BLUE		= 1
+constant u8 Sonic123.POCKET_BUBBLE		= 2
+constant u8 Sonic123.POCKET_FIRE		= 3
+constant u8 Sonic123.POCKET_LIGHTNING	= 4
+
+global u8 Sonic123.pocketShield = 0			// The shield in the pocket (POCKET_*)
+global u8 Sonic123.pocketZone = 0xff		// The zone it was last carried in, see Sonic123.pocketZoneId
+global bool Sonic123.pocketNoBounce = false	// Player 1 took out a bubble shield after a move in the air: that is no bubble bounce
+
+
+function u8 Sonic123.pocketMode()
+{
+#if GAMEAPP
+	if (competition_mode.active || Game.isTimeAttack())
+		return 0
+	return Sonic123Native.getPocketMode()
+#else
+	return 0
+#endif
+}
+
+
+function void Sonic123.setPocketShield(u8 shield)
+{
+	Sonic123.pocketShield = shield
+#if GAMEAPP
+	Sonic123Native.setPocketHeld(shield)
+#endif
+}
+
+
+function void Sonic123.clearPocket()
+{
+	Sonic123.setPocketShield(Sonic123.POCKET_NONE)
+	Sonic123.pocketZone = 0xff
+	Sonic123.pocketNoBounce = false
+}
+
+
+// The shield player 1 wears
+function u8 Sonic123.wornShield()
+{
+	u8 flags = u8[0xffffb000 + 0x2b]
+	if ((flags & char.bonus.ANY_SHIELD) == 0)
+		return Sonic123.POCKET_NONE
+	if (flags & char.bonus.SHIELD_FIRE)
+		return Sonic123.POCKET_FIRE
+	if (flags & char.bonus.SHIELD_LIGHTNING)
+		return Sonic123.POCKET_LIGHTNING
+	if (flags & char.bonus.SHIELD_BUBBLE)
+		return Sonic123.POCKET_BUBBLE
+	return Sonic123.POCKET_BLUE
+}
+
+
+// Called right before a character (A1) gets a new shield
+function void Sonic123.pocketOldShield()
+{
+	if (A1 != 0xffffb000)
+		return
+	Sonic123.pocketNoBounce = false
+	if (Sonic123.pocketShield != Sonic123.POCKET_NONE || Sonic123.pocketMode() == 0)
+		return
+
+	u8 worn = Sonic123.wornShield()
+	if (worn != Sonic123.POCKET_NONE)
+		Sonic123.setPocketShield(worn)
+}
+
+
+// Which zone this is for the pocket; 0xff = none of its own (bonus stages, the emerald cave behind a giant ring, the ending)
+function u8 Sonic123.pocketZoneId()
+{
+	if (global.zone <= 0x0c)
+		return global.zone
+	if (global.zone_act == 0x1600)
+		return 0x09		// Lava Reef's boss act
+	if (global.zone_act == 0x1601)
+		return 0x16		// Hidden Palace: a zone of its own
+	if (global.zone_act == 0x1700)
+		return 0x0b		// Death Egg's final boss
+	return 0xff
+}
+
+
+// Another zone empties the pocket, unless it is kept across zones
+function void Sonic123.pocketTrackZone()
+{
+	u8 zone = Sonic123.pocketZoneId()
+	if (zone == 0xff || zone == Sonic123.pocketZone)
+		return
+	if (Sonic123.pocketZone != 0xff && Sonic123.pocketMode() != 2)
+		Sonic123.setPocketShield(Sonic123.POCKET_NONE)
+	Sonic123.pocketZone = zone
+}
+
+
+// A game mode starts: everything but the main game, special stages with their results and the continue screen is a menu (or the title, ...)
+function void Sonic123.pocketOnGameMode()
+{
+	u8 mode = global.game_mode & 0x7c
+	if (mode != 0x0c && mode != 0x34 && mode != 0x48 && mode != 0x14)
+		Sonic123.clearPocket()
+}
+
+
+function bool Sonic123.canUsePocket()
+{
+	if ((global.game_mode & 0x7f) != 0x0c || level.restart || debug_mode.state != 0 || super.active != 0 || super.active.tails != 0)
+		return false
+
+	// Hurt, dying, drowned
+	if (u8[0xffffb000 + 0x05] != base_state.NORMAL)
+		return false
+
+	// No control: cutscenes, act results, inside of a tube, a cannon or a giant ring, grabbed. Hanging on something is fine
+	if (player1.control_override != 0 || (u8[0xffffb000 + 0x2e] & control_flag.DISABLE_INTERACTION))
+		return false
+	u8 state = u8[0xffffb000 + 0x20]
+	if (state == char.state.WIN_POSE || state == char.state.DISAPPEARED || state == char.state.GRABBED)
+		return false
+
+	// Water puts these out
+	if ((u8[0xffffb000 + 0x2a] & char.flag.UNDERWATER) && (Sonic123.pocketShield == Sonic123.POCKET_FIRE || Sonic123.pocketShield == Sonic123.POCKET_LIGHTNING))
+		return false
+
+	return true
+}
+
+
+// Player 1 puts on a shield, as ItemEffect.applyShield does it. The shield object loads its own art and starts with its first
+// update in this frame; a bubble shield also ends the drowning countdown and its music there (BubbleShield.Init).
+function void Sonic123.wearShield(u8 shield)
+{
+	u8 flags = char.bonus.ANY_SHIELD
+	u32 routine = addressof(InstaShield.Init)		// Also the blue shield
+	u8 sound = SFX_CLASSICSHIELD
+	if (shield == Sonic123.POCKET_FIRE)
+	{
+		flags |= char.bonus.SHIELD_FIRE
+		routine = addressof(FireShield.Init)
+		sound = SFX_FIRESHIELD
+	}
+	else if (shield == Sonic123.POCKET_LIGHTNING)
+	{
+		flags |= char.bonus.SHIELD_LIGHTNING
+		routine = addressof(LightningShield.Init)
+		sound = SFX_LIGHTNINGSHIELD
+	}
+	else if (shield == Sonic123.POCKET_BUBBLE)
+	{
+		flags |= char.bonus.SHIELD_BUBBLE
+		routine = addressof(BubbleShield.Init)
+		sound = SFX_BUBBLESHIELD
+	}
+
+	u8[0xffffb000 + 0x2b] = (u8[0xffffb000 + 0x2b] & ~char.bonus.ALL_SHIELDS) | flags
+	playMusic(sound)
+
+	// Right during the flash of a lightning shield lost in the water: the palette goes back to normal
+	if (u32[0xffffcce8] == addressof(LightningShield.ResetWaterPalette))
+		copyMemory(0xfffff080, 0xfffff000, 0x80)
+
+	u32[0xffffcce8] = routine
+	u16[0xffffcce8 + 0x42] = 0xb000
+}
+
+
+// Called once per frame by the main game loop, before the objects update
+function void Sonic123.updatePocket()
+{
+#if GAMEAPP
+	if (Sonic123Native.takePocketReset())
+		Sonic123.clearPocket()
+	Sonic123.pocketTrackZone()
+
+	if (u8[0xffffb000 + 0x2f] == 0)		// char.double_jump_state
+		Sonic123.pocketNoBounce = false
+
+	bool request = (Sonic123Native.takePocketRequest() != 0)
+	if (!request || Sonic123.pocketShield == Sonic123.POCKET_NONE || Sonic123.pocketMode() == 0)
+		return
+
+	if (!Sonic123.canUsePocket())
+	{
+		playSound(0xb2)		// The game's own "error" sound
+		return
+	}
+
+	u32 backupA0 = A0
+	u32 backupA1 = A1
+	u8 shield = Sonic123.pocketShield
+	Sonic123.setPocketShield(Sonic123.wornShield())
+	Sonic123.wearShield(shield)
+
+	// A move of the old shield in this jump (fire dash, insta-shield, ...) must not end in a bubble bounce
+	Sonic123.pocketNoBounce = (u8[0xffffb000 + 0x2f] != 0)
+	A0 = backupA0
+	A1 = backupA1
+#endif
+}
+
+
+// HUD: the pocketed shield as it looks in its monitor; px, py: the space under the ring count
+function void Sonic123.drawPocket(s16 px, s16 py, u16 renderQueue)
+{
+#if STANDALONE
+	if (Sonic123.pocketShield == Sonic123.POCKET_NONE || Sonic123.pocketMode() == 0)
+		return
+
+	u8 type = 0x0b
+	if (Sonic123.pocketShield == Sonic123.POCKET_FIRE)
+		type = 0x05
+	else if (Sonic123.pocketShield == Sonic123.POCKET_LIGHTNING)
+		type = 0x06
+	else if (Sonic123.pocketShield == Sonic123.POCKET_BUBBLE)
+		type = 0x07
+	HUD.drawSprite(Monitor.getIconSpriteKey(type), px + 8, py + 10, renderQueue)
+#endif
+}

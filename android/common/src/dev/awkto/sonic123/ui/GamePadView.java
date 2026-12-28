@@ -106,7 +106,7 @@ public class GamePadView extends View {
 
     // geometry in px
     private float dpadX, dpadY, dpadR;
-    private float jumpX, jumpY, jumpR, bX, bY, bR, superX, superY, superR;
+    private float jumpX, jumpY, jumpR, bX, bY, bR, superX, superY, superR, pocketX, pocketY, pocketR;
     private final RectF startRect = new RectF(), skipRect = new RectF();
     private float tbY, tbR, gearX, mapX, zoomX, swapX, swapY, swapR, ffX;
     private float opacity = 1f;
@@ -237,7 +237,7 @@ public class GamePadView extends View {
         relayout();
     }
 
-    /** Sonic Mania's pocket button (null: hidden, the feature is off). held: the shield in it, 0 = empty: the button stays in its
+    /** the pocket button of Sonic Mania and Sonic 3 & Knuckles (null: hidden, the feature is off). held: the shield in it, 0 = empty: the button stays in its
      *  place, dimmed, so the others never move while playing */
     public void setPocket(Runnable use, int held) {
         boolean moved = (use == null) != (usePocket == null);
@@ -315,6 +315,19 @@ public class GamePadView extends View {
         swapY = superY - jumpR * 0.12f;
         superX = swapX + swapR * 2.4f;
         superY = jumpY - jumpR * 1.7f;
+        // the pocket: in SUPER's place where there is none (Mania); else (S3&K) in the swap's place, or with a swap too above
+        // the two, a triangle; a panel too low for that has it left of the swap
+        pocketR = superR;
+        pocketX = superX;
+        pocketY = superY;
+        if (hasSuper) {
+            pocketX = swap == null ? swapX : (swapX + superX) / 2f;
+            pocketY = swap == null ? swapY : superY - superR * 2.25f;
+            if (pocketY - pocketR < tbY + tbR * 1.4f) {
+                pocketX = swapX - swapR * 2.25f;
+                pocketY = swapY + swapR * 0.5f;
+            }
+        }
         regroupFaceButtons(w);
 
         // utility row: gear, map, zoom, START pill, fast-forward (the swap button is by JUMP, at the Y position)
@@ -343,8 +356,8 @@ public class GamePadView extends View {
         float areaL = dpadX + dpadR, areaR = w - jumpR * 0.25f;
         if (overlay) areaL = Math.max(areaL, w / 2f); // landscape: the right-hand area is the right half of the screen
         float cx = (areaL + w) / 2f;
-        boolean b = secondJump, sp = hasSuper || usePocket != null, sw = swap != null; // the pocket sits where SUPER does (S3&K only)
-        if (!b && !sp && !sw) {
+        boolean b = secondJump, sp = hasSuper, sw = swap != null, pk = usePocket != null;
+        if (!b && !sp && !sw && !pk) {
             jumpR *= 1.3f;
             jumpX = Math.min(cx, w - jumpR * 1.1f);
             return;
@@ -353,6 +366,7 @@ public class GamePadView extends View {
         if (b) { lo = Math.min(lo, bX - bR); hi = Math.max(hi, bX + bR); }
         if (sp) { lo = Math.min(lo, superX - superR); hi = Math.max(hi, superX + superR); }
         if (sw) { lo = Math.min(lo, swapX - swapR); hi = Math.max(hi, swapX + swapR); }
+        if (pk) { lo = Math.min(lo, pocketX - pocketR); hi = Math.max(hi, pocketX + pocketR); }
         float d = cx - (lo + hi) / 2f;
         if (hi + d > areaR) d = areaR - hi;
         if (lo + d < areaL) d = areaL - lo;
@@ -360,6 +374,7 @@ public class GamePadView extends View {
         bX += d;
         superX += d;
         swapX += d;
+        pocketX += d;
     }
 
     /** Sonic CD's time buttons: a row above JUMP, right-aligned with it */
@@ -448,7 +463,7 @@ public class GamePadView extends View {
         float tr = tbR * 1.25f;
         if (zoomUsable() && near(x, y, zoomX, tbY, tr)) return new int[] { CTRL_NONE, ZOOM };
         if (swap != null && near(x, y, swapX, swapY, swapR * 1.3f)) return new int[] { CTRL_NONE, SWAP };
-        if (usePocket != null && near(x, y, superX, superY, superR * 1.3f)) return new int[] { CTRL_NONE, POCKET };
+        if (usePocket != null && near(x, y, pocketX, pocketY, pocketR * 1.25f)) return new int[] { CTRL_NONE, POCKET };
         if (near(x, y, ffX, tbY, tr)) return new int[] { CTRL_NONE, FF };
         if (inRect(startRect, x, y, startRect.height() * 0.4f)) return new int[] { CTRL_NONE, START };
         if ((state & STATE_SKIPPABLE) != 0 && inRect(skipRect, x, y, skipRect.height() * 0.4f)) return new int[] { CTRL_NONE, SKIP };
@@ -735,19 +750,19 @@ public class GamePadView extends View {
         int tint = pocketHeld != 0 ? SHIELDS[pocketHeld] : EDGE;
         if (pocketHeld == 0) opacity *= 0.4f;
         fill.setColor(col(on && pocketHeld != 0 ? LIT : BASE, 1f));
-        c.drawCircle(superX, superY, superR, fill);
+        c.drawCircle(pocketX, pocketY, pocketR, fill);
         stroke.setColor(col(tint, 0.95f));
-        c.drawCircle(superX, superY, superR, stroke);
+        c.drawCircle(pocketX, pocketY, pocketR, stroke);
         if (pocketHeld != 0) {
             fill.setColor(col(tint, 1f));
-            c.drawCircle(superX, superY - superR * 0.2f, superR * 0.4f, fill);
+            c.drawCircle(pocketX, pocketY - pocketR * 0.2f, pocketR * 0.4f, fill);
             fill.setColor(col(Color.WHITE, 0.75f));
-            c.drawCircle(superX - superR * 0.13f, superY - superR * 0.34f, superR * 0.1f, fill);
+            c.drawCircle(pocketX - pocketR * 0.13f, pocketY - pocketR * 0.34f, pocketR * 0.1f, fill);
         }
         text.setColor(col(tint, 1f));
-        text.setTextSize(superR * 0.3f);
+        text.setTextSize(pocketR * 0.3f);
         text.setLetterSpacing(0.04f);
-        c.drawText("POCKET", superX, superY + superR * (pocketHeld != 0 ? 0.62f : 0.1f), text);
+        c.drawText("POCKET", pocketX, pocketY + pocketR * (pocketHeld != 0 ? 0.62f : 0.1f), text);
         text.setLetterSpacing(0f);
         opacity = op;
     }

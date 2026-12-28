@@ -17,7 +17,7 @@ public final class SettingsList {
 
     /**
      * game: the game being played (in-game settings) or null (the menu's Settings, shared by all games). Zoom only exists on
-     * Sonic 1 / 2 (S3&K has none, #22). 1.2 design: Sound first (two sliders), then Screen, Controls, Gameplay as switches and
+     * Sonic 1 / 2. 1.2 design: Sound first (two sliders), then Screen, Controls, Gameplay as switches and
      * segmented controls, then one collapsible section per game. Removed: Original title and menus, Second jump button, the Sonic CD
      * No-save mode (they keep their stored values), and the per-slot rows (spin dash, soundtrack, jump sound and volume).
      */
@@ -61,6 +61,7 @@ public final class SettingsList {
         segRow(ui, play, MenuPrefs.SKIP, "Skip end of act", "Jump past the results screen", new String[] { "Off", "On press", "Automatic" }, onChange);
         segRow(ui, play, MenuPrefs.SIDEKICK, "Sidekick when you switch", "What your buddy does after a swap", new String[] { "AI controlled", "Stands still" }, onChange);
         if (!inGame) segRow(ui, play, MenuPrefs.SLOTS, "Save slots per game", "How many slots each game lists; saves in slots 5-8 are kept when only 4 show", new String[] { "4", "8" }, onChange);
+        if (game == null || game.isAir()) list.addView(section(ui, "Sonic 3 & Knuckles", game != null, false, box -> pocketRow(ui, box, MenuPrefs.S3K_POCKET, onChange)));
         if (game == null || game.isCd()) list.addView(section(ui, "Sonic CD", game != null, false, box -> addCd(ui, box, onChange)));
         if (game == null || game.isMania()) list.addView(section(ui, "Sonic Mania", game != null, false, box -> addMania(ui, box, onChange)));
         return list;
@@ -144,10 +145,14 @@ public final class SettingsList {
         box.addView(Widgets.row(ui, label, hint, s, true, false));
     }
 
+    private static void pocketRow(MenuUi ui, LinearLayout box, MenuPrefs.Row r, java.util.function.Consumer<String> onChange) {
+        segRow(ui, box, r, "Pocket shield", "A second shield keeps the first in your pocket; POCKET swaps them. How long it stays there",
+                new String[] { "Off", "Same zone", "All zones" }, onChange);
+    }
+
     private static void addMania(MenuUi ui, LinearLayout box, java.util.function.Consumer<String> onChange) {
         switchRow(ui, box, MenuPrefs.MANIA_LOOSE, "Loose camera", "The camera lags behind you a little", onChange);
-        segRow(ui, box, MenuPrefs.MANIA_POCKET, "Pocket shield", "A second shield keeps the first in your pocket; POCKET swaps them. How long it stays there",
-                new String[] { "Off", "Same zone", "All zones" }, onChange);
+        pocketRow(ui, box, MenuPrefs.MANIA_POCKET, onChange);
         segRow(ui, box, MenuPrefs.MANIA_MENUS, "Menus in portrait", "Mania's own touch menus or the original ones", new String[] { "Touch", "Original" }, onChange);
     }
 

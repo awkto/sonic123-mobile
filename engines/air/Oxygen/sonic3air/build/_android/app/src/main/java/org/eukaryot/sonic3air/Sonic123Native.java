@@ -85,6 +85,18 @@ public final class Sonic123Native
 	 */
 	public static native int getSidekickState();
 
+	// Pocket for a second shield (scripts/sonic123/pocket.lemon)
+
+	/** Mode: 0 = off (the game as it is), 1 = kept through the acts of a zone, 2 = kept in the next zones too. Live, not saved by the engine (at launch: -s123pocket=N). */
+	public static native void setPocket(int mode);
+	public static native int getPocket();
+
+	/** The shield in the pocket: 0 none, 1 blue, 2 bubble, 3 fire, 4 lightning (0 while the mode is off). */
+	public static native int pocketHeld();
+
+	/** The pocket button, on the press: swaps the worn and the pocketed shield (ignored while the pocket is empty, a "fail" sound when refused). */
+	public static native void usePocket();
+
 	public static boolean isSwapAvailable()	{ return (getSidekickState() & 0x01) != 0; }
 	public static boolean isSwapReady()		{ return (getSidekickState() & 0x02) != 0; }
 	public static boolean isPlayingTails()		{ return (getSidekickState() & 0x04) != 0; }

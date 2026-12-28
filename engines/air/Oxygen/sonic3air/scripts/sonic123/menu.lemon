@@ -126,6 +126,8 @@ function u16 Sonic123Menu.zoneIndexToZoneAct(u8 index)
 function void Sonic123Menu.startGame()
 {
 #if GAMEAPP
+	Sonic123.clearPocket()
+
 	// Load the save slots (from the app's slot file, see InitSaveSlots)
 	InitSaveSlots()
 
