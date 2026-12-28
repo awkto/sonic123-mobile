@@ -148,7 +148,8 @@ input[type="file"] {display: none;}
 #qs > button#s123map{margin-left:4px;}
 #qs > button#s123map:disabled{opacity:0.2;cursor:default;}
 /* sonic123 (#12): swap button next to "Menu", only while playing Sonic & Tails in a level */
-#qs > button.s123swap{margin-left:4px;opacity:0.7;}
+#qs > button.s123swap, #qs > button.s123pocket{margin-left:4px;opacity:0.7;}
+#qs > button.s123pocket.empty{opacity:0.3;}
 #qs > button.s123swap.on{background:rgba(34,170,102,0.7);color:#fff;}
 #qs > button.s123swap.wait{opacity:0.3;}
 </style>
@@ -365,14 +366,15 @@ var SONIC123_OPTIONS = {		// default, engine call, value for it
 	zoom:         { def: 0, call: 'sonic123_setZoom', value: function(v){ return v ? 125 : 100; } },
 	bosszoom:     { def: 0, call: 'sonic123_setBossZoom', value: function(v){ return v; } },
 	flightassist: { def: 1, call: 'sonic123_setNoFlightAssist', value: function(v){ return 1 - v; } },
-	flightcancel: { def: 1, call: 'sonic123_setFlightCancel', value: function(v){ return v; } }
+	flightcancel: { def: 1, call: 'sonic123_setFlightCancel', value: function(v){ return v; } },
+	pocket:       { def: 0, max: 2, call: 'sonic123_setPocket', value: function(v){ return v; } }
 };
 // 100% is what A.I.R. does on its own: its music and sound volume options start at 80
 var SONIC123_AIR_VOLUME = 80;
 function sonic123GetOption(name){
 	var v = sonic123Params.get(name);		// ?zoom=1 and the like, this visit only
 	if(v === null) try{ v = localStorage.getItem('s123.air.' + name); }catch(e){}
-	return (v === '0' || v === '1') ? +v : SONIC123_OPTIONS[name].def;
+	return (/^\d$/.test(v) && +v <= (SONIC123_OPTIONS[name].max || 1)) ? +v : SONIC123_OPTIONS[name].def;
 }
 function sonic123ApplyOption(name, v){ sonic123Call(SONIC123_OPTIONS[name].call, [SONIC123_OPTIONS[name].value(v)]); }
 function sonic123ApplyOptions(){
@@ -387,6 +389,15 @@ function sonic123SetupMoreOptions(form){
 			sonic123ApplyOption(name, +el.value);
 		};
 	});
+	// Pocket for a second shield: the button is there while the setting is on in a level or bonus stage (state bit 7)
+	var pocket = document.querySelector('#qs > button.s123pocket'), SHIELDS = ['Pocket', 'Pocket: blue', 'Pocket: bubble', 'Pocket: fire', 'Pocket: lightning'];
+	pocket.addEventListener('pointerdown', function(e){ e.preventDefault(); sonic123Call('sonic123_usePocket'); });
+	setInterval(function(){
+		var held = sonic123Call('sonic123_pocketHeld') || 0;
+		pocket.hidden = !(sonic123Call('sonic123_getState') & 0x80);
+		pocket.classList.toggle('empty', !held);
+		pocket.textContent = SHIELDS[held];
+	}, 150);
 	function volume(name, set, get){
 		var el = form.elements[name], out = el.nextElementSibling, moved = 0;
 		function show(){ out.textContent = el.value + '%'; }
@@ -733,7 +744,7 @@ function fileManagerExportFile(filePath){
 </head>
 <body>
 <!-- sonic123: quick start selector -->
-<div id="qs"><button type="button" title="Quick start, fast-forward, skip options">Menu</button><button type="button" id="s123map" title="Level map (M, gamepad Select)" disabled>Map</button><button type="button" class="s123swap" hidden title="Sonic &amp; Tails: swap who you control (T, gamepad left stick button)">&#8644; Tails</button>
+<div id="qs"><button type="button" title="Quick start, fast-forward, skip options">Menu</button><button type="button" id="s123map" title="Level map (M, gamepad Select)" disabled>Map</button><button type="button" class="s123swap" hidden title="Sonic &amp; Tails: swap who you control (T, gamepad left stick button)">&#8644; Tails</button><button type="button" class="s123pocket" hidden title="Swap the shield you wear with the one in your pocket (C, gamepad right stick button)">Pocket</button>
 	<form><select name="game" title="Which game's rules"></select> <select name="stage"></select> <select name="char"></select>
 	<button type="submit">Start</button> <button type="button" name="normal">Normal start</button>
 	<div class="s123opts">
@@ -745,10 +756,11 @@ function fileManagerExportFile(filePath){
 		<label>Allow zoom out in boss fights <select name="bosszoom" title="Zooming out during boss fights can break arenas or camera locks"><option value="0">Off</option><option value="1">On</option></select></label>
 		<label>Sidekick flight assist <select name="flightassist" title="Tails lifts you when he follows"><option value="1">On</option><option value="0">Off</option></select></label>
 		<label>Flight cancel <select name="flightcancel" title="Down + Jump while Tails flies drops him out of flight"><option value="0">Off</option><option value="1">On</option></select></label>
+		<label>Pocket shield <select name="pocket" title="A second shield keeps the first in your pocket; the Pocket button swaps them"><option value="0">Off</option><option value="1">Same zone</option><option value="2">All zones</option></select></label>
 		<label>Music volume <input type="range" name="musicvol" min="0" max="100" step="5"><output></output></label>
 		<label>SFX volume <input type="range" name="sfxvol" min="0" max="100" step="5"><output></output></label>
 		<label>Jump volume <select name="jumpvol" title="How loud the jump sound is, against everything else"><option value="100">100</option><option value="50">50</option><option value="20">20</option></select></label>
-		<div class="s123hint">Keys: F / Tab hold = fast-forward, Shift+F toggle, M level map, T swap Sonic / Tails.<br>Gamepad: R hold = fast-forward, L toggle, Select level map, left stick button swap.</div>
+		<div class="s123hint">Keys: F / Tab hold = fast-forward, Shift+F toggle, M level map, T swap Sonic / Tails, C pocket shield.<br>Gamepad: R hold = fast-forward, L toggle, Select level map, left stick button swap, right stick button pocket.</div>
 	</div></form>
 </div>
 <script>sonic123SetupQuickStart(); sonic123SetupMap();</script>

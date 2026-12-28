@@ -54,6 +54,21 @@ final class Sonic123Controls implements GamePadView.Host
 			padLandscape.setSwap(swap);
 		});
 	}
+
+	private int pocketShown = -1;	// -1 = no button, else the shield in the pocket
+
+	/** the pocket button: in the levels and bonus stages while the setting is on */
+	private void showPocket(int held)
+	{
+		if (held == pocketShown)
+			return;
+		pocketShown = held;
+		final Runnable use = held >= 0 ? Sonic123Native::usePocket : null;
+		activity.runOnUiThread(() -> {
+			padPortrait.setPocket(use, held);
+			padLandscape.setPocket(use, held);
+		});
+	}
 	private SettingsPanel settings = null;
 	private String lastLayout = "";
 	private int shape = -1;
@@ -246,6 +261,7 @@ final class Sonic123Controls implements GamePadView.Host
 		// Sonic123Native.getState: bit 0 active, bit 1 toggled, speed in 16..23 (zoom level << 8 from the shared setting)
 		final int s = Sonic123Native.getState();
 		showSwap(Sonic123Native.isSwapAvailable());	// #12
+		showPocket((s & 0x80) != 0 ? Sonic123Native.pocketHeld() : -1);
 		return (s & 3) | ((s & 0x10) != 0 ? GamePadView.STATE_SKIPPABLE : 0) | ((MenuPrefs.get(activity, MenuPrefs.ZOOM) >= 1 ? 1 : 0) << 8) | (((s >> 16) & 15) << 12)	// bit 4: a skippable wait runs
 				| ((s & 0x40) != 0 ? GamePadView.STATE_ZOOM_LOCKED : 0);	// bit 6: a boss fight holds the zoom at 1x (#116)
 	}
@@ -292,6 +308,11 @@ final class Sonic123Controls implements GamePadView.Host
 			SKIP_TITLES, Math.max(0, Math.min(2, skip)), Sonic123Native::setSkipWaiting));
 		ui.addRow(play, ui.segmentRow("Sonic when you play Tails", "Sonic & Tails: the swap button gives you Tails; Sonic follows you or stands still (he comes back when left far behind)",
 			new String[] { "Follows you", "Stands still" }, (Sonic123Native.getSidekickState() & 0x10) != 0 ? 1 : 0, Sonic123Native::setSidekickMode));	// #12
+		ui.addRow(play, ui.segmentRow("Pocket shield", "A second shield keeps the first in your pocket; POCKET swaps them. How long it stays there",
+			new String[] { "Off", "Same zone", "All zones" }, MenuPrefs.get(activity, MenuPrefs.S3K_POCKET), i -> {
+				MenuPrefs.set(activity, MenuPrefs.S3K_POCKET, i);
+				Sonic123Menu.applyPocket(activity);
+			}));
 
 		LinearLayout screen = ui.section(body, "Screen");
 		ui.addRow(screen, ui.segmentRow("Orientation", "Portrait: 4:3 picture with the controls below. Landscape: full screen",

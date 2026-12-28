@@ -325,7 +325,7 @@ JNI in `Features.cpp`):
 | `setScreenShape(int)` | `sonic123_setScreenShape(int)` | 0 wide, 1 portrait (#23, 320 x 224 since #26), not saved |
 | `requestSkip()` | `sonic123_requestSkip()` | on-screen SKIP (#24) |
 | `setSkipWaiting(int)` | `sonic123_setSkipWaiting(int)` | 0..2, saved |
-| `getState()` | `sonic123_getState()` | bit 0 FF active, bit 1 FF toggled, bit 2 in a normal level (map available), bit 3 map open, bit 4 skippable wait, bits 8-15 0 (no zoom), 16-23 speed, 24-31 skip |
+| `getState()` | `sonic123_getState()` | bit 0 FF active, bit 1 FF toggled, bit 2 in a normal level (map available), bit 3 map open, bit 4 skippable wait, bit 7 the pocket for a second shield can be used here (setting on, level or bonus stage), bits 8-15 0 (no zoom), 16-23 speed, 24-31 skip |
 
 The web page calls the same C functions as `Module._sonic123_*`. `sonic123_debugInfo(n)` and
 `sonic123_debugAction(1)` are test hooks (read game state; end the act like a defeated boss does). `sonic123_debugInfo(39)`

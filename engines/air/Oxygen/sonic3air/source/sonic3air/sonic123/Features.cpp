@@ -433,10 +433,12 @@ namespace sonic123
 			mCutsceneSkipLatched = false;
 		else if (mSkipWaiting == 1 && !mCutsceneSkipLatched)
 			mSkippableFrames = std::max(mSkippableFrames, 1);
+		const bool inPocketGame = mPocketMode.load() != 0 && EmulatorInterface::hasInstance() && (EmulatorInterface::instance().readMemory8(0xfffff600) & 0x7f) == 0x0c;
 		const int state = (mFastForwardActive ? 0x01 : 0) | (mFastForwardToggled ? 0x02 : 0) | (mFastForwardSpeed << 16) | (mSkipWaiting << 24)
 						| ((mLevelContext && Map::isLevelReady()) ? 0x04 : 0) | (Map::instance().isOpen() ? 0x08 : 0)		// Bit 2: in a normal level (map available), bit 3: map open
 						| (Zoom::instance().isBossActive() ? 0x20 : 0) | (Zoom::instance().isHeldForBoss() ? 0x40 : 0)		// Bit 5: a boss is near or was reached in this act, bit 6: the zoom is held at 1x for it (#116)
-						| (mSkippableFrames > 0 ? 0x10 : 0);		// Bit 4: a skippable wait runs (on-screen Skip, #24)
+						| (mSkippableFrames > 0 ? 0x10 : 0)		// Bit 4: a skippable wait runs (on-screen Skip, #24)
+						| (inPocketGame ? 0x80 : 0);			// Bit 7: the pocket is on and a level or bonus stage runs (on-screen Pocket)
 		mPublishedState.store(state);
 	}
 
