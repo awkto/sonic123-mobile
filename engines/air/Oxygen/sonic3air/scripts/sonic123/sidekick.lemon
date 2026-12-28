@@ -225,6 +225,9 @@ function void Sonic123.doSwap()
 
 	// Sonic: no drop dash charge carried over
 	u8[sonicAddress + 0x25] = 0
+	// ... and his insta-shield is over (its animation, which stays with player 1, would end it)
+	if (Sonic123.swapped && Sonic123.swapMode() == 1 && u8[sonicAddress + 0x2f] == 1)
+		u8[sonicAddress + 0x2f] = 2
 
 	// Speed caps of both (speed shoes stayed with player 1, being under water went with the character)
 	A0 = sonicAddress
