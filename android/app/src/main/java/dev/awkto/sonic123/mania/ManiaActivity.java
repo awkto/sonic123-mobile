@@ -80,6 +80,9 @@ public class ManiaActivity extends GameActivity {
     public static native void nativeSetPocket(int mode); // the pocket for a second shield: 0 off, 1 same zone, 2 all zones
     public static native int nativePocketHeld();         // the shield in it: 0 none, 1 blue, 2 bubble, 3 fire, 4 lightning
     public static native void nativeUsePocket();         // its button
+    public static native void nativeSetFlightCancel(boolean on); // Down + Jump drops the Tails you play out of flight (live, from the pause)
+    public static native void nativeSetNoFlightAssist(boolean on); // the CPU Tails does not fly / carry (live, from the pause)
+    public static native int nativeGetEmeralds(); // the emeralds of this game, bit i = emerald i (the pause shows them)
     // Mania Mobile wave2-mania (PR 5): live volumes, percent 0-100, 100 = full; an older engine lacks them (UnsatisfiedLinkError is caught)
     public static native void nativeSetMusicVolume(int percent);
     public static native void nativeSetSfxVolume(int percent);
