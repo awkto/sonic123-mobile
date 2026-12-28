@@ -136,7 +136,7 @@ async function again(g) {
 async function rules() {
   const set = (k, v) => click(`[data-set="${k}"][data-v="${v}"]`), has = (q) => p.evaluate((q) => !!document.querySelector(q), q), off = (q) => p.evaluate((q) => document.querySelector(q).disabled, q);
   const keys = async (g) => { await game(g); await p.keyboard.press('c'); await sleep(200); return p.evaluate(() => [...document.querySelectorAll('[data-bind$="|0"]')].map((e) => e.dataset.bind.split('|')[0]).join(' ')); };
-  for (const [g, no] of [['s1', 'swap super pocket'], ['s2', 'super pocket'], ['cd', 'swap super pocket'], ['s3k', 'pocket'], ['mania', 'map']]) { const k = (await keys(g)).split(' '); ok(!no.split(' ').some((x) => k.includes(x)) && k.includes('pause') && (g === 'mania' || k.includes('map')), `${g}: keys ${k.join(' ')}`); }
+  for (const [g, no] of [['s1', 'swap super pocket'], ['s2', 'super pocket'], ['cd', 'swap super pocket'], ['s3k', ''], ['mania', 'map']]) { const k = (await keys(g)).split(' '); ok(!no.split(' ').some((x) => k.includes(x)) && k.includes('pause') && (g === 'mania' || k.includes('map')), `${g}: keys ${k.join(' ')}`); }
   for (const [g, no] of [['s1', 'sidekick'], ['cd', 'sidekick'], ['mania', 'sidekick'], ['s3k', 'soundtrack']]) { await game(g); await p.keyboard.press('o'); await sleep(200); ok(!(await has(`[data-set$="|${no}"]`)), `${g}: no row ${no}`); await shot(g + '-options'); }
   await game('s3k'); await p.keyboard.press('o'); await sleep(200); ok(!(await has('[data-set="all|zoom"][data-v="2"]')), 's3k: one zoom step');
   await p.keyboard.press('Escape'); await sleep(200); await p.keyboard.press('s'); await p.keyboard.press('3'); await sleep(200); await set('s3k|cart', 1); await sleep(200);

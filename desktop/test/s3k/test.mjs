@@ -170,6 +170,31 @@ const parts = {
     await until(page, () => dbg('getSidekickState') & 2, 10000);
     await ev(page, () => { run.set('sidekick', 0); run.action('swap', true); }); await sleep(700);
     ok((await ev(page, () => run.state())).lead === 'sonic', 'and back');
+    // the pocket for a second shield
+    const pocket = () => ev(page, () => [run.state().pocket, dbg('debugPeek', 0xb02b, 1) & 0x71]);
+    ok(!(await ev(page, () => run.action('pocket', true))), 'pocket off: the key does nothing');
+    ok(await ev(page, () => run.set('pocket', 1)), 'pocket on, live'); await sleep(300);
+    const box = async (type) => {                             // a real monitor (object 0x1d566) under the falling player
+      await until(page, () => !(dbg('debugPeek', 0xb02a, 1) & 2), 10000);
+      const done = ev(page, (type) => new Promise((ok) => {
+        let slot = 0;
+        for (let n = 80; n > 40 && !slot; n--) if (dbg('debugPeek', 0xb000 + n * 0x4a, 4) === 0) slot = 0xb000 + n * 0x4a;
+        const t = setInterval(() => {
+          if (!(dbg('debugPeek', 0xb02a, 1) & 2) || dbg('debugPeek', 0xb01a, 2) << 16 >> 16 <= 0) return;
+          clearInterval(t);
+          dbg('debugPoke', slot + 0x10, 2, dbg('debugPeek', 0xb010, 2)); dbg('debugPoke', slot + 0x14, 2, dbg('debugPeek', 0xb014, 2) + 40);
+          dbg('debugPoke', slot + 0x2c, 1, type); dbg('debugPoke', slot, 4, 0x1d566); ok();
+        }, 5);
+      }), type);
+      await ev(page, () => run.buttons(16)); await sleep(250); await ev(page, () => run.buttons(0));
+      await done; await sleep(3500);
+    };
+    await box(5); await box(6);
+    let p2 = await pocket(); ok(p2[0] === 3 && p2[1] === 0x21, 'fire then lightning: fire in the pocket', p2);
+    await ev(page, () => run.action('pocket', true)); await sleep(400);
+    p2 = await pocket(); ok(p2[0] === 4 && p2[1] === 0x11, 'the key swaps them', p2);
+    await shot(page, 'pocket');
+    await ev(page, () => run.set('pocket', 0)); await sleep(300);
     // Super: 7 emeralds and 50 rings
     ok(!(await ev(page, () => run.state())).canSuper, 'canSuper is off without emeralds');
     await ev(page, () => { for (let i = 0; i < 7; i++) dbg('debugPoke', 0xffb2 + i, 1, 1); dbg('debugPoke', 0xffb0, 1, 7); dbg('debugPoke', 0xfe20, 2, 80); }); await sleep(200);

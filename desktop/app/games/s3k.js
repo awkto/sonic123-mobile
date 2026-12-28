@@ -219,6 +219,7 @@
         skip: (v) => c('setSkipWaiting', +v),
         skipCutscenes: (v) => c('embedSetCutsceneSkip', +v),
         sidekick: (v) => c('setSidekickMode', on(v)),
+        pocket: (v) => c('setPocket', Math.max(0, Math.min(2, +v || 0))),
         shape: (v) => { options.shape = v; c('setScreenShape', v === '4:3' ? 1 : 0); fill(); },
         dropDash: (v) => c('embedSetSetting', SET_DROPDASH, on(v)),
         peelOut: (v) => c('embedSetSetting', SET_PEELOUT, on(v)),
@@ -269,6 +270,7 @@
           if (!down) return true;
           if (name === 'swap') { if (!(c('getSidekickState') & 2)) return false; c('swapCharacter'); return true; }
           if (name === 'skip') { if (!(c('getState') & 16)) return false; c('requestSkip'); return true; }
+          if (name === 'pocket') { if (!(c('getState') & 128) || paused) return false; c('usePocket'); return true; }
           return false;
         },
         state() {
@@ -280,6 +282,7 @@
             inLevel, zone: mode === 0x34 ? 'special' : zone, act, char, lives: c('menuInfo', 2), rings, emeralds: chaos, superEmeralds: sup, score: c('menuInfo', 4) * 10,
             lead: ['sonic', 'tails', 'knuckles'][c('debugInfo', 21)] || 'sonic',                    // who the player controls now
             canSwap: inLevel && (side & 1) !== 0, canSkip: (st & 16) !== 0,
+            pocket: c('pocketHeld'),
             canSuper: inLevel && rings >= 50 && (/^tails/.test(char) ? sup : count(em)) === 7,
             zoomHeld: (st & 64) !== 0, fast: (st & 1) !== 0, saving: pending > 0, mapOpen: E.mapOpen(), paused
           };
@@ -314,7 +317,6 @@
     hasMap: true,
     maxZoom: 1,
     hidden: ['spindash'],
-    noKeys: ['pocket'],
     later: ['layouts'],
     /** the remastered soundtrack is a file of its own */
     refuses: async () => (await Host.hasData(ID, MUSIC) ? [] : ['soundtrack']),
