@@ -8,7 +8,7 @@
   // id, name, keys, gamepad button
   var ROWS = [
     ['move', 'Move', ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'], [14, 15, 12, 13]], ['jump', 'Jump', 'KeyZ', 0], ['jump2', 'Second jump', 'KeyX', 1],
-    ['swap', 'Swap character', 'KeyT', 3], ['super', 'Super', 'KeyC', 2], ['ff', 'Fast-forward (hold)', 'KeyF', 7], ['skip', 'Skip', 'Enter', 8],
+    ['swap', 'Swap character', 'KeyT', 3], ['super', 'Super', 'KeyC', 2], ['pocket', 'Pocket shield', 'KeyG', 6], ['ff', 'Fast-forward (hold)', 'KeyF', 7], ['skip', 'Skip', 'Enter', 8],
     ['zoom', 'Zoom', 'KeyV', 4], ['map', 'Level map', 'KeyM', 5], ['pause', 'Pause', 'Escape', 9], ['full', 'Full screen', 'F11', null]
   ];
   // Sonic CD has its own set: no Super, and its Future button is the others' map button

@@ -88,7 +88,9 @@ public final class MenuPrefs {
      *  engine's plusContent. Not a settings row: Settings > Game data > Sonic Mania Data.rsdk reopens the question. */
     public static final String MANIA_PLUS_KEY = "maniaPlus";
     public static final String MANIA_GROUP = "Sonic Mania";
-    public static final Row[] MANIA_ROWS = { MANIA_LOOSE, MANIA_MENUS };
+    /** the pocket for a second shield; the value is the engine's: 0 off, 1 kept through the acts of a zone, 2 in the next zones too */
+    public static final Row MANIA_POCKET = new Row("maniaPocket", "Pocket shield", 0, true, "Off", "Same zone", "All zones");
+    public static final Row[] MANIA_ROWS = { MANIA_LOOSE, MANIA_POCKET, MANIA_MENUS };
     /** zoom level -> lines Mania shows (Mania Mobile's Default, Zoom 1, Zoom 2) */
     public static final int[] MANIA_ZOOM_LINES = { 240, 288, 352 };
 

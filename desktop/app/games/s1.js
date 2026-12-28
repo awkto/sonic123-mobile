@@ -161,7 +161,7 @@
 
     return {
       slots: 8, hasMap: true, hidden: id === 's1' ? ['sidekick', 'flightAssist'] : ['spindash'], // Sonic 1 has no second character
-      noKeys: id === 's1' ? ['swap', 'super'] : ['super'], // (Super Sonic is a second jump here)
+      noKeys: id === 's1' ? ['swap', 'super', 'pocket'] : ['super', 'pocket'], // (Super Sonic is a second jump here)
       listSaves: async function () {
         var a = await Host.read(id, FILE), b = await Host.read(id, MORE), r = [];
         for (var i = 0; i < 8; i++) r.push(record(i < 4 ? a : b, (i & 3) * 32));

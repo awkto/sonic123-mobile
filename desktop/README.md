@@ -48,7 +48,7 @@ Classic scripts, no framework, no build step. Same origin everywhere, so the she
   The shell always sends all of them; per-slot rows (flight cancel, flight assist, spindash, no boss) come from the slot's own settings.
 - Game's own options. s1: `spindash` 0/1. cd: `soundtrack` `jp|us`, `jumpSound` `cd|classic|hybrid`, `spinStyle` `modern|classic`, `camera` `classic|mania`,
   `transitionSpeed` `normal|slow|slower`, `transitions` array of `tiles anchored sweep wind rip warpstrip radial dither blinds instant`, `noBoss` 0/1.
-  s3k: `soundtrack` `original|remastered`, `dropDash` 0/1, `peelOut` 0/1, `skipCutscenes` 0-2, `layouts` `s3|s3k|air`. mania: `looseCamera` 0/1, `plus` 0/1.
+  s3k: `soundtrack` `original|remastered`, `dropDash` 0/1, `peelOut` 0/1, `skipCutscenes` 0-2, `layouts` `s3|s3k|air`. mania: `looseCamera` 0/1, `pocket` 0-2 (off, same zone, all zones; the action `pocket` swaps the shields), `plus` 0/1.
 - `what`: slot is 0-7, or -1 for "No save". Ids: s1 zones `ghz mz syz lz slz sbz fz ss`; s2 `ehz cpz arz cnz htz mcz ooz mpz scz wfz dez ss`; cd `pp cc tt qq ww ss mm`,
   period `past present good bad`; s3k `aiz hcz mgz cnz icz lbz mhz fbz soz lrz hpz ssz dez ddz`; mania `0`-`12`; act from 1.
   Characters: s1/s2 `sonic tails knuckles` with buddy `none|tails`; cd `sonic tails`; s3k `sonic_tails sonic tails knuckles knuckles_tails`; mania `3 0 1 2 4 5` (Sonic & Tails, Sonic, Tails, Knuckles, Mighty, Ray).

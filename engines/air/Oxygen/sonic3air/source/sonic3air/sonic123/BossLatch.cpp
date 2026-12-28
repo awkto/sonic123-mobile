@@ -97,6 +97,7 @@ namespace sonic123
 		const ScriptedBoss SCRIPTED_BOSSES[] =
 		{
 			{ 0x0001, "AIZ1 boss",             0x0f50, 0x10e0, 0x0000, 0x0590, ANYONE, true },	// level_aiz.lemon, upper and lower path
+			{ 0x0001, "AIZ2 airship",          0x3fc0, 0x4880, 0x0000, ANY, NOT_KNUCKLES },	// the bombing run up to the boss: split screen and a camera loop made for the normal view (level_aiz.lemon fn04ff3a, aiz2_blimp_sequence.lemon)
 			{ 0x0201, "MGZ2 Robotnik 1",       0x06e0, 0x07e0, 0x0520, 0x05a0, ANYONE, false, true },					// level_mgz.lemon fn051504, table 0x23cf58
 			{ 0x0201, "MGZ2 Robotnik 2",       0x2f60, 0x3160, 0x0160, 0x0220, ANYONE, false, true },
 			{ 0x0201, "MGZ2 Robotnik 3",       0x32c0, 0x33e0, 0x0620, 0x06a0, ANYONE, false, true },

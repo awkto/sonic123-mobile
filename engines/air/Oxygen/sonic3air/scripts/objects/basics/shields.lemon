@@ -53,6 +53,14 @@ function void Shield.sharedInit()
 function void InstaShield.Update()
 {
 	A2 = 0xffff0000 + objA0.shield.character_address
+#if STANDALONE
+	// sonic123: player 1 can be Tails after a swap, and he has no insta-shield (one that Sonic started just before must not play on him)
+	if (u8[A2 + 0x38] == CHARACTER_TAILS && (u8[A2 + 0x2b] & char.bonus.ANY_SHIELD) == 0)
+	{
+		objA0.state = 0
+		return
+	}
+#endif
 	if ((u8[A2 + 0x2b] & char.bonus.INVINCIBLE) == 0)
 	{
 		objA0.position.x.u16 = u16[A2 + 0x10]
