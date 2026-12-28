@@ -57,6 +57,8 @@ launcher write them and can change them live.
   screen is rendered bigger and shown in the same place; camera, object activation, layers, parallax and water follow
   the screen size. The title card, results and game over text are laid out over the taller screen, the lives counter stays
   at the bottom; touches stay in the unzoomed layout. Special stages, menus and the pause menu are not zoomed.
+  A bigger view stops earlier at the level's edges, so scripts that wait for a camera position get the default view's value:
+  `VerticalWrap` (`screen.cameraY`, Labyrinth 3), the bosses (`screen.yoffset`, Green Hill 3) and `SignPost` (`screen.xcenter`, at most 212).
 - **Zoom out and bosses** (#116, "Allow zoom out in boss fights" off, `s123bosszoom=0`): the view goes back to the default before
   the player reaches a boss and stays there until the next stage load (defeat, capsule, results and walking back included).
   - The boss positions come from the act layout: placed objects whose type name contains `Eggman`, `Boss`, `MechaSonic` or

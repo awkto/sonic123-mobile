@@ -3470,6 +3470,15 @@ bool S123_CallScriptFunction(int fn, int entityPos)
 }
 #endif
 
+#if !RETRO_USE_ORIGINAL_CODE
+// sonic123: "if a > b" and the like. Arithmetic and assignments write all their operands back, the sources too, so they need a variable's
+// real value; so does "if a == b" with such a copy (Sonic 1's Star Light boss waits for yoffset to stop changing).
+static inline bool ComparesOrder(int opcode)
+{
+    return opcode == FUNC_IFGREATER || opcode == FUNC_IFGREATEROREQUAL || opcode == FUNC_IFLOWER || opcode == FUNC_IFLOWEROREQUAL;
+}
+#endif
+
 void ProcessScript(int scriptCodeStart, int jumpTableStart, byte scriptEvent)
 {
     bool running      = true;
@@ -4105,20 +4114,32 @@ void ProcessScript(int scriptCodeStart, int jumpTableStart, byte scriptEvent)
                     case VAR_SCREENCAMERATARGET: scriptEng.operands[i] = cameraTarget; break;
                     case VAR_SCREENCAMERASTYLE: scriptEng.operands[i] = cameraStyle; break;
                     case VAR_SCREENCAMERAX: scriptEng.operands[i] = cameraXPos; break;
-                    case VAR_SCREENCAMERAY: scriptEng.operands[i] = cameraYPos; break;
+                    case VAR_SCREENCAMERAY:
+                        scriptEng.operands[i] = cameraYPos;
+#if !RETRO_USE_ORIGINAL_CODE
+                        if (S123_ZoomApplied() && ComparesOrder(opcode))
+                            scriptEng.operands[i] = S123_ScriptCameraY(); // sonic123: waits for a camera height
+#endif
+                        break;
                     case VAR_SCREENDRAWLISTSIZE: scriptEng.operands[i] = drawListEntries[arrayVal].listSize; break;
                     case VAR_SCREENXCENTER:
                         scriptEng.operands[i] = SCREEN_CENTERX;
 #if !RETRO_USE_ORIGINAL_CODE
                         if (SCREEN_CENTERX > S123_SIGNPOST_HALFWIDTH)
-                            scriptEng.operands[i] = S123_SignPostCenterX(opcode == FUNC_SUB); // sonic123: Sonic 2's act end on wide screens
+                            scriptEng.operands[i] = S123_SignPostCenterX(opcode == FUNC_SUB); // sonic123: the act end on wide screens
 #endif
                         break;
                     case VAR_SCREENYCENTER: scriptEng.operands[i] = S123_ScriptScreenYCenter(); break; // sonic123 (#7)
                     case VAR_SCREENXSIZE: scriptEng.operands[i] = SCREEN_XSIZE; break;
                     case VAR_SCREENYSIZE: scriptEng.operands[i] = S123_ScriptScreenYSize(); break; // sonic123 (#7)
                     case VAR_SCREENXOFFSET: scriptEng.operands[i] = xScrollOffset; break;
-                    case VAR_SCREENYOFFSET: scriptEng.operands[i] = yScrollOffset; break;
+                    case VAR_SCREENYOFFSET:
+                        scriptEng.operands[i] = yScrollOffset;
+#if !RETRO_USE_ORIGINAL_CODE
+                        if (S123_ZoomApplied() && ComparesOrder(opcode))
+                            scriptEng.operands[i] = S123_ScriptScreenYOffset(); // sonic123: waits for a camera height
+#endif
+                        break;
                     case VAR_SCREENSHAKEX: scriptEng.operands[i] = cameraShakeX; break;
                     case VAR_SCREENSHAKEY: scriptEng.operands[i] = cameraShakeY; break;
                     case VAR_SCREENADJUSTCAMERAY: scriptEng.operands[i] = cameraAdjustY; break;

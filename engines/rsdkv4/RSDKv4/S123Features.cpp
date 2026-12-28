@@ -40,6 +40,7 @@
 
 #if !RETRO_USE_ORIGINAL_CODE
 
+#include <algorithm>
 #include <atomic>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -473,9 +474,43 @@ static void ZoomFrame()
 
 int S123_SignPostCenterX(bool leftEdge)
 {
-    if (Engine.gameType != GAME_SONIC2 || stageMode == STAGEMODE_2P || strcmp(typeNames[objectEntityList[objectEntityPos].type], "SignPost"))
+    if (stageMode == STAGEMODE_2P || strcmp(typeNames[objectEntityList[objectEntityPos].type], "SignPost"))
         return SCREEN_CENTERX;
     return leftEdge ? SCREEN_XSIZE - S123_SIGNPOST_HALFWIDTH : S123_SIGNPOST_HALFWIDTH;
+}
+
+// The camera's middle line as the 240-line view would have it. The two only differ where the taller view is held by the level's top or
+// bottom: there the smaller one goes on after its target (within 32 lines while scrollTracking, see SetPlayerScreenPosition).
+static int BaseCameraY()
+{
+    if (cameraTarget < 0 || cameraEnabled != 1)
+        return cameraYPos;
+    const Entity *target = &objectEntityList[cameraTarget];
+    const int targetY = cameraAdjustY + (target->ypos >> 16), slack = target->scrollTracking ? 32 : 0;
+    if (cameraYPos <= curYBoundary1 + SCREEN_SCROLL_UP && targetY + slack < cameraYPos)
+        return std::max(targetY + slack, curYBoundary1 + SCREEN_YSIZE_BASE / 2 - 16);
+    if (cameraYPos >= curYBoundary2 - SCREEN_SCROLL_DOWN && targetY - slack > cameraYPos)
+        return std::min(targetY - slack, curYBoundary2 - SCREEN_YSIZE_BASE / 2 - 16);
+    return cameraYPos;
+}
+
+int S123_ScriptCameraY()
+{
+    const Entity *ent = &objectEntityList[objectEntityPos];
+    if (!zoomApplied || strcmp(typeNames[ent->type], "VerticalWrap"))
+        return cameraYPos;
+    // a wider view also runs the object from further away: only where the unzoomed view would
+    const int fromMiddle = abs((ent->xpos >> 16) - (xScrollOffset + SCREEN_CENTERX));
+    return fromMiddle < zoomBaseW / 2 + 0x80 ? BaseCameraY() : cameraYPos;
+}
+
+int S123_ScriptScreenYOffset()
+{
+    if (!zoomApplied || !bossType[objectEntityList[objectEntityPos].type])
+        return yScrollOffset;
+    const int look = cameraTarget < 0 ? 0 : objectEntityList[cameraTarget].lookPosY;
+    const int y    = BaseCameraY() + look - (SCREEN_YSIZE_BASE / 2 - 16);
+    return cameraShakeY + std::max(curYBoundary1, std::min(y, curYBoundary2 - SCREEN_YSIZE_BASE));
 }
 
 bool S123_ZoomApplied() { return zoomApplied != 0; }
