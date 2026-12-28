@@ -139,6 +139,9 @@ The approved game-styled mockup, built natively (`LauncherActivity` + `android/c
     "eggjetpack" or "metalsonic". In the other acts such objects are scenery and never count. The buffer from the player is 1.5x
     the screen width + 192 px across and 680 px up and down. Act 3s run their start-up scripts at 1x while the hold applies:
     they place the capsule by the screen width, up to 132 px off when zoomed.
+  - Sonic CD, end of the act zoomed out or on a very wide screen (`0012-zoom-act-end.patch`, scripts only): the floor ends 448 px after
+    the sign post, so the run-out ends at most 396 px and the player is held at most 436 px after it, and the camera stops at 448 px.
+    At a boss capsule he is held for the screen width the act was loaded with (the capsule is placed for it), also when the view gets wider later.
   - Sonic Mania (Mania Mobile): the game tells the engine from its music code (`Music_ReportBoss`): a boss, Heavy or Eggman track
     starts the fight (the final fight too), any other track or a fade out ends it. The Eggman tracks are also used by a few
     cutscenes, which then count as a fight.
