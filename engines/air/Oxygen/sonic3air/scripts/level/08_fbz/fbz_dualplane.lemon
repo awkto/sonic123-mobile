@@ -99,7 +99,7 @@ function void fn05333a()
 
 	if (level.vertical_wrap == move_area.bottom.current)
 	{
-		if (move_area.left + getScreenExtend() * 2 == move_area.right)
+		if (move_area.left + getScreenExtend() * 2 >= move_area.right)		// sonic123: was ==, never true after the screen became wider here (rotation, zoom)
 		{
 			u16[0xffffeec8] = 0xf0
 			u16[0xffffeeca] = 0x0f
