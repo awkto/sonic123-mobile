@@ -41,6 +41,7 @@ namespace sonic123
 		int clampSpeed(int speed)		{ return (speed < 2) ? 2 : (speed > 4) ? 4 : speed; }
 		int clampPercent(int v)			{ return (v < 0) ? 0 : (v > 100) ? 100 : v; }
 		int clampSkip(int mode)			{ return (mode < 0) ? 0 : (mode > 2) ? 2 : mode; }
+		int clampPocket(int mode)		{ return (mode < 0 || mode > 2) ? 0 : mode; }
 
 		// Script bindings
 		uint8 scriptGetSkipWaitingMode()					{ return (uint8)Features::instance().mSkipWaiting; }
@@ -70,6 +71,13 @@ namespace sonic123
 			++Features::instance().mSwapCount;
 			LogDisplay::instance().setLogDisplay(String((swapped & 1) ? "Playing Tails" : (swapped & 2) ? "Playing Knuckles" : "Playing Sonic"), 1.0f);
 		}
+
+		// Pocket for a second shield (scripts/sonic123/pocket.lemon)
+		uint8 scriptGetPocketMode()						{ return (uint8)clampPocket(Features::instance().mPocketMode.load()); }
+		uint8 scriptTakePocketRequest()					{ return (Features::instance().mPocketRequests.exchange(0) & 1) ? 1 : 0; }		// Two presses in one frame cancel out
+		uint8 scriptTakePocketReset()					{ return Features::instance().mPocketReset.exchange(0) ? 1 : 0; }
+		void scriptSetPocketHeld(uint8 shield)			{ Features::instance().mPocketHeld.store(shield); }
+
 		void scriptMarkSkippable()						{ Features::instance().mSkippableFrames = 10; }
 		uint8 scriptTakeSkipRequest()					{ return Features::instance().mSkipRequest.exchange(0) ? 1 : 0; }
 	}
@@ -205,13 +213,23 @@ namespace sonic123
 		if (mLevelSettleFrames > 0 && --mLevelSettleFrames == 0)
 			applyScreenSize();
 		if (Game::hasInstance() && Game::instance().isInMainMenuMode())
+		{
 			BossLatch::instance().clear("main menu");
+			mPocketReset.store(1);
+			mPocketHeld.store(0);
+		}
 		Zoom::instance().update();
 
 		if (!Map::instance().isOpen())		// Keys pressed while the map is open belong to the map
 			updateInput();
 		updateFastForward();
 		applyScreenSize();
+
+		// A pocket press the scripts did not take (pause, loading, a menu) is forgotten, it must not act when the game goes on
+		if (mPocketRequests.load() == 0)
+			mPocketRequestAge = 0;
+		else if (++mPocketRequestAge > 10)
+			mPocketRequests.store(0);
 
 		// Save changed settings (a bit delayed, so that cycling through values does not write the file each time)
 		if (mSettingsChanged)
@@ -267,7 +285,7 @@ namespace sonic123
 		mPrevKeyT = keyT;
 
 		// #12: gamepad left stick button swaps too (not one of A.I.R.'s mappable buttons: read from SDL directly)
-		bool padL3 = false;
+		bool padL3 = false, padR3 = false;
 		for (int i = 0; i < SDL_NumJoysticks(); ++i)
 		{
 			if (!SDL_IsGameController(i))
@@ -275,10 +293,19 @@ namespace sonic123
 			SDL_GameController* controller = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
 			if (nullptr != controller && SDL_GameControllerGetButton(controller, SDL_CONTROLLER_BUTTON_LEFTSTICK))
 				padL3 = true;
+			if (nullptr != controller && SDL_GameControllerGetButton(controller, SDL_CONTROLLER_BUTTON_RIGHTSTICK))
+				padR3 = true;
 		}
 		if (padL3 && !mPrevPadL3)
 			++mSwapRequests;
 		mPrevPadL3 = padL3;
+
+		// Pocket: C, or the gamepad's right stick button (E is L by default, which toggles fast-forward)
+		const bool keyC = FTX::keyState(SDLK_c);
+		if ((keyC && !mPrevKeyC && !anyModifier) || (padR3 && !mPrevPadR3))
+			++mPocketRequests;
+		mPrevKeyC = keyC;
+		mPrevPadR3 = padR3;
 
 		// #12: forget the swap wish in the main menu (the next game starts as Sonic)
 		if (Game::hasInstance() && Game::instance().isInMainMenuMode())
@@ -406,10 +433,12 @@ namespace sonic123
 			mCutsceneSkipLatched = false;
 		else if (mSkipWaiting == 1 && !mCutsceneSkipLatched)
 			mSkippableFrames = std::max(mSkippableFrames, 1);
+		const bool inPocketGame = mPocketMode.load() != 0 && EmulatorInterface::hasInstance() && (EmulatorInterface::instance().readMemory8(0xfffff600) & 0x7f) == 0x0c;
 		const int state = (mFastForwardActive ? 0x01 : 0) | (mFastForwardToggled ? 0x02 : 0) | (mFastForwardSpeed << 16) | (mSkipWaiting << 24)
 						| ((mLevelContext && Map::isLevelReady()) ? 0x04 : 0) | (Map::instance().isOpen() ? 0x08 : 0)		// Bit 2: in a normal level (map available), bit 3: map open
 						| (Zoom::instance().isBossActive() ? 0x20 : 0) | (Zoom::instance().isHeldForBoss() ? 0x40 : 0)		// Bit 5: a boss is near or was reached in this act, bit 6: the zoom is held at 1x for it (#116)
-						| (mSkippableFrames > 0 ? 0x10 : 0);		// Bit 4: a skippable wait runs (on-screen Skip, #24)
+						| (mSkippableFrames > 0 ? 0x10 : 0)		// Bit 4: a skippable wait runs (on-screen Skip, #24)
+						| (inPocketGame ? 0x80 : 0);			// Bit 7: the pocket is on and a level or bonus stage runs (on-screen Pocket)
 		mPublishedState.store(state);
 	}
 
@@ -467,6 +496,11 @@ namespace sonic123
 			.setParameters("bits", "reason");
 		builder.addNativeFunction("Sonic123Native.onSwapped", lemon::wrap(&scriptOnSwapped), defaultFlags)
 			.setParameters("swapped");
+		builder.addNativeFunction("Sonic123Native.getPocketMode", lemon::wrap(&scriptGetPocketMode), defaultFlags);
+		builder.addNativeFunction("Sonic123Native.takePocketRequest", lemon::wrap(&scriptTakePocketRequest), defaultFlags);
+		builder.addNativeFunction("Sonic123Native.takePocketReset", lemon::wrap(&scriptTakePocketReset), defaultFlags);
+		builder.addNativeFunction("Sonic123Native.setPocketHeld", lemon::wrap(&scriptSetPocketHeld), defaultFlags)
+			.setParameters("shield");
 		builder.addNativeFunction("Sonic123Native.markSkippable", lemon::wrap(&scriptMarkSkippable), defaultFlags);
 		builder.addNativeFunction("Sonic123Native.takeSkipRequest", lemon::wrap(&scriptTakeSkipRequest), defaultFlags);
 	}
@@ -537,6 +571,11 @@ extern "C"
 	SONIC123_EXPORT void sonic123_swapCharacter()				{ ++sonic123::Features::instance().mSwapRequests; }
 	SONIC123_EXPORT void sonic123_setSidekickMode(int mode)	{ sonic123::Features::instance().mRequestedSidekickMode.store(mode == 1 ? 1 : 0); }
 	SONIC123_EXPORT int  sonic123_getSidekickState()			{ return sonic123::Features::instance().mSidekickState.load(); }
+
+	SONIC123_EXPORT void sonic123_setPocket(int mode)			{ sonic123::Features::instance().mPocketMode.store(sonic123::clampPocket(mode)); }
+	SONIC123_EXPORT int  sonic123_getPocket()					{ return sonic123::Features::instance().mPocketMode.load(); }
+	SONIC123_EXPORT int  sonic123_pocketHeld()					{ return (sonic123_getPocket() != 0) ? sonic123::Features::instance().mPocketHeld.load() : 0; }
+	SONIC123_EXPORT void sonic123_usePocket()					{ ++sonic123::Features::instance().mPocketRequests; }
 
 	// Read-only diagnostics for automated tests (not thread-safe in a strict sense, values may be one frame old)
 	SONIC123_EXPORT int sonic123_debugInfo(int what)
@@ -628,6 +667,10 @@ extern "C"
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_swapCharacter(JNIEnv*, jclass)						{ sonic123_swapCharacter(); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setSidekickMode(JNIEnv*, jclass, jint mode)		{ sonic123_setSidekickMode(mode); }
 		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_getSidekickState(JNIEnv*, jclass)					{ return sonic123_getSidekickState(); }
+		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setPocket(JNIEnv*, jclass, jint mode)				{ sonic123_setPocket(mode); }
+		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_getPocket(JNIEnv*, jclass)							{ return sonic123_getPocket(); }
+		JNIEXPORT jint JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_pocketHeld(JNIEnv*, jclass)							{ return sonic123_pocketHeld(); }
+		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_usePocket(JNIEnv*, jclass)							{ sonic123_usePocket(); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_requestSkip(JNIEnv*, jclass)						{ sonic123_requestSkip(); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setScreenShape(JNIEnv*, jclass, jint shape)		{ sonic123_setScreenShape(shape); }
 		JNIEXPORT void JNICALL Java_org_eukaryot_sonic3air_Sonic123Native_setZoom(JNIEnv*, jclass, jint percent)			{ sonic123_setZoom(percent); }

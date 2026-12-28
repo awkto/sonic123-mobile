@@ -17,10 +17,12 @@
 //    game's sidekick AI or stands still (setting). The swap itself is done by the scripts
 //    (scripts/sonic123/sidekick.lemon); this class takes the requests (key T, gamepad left stick button, the C / JNI
 //    entry points), holds the setting and publishes the state the scripts report.
+//  - Pocket for a second shield: the rules are in the scripts (scripts/sonic123/pocket.lemon); this class holds the mode
+//    (-s123pocket=, live setter; not saved here), takes the presses and publishes which shield is in the pocket.
 //
-// Inputs (desktop / web): F or Tab held = fast-forward, Shift+F = toggle fast-forward.
+// Inputs (desktop / web): F or Tab held = fast-forward, Shift+F = toggle fast-forward, T = sidekick switch, C = pocket.
 // Gamepad: right shoulder (R) held = fast-forward, left shoulder (L) = toggle fast-forward (only while no
-// active mod uses L/R itself). Android on-screen buttons and the web page call the C entry points below.
+// active mod uses L/R itself), left stick button = sidekick switch, right stick button = pocket. Android on-screen buttons and the web page call the C entry points below.
 
 #pragma once
 
@@ -75,6 +77,12 @@ namespace sonic123
 		std::atomic<int> mSidekickState { 0 };		// #12: published by the scripts, see sonic123_getSidekickState
 		std::atomic<int> mSwapCount { 0 };
 
+		// Pocket for a second shield
+		std::atomic<int> mPocketMode { 0 };			// 0 = off, 1 = kept through the acts of a zone, 2 = kept in the next zones too
+		std::atomic<int> mPocketRequests { 0 };		// Presses not yet taken by the scripts
+		std::atomic<int> mPocketReset { 0 };		// The main menu was shown: the next game starts with an empty pocket
+		std::atomic<int> mPocketHeld { 0 };			// Published by the scripts, see sonic123_pocketHeld
+
 		// State published for other threads
 		std::atomic<int> mPublishedState { 0 };		// Bit 0: fast-forward active, bit 1: toggled on, bit 2: in a normal level (map available), bit 3: map open, bit 4: a skippable wait runs, bit 5: a boss is near or was reached in this act (#116, BossLatch.h), bit 6: the zoom is held at 1x for it, bits 8..15: 0 (was the zoom level), bits 16..23: speed, bits 24..31: skip mode
 
@@ -121,6 +129,9 @@ namespace sonic123
 		bool mPrevPadL = false;
 		bool mPrevKeyT = false;
 		bool mPrevPadL3 = false;
+		bool mPrevKeyC = false;
+		bool mPrevPadR3 = false;
+		int mPocketRequestAge = 0;
 	};
 }
 
@@ -169,4 +180,10 @@ extern "C"
 	int  sonic123_getSidekickState();					// Bit 0 available (playing Sonic & Tails in a zone: show the button),
 														// bit 1 a swap would happen now, bit 2 you control Tails, bit 3 the wish (kept across
 														// level restarts), bit 4 the setting "stands still", bits 8..15 why not possible now
+
+	// Pocket for a second shield
+	void sonic123_setPocket(int mode);					// 0 off (default), 1 kept through the acts of a zone, 2 kept in the next zones too; live, not saved
+	int  sonic123_getPocket();							// The mode
+	int  sonic123_pocketHeld();							// The shield in the pocket: 0 none, 1 blue, 2 bubble, 3 fire, 4 lightning
+	void sonic123_usePocket();							// The pocket button was pressed: swap the worn and the pocketed shield
 }

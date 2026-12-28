@@ -173,6 +173,9 @@ function void RenderHUD()
 					break
 			}
 			++renderQueue
+
+			// sonic123: the shield in the pocket, under the ring count
+			Sonic123.drawPocket(baseX, py + 0x10, renderQueue)
 		}
 
 		// Lives (not visible in Time Attack or with infinite lives setting)

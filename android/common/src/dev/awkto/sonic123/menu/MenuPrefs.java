@@ -94,6 +94,10 @@ public final class MenuPrefs {
     /** zoom level -> lines Mania shows (Mania Mobile's Default, Zoom 1, Zoom 2) */
     public static final int[] MANIA_ZOOM_LINES = { 240, 288, 352 };
 
+    // ---- Sonic 3 & Knuckles
+    /** the same pocket there (the engine's -s123pocket= values are the same) */
+    public static final Row S3K_POCKET = new Row("s3kPocket", "Pocket shield", 0, true, "Off", "Same zone", "All zones");
+
     public static final String[] CD_GROUPS = { "Sonic CD · time travel", "Sonic CD · game" };
     public static final Row[][] CD_ROWS = { { CD_MODE, CD_SPEED }, { CD_SPINDASH, CD_SOUNDTRACK, CD_JUMP, CD_JUMP_VOLUME, CD_CAMERA } };
 
