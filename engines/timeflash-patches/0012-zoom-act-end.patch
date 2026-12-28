@@ -1,0 +1,224 @@
+Zoomed out / wide views: the act end stays on the floor. Sign post: the run-out follows the view only as far as the floor (396 px, held
+at 436 px, camera to 448 px after the sign). Capsules: the player is held where the pod was placed for, the view at load time.
+
+diff --git a/mod/TimeFlash/Data/Scripts/FlowerPod/R1_FlowerPod.txt b/mod/TimeFlash/Data/Scripts/FlowerPod/R1_FlowerPod.txt
+index 032765b..929097e 100644
+--- a/mod/TimeFlash/Data/Scripts/FlowerPod/R1_FlowerPod.txt
++++ b/mod/TimeFlash/Data/Scripts/FlowerPod/R1_FlowerPod.txt
+@@ -4,6 +4,7 @@
+ 
+ // Aliases
+ #alias Object.Value0	:	Object.Timer
++#alias Object.Value4	:	Object.LoadCenterX
+ 
+ // PodSeed Aliases
+ #alias Object.Value1 	:	Object.ParentPod
+@@ -274,7 +275,11 @@ sub ObjectPlayerInteraction
+ 			end if
+ 		end if
+ 	end if
++	// TimeFlash: the pod was placed for the view the act was loaded with; a view that is wider now must not let the player past the floor
+ 	TempValue0   = Screen.CenterX
++	if TempValue0 > Object.LoadCenterX
++		TempValue0 = Object.LoadCenterX
++	end if
+ 	TempValue0  += 40
+ 	TempValue0 <<= 16
+ 
+@@ -318,6 +323,7 @@ sub ObjectStartup
+ 			TempValue0  -= 160
+ 			TempValue0 <<= 16
+ 			Object[ArrayPos0].XPos -= TempValue0
++			Object[ArrayPos0].LoadCenterX = Screen.CenterX
+ 		end if
+ 		ArrayPos0++
+ 	loop
+diff --git a/mod/TimeFlash/Data/Scripts/FlowerPod/R3_FlowerPod.txt b/mod/TimeFlash/Data/Scripts/FlowerPod/R3_FlowerPod.txt
+index 54d0968..845f0d5 100644
+--- a/mod/TimeFlash/Data/Scripts/FlowerPod/R3_FlowerPod.txt
++++ b/mod/TimeFlash/Data/Scripts/FlowerPod/R3_FlowerPod.txt
+@@ -4,6 +4,7 @@
+ 
+ // Aliases
+ #alias Object.Value0	:	Object.Timer
++#alias Object.Value4	:	Object.LoadCenterX
+ 
+ // PodSeed Aliases
+ #alias Object.Value1	:	Object.ParentPod
+@@ -272,7 +273,11 @@ sub ObjectPlayerInteraction
+ 			end if
+ 		end if
+ 	end if
++	// TimeFlash: the pod was placed for the view the act was loaded with; a view that is wider now must not let the player past the floor
+ 	TempValue0   = Screen.CenterX
++	if TempValue0 > Object.LoadCenterX
++		TempValue0 = Object.LoadCenterX
++	end if
+ 	TempValue0  += 40
+ 	TempValue0 <<= 16
+ 
+@@ -316,6 +321,7 @@ sub ObjectStartup
+ 			TempValue0  -= 160
+ 			TempValue0 <<= 16
+ 			Object[ArrayPos0].XPos -= TempValue0
++			Object[ArrayPos0].LoadCenterX = Screen.CenterX
+ 		end if
+ 		ArrayPos0++
+ 	loop
+diff --git a/mod/TimeFlash/Data/Scripts/FlowerPod/R4_FlowerPod.txt b/mod/TimeFlash/Data/Scripts/FlowerPod/R4_FlowerPod.txt
+index de43280..28d7d73 100644
+--- a/mod/TimeFlash/Data/Scripts/FlowerPod/R4_FlowerPod.txt
++++ b/mod/TimeFlash/Data/Scripts/FlowerPod/R4_FlowerPod.txt
+@@ -4,6 +4,7 @@
+ 
+ // Aliases
+ #alias Object.Value0	:	Object.Timer
++#alias Object.Value4	:	Object.LoadCenterX
+ 
+ // PodSeed Aliases
+ #alias Object.Value1	:	Object.ParentPod
+@@ -273,7 +274,11 @@ sub ObjectPlayerInteraction
+ 			end if
+ 		end if
+ 	end if
++	// TimeFlash: the pod was placed for the view the act was loaded with; a view that is wider now must not let the player past the floor
+ 	TempValue0   = Screen.CenterX
++	if TempValue0 > Object.LoadCenterX
++		TempValue0 = Object.LoadCenterX
++	end if
+ 	TempValue0  += 40
+ 	TempValue0 <<= 16
+ 
+@@ -318,6 +323,7 @@ sub ObjectStartup
+ 			TempValue0  -= 160
+ 			TempValue0 <<= 16
+ 			Object[ArrayPos0].XPos -= TempValue0
++			Object[ArrayPos0].LoadCenterX = Screen.CenterX
+ 		end if
+ 		ArrayPos0++
+ 	loop
+diff --git a/mod/TimeFlash/Data/Scripts/FlowerPod/R5_FlowerPod.txt b/mod/TimeFlash/Data/Scripts/FlowerPod/R5_FlowerPod.txt
+index 31e5594..39fbe29 100644
+--- a/mod/TimeFlash/Data/Scripts/FlowerPod/R5_FlowerPod.txt
++++ b/mod/TimeFlash/Data/Scripts/FlowerPod/R5_FlowerPod.txt
+@@ -4,6 +4,7 @@
+ 
+ // Aliases
+ #alias Object.Value0	:	Object.Timer
++#alias Object.Value4	:	Object.LoadCenterX
+ 
+ // PodSeed Aliases
+ #alias Object.Value1	:	Object.ParentPod
+@@ -272,7 +273,11 @@ sub ObjectPlayerInteraction
+ 			end if
+ 		end if
+ 	end if
++	// TimeFlash: the pod was placed for the view the act was loaded with; a view that is wider now must not let the player past the floor
+ 	TempValue0   = Screen.CenterX
++	if TempValue0 > Object.LoadCenterX
++		TempValue0 = Object.LoadCenterX
++	end if
+ 	TempValue0  += 40
+ 	TempValue0 <<= 16
+ 
+@@ -316,6 +321,7 @@ sub ObjectStartup
+ 			TempValue0  -= 160
+ 			TempValue0 <<= 16
+ 			Object[ArrayPos0].XPos -= TempValue0
++			Object[ArrayPos0].LoadCenterX = Screen.CenterX
+ 		end if
+ 		ArrayPos0++
+ 	loop
+diff --git a/mod/TimeFlash/Data/Scripts/FlowerPod/R6_FlowerPod.txt b/mod/TimeFlash/Data/Scripts/FlowerPod/R6_FlowerPod.txt
+index 107a2f6..43cd4dd 100644
+--- a/mod/TimeFlash/Data/Scripts/FlowerPod/R6_FlowerPod.txt
++++ b/mod/TimeFlash/Data/Scripts/FlowerPod/R6_FlowerPod.txt
+@@ -4,6 +4,7 @@
+ 
+ // Aliases
+ #alias Object.Value0	:	Object.Timer
++#alias Object.Value4	:	Object.LoadCenterX
+ 
+ // PodSeed Aliases
+ #alias Object.Value1	:	Object.ParentPod
+@@ -277,7 +278,11 @@ sub ObjectPlayerInteraction
+ 			end if
+ 		end if
+ 	end if
++	// TimeFlash: the pod was placed for the view the act was loaded with; a view that is wider now must not let the player past the floor
+ 	TempValue0   = Screen.CenterX
++	if TempValue0 > Object.LoadCenterX
++		TempValue0 = Object.LoadCenterX
++	end if
+ 	TempValue0  += 40
+ 	TempValue0 <<= 16
+ 
+@@ -321,6 +326,7 @@ sub ObjectStartup
+ 			TempValue0  -= 160
+ 			TempValue0 <<= 16
+ 			Object[ArrayPos0].XPos -= TempValue0
++			Object[ArrayPos0].LoadCenterX = Screen.CenterX
+ 		end if
+ 		ArrayPos0++
+ 	loop
+diff --git a/mod/TimeFlash/Data/Scripts/Global/SignPost.txt b/mod/TimeFlash/Data/Scripts/Global/SignPost.txt
+index bcb0f77..956dd29 100644
+--- a/mod/TimeFlash/Data/Scripts/Global/SignPost.txt
++++ b/mod/TimeFlash/Data/Scripts/Global/SignPost.txt
+@@ -40,6 +40,11 @@
+ #alias 1	:	PRIORITY_ACTIVE
+ #alias 3	:	PRIORITY_XBOUNDS
+ 
++// TimeFlash: the floor ends 448 pixels after the sign, so the run-out and the camera stop there in a wider (zoomed out) view
++#alias 396	:	RUNOUT_END_MAX
++#alias 436	:	RUNOUT_HOLD_MAX
++#alias 448	:	RUNOUT_VIEW_MAX
++
+ 
+ sub ObjectMain
+ 	// TimeFlash #32 (SkipActEnd): Start (#48: not jump; TimeFlash.SkipOpen stops it pausing) during the spin or the run-out skips them: the results start right away and
+@@ -90,9 +95,13 @@ sub ObjectMain
+ 			Stage.NewXBoundary1  -= Screen.CenterX
+ 			Stage.NewXBoundary1  -= Screen.CenterX
+ 
++			TempValue0 = Screen.CenterX
++			if TempValue0 > RUNOUT_VIEW_MAX
++				TempValue0 = RUNOUT_VIEW_MAX
++			end if
+ 			Stage.NewXBoundary2   = Object.XPos
+ 			Stage.NewXBoundary2 >>= 16
+-			Stage.NewXBoundary2  += Screen.CenterX
++			Stage.NewXBoundary2  += TempValue0
+ 
+ 			if Player.XPos > Object.XPos	// Check that the player crossed the sign post
+ 				Stage.NewXBoundary1   = Object.XPos
+@@ -186,6 +195,9 @@ sub ObjectMain
+ 		// Freezes the player after leaving the screen
+ 		TempValue0   = 40
+ 		TempValue0  += Screen.CenterX
++		if TempValue0 > RUNOUT_HOLD_MAX
++			TempValue0 = RUNOUT_HOLD_MAX
++		end if
+ 		TempValue0 <<= 16
+ 		TempValue0  += Object.XPos
+ 		if Player.XPos > TempValue0
+@@ -215,6 +227,9 @@ sub ObjectMain
+ 		end if
+ 
+ 		TempValue0   = Screen.CenterX
++		if TempValue0 > RUNOUT_END_MAX
++			TempValue0 = RUNOUT_END_MAX
++		end if
+ 		TempValue0 <<= 16
+ 		TempValue0  += Object.XPos
+ 
+@@ -251,6 +266,9 @@ sub ObjectMain
+ 		end if
+ 		TempValue0   = 40
+ 		TempValue0  += Screen.CenterX
++		if TempValue0 > RUNOUT_HOLD_MAX
++			TempValue0 = RUNOUT_HOLD_MAX
++		end if
+ 		TempValue0 <<= 16
+ 		TempValue0  += Object.XPos
+ 		if Player.XPos > TempValue0
