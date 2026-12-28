@@ -77,6 +77,9 @@ public class ManiaActivity extends GameActivity {
     public static native void nativeSetBossZoom(int allow); // #116: 1 zoom stays in boss fights, 0 (the app's default) the level is held at 240 lines for the fight
     public static native int nativeBossZoomHeld();          // #116: 1 while a boss fight holds the view (the zoom button hides)
     public static native void nativeSetLooseCamera(int on);
+    public static native void nativeSetPocket(int mode); // the pocket for a second shield: 0 off, 1 same zone, 2 all zones
+    public static native int nativePocketHeld();         // the shield in it: 0 none, 1 blue, 2 bubble, 3 fire, 4 lightning
+    public static native void nativeUsePocket();         // its button
     // Mania Mobile wave2-mania (PR 5): live volumes, percent 0-100, 100 = full; an older engine lacks them (UnsatisfiedLinkError is caught)
     public static native void nativeSetMusicVolume(int percent);
     public static native void nativeSetSfxVolume(int percent);
@@ -370,6 +373,7 @@ public class ManiaActivity extends GameActivity {
                 }
             }
             updateSwap();
+            updatePocket();
             if (mapsRun && mapOverlay == null && !mapsOpened && atMenus()) { // Extras > level maps: once the menus are up
                 mapsOpened = true;
                 handler.postDelayed(ManiaActivity.this::openMap, 600);
@@ -417,6 +421,7 @@ public class ManiaActivity extends GameActivity {
         try {
             if (z != appliedZoom) nativeSetZoom(MenuPrefs.MANIA_ZOOM_LINES[z]);
             nativeSetBossZoom(MenuPrefs.bossZoomAllowed(this) ? 1 : 0); // #116
+            nativeSetPocket(MenuPrefs.get(this, MenuPrefs.MANIA_POCKET));
             if (loose != appliedLoose) nativeSetLooseCamera(loose);
             appliedZoom = z;
             appliedLoose = loose;
@@ -680,6 +685,22 @@ public class ManiaActivity extends GameActivity {
         Runnable swap = on ? () -> tapButton(TP_Y) : null;
         padPortrait.setSwap(swap);
         padLandscape.setSwap(swap);
+    }
+
+    private int pocketShown = -1; // -1 = no button, else the shield in it
+
+    /** the pocket button on the pad while the setting is on, in the acts */
+    private void updatePocket() {
+        int held = -1;
+        try {
+            if (MenuPrefs.get(this, MenuPrefs.MANIA_POCKET) != 0 && nativeInLevel()) held = nativePocketHeld();
+        } catch (UnsatisfiedLinkError ignored) {
+        }
+        if (held == pocketShown || padPortrait == null) return;
+        pocketShown = held;
+        Runnable use = held >= 0 ? ManiaActivity::nativeUsePocket : null;
+        padPortrait.setPocket(use, held);
+        padLandscape.setPocket(use, held);
     }
 
     /** the level map (Mania Mobile's): over everything, the engine's loop parked while it is open. In a Mania Mode act its
