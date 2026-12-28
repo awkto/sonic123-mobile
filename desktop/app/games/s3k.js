@@ -314,6 +314,7 @@
     hasMap: true,
     maxZoom: 1,
     hidden: ['spindash'],
+    noKeys: ['pocket'],
     later: ['layouts'],
     /** the remastered soundtrack is a file of its own */
     refuses: async () => (await Host.hasData(ID, MUSIC) ? [] : ['soundtrack']),

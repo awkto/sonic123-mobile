@@ -50,7 +50,7 @@
       carts: { k: 'mode', v: ['Mania Mode', 'Encore Mode'], m: ['mania', 'encore'], d: 0 },
       life: function (c) { return AM + 'life-' + ({ 3: '0', 4: '3', 5: '4' }[c] || c) + '.png'; }, em: function (i) { return AM + 'em-' + i + '.png'; }, ems: 7, emPx: 1.6,
       slotOpts: [o('flightCancel', CANCEL, OFFON, 0), o('flightAssist', ASSIST, OFFON, 1)],
-      opts: [o('looseCamera', 'Loose camera', OFFON, 0), o('plus', 'Plus content', OFFON, 1, null, 'Not in this data file')] }
+      opts: [o('pocket', 'Pocket shield', ['Off', 'Same zone', 'All zones'], 0), o('looseCamera', 'Loose camera', OFFON, 0), o('plus', 'Plus content', OFFON, 1, null, 'Not in this data file')] }
   ];
   window.COMMON = {
     window: o('window', 'Window', ['Windowed', 'Full screen'], 1),

@@ -2,7 +2,7 @@
   "name": "sonic-classics-desktop",
   "desktopName": "sonic-classics.desktop",
   "productName": "Sonic Classics",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Sonic 1, 2, CD, 3 & Knuckles and Mania in one window, from the game files you own",
   "license": "MIT",
   "private": true,

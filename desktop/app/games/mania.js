@@ -20,7 +20,7 @@
   const PAD = { up: 1, down: 2, left: 4, right: 8, a: 16, b: 32, y: 128, start: 256 }; // the engine's touch pad
   // music: percent of Mania's own level, as in the Android app
   const MUSIC_LEVEL = 0.8;
-  const DEFAULTS = { music: 100, sfx: 100, jump: 100, zoom: 0, bossZoom: 0, flightCancel: 0, flightAssist: 1, looseCamera: 0, plus: 0, ffSpeed: 3, skip: 1,
+  const DEFAULTS = { music: 100, sfx: 100, jump: 100, zoom: 0, bossZoom: 0, flightCancel: 0, flightAssist: 1, looseCamera: 0, pocket: 0, plus: 0, ffSpeed: 3, skip: 1,
     shape: '16:9', swapStyle: 'free' };
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -268,6 +268,7 @@
     M._web_host_start();
     M._web_set_boss_zoom(on(opt.bossZoom) ? 1 : 0);
     M._web_set_loose_camera(on(opt.looseCamera) ? 1 : 0);
+    M._web_set_pocket(Number(opt.pocket) || 0);
     M._web_set_no_flight_assist(on(opt.flightAssist) ? 0 : 1);
     M._web_set_flight_cancel(on(opt.flightCancel) ? 1 : 0);
     M.callMain([]);
@@ -383,6 +384,7 @@
           case 'flightCancel': M._web_set_flight_cancel(on(value) ? 1 : 0); return true;
           case 'flightAssist': M._web_set_no_flight_assist(on(value) ? 0 : 1); return true;
           case 'looseCamera': M._web_set_loose_camera(on(value) ? 1 : 0); return true;
+          case 'pocket': M._web_set_pocket(Number(value) || 0); return true;
           case 'ffSpeed': speed = Math.max(2, Math.min(4, Number(value) || 3)); if (ff) M._web_set_game_speed(speed); return true;
           case 'skip': skip = Number(value); return true;
           case 'shape': shape = value; setShape(); return true;
@@ -393,13 +395,14 @@
         if (!alive || paused) return;
         if (name === 'ff') { ff = !!down; M._web_set_game_speed(ff ? speed : 1); }
         else if (name === 'skip' && down !== false) { if (skip !== 0) M._web_skip(); }
+        else if (name === 'pocket' && down !== false) M._web_use_pocket();
         else if (name === 'swap' && down !== false && canSwap(read())) { tap = PAD.y; tapUntil = performance.now() + 80; pad(); }
       },
       state() {
         if (!alive) return { inLevel: false, saving: saving > 0 };
         const s = read(), at = place(s);
         return { inLevel: !!(s.level && s.play), zone: at.zone, act: at.act, period: null, char: charOfBits(s.player, 0), lives: s.lives, rings: s.rings, score: s.score,
-          emeralds: count(s.emeralds), canSwap: canSwap(s), canSkip: skip !== 0 && !!s.skip, canSuper: !!s.canSuper, zoomHeld: !!(s.bossHeld || !s.level || !s.play), saving: saving > 0 };
+          emeralds: count(s.emeralds), canSwap: canSwap(s), canSkip: skip !== 0 && !!s.skip, canSuper: !!s.canSuper, pocket: M._web_pocket_held(), zoomHeld: !!(s.bossHeld || !s.level || !s.play), saving: saving > 0 };
       },
       /** the act from its start, as the game's own Restart; false where there is none (cutscenes, results, special stages) */
       restartLevel() {

@@ -425,7 +425,7 @@
     hasMap: true,
     hidden: ['sidekick', 'flightAssist', 'spindash'], // no second character; the spin dash is spinStyle
     later: ['noBoss'],
-    noKeys: ['swap', 'super'],
+    noKeys: ['swap', 'super', 'pocket'],
     listSaves: async function () {
       var s = await Saves.load(), out = [];
       for (var n = 0; n < SLOTS; n++) out.push(s.slot(n));
