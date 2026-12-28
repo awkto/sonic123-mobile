@@ -254,7 +254,8 @@ function void fn01c96e()
 {
 	if (camera.position.x.u16 >= 0x3a00)
 	{
-		D0.u16 = 0x3c80 - (getScreenExtend() & 0xfff0)
+		// sonic123: not beyond what the right limit allows, or the camera can not get here after the screen became wider (rotation, zoom)
+		D0.u16 = min(0x3c80 - (getScreenExtend() & 0xfff0), move_area.right - getScreenExtend() * 2)
 		if (D0.u16 > camera.position.x.u16)
 			return
 
