@@ -5,7 +5,7 @@
 # submodule), EMSDK (default /opt/emsdk; 3.1.74).
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-SRC="${MANIA_GIT:-$ROOT/engines/sonicmania}"; REF="${MANIA_REF:-840132fd26aff2b7213b0554225d9eab0d9a782c}"
+SRC="${MANIA_GIT:-$ROOT/engines/sonicmania}"; REF="${MANIA_REF:-b257174ffb67cae936cab4c5a15891f280559495}"
 if [ -z "${MANIA_GIT:-}" ] && [ ! -e "$SRC/.git" ]; then git -C "$ROOT" submodule update --init engines/sonicmania; fi
 git -C "$SRC" cat-file -e "$REF^{commit}" 2>/dev/null || git -C "$SRC" fetch -q origin main
 B="$ROOT/build/web-mania"; mkdir -p "$B/src"
